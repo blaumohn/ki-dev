@@ -10,6 +10,7 @@ from ki_dev.deltas import ChangeMedium, VcsRef
 from ki_dev.repository_finalization import (
     FinalizationFailure,
     RepositoryFinalizer,
+    check_identity,
     git_identity,
 )
 
@@ -139,6 +140,86 @@ def test_identity_from_environment_counts(tmp_path, monkeypatch):
     repo.mkdir()
     _git(repo, "init", "-q", "-b", "main")
     assert git_identity(repo) == ("demo", "demo@example.invalid")
+
+
+@pytest.mark.parametrize(
+    ("name", "email"),
+    [
+        ("=", "="),
+        ("=", "a@b.invalid"),
+        ("Ada", "="),
+        ("", "a@b.invalid"),
+        ("  ", "a@b.invalid"),
+        ("Ada", "  "),
+        ("Ada", "ohne-at"),
+        ("ki-dev", "ki-dev@example.invalid"),
+        ("agent", "agent@ki-dev-ablauf.invalid"),
+    ],
+)
+def test_check_identity_rejects_placeholders(name, email):
+    with pytest.raises(FinalizationFailure, match="git config user"):
+        check_identity(name, email)
+
+
+def test_check_identity_keeps_test_addresses():
+    check_identity("test", "test@example.invalid")
+
+
+@pytest.mark.parametrize(
+    ("name", "email"),
+    [
+        ("=", "="),
+        ("Ada", "ki-dev@example.invalid"),
+    ],
+)
+def test_git_identity_rejects_configured_placeholder(
+    tmp_path, name, email
+):
+    repo = tmp_path / "defekt"
+    repo.mkdir()
+    _git(repo, "init", "-q", "-b", "main")
+    _git(repo, "config", "user.name", name)
+    _git(repo, "config", "user.email", email)
+    with pytest.raises(FinalizationFailure, match="Abhilfe"):
+        git_identity(repo)
+
+
+def test_missing_identity_names_remedy(tmp_path, monkeypatch):
+    monkeypatch.setenv("GIT_CONFIG_GLOBAL", "/dev/null")
+    monkeypatch.setenv("GIT_CONFIG_NOSYSTEM", "1")
+    repo = tmp_path / "ohne"
+    repo.mkdir()
+    _git(repo, "init", "-q", "-b", "main")
+    with pytest.raises(FinalizationFailure, match="Abhilfe"):
+        git_identity(repo)
+
+
+def test_identity_from_author_and_committer_environment(
+    tmp_path, monkeypatch
+):
+    monkeypatch.setenv("GIT_CONFIG_GLOBAL", "/dev/null")
+    monkeypatch.setenv("GIT_CONFIG_NOSYSTEM", "1")
+    for role in ("AUTHOR", "COMMITTER"):
+        monkeypatch.setenv(f"GIT_{role}_NAME", "demo")
+        monkeypatch.setenv(f"GIT_{role}_EMAIL", "demo@example.invalid")
+    repo = tmp_path / "mit-env"
+    repo.mkdir()
+    _git(repo, "init", "-q", "-b", "main")
+    assert git_identity(repo) == ("demo", "demo@example.invalid")
+
+
+def test_frozen_placeholder_stops_before_commit_tree(
+    finalization_repo,
+):
+    target, source, base, reviewed, finalizer = finalization_repo
+    frozen = _freeze(source, base, reviewed, finalizer)
+    frozen["author_name"] = "="
+    frozen["author_email"] = "="
+    before = _git(target, "rev-parse", "refs/heads/main")
+    with pytest.raises(FinalizationFailure, match="Abhilfe"):
+        finalizer.finalize_history(frozen)
+    assert _git(target, "rev-parse", "refs/heads/main") == before
+    assert _git(source, "rev-parse", "HEAD") == reviewed
 
 
 def test_integration_is_idempotent_after_success(finalization_repo):

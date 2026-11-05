@@ -5,12 +5,17 @@ from __future__ import annotations
 
 import hashlib
 import re
+import subprocess
 import tomllib
 from pathlib import Path
 
 import pytest
 
-from ki_dev.flow_ops.implement.cli import _finalizer, load_profile
+from ki_dev.flow_ops.implement.cli import (
+    _finalizer,
+    _require_target_identity,
+    load_profile,
+)
 from ki_dev.flow_ops.implement.config import (
     RunConfigError,
     check_run_config,
@@ -113,3 +118,21 @@ def test_documented_example_profile_passes(tmp_path):
         "path": str(path),
         "sha256": hashlib.sha256(example.encode()).hexdigest(),
     }
+
+
+@pytest.mark.parametrize(
+    ("name", "email"),
+    [("=", "="), ("Ada", "ki-dev@example.invalid")],
+)
+def test_start_rejects_placeholder_identity(tmp_path, name, email):
+    repo = tmp_path / "ziel"
+    repo.mkdir()
+    for args in (
+        ["init", "-q", "-b", "main"],
+        ["config", "user.name", name],
+        ["config", "user.email", email],
+    ):
+        subprocess.run(["git", "-C", str(repo), *args], check=True)
+    config = {"finalization": {"target_workdir": str(repo)}}
+    with pytest.raises(RunConfigError, match="Abhilfe"):
+        _require_target_identity(config)

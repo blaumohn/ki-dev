@@ -856,6 +856,35 @@ dieselbe Phase mit einer gebundenen Bedienerantwort erneut geprüft:
 ki-dev -f implement resume run-42 --answer "Zielstand extern geprüft und korrigiert"
 ```
 
+### Autorenidentität des integrierten Commits
+
+Autor und Committer sind die Identität des Zielrepos (`git config
+user.name`/`user.email` oder `GIT_AUTHOR_*`), eingefroren beim Start der
+Finalisierung. Der Start (vor dem ersten Agentenaufruf) und das Einfrieren
+weisen zurück: leere Werte, `=` als Name oder E-Mail, E-Mail ohne `@` sowie
+die Platzhalter `ki-dev@example.invalid` und `agent@ki-dev-ablauf.invalid`.
+Die Meldung nennt die Abhilfe (`git config user.name "Vorname Name"`,
+`git config user.email …` oder `GIT_AUTHOR_*` setzen). Testadressen wie
+`test@example.invalid` bleiben gültig. Vor `commit-tree` wird die
+eingefrorene Identität erneut geprüft; ein Altlauf mit eingefrorenem `=`
+hält dort an, ohne Commit und ohne Änderung des Ziel-Refs. Ki-dev
+schreibt keine Git-Konfiguration und codiert keine Identität.
+
+Befund zur Ursache von `= <=>` (ki-dev-ablauf-uqib): `git config user.name
+= "Vorname Name"` setzt `user.name` auf `=`; der eigentliche Wert wird als
+value-pattern gelesen und bleibt wirkungslos (belegt in einem Wegwerf-Repo,
+Exitcode 0). Ebenso `git config user.email = ADRESSE`. Im Repo gibt es
+keinen Aufruf, der so schreibt: `git config`-Aufrufe in `src/`, `scripts/`,
+`readme-scripts/`, `Makefile`, `docker/` setzen nur `ki-dev.beadsJournal`
+und im Journal-Repo die gelesene Identität
+(`beads_journal/journal.py`); `docker/agent/entrypoint.sh` setzt nur Dolt-
+Werte. Die Herkunft des fehlerhaften Aufrufs ist deshalb ein manueller
+oder externer Aufruf, nicht belegt. `ki-dev@example.invalid` stammt aus
+`GIT_AUTHOR_EMAIL`/`GIT_COMMITTER_EMAIL` in `finalize_history` (Commit
+a67cb6e), entfernt in b981025 zugunsten der Zielidentität;
+`agent@ki-dev-ablauf.invalid` ist der Dolt-Standard in `compose.yaml` und
+`docker/agent/entrypoint.sh`.
+
 ## Git- und Beads-/Dolt-Grenze
 
 Ein Git-Worktree isoliert nur Git-Dateistand und Branch, nicht automatisch die
