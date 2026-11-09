@@ -57,3 +57,51 @@ name = "lint"
 argv = ["./.venv/bin/ruff", "check", "."]
 timeout_s = 60
 
+[[tool.ki-dev.handoff.preflight.checks]]
+name = "quellenverweise"
+argv = ["./.venv/bin/python", "-m", "ki_dev.source_citations"]
+timeout_s = 60
+
+# Maßgeblich für die Verweisform; Regeltext und Prüfung lesen hier.
+# Fehlalarme werden hier behoben, es gibt keine Ausnahmeliste.
+[tool.ki-dev.source_citations]
+paths = ["docs", "README.md", "README.en.md"]
+exclude = ["docs/architecture/urq6-run/"]
+transcripts = ".local/var/transcripts"
+documents = ".local/share/doc"
+
+[[tool.ki-dev.source_citations.outdated]]
+name = "sitzung-im-text"
+pattern = '(?:Claude|Codex)-Sitzung(?:en)?\s`?[0-9a-f]{8}'
+use = "Quellen-Bead <Kurz-ID>"
+
+[[tool.ki-dev.source_citations.outdated]]
+name = "sitzung-in-metadaten"
+pattern = '\b(?:claude|codex):[0-9a-f]{8}'
+use = "bd:<Kurz-ID>#L<von>-L<bis>"
+
+[[tool.ki-dev.source_citations.outdated]]
+name = "transkript-pfad"
+pattern = '\.local/var/transcripts/\S*_[0-9a-f]{8}'
+use = "Quellen-Bead <Kurz-ID>"
+
+[[tool.ki-dev.source_citations.outdated]]
+name = "transkript-dateiname"
+pattern = '(?<![/\w])\d{6}T\d\d_\S*_[0-9a-f]{8}'
+use = "Quellen-Bead <Kurz-ID>"
+
+[[tool.ki-dev.source_citations.outdated]]
+name = "handoff-ordner"
+pattern = '\.local/handoff/(?:claude|codex)/[0-9a-f]{8}'
+use = "Quellen-Bead <Kurz-ID>"
+
+[[tool.ki-dev.source_citations.outdated]]
+name = "sitzungs-suffix"
+pattern = '[Ss]itzung …[0-9a-f]{4,}'
+use = "Quellen-Bead <Kurz-ID>"
+
+[[tool.ki-dev.source_citations.outdated]]
+name = "volle-id-im-verweis"
+pattern = '(?:bd:|Quellen-Beads?\s`?)ki-dev-ablauf-'
+use = "Kurz-ID im selben Projekt"
+

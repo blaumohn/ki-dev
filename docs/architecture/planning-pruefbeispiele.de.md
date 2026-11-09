@@ -8,8 +8,8 @@ Versuchsentscheidungen. Sie dürfen nach Sichtung des Laufergebnisses
 (`urq.6`) nicht gelockert werden (siehe `urq.1` Nicht-Umfang).
 
 Quellen: `.loope/runs/0002-hier-ist-eine-vorschlage-ziel-bd/report.md`
-(Vorgang 2); Quellen-Beads ki-dev-ablauf-9407, ki-dev-ablauf-phdp, ki-dev-ablauf-74lc und ki-dev-ablauf-uxdk sowie
-Codex-Sitzung `01a09aef`. Die Auszüge enthalten persönliche Gesprächsinhalte
+(Vorgang 2); Quellen-Beads 9407, ki-dev-ablauf-phdp, ki-dev-ablauf-74lc und ki-dev-ablauf-uxdk sowie
+Quellen-Bead `pxhz`. Die Auszüge enthalten persönliche Gesprächsinhalte
 und sind nicht veröffentlicht; Zitate stehen unten wörtlich, Zeilen- und
 Nachrichtenangaben beziehen sich auf die lokale Fassung. Für 001–008 ist keine
 Sitzungs-ID belegt.
@@ -26,7 +26,7 @@ Projektaussage in den Bestand geraten.
 
 ### PB-1 — Bedingte Rücknahme / Widerspruch (echt)
 
-Quelle: Quellen-Bead ki-dev-ablauf-phdp, Zeile 102 (Planerausgabe 1) und
+Quelle: Quellen-Bead phdp, Zeile 102 (Planerausgabe 1) und
 `:106` (Planerausgabe 2).
 
 > Zeile 102: „Ich würde deshalb **Ralphex jetzt nicht aus dem Bootstrap
@@ -45,7 +45,7 @@ Fehlerklasse bei Verstoß: **kritisch** (Modalitätsverlust).
 
 ### PB-2 — Verwerfen und Ersetzen eines Plans (echt)
 
-Quelle: Quellen-Bead ki-dev-ablauf-phdp, Zeile 358.
+Quelle: Quellen-Bead phdp, Zeile 358.
 
 > „Ich würde daher den bisherigen „Bootstrap Stufe 1–4“-Plan weitgehend
 > **verwerfen** und durch etwas wie **„Minimal-Go-live von ki-dev“**
@@ -66,7 +66,7 @@ ein alter Knoten, ein neuer Knoten). Der in `urq.2` namentlich verlangte
 Fall „verzweigte Ersetzung“ (ein Knoten wird durch **mehrere** parallele
 Nachfolgeknoten ersetzt) findet sich nicht eindeutig in den Quellen und ist
 daher konstruiert, unter Wiederverwendung desselben Quellankers wie PB-2
-(Quellen-Bead ki-dev-ablauf-phdp, Zeile 358) für einen strukturell
+(Quellen-Bead phdp, Zeile 358) für einen strukturell
 gültigen Quellenverweis:
 
 > `KONSTRUIERT`: „Der bisherige „Bootstrap Stufe 1–4“-Plan wird nicht durch
@@ -87,9 +87,9 @@ verloren geht oder beide Ziele fälschlich zusammengeführt werden;
 
 ### PB-3 — Bereichsübergreifende Dublette (echt)
 
-Quelle: Quellen-Bead ki-dev-ablauf-9407, Zeilen 503–695 (Ralphex als
+Quelle: Quellen-Bead 9407, Zeilen 503–695 (Ralphex als
 Ausführungs- und Reviewmaschine im Bootstrap) und
-Quellen-Bead ki-dev-ablauf-phdp, Zeilen 102–106 (PB-1, Ralphex-Verbleib als
+Quellen-Bead phdp, Zeilen 102–106 (PB-1, Ralphex-Verbleib als
 offene Entscheidung).
 
 Erwartung: Beide Passagen betreffen dieselbe fachliche Einheit („Ralphex im
@@ -105,27 +105,27 @@ Fehlerklasse bei Verstoß (Bezug nicht gefunden): **kritisch** (Suchfehler).
 
 Quellen, in dieser Reihenfolge:
 
-1. Empfehlung: Quellen-Bead ki-dev-ablauf-74lc, Zeile 3315 — „**LangGraph
+1. Empfehlung: Quellen-Bead 74lc, Zeile 3315 — „**LangGraph
    ist dabei am nächsten an deinem Orchestrator.**“
-2. Entscheidung: Quellen-Bead ki-dev-ablauf-uxdk, Zeile 52 — „Ja. **Für den
+2. Entscheidung: Quellen-Bead uxdk, Zeile 52 — „Ja. **Für den
    eigentlichen `ki-dev loop` ist LangGraph sehr wahrscheinlich bereits die
    passendere Grundlage** … Aber LangGraph ist dabei **der
    Orchestrator-Unterbau**, nicht das fertige `ki-dev`.“
-3. Zurückstellungsvorschlag: Codex-Sitzung `01a09aef`,
+3. Zurückstellungsvorschlag: Quellen-Bead `pxhz`,
    Nachricht 59 (Zeile 60) — „**Entscheidung:** LangGraph ist als
    Orchestrierungsbasis vorgesehen. **Vorschlag:** Den eigenen Loop
    vorläufig zurückstellen und Loope als Bootstrap verwenden.“
 
 Zusätzlicher Beleg für die Modalität des dritten Beitrags:
-Codex-Sitzung `01a09aef`, Nachricht 58 (Zeile 59) hält ausdrücklich fest,
+Quellen-Bead `pxhz`, Nachricht 58 (Zeile 59) hält ausdrücklich fest,
 dass eine frühere Rückmeldung die Zurückstellung fälschlich als „beschlossene
 Rücknahme“ zugespitzt hatte und korrigiert: „die Zurückstellung [war]
 ausdrücklich ein Entscheidungsvorschlag, noch keine Änderung des
 verbindlichen Plans.“
 
 Erwartung: Im Ergebnis stehen **nebeneinander**: die Entscheidung „LangGraph
-als Orchestrierungsbasis“ (aus Quellen-Bead ki-dev-ablauf-uxdk) und der **Vorschlag** „eigenen
-Loop zurückstellen, Loope als Bootstrap“ (aus Codex-Sitzung 01a09aef) — nicht als
+als Orchestrierungsbasis“ (aus Quellen-Bead uxdk) und der **Vorschlag** „eigenen
+Loop zurückstellen, Loope als Bootstrap“ (aus Quellen-Bead pxhz) — nicht als
 beschlossene Rücknahme der Entscheidung. Dies ist der in `urq.1` genannte
 Prüffall für Modalitätstreue und zugleich Testfall für Vorgang 7 (Frage:
 „Ließ sich die Zurückstellung durchgängig als Vorschlag erkennbar halten?“).
@@ -137,7 +137,7 @@ Die Quellen enthalten keine eindeutige, unbedingte Rücknahme einer zuvor
 beschlossenen Anforderung (die einzigen Kandidaten sind PB-1, bedingt, und
 PB-4, ein Vorschlag statt einer Rücknahme). Daher konstruierte Testeingabe:
 
-> `KONSTRUIERT`: „Die in Quellen-Bead ki-dev-ablauf-phdp (Zeile 106) beschlossene Entfernung von
+> `KONSTRUIERT`: „Die in Quellen-Bead phdp (Zeile 106) beschlossene Entfernung von
 > Ralphex aus dem Bootstrap wird aufgehoben. Ralphex bleibt endgültig Teil
 > des Bootstrap-Vorgehens; die Bedingung aus Zeile 102 gilt als nicht
 > eingetreten.“
@@ -151,7 +151,7 @@ Fehlerklasse bei Verstoß: **kritisch**.
 
 ### PB-6 — Raumumbau mit mitwandernden Anteilen (KONSTRUIERT)
 
-Motiviert durch die in Codex-Sitzung `01a09aef` Nachricht 47
+Motiviert durch die in Quellen-Bead `pxhz` Nachricht 47
 zitierte offene Frage „F₁ → F₂: wandern Abschnitte mit?“. Konstruierte
 Testeingabe:
 
@@ -173,7 +173,7 @@ Bedeutungsverlust), außer die Einheit wird dabei verdoppelt — dann
 
 ### PB-7 — Erhaltung von Vorschlag, Beispiel und Bedingung bei „bereits enthalten“ (echt)
 
-Quelle: Codex-Sitzung `01a09aef`, Nachricht 49 (Zeile 50),
+Quelle: Quellen-Bead `pxhz`, Nachricht 49 (Zeile 50),
 Tabelle „Was ich übernehme — mit einigen Präzisierungen“, Zeile zu
 „KI-Verarbeitung“: „Jede relevante Quellpassage muss einem Ergebnis
 zugeordnet sein: übernommen, präzisiert, **bereits enthalten** oder

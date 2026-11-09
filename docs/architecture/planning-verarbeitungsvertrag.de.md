@@ -28,8 +28,8 @@ wird bedeutungstreu übernommen und nicht beim Verarbeiten verschärft oder
 abgeschwächt. Ein späterer Zurückstellungs**vorschlag** darf also nicht als
 beschlossene Rücknahme im Bestand erscheinen, solange die Quelle selbst keine
 Entscheidung ausweist (siehe LangGraph-Fall in `urq.2`: Empfehlung in
-Quellen-Bead ki-dev-ablauf-74lc, Entscheidung in Quellen-Bead ki-dev-ablauf-uxdk, Zurückstellungsvorschlag in
-Codex-Sitzung 01a09aef).
+Quellen-Bead 74lc, Entscheidung in Quellen-Bead uxdk, Zurückstellungsvorschlag in
+Quellen-Bead pxhz).
 
 ## Zuordnung und inhaltliche Operation sind getrennte Urteile
 

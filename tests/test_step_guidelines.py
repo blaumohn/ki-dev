@@ -134,6 +134,7 @@ def test_repository_map_gets_only_neutral_work_rules():
     selected = select_for(load_guidelines(REPO), "map")
     assert [(Path(s.source).name, s.id) for s in selected] == [
         ("arbeitsregeln.de.yaml", "beads-lesen"),
+        ("arbeitsregeln.de.yaml", "quellenverweise"),
         ("arbeitsregeln.de.yaml", "rollenrechte"),
         ("arbeitsregeln.de.yaml", "sitzungsende"),
     ]

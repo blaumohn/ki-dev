@@ -228,7 +228,9 @@ def _bead_task(bead_id: str, cwd: Path) -> dict[str, object]:
         "acceptance_criteria": [
             criterion for _, criterion in criteria_with_refs(issue)
         ],
-        "sources": [f"bd:{bead_id}", *refs],
+        # Volle ID aus bd, auch bei Aufruf mit Kurz-ID: Sie landet im
+        # Commit-Titel, und Beads wertet die Git-Historie darüber aus.
+        "sources": [f"bd:{issue.id or bead_id}", *refs],
     }
 
 

@@ -48,10 +48,9 @@ Kommentare stehen nicht in `issues/`, sondern ausgelagert in
 `comments/<ID>.json`, nur über `python -m ki_dev.beads_journal comments`
 geändert; siehe `comments/README.md`.
 
-Sitzungsangaben in lesbaren Quellen-Beads sind interne Hinweise,
-z. B. `Claude-Sitzung …b1d0d`. Neue Quellen-Beads verwenden einen unter
-den vorhandenen Quellen-Sitzungen eindeutigen UUID-Suffix ab fünf
-Hex-Zeichen. Die Transkripte sind dadurch nicht öffentlich archiviert.
+Sitzungsangaben in Quellen-Beads sind interne Hinweise. Die Sitzungs-ID
+steht in `external_ref`, Verweise nennen den Quellen-Bead. Die
+Transkripte sind dadurch nicht öffentlich archiviert.
 Technische `source_key`-Werte und konkrete Dateipfade behalten ihre
 vollständige ID. Vor Veröffentlichung auch die Journal-Historie prüfen:
 ältere Revisionen können vollständige IDs enthalten.

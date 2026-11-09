@@ -11,7 +11,7 @@ fuer das Statuskommando ist damit nicht begruendet.
 ## Nachweis
 
 Quelle ist das lokale Claude-Transkript der im Laufmanifest genannten
-Bausitzung `f76a069d-40b4-4328-905c-9b68ebc57363`. Die Auswertung beginnt
+Bausitzung (Quellen-Bead nydc). Die Auswertung beginnt
 beim Bauauftrag fuer diesen Lauf; die beiden vorbereitenden Antworten
 werden ausgeschlossen. Mehrere Streaming-Bloecke derselben
 `message.id` werden einmal gezaehlt. Synthetische Fehlermeldungen
@@ -47,7 +47,7 @@ Claude-Toolfehlern ist kein Berechtigungsblocker als Ausloeser dieser
 Korrekturfolge belegt. Die Ursache des frueheren allgemeinen
 Reviewer-Exitfehlers ist daraus nicht bestimmbar.
 
-Reproduktion ohne Modellaufruf (Claude-Sitzung f76a069d):
+Reproduktion ohne Modellaufruf (Quellen-Bead nydc):
 
 ```bash
 python scripts/analyze_claude_usage.py \

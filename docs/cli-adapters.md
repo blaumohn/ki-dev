@@ -72,7 +72,7 @@ Modul: `ki_dev.executors.process` (`run_cli_turn`)
 
 * Der externe Prozess wird ueber **Plumbum** gestartet
   (`plumbum.local[...]`), gemaess vorgesehenem Python-Werkzeugsatz aus
-  Quellen-Bead ki-dev-ablauf-9p4a.
+  Quellen-Bead 9p4a.
 * `message` wird der CLI ueber **stdin** uebergeben (Plumbum
   `command << message`), nicht als Argument – keine Escaping-/
   Laengenprobleme, saubere `argv`.

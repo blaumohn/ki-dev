@@ -40,3 +40,10 @@ if git diff --cached --name-only | grep -qE '^(README(\.en)?\.md|readme-scripts/
   fi
   .venv/bin/python scripts/render-readme.py --check --staged || exit 1
 fi
+
+# Quellenverweise: veraltete Formen (pyproject.toml, ki_dev.source_citations).
+if [ -x .venv/bin/python ]; then
+  .venv/bin/python -m ki_dev.source_citations >&2 || exit 1
+else
+  echo >&2 "Quellenverweis-Prüfung übersprungen: .venv fehlt; zuerst make setup"
+fi

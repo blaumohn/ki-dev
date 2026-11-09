@@ -4,7 +4,7 @@ Dieses Dokument beschreibt den ausfuehrbaren Vertrag des Pakets
 `ki_dev.deltas`. Es bildet pro Worker-Schritt den beobachtbaren
 Aenderungsnachweis aus den vorhandenen versionierten Wahrheiten (Git und
 `bd`/Dolt) und ersetzt damit das fruehere explizite Worker-`RESULT`
-(Quellen-Beads ki-dev-ablauf-8ysk und ki-dev-ablauf-rdcs).
+(Quellen-Beads 8ysk und rdcs).
 
 Nicht Teil dieses Pakets: Zustandsmaschine, Schleifenverkabelung,
 Agentenadapter, Git-Finalisierung nach `PASS`, Dolt-Historienkompaktierung.

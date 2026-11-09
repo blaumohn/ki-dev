@@ -46,6 +46,26 @@ Rollenrechten des nächsten Abschnitts, nicht nach einem Beads-Block in
 AGENTS.md/CLAUDE.md, den `bd init` oder `bd setup` neu eintragen können.
 Die lokale Übergabe braucht weder Bead noch Datenbankverbindung.
 
+## Quellenverweise
+
+Jede zitierte Quelle außerhalb der Versionierung hat einen Quellen-Bead
+(Typ `quelle`, Status `pinned`, bei einer Sitzung ihre ID in
+`external_ref`). Wer eine Sitzung zitiert, nennt diesen Bead: im Text
+„Quellen-Bead <Kurz-ID>“, in Metadaten `bd:<Kurz-ID>#L<von>-L<bis>`.
+`python -m ki_dev.source_citations --sitzung ID` liefert den Verweis.
+Sitzungen haben keine eigene Verweisform, weil Planungssitzungen in den
+Zielstand verflacht werden und die Doku dafür keine eigene Quellenart
+führen soll.
+
+Bead-IDs stehen im selben Projekt als Kurz-ID, ein Bead aus einem anderen
+Projekt immer mit voller ID. Commit-Titel nennen immer die volle ID, weil
+Beads die Git-Historie darüber auswertet.
+
+`python -m ki_dev.source_citations` prüft beim Commit und im Vorlauf auf
+veraltete Formen und berechnet den Quellenbestand. Die Formen stehen nur
+in `pyproject.toml`. Ein Fehlalarm ist ein Fehler im Filter und wird dort
+behoben; eine Ausnahmeliste gibt es nicht.
+
 ## Manueller Handoff
 
 Bei `ki-dev step` gehen die Rollenrechte aus Übergabe und diesem

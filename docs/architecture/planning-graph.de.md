@@ -93,7 +93,7 @@ vollständigen Erfüllungsnachweis aus `bd` ab.
 
 ## Verarbeitung der bestehenden Planung
 
-Reihenfolge: Designnotizen, Planungsquellen der ersten acht Sitzungen, anschließend Codex-Sitzung 01a08147 (JSONL).
+Reihenfolge: Designnotizen, Planungsquellen der ersten acht Sitzungen, anschließend Quellen-Bead scy8 (JSONL).
 Anlagen zu 005 werden zusammen mit 005 gelesen. Die laufende Entscheidung in
 diesem Dokument ist der neue Auftrag für den Planungsspeicher. Frühere Aussagen
 über dessen Zurückstellung dürfen diesen Auftrag nicht rückgängig machen.

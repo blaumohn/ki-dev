@@ -167,15 +167,15 @@ def test_encode_decode_refs_roundtrip():
             "ki-dev run-1 Runde 3 (p-1.2)",
         ),
         (
-            ("bd:p-1", "bd:p-2"),
-            "ki-dev run-1 Runde 3 (p-1) (p-2)",
+            ("bd:p-1", "bd:p-2", "bd:p-3#L2-L4"),
+            "ki-dev run-1 Runde 3 (p-1)",
         ),
         (("docs/a.md",), "ki-dev run-1 Runde 3"),
     ],
 )
-def test_checkpoint_message_names_each_bead(sources, expected):
-    """Der commit-msg-Hook der Beads-Integration verlangt am Zeilenende
-    je Beads-ID eine eigene Klammer; ein Lauf ohne Bead hat keine."""
+def test_checkpoint_message_names_own_bead_only(sources, expected):
+    """Der commit-msg-Hook verlangt am Zeilenende den Bead in Klammern;
+    weitere ``bd:``-Quellen sind Belege. Ohne Bead keine Klammer."""
     task = RunTask(
         "run-1", "task", sources, Path("/repo"), "write",
         acceptance_criteria=("Kriterium 1",),

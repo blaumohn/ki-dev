@@ -122,10 +122,11 @@ class RepositoryEvidenceCollector:
 
 
 def _checkpoint_message(task: RunTask, round_id: int) -> str:
-    """Betreffzeile des Checkpoints; jede Beads-ID in eigener Klammer,
-    wie es der ``commit-msg``-Hook der Beads-Integration verlangt."""
-    refs = "".join(f" ({bead})" for bead in task.bead_ids())
-    return f"ki-dev {task.run_id} Runde {round_id}{refs}"
+    """Betreffzeile des Checkpoints; der eigene Bead in Klammern, wie es
+    der ``commit-msg``-Hook der Beads-Integration verlangt."""
+    bead = task.own_bead_id()
+    suffix = f" ({bead})" if bead else ""
+    return f"ki-dev {task.run_id} Runde {round_id}{suffix}"
 
 
 def _run_check_in_process(

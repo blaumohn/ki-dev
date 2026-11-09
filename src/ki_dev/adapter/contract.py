@@ -128,13 +128,13 @@ class RunTask:
             for i in range(1, len(self.acceptance_criteria) + 1)
         )
 
-    def bead_ids(self) -> tuple[str, ...]:
-        """Beads-IDs des Auftrags aus seinen Quellen ``bd:ID``."""
-        return tuple(
-            source[3:]
-            for source in self.sources
-            if source.startswith("bd:")
-        )
+    def own_bead_id(self) -> str | None:
+        """Bead des Auftrags: die erste Quelle ``bd:ID``. Weitere
+        ``bd:``-Quellen sind nur Belege, oft mit Zeilenanker."""
+        for source in self.sources:
+            if source.startswith("bd:"):
+                return source[3:]
+        return None
 
 
 @dataclass(frozen=True)
