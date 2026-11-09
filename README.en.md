@@ -2,9 +2,12 @@
 
 # ki-dev
 
-**A Python command-line program for building and running workflows for
-AI agents.** It ships with the flow `implement` for code changes; from
-V1 on, custom flows run on their own the same way ([status](#status)).
+**ki-dev is meant to stop AI agents before `main` when a task cannot be
+solved honestly, e.g. only by changing a test.** It is a Python
+command-line program for building and running workflows for AI agents. It
+ships with the flow `implement` for code changes; only that flow runs on
+its own today, a human still advances other flows step by step
+([status](#status)).
 
 <pre>
                  <a href="docs/vertiefung.en.md#flow-rules">Flow</a>     &lt;flow&gt;.toml + ops.py
@@ -523,6 +526,12 @@ Tests green, review PASS
   after `PASS`; the run then halts for a human
   ([test](tests/test_review_gate_cli.py)). Without `[[tests]]` in the
   profile there is nothing to block.
+- **Review questions:** The review answers every review question in
+  [`implement.toml`](src/ki_dev/flow/implement.toml); if an answer is
+  missing or empty, ki-dev rejects the response
+  ([test](tests/test_review_findings.py)). An answer of "not checked"
+  does not halt the run yet: a `PASS` with green tests still goes to
+  `main`.
 
 **Missing until V1:**
 
@@ -605,6 +614,9 @@ sets status and output of steps 4 to 7.
 
 For your own development runs:
 [install ki-dev separately from the source tree being edited](docs/vertiefung.en.md#runtime-installation-for-development-runs).
+`AGENTS.md` and `CLAUDE.md` are empty on purpose; ki-dev supplies the
+agents' starting context ([working rules](docs/arbeitsregeln.de.md),
+German).
 
 Questions, ideas, collaboration: open an issue or contact
 [@blaumohn](https://github.com/blaumohn).

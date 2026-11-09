@@ -20,22 +20,37 @@ Voraussetzungen über zwei Links bis in die Adapter-Dokumentation. Ein
 Beispiel, das sich so nennt, muss mit den genannten Voraussetzungen bis
 zum Ergebnis laufen.
 
+Die Blindprüfung vom 2026-11-03 betrifft den Kopf: Zwei Leser ohne
+Vorwissen beschrieben die Mechanik richtig, nannten aber kein Wozu („Es
+steht kein Satz da, der sagt, wozu man das braucht“). „ab V1 ebenso
+selbsttätig“ blieb allen vier README-Lesern unklar; einer schloss den Tab,
+weil der Satz ihm zeigte, dass V1 noch fehlt. Die Leser waren simulierte
+Agenten; das ist eine Hypothese, kein Messergebnis. Mit der Rückmeldung vom
+2026-10-22 verträgt sich der neue Kopf: Der Zwecksatz nennt ki-dev und ist
+keine Problemprosa.
+
 ## Auftrag
 
-Der erste Satz sagt, welche Art Programm ki-dev ist und wofür es verwendet
-wird. Ein frühes Beispiel zeigt die Zusammenarbeit der Teile. Wer als
-Tech-Lead eine Bewerbung sichtet, erkennt daran die technische Arbeit und
-die Entwurfsentscheidung, mit Belegen einen Klick entfernt.
+Der erste Satz sagt, wozu ki-dev da ist, der zweite, welche Art Programm
+es ist. Beide stehen vor der Skizze. Ein frühes Beispiel zeigt die
+Zusammenarbeit der Teile. Wer als Tech-Lead eine Bewerbung sichtet,
+erkennt daran die technische Arbeit und die Entwurfsentscheidung, mit
+Belegen einen Klick entfernt.
 
 Danach kann ein Leser entscheiden: weiter erkunden, ausprobieren, beitragen
 oder Kontakt aufnehmen. Der Entwicklungsstand ist vor einem eigenen Lauf
-sichtbar. Die README verspricht nur, was Code und Prüfungen belegen.
+sichtbar. Die README verspricht nur, was Code und Prüfungen belegen. Nennt
+ein Artikel, der auf die README verlinkt, eine Grenze, steht sie auch
+unter „Stand“. Solange „Stand“ eine Grenze nennt, bleibt der Zwecksatz
+ein Ziel („soll“).
 
 ki-dev ist ein Werkzeug zum Bauen und Ausführen von Abläufen, kein
 einzelner KI-Ablauf; `implement` ist ein damit gebauter, mitgelieferter
-Ablauf. Der Kopf sagt in einem Halbsatz, wie weit der Stand von V1 (eigene
-Abläufe selbsttätig, laufender Verbrauchsschutz) entfernt ist. „Stand“
-trennt Geprüftes von dem, was bis V1 fehlt; jede Lücke trägt ihre Beads als
+Ablauf. Der Kopf sagt in Klartext, was heute selbsttätig läuft und was noch
+ein Mensch führt; die Marke V1 (eigene Abläufe selbsttätig, laufender
+Verbrauchsschutz) steht erst unter „Stand“. „Stand“ trennt Geprüftes von
+dem, was bis V1 fehlt; eine Grenze des Geprüften steht in dessen Punkt,
+wie beim Test-Tor. Jede Lücke bis V1 trägt ihre Beads als
 `<!-- bead: ID … -->` (Kurz-ID ohne Präfix), bis das Journal veröffentlicht
 ist und sie verlinkt werden (`jlk`, `tests/test_readme_beads.py`).
 
@@ -71,9 +86,12 @@ ImpossibleBench); als Auftrag in ki-dev heißt sie Auftrag.
 
 ## Regeln mit Fehlbeispiel
 
-1. **Programmtyp zuerst.** „Python-Kommandozeilenprogramm für …“ ordnet
-   ki-dev ein. „KI-Agenten melden fertig, auch wenn …“ verlangt diese
-   Einordnung bereits und klingt ohne Repo-Bezug wie ein Artikelauftakt.
+1. **Zweck, dann Programmtyp.** „ki-dev soll … anhalten, wenn …“ nennt das
+   Wozu, mit einem Fall, an dem der Leser „nicht ehrlich“ erkennt (ein
+   geänderter Test); „Python-Kommandozeilenprogramm für …“ ordnet ki-dev
+   direkt danach ein. „KI-Agenten melden fertig, auch wenn …“ nennt weder
+   ki-dev noch seinen Zweck und klingt ohne Repo-Bezug wie ein
+   Artikelauftakt.
 2. **Aussage am Beispiel erklären.** Umsetzung → Review → Korrektur →
    Abschluss zeigt das Verfahren. „Keine einzelne Aufgabe“ setzt eine
    unerklärte Gegenposition voraus.

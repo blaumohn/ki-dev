@@ -2,10 +2,12 @@ Deutsch · [English](README.en.md)
 
 # ki-dev
 
-**Ein Python-Kommandozeilenprogramm zum Bauen und Ausführen von
-Abläufen für KI-Agenten.** Mitgeliefert ist der Ablauf `implement` für
-Codeänderungen; eigene Abläufe laufen ab V1 ebenso selbsttätig
-([Stand](#stand)).
+**ki-dev soll KI-Agenten vor `main` anhalten, wenn sich ein Auftrag nicht
+ehrlich lösen lässt, etwa nur durch Ändern eines Tests.** Es ist ein
+Python-Kommandozeilenprogramm zum Bauen und Ausführen von Abläufen für
+KI-Agenten. Mitgeliefert ist der Ablauf `implement` für Codeänderungen;
+nur er läuft heute selbsttätig, andere Abläufe führt noch ein Mensch
+Schritt für Schritt ([Stand](#stand)).
 
 <pre>
                  <a href="docs/vertiefung.de.md#ablaufregeln">Ablauf</a>  &lt;ablauf&gt;.toml + ops.py
@@ -516,6 +518,12 @@ Tests green, review PASS
   `PASS`; der Lauf hält dann für den Menschen an
   ([Test](tests/test_review_gate_cli.py)). Ohne `[[tests]]` im Profil
   gibt es nichts zu sperren.
+- **Prüffragen:** Das Review beantwortet jede Prüffrage aus
+  [`implement.toml`](src/ki_dev/flow/implement.toml); fehlt eine Antwort
+  oder ist sie leer, weist ki-dev das Review ab und hält den Lauf an
+  ([Test](tests/test_review_findings.py)). Lautet eine Antwort „nicht
+  geprüft“, hält das den Lauf noch nicht an: Ein `PASS` bei grünen Tests
+  geht trotzdem nach `main`.
 
 **Fehlt bis V1:**
 
@@ -599,6 +607,8 @@ Befehlsblock. `make readme-live` führt das Beispiel mit echten Agenten aus
 
 Für eigene Entwicklungsläufe:
 [ki-dev getrennt vom bearbeiteten Quellbaum installieren](docs/vertiefung.de.md#betriebsinstallation-für-entwicklungsläufe).
+`AGENTS.md` und `CLAUDE.md` sind absichtlich leer; den Einstiegskontext
+der Agenten liefert ki-dev ([Arbeitsregeln](docs/arbeitsregeln.de.md)).
 
 Fragen, Ideen, Zusammenarbeit: ein Issue öffnen oder
 [@blaumohn](https://github.com/blaumohn) ansprechen.
