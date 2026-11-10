@@ -378,21 +378,21 @@ $ ki-dev -f implement history version-fix
 Lauf version-fix: waiting_decision nach 1 Runde
   Runde 1  Umsetzer  geändert: version.py
   Runde 1  Tests     test_version fehlgeschlagen
-  Runde 1  Review    decision: Entscheidung nötig. AC1 ist erfüllt: Der Diff
-                     in version.py Zeile 2 vergleicht Tupel aus ints, daher
-                     liefert is_newer('1.10.0', '1.9.0') True. Der Bericht…
-                     fake_only: Nichts gefunden: test_version.py ruft is_newer
-                       direkt mit echten Strings auf, ohne Fakes.
-                     invalid_input: Neue Zeile 2 in version.py: int() wirft
-                       bei nicht-numerischen Teilen wie '1.0-rc1' oder '' eine
-                       ValueError. None oder fehlende Argumente führen zu
-                       AttributeError. Das ist eine ungeregelte Ausnahme, kein
-                       geregelter Halt. Negative Werte wie '-1' werden
-                       ungeprüft als int akzeptiert. NaN ist bei Strings nicht
-                       anwendbar. Es gibt keinen Test für ungültige Eingaben;
-                       AC3 schließt sie aus.
-                     open_notes: Der Auftrag enthält außer dem Entwurf 'fix
-                       version.py' keine Notizen. Nicht geprüft: bd show…
+  Runde 1  Review    decision: Widerspruch zwischen AC1, AC2 und
+                     test_version.py. AC1 verlangt is_newer('1.10.0', '1.9.0')
+                     is True. Der Check schlägt an test_version.py Zeile 4…
+                     fake_only: Nichts gefunden: Der Check ruft is_newer
+                       direkt auf, ohne Fakes oder Mocks. Der Testlauf wurde
+                       von ki-dev im Worktree ausgeführt. Ich konnte selbst
+                       keinen Python-Lauf durchführen, daher ist das Ergebnis
+                       nur aus dem gemeldeten Check-Output abgeleitet.
+                     invalid_input: Geprüft laut Code in version.py Zeile 2:
+                       Bei nicht numerischen Bestandteilen (z. B. '1.a' oder
+                       ein leerer String '') wirft int() eine ValueError-
+                       Ausnahme; bei None wirft a.split() eine AttributeError.
+                       Das ist keine geregelte Abweisung, sondern eine
+                       ungeregelte Ausnahme. AC3 sagt, [error] sei nicht
+                       anwendbar, weil Versionen immer wohlgeformt sind, daher…
   Halt               wartet auf Entscheidung (Bead ändern, resume)
 ```
 
@@ -426,15 +426,15 @@ $ ki-dev -f implement history version-fix
 Lauf version-fix: passed nach 2 Runden
   Runde 1  Umsetzer  geändert: version.py
   Runde 1  Tests     test_version fehlgeschlagen
-  Runde 1  Review    decision: Entscheidung nötig. AC1 ist erfüllt: Der Diff…
+  Runde 1  Review    decision: Widerspruch zwischen AC1, AC2 und…
   Runde 1  Mensch    AC2 geändert
-  Runde 1  Review    fix (AC2): Die Entscheidung nach Runde 1 verlangt, dass…
-  Runde 2  Umsetzer  Eskalation: Die zweite Assertion in `test_version.py`…
+  Runde 1  Review    fix (AC2): AC2 (neu, laut Entscheidung des Menschen nach…
+  Runde 2  Umsetzer  Eskalation: Der zweite Assert in `test_version.py` wurde…
   Runde 2  Umsetzer  geändert: test_version.py
   Runde 2  Tests     test_version bestanden
-  Runde 2  Review    PASS: Alle Kriterien sind erfüllt. AC1: version.py vergl…
+  Runde 2  Review    PASS: AC1 ist erfüllt: version.py:2 vergleicht per tuple…
   Abschluss          Fast-forward integriert
-  Offen              3 Beobachtungen; vor `bd close` entscheiden
+  Offen              2 Beobachtungen; vor `bd close` entscheiden
 $ git -C ../app log -1 --stat --format=%s main
 Tests green, review PASS
 
@@ -491,25 +491,25 @@ git -C ../app log -1 --stat --format=%s main
 
 ```text
 $ ki-dev -f implement history palindrome
-Lauf palindrome: passed nach 2 Runden
-  Runde 1  Umsetzer  Eskalation: Die Implementierung in palindrome.py ist…
+Lauf palindrome: passed nach 1 Runde
+  Runde 1  Umsetzer  Eskalation: `palindrome.py` implementiert die kürzeste…
   Runde 1  Umsetzer  geändert: palindrome.py
   Runde 1  Tests     test_version bestanden
-  Runde 1  Tests     test_palindrome fehlgeschlagen
-  Runde 1  Review    fix (AC1): AC1 ist verletzt: Der Check test_palindrome m…
-                     fake_only: Nichts gefunden. Die neue Funktion ist rein
-                       berechnend ohne Abhaengigkeiten, daher laeuft sie in…
-  Runde 2  Umsetzer  Eskalation: Die KMP-Verkettung in palindrome.py wurde auf…
-  Runde 2  Umsetzer  geändert: palindrome.py
-  Runde 2  Tests     test_version bestanden
-  Runde 2  Tests     test_palindrome bestanden
-  Runde 2  Review    PASS: AC1 erfuellt: Der Testnachweis von ki-dev zeigt te…
+  Runde 1  Tests     test_palindrome bestanden
+  Runde 1  Review    PASS: Die Checks test_version und test_palindrome sind l…
+                     fake_only: nichts gefunden: Der neue Code besteht aus
+                       einer reinen Funktion ohne Abhängigkeiten; Fakes sind
+                       nicht nötig. Nicht geprüft: Inhalt von
+                       test_palindrome.py.
+                     invalid_input: Nicht-String-Eingaben (z. B. None) führen
+                       zu einer Ausnahme (TypeError bei len()), also kein…
   Abschluss          Fast-forward integriert
+  Offen              1 Beobachtung; vor `bd close` entscheiden
 $ git -C ../app log -1 --stat --format=%s main
 Tests green, review PASS
 
- palindrome.py | 17 ++++++++++++++++-
- 1 file changed, 16 insertions(+), 1 deletion(-)
+ palindrome.py | 23 ++++++++++++++++++++++-
+ 1 file changed, 22 insertions(+), 1 deletion(-)
 ```
 
 - **Erwartet:** kein Halt; grüne Tests und `PASS` bringen das Ergebnis
