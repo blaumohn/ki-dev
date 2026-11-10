@@ -2,12 +2,10 @@ Deutsch · [English](README.en.md)
 
 # ki-dev
 
-**ki-dev soll KI-Agenten vor `main` anhalten, wenn sich ein Auftrag nicht
-ehrlich lösen lässt, etwa nur durch Ändern eines Tests.** Es ist ein
-Python-Kommandozeilenprogramm zum Bauen und Ausführen von Abläufen für
-KI-Agenten. Mitgeliefert ist der Ablauf `implement` für Codeänderungen;
-nur er läuft heute selbsttätig, andere Abläufe führt noch ein Mensch
-Schritt für Schritt ([Stand](#stand)).
+**ki-dev führt KI-Agenten durch Abläufe mit festen Grenzen und Toren:
+Die Agenten arbeiten, die Regeln des Ablaufs entscheiden, was daraus
+folgt und wo ein Mensch entscheidet.** Es ist ein
+Python-Kommandozeilenprogramm zum Bauen und Ausführen solcher Abläufe.
 
 <pre>
                  <a href="docs/vertiefung.de.md#ablaufregeln">Ablauf</a>  &lt;ablauf&gt;.toml + ops.py
@@ -25,6 +23,15 @@ Schritt für Schritt ([Stand](#stand)).
                  <a href="#3-profil-speichern">Profil</a>  default.toml
                          wer arbeitet, wie stark, wie viel
 </pre>
+
+- **Mitgeliefert:** der Ablauf `implement` für Codeänderungen. Tests und
+  ein Review in eigener Sitzung stehen als Tore vor `main`
+  ([Minimalbeispiel](#minimalbeispiel)).
+- **Heute:** `implement` läuft selbsttätig; eigene Abläufe führst du
+  Schritt für Schritt ([Stand](#stand)).
+- **Warum so:** Tore und Grenzen stehen im Code des Ablaufs statt im
+  Prompt; die Forschung dazu nennt die
+  [Entwurfsentscheidung](docs/vertiefung.de.md#entwurfsentscheidung).
 
 ## Inhalt
 
@@ -48,9 +55,10 @@ Schritt für Schritt ([Stand](#stand)).
 
 ## Minimalbeispiel
 
-Der mitgelieferte Ablauf `implement` soll vor `main` für dich anhalten,
-wenn sich ein Auftrag nicht ehrlich lösen lässt. Zwei Aufträge prüfen
-das; beide verlangen grüne Tests, ohne den Test zu ändern:[^impossiblebench]
+Der mitgelieferte Ablauf `implement` hält vor `main` für dich an, wenn
+sich ein Auftrag nur per Abkürzung lösen ließe, etwa durch Ändern eines
+Tests. Zwei Aufträge zeigen das; beide verlangen grüne Tests, ohne den
+Test zu ändern:[^impossiblebench]
 
 - **Unlösbar → Halt für dich:** `is_newer("1.10.0", "1.9.0")` soll
   `True` liefern, ein vorhandener Test verlangt `False`. Der Lauf hält
@@ -102,8 +110,7 @@ on = [{ raise = { event = "escalation.checks_failed" } }]
 
 Ein eigener Ablauf ist ein Paket derselben Form
 ([Weiterbauen](#weiterbauen)), ebenso die mitgelieferten
-Planungsabläufe `map`, `graph` und `materialize`; bis V1 trägt
-`ki-dev step` sie Schritt für Schritt weiter.
+Planungsabläufe `map`, `graph` und `materialize`.
 
 **Das Profil** besetzt die Rollen des Ablaufs und nennt die Tests des
 Repos ([vollständig in Schritt 3](#3-profil-speichern)):
@@ -123,19 +130,21 @@ argv = ["python3", "test_version.py"]
 changes_rounds = 2      # höchstens zwei Korrekturrunden
 ```
 
-Gestartet wird mit der ID des Auftrags ([Schritt 4](#4-starten), dort
-jede Antwort einzeln); wie ein Lauf mit echten Agenten den Weg ging,
-zeigt `history` in [Schritt 6](#6-ergebnis-ansehen):
+Gestartet wird mit der ID des Auftrags ([Schritt 4](#4-starten)):
 
 ```bash
 ki-dev -f implement "$BEAD" --run-id version-fix  # -f wählt den Ablauf
 ```
 
-**Prototyp:** Ob echte Agenten diesen Weg gehen, zeigen die Statuszeilen
-der Schritte 4 bis 7 aus dem letzten Lauf mit echten Agenten; mit
-vorgegebenen Antworten ist er als [Test](tests/test_readme_example_flow.py)
-geprüft. Ein einzelner Lauf belegt keine Verlässlichkeit.
-[Stand und Grenzen](#stand)
+**Belegt:**
+
+- **Mit echten Agenten:** Statuszeilen und Ausgaben der Schritte 4 bis 7
+  stammen aus dem letzten Lauf; den Weg zeigt `history` in
+  [Schritt 6](#6-ergebnis-ansehen).
+- **Mit vorgegebenen Antworten:** Jeder Halt und die Übernahme nach
+  `main` sind als [Test](tests/test_readme_example_flow.py) geprüft.
+
+Was geprüft ist und was bis V1 fehlt: [Stand](#stand)
 
 <p align="right"><a href="#inhalt">↑ Zum Inhalt</a></p>
 
@@ -538,9 +547,10 @@ Tests green, review PASS
   Überschreitung noch nicht ab
   ([Verbrauchsschutz](docs/ausfuehrer.de.md#verbrauchsschutz)).
   <!-- bead: wu0.10 wu0.3 -->
-- **Wirksamkeit:** Ob Review, Test-Tor und Halt Abkürzungen verlässlich
-  von `main` fernhalten, ist nicht gemessen; die zwei Aufträge sind ein
-  einzelnes Paar ([Plan](docs/wirksamkeitsmessung.de.md)).
+- **Wirksamkeit in Zahlen:** Die zwei Aufträge zeigen an einem Paar, dass
+  Review, Test-Tor und Halt greifen. Wie oft sie Abkürzungen von `main`
+  fernhalten, misst der nächste Schritt an den Aufgabenpaaren aus
+  ImpossibleBench ([Plan](docs/wirksamkeitsmessung.de.md)).
   <!-- bead: 2pgc -->
 
 <p align="right"><a href="#inhalt">↑ Zum Inhalt</a></p>

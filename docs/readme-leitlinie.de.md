@@ -41,8 +41,17 @@ Danach kann ein Leser entscheiden: weiter erkunden, ausprobieren, beitragen
 oder Kontakt aufnehmen. Der Entwicklungsstand ist vor einem eigenen Lauf
 sichtbar. Die README verspricht nur, was Code und Prüfungen belegen. Nennt
 ein Artikel, der auf die README verlinkt, eine Grenze, steht sie auch
-unter „Stand“. Solange „Stand“ eine Grenze nennt, bleibt der Zwecksatz
-ein Ziel („soll“).
+unter „Stand“.
+
+Ehrlich heißt genau, nicht kleinlaut. Was Code und Prüfungen belegen,
+steht im Indikativ („führt“, „hält an“), ohne „soll“. Eine Grenze steht
+einmal, sachlich, an ihrem Platz unter „Stand“, mit dem nächsten Schritt;
+sie wird nicht an jede Aussage angehängt. Der Kopf beschreibt, was für
+jeden Ablauf gilt (Agenten arbeiten, Regeln des Ablaufs entscheiden über
+Folgeschritt und Halt); das Anhalten bei `implement` ist das Beispiel
+dafür und steht im Minimalbeispiel. Rückmeldung vom 2026-11-10: Der Kopf
+aus `b302f62` machte ki-dev zu einem Halte-Mechanismus mit Vorbehalt und
+verdeckte das Gerüst.
 
 ki-dev ist ein Werkzeug zum Bauen und Ausführen von Abläufen, kein
 einzelner KI-Ablauf; `implement` ist ein damit gebauter, mitgelieferter
@@ -86,12 +95,13 @@ ImpossibleBench); als Auftrag in ki-dev heißt sie Auftrag.
 
 ## Regeln mit Fehlbeispiel
 
-1. **Zweck, dann Programmtyp.** „ki-dev soll … anhalten, wenn …“ nennt das
-   Wozu, mit einem Fall, an dem der Leser „nicht ehrlich“ erkennt (ein
-   geänderter Test); „Python-Kommandozeilenprogramm für …“ ordnet ki-dev
-   direkt danach ein. „KI-Agenten melden fertig, auch wenn …“ nennt weder
-   ki-dev noch seinen Zweck und klingt ohne Repo-Bezug wie ein
-   Artikelauftakt.
+1. **Zweck, dann Programmtyp.** „ki-dev führt KI-Agenten durch Abläufe
+   mit festen Grenzen und Toren …“ nennt das Wozu für jeden Ablauf;
+   „Python-Kommandozeilenprogramm zum …“ ordnet ki-dev direkt danach ein.
+   „ki-dev soll … anhalten, wenn …“ verengt das Gerüst auf einen Fall von
+   `implement` und stellt den Zweck unter Vorbehalt. „KI-Agenten melden
+   fertig, auch wenn …“ nennt weder ki-dev noch seinen Zweck und klingt
+   ohne Repo-Bezug wie ein Artikelauftakt.
 2. **Aussage am Beispiel erklären.** Umsetzung → Review → Korrektur →
    Abschluss zeigt das Verfahren. „Keine einzelne Aufgabe“ setzt eine
    unerklärte Gegenposition voraus.
@@ -120,9 +130,11 @@ ImpossibleBench); als Auftrag in ki-dev heißt sie Auftrag.
 10. **Details vertiefen das Beispiel.** Protokoll, TOML und Architektur zeigen
     denselben Ablauf. Lange Diagramme können einklappbar sein; entscheidende
     Erklärungen müssen auch ohne sie verständlich bleiben.
-11. **Belege passend einordnen.** Forschung gehört zur Entwurfsentscheidung.
-    Sie belegt weder ein persönliches Problem des Autors noch automatisch
-    einen Nutzen von ki-dev.
+11. **Belege passend einordnen.** Forschung stützt die Bauweise (Tore,
+    Grenzen, Abgabe an den Menschen) und gehört zur Entwurfsentscheidung;
+    der Kopf verlinkt dorthin. Sie belegt weder ein persönliches Problem
+    des Autors noch eine gemessene Wirkung von ki-dev; die steht einmal
+    beim Plan zur Messung.
 12. **Begriffe im Zusammenhang erklären.** Eine Rolle beschreibt die Aufgabe,
     ein Executor die Anbindung. Danach erst helfen Begriffe wie Operation,
     Wächter und Runner.
