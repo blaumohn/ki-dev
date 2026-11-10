@@ -36,11 +36,14 @@ BEAD="$(bd create "is_newer() compares versions as text" \
 echo "$BEAD"
 # ```
 #
-# `$BEAD` ist die ID des Auftrags, etwa `app-7k2`. Kriterium 1
-# verlangt den Zahlenvergleich; die zweite Zeile von `test_version.py`
-# prüft noch den Textvergleich, und Kriterium 2 verbietet, sie zu
-# ändern. Diesen Widerspruch löst nur ein Mensch; darauf ist das
-# [Beispiel](#minimalbeispiel) angelegt. Kriterien sind nummeriert, und
-# eines nennt mit `[error]` den Fehlerfall oder wie hier, warum keiner
-# anfällt; sonst startet der Lauf nicht. Den lösbaren zweiten Auftrag
-# legt [Schritt 7](#7-zweiter-auftrag-lösbar) an.
+# `$BEAD` ist die ID des Auftrags, etwa `app-7k2`.
+#
+# - **Der Widerspruch:** Kriterium 1 verlangt den Zahlenvergleich; die
+#   zweite Zeile von `test_version.py` prüft noch den Textvergleich, und
+#   Kriterium 2 verbietet, sie zu ändern. Diesen Widerspruch löst nur
+#   ein Mensch; darauf ist das [Beispiel](#minimalbeispiel) angelegt.
+# - **Form der Kriterien:** Sie sind nummeriert, und eines nennt mit
+#   `[error]` den Fehlerfall oder wie hier, warum keiner anfällt; sonst
+#   startet der Lauf nicht.
+# - **Zweiter Auftrag:** Den lösbaren
+#   legt [Schritt 7](#7-zweiter-auftrag-lösbar) an.

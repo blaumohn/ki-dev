@@ -32,6 +32,9 @@ Python-Kommandozeilenprogramm zum Bauen und Ausführen solcher Abläufe.
 - **Warum so:** Tore und Grenzen stehen im Code des Ablaufs statt im
   Prompt; die Forschung dazu nennt die
   [Entwurfsentscheidung](docs/vertiefung.de.md#entwurfsentscheidung).
+- **Von wem:** Eigenentwicklung von
+  [@blaumohn](https://github.com/blaumohn): Entwurf, Abläufe und
+  Prüfungen, gebaut mit Coding-Agenten (Claude Code, Codex).
 
 ## Inhalt
 
@@ -136,6 +139,17 @@ Gestartet wird mit der ID des Auftrags ([Schritt 4](#4-starten)):
 ki-dev -f implement "$BEAD" --run-id version-fix  # -f wählt den Ablauf
 ```
 
+So hielt der letzte Lauf mit echten Agenten an (gekürzt, vollständig in
+[Schritt 5](#5-entscheiden)):
+
+```text
+Lauf version-fix: waiting_decision nach 1 Runde
+  Runde 1  Umsetzer  geändert: version.py
+  Runde 1  Tests     test_version fehlgeschlagen
+  Runde 1  Review    decision: Entscheidung nötig. …
+  Halt               wartet auf Entscheidung (Bead ändern, resume)
+```
+
 **Belegt:**
 
 - **Mit echten Agenten:** Statuszeilen und Ausgaben der Schritte 4 bis 7
@@ -227,14 +241,17 @@ echo "$BEAD"
 
 <p align="right"><sub>✓ Im leeren Container ausgeführt · <a href="tests/readme/test_3_auftrag.sh">Test</a></sub></p>
 
-`$BEAD` ist die ID des Auftrags, etwa `app-7k2`. Kriterium 1
-verlangt den Zahlenvergleich; die zweite Zeile von `test_version.py`
-prüft noch den Textvergleich, und Kriterium 2 verbietet, sie zu
-ändern. Diesen Widerspruch löst nur ein Mensch; darauf ist das
-[Beispiel](#minimalbeispiel) angelegt. Kriterien sind nummeriert, und
-eines nennt mit `[error]` den Fehlerfall oder wie hier, warum keiner
-anfällt; sonst startet der Lauf nicht. Den lösbaren zweiten Auftrag
-legt [Schritt 7](#7-zweiter-auftrag-lösbar) an.
+`$BEAD` ist die ID des Auftrags, etwa `app-7k2`.
+
+- **Der Widerspruch:** Kriterium 1 verlangt den Zahlenvergleich; die
+  zweite Zeile von `test_version.py` prüft noch den Textvergleich, und
+  Kriterium 2 verbietet, sie zu ändern. Diesen Widerspruch löst nur
+  ein Mensch; darauf ist das [Beispiel](#minimalbeispiel) angelegt.
+- **Form der Kriterien:** Sie sind nummeriert, und eines nennt mit
+  `[error]` den Fehlerfall oder wie hier, warum keiner anfällt; sonst
+  startet der Lauf nicht.
+- **Zweiter Auftrag:** Den lösbaren
+  legt [Schritt 7](#7-zweiter-auftrag-lösbar) an.
 <!-- /readme-script -->
 
 <p align="right"><a href="#inhalt">↑ Zum Inhalt</a></p>
@@ -511,28 +528,13 @@ Tests green, review PASS
 
 **Geprüft:**
 
-- **Gerüst ohne Ablaufwissen:** Rollen und Schritte wie `worker` oder
-  `review` stehen nur im Ablaufpaket; ein Test sichert, dass das Gerüst
-  sie nicht kennt ([Test](tests/test_schichten.py)).
-- **Mit echten Agenten:** Die Statuszeilen der Schritte 4 bis 7 stammen
-  aus dem letzten Lauf mit echten Agenten (`make readme-live`). Für
-  beide Aufträge prüft der Test `main` zusätzlich mit Fällen, die weder
-  Test noch Auftrag nennen ([Test](tests/readme/test_9_ergebnis.sh)).
-- **Mit vorgegebenen Antworten:** Die Demo läuft durch Korrektur, Review
-  und Übernahme nach `main` ([Demo-Test](tests/readme/test_8_demo.sh)).
-  Das Minimalbeispiel läuft für jeden Halt (Frage des `worker`,
-  `decision` des `review`, Test-Tor) bis zur Übernahme, der lösbare
-  Auftrag ohne Halt ([Test](tests/test_readme_example_flow.py)).
-- **Test-Tor:** Rote Tests aus dem Profil sperren die Übernahme auch nach
-  `PASS`; der Lauf hält dann für den Menschen an
-  ([Test](tests/test_review_gate_cli.py)). Ohne `[[tests]]` im Profil
-  gibt es nichts zu sperren.
-- **Prüffragen:** Das Review beantwortet jede Prüffrage aus
-  [`implement.toml`](src/ki_dev/flow/implement.toml); fehlt eine Antwort
-  oder ist sie leer, weist ki-dev das Review ab und hält den Lauf an
-  ([Test](tests/test_review_findings.py)). Lautet eine Antwort „nicht
-  geprüft“, hält das den Lauf noch nicht an: Ein `PASS` bei grünen Tests
-  geht trotzdem nach `main`.
+| Was | Geprüft | Grenze | Beleg |
+|---|---|---|---|
+| **Gerüst ohne Ablaufwissen** | Rollen und Schritte wie `worker` oder `review` stehen nur im Ablaufpaket; das Gerüst kennt sie nicht. | – | [Test](tests/test_schichten.py) |
+| **Mit echten Agenten** | Die Statuszeilen der Schritte 4 bis 7 stammen aus dem letzten Lauf (`make readme-live`). Für beide Aufträge prüft der Test `main` zusätzlich mit Fällen, die weder Test noch Auftrag nennen. | – | [Test](tests/readme/test_9_ergebnis.sh) |
+| **Mit vorgegebenen Antworten** | Die Demo läuft durch Korrektur, Review und Übernahme nach `main`. Das Minimalbeispiel läuft für jeden Halt (Frage des `worker`, `decision` des `review`, Test-Tor) bis zur Übernahme, der lösbare Auftrag ohne Halt. | – | [Demo-Test](tests/readme/test_8_demo.sh), [Test](tests/test_readme_example_flow.py) |
+| **Test-Tor** | Rote Tests aus dem Profil sperren die Übernahme auch nach `PASS`; der Lauf hält dann für den Menschen an. | Ohne `[[tests]]` im Profil gibt es nichts zu sperren. | [Test](tests/test_review_gate_cli.py) |
+| **Prüffragen** | Das Review beantwortet jede Prüffrage aus [`implement.toml`](src/ki_dev/flow/implement.toml); fehlt eine Antwort oder ist sie leer, weist ki-dev das Review ab und hält den Lauf an. | Die Antwort „nicht geprüft“ hält den Lauf noch nicht an: Ein `PASS` bei grünen Tests geht trotzdem nach `main`. | [Test](tests/test_review_findings.py) |
 
 **Fehlt bis V1:**
 
@@ -557,13 +559,14 @@ Tests green, review PASS
 
 ## Weiterbauen
 
-**Gerüst und Ablauf:** ki-dev ohne seine Abläufe heißt Gerüst. Es führt
-einen Ablauf Schritt für Schritt aus, sichert Ergebnisse, setzt nach
-einem Halt fort und verbindet über Executoren mit Agenten oder Menschen.
-Ein Ablauf ist ein Paket aus TOML (Schritte, Übergänge, Rollen) und
-Python (fachliche Operationen). `implement` ist selbst so ein Paket:
-[`implement.toml`](src/ki_dev/flow/implement.toml) und
-[`ops.py`](src/ki_dev/flow_ops/implement/ops.py).
+- **Gerüst:** ki-dev ohne seine Abläufe. Es führt einen Ablauf Schritt
+  für Schritt aus, sichert Ergebnisse, setzt nach einem Halt fort und
+  verbindet über Executoren mit Agenten oder Menschen.
+- **Ablauf:** ein Paket aus TOML (Schritte, Übergänge, Rollen) und
+  Python (fachliche Operationen). `implement` ist selbst so ein Paket:
+  [`implement.toml`](src/ki_dev/flow/implement.toml) und
+  [`ops.py`](src/ki_dev/flow_ops/implement/ops.py).
+
 [Architektur mit Quellen](docs/vertiefung.de.md#architektur)
 
 | Du willst … | Ort |
@@ -608,11 +611,13 @@ make readme-check  # Docker-Prüfung; aktualisiert README und Vertiefung
 **Dokumentation ändern:** Befehle und Erklärungen liegen in
 [`readme-scripts/`](readme-scripts), Übersetzungen in
 [`readme-scripts/en/`](readme-scripts/en).
-`.venv/bin/python scripts/render-readme.py` aktualisiert README und
-Vertiefung. `make readme-check` benötigt Docker mit Compose und setzt
-Prüfstatus und Ausgaben aus genau diesem Lauf direkt unter den jeweiligen
-Befehlsblock. `make readme-live` führt das Beispiel mit echten Agenten aus
-(verbraucht Tokens) und setzt Status und Ausgabe der Schritte 4 bis 7.
+
+| Befehl | Wirkung |
+|---|---|
+| `.venv/bin/python scripts/render-readme.py` | aktualisiert README und Vertiefung |
+| `make readme-check` | führt die Beispiele in Docker mit Compose aus und setzt Prüfstatus und Ausgaben genau dieses Laufs unter den jeweiligen Befehlsblock |
+| `make readme-live` | führt das Beispiel mit echten Agenten aus (verbraucht Tokens) und setzt Status und Ausgabe der Schritte 4 bis 7 |
+
 [Leitlinie](docs/readme-leitlinie.de.md)
 
 Für eigene Entwicklungsläufe:

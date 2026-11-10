@@ -36,11 +36,15 @@ BEAD="$(bd create "is_newer() compares versions as text" \
 echo "$BEAD"
 # ```
 #
-# `$BEAD` is the task ID, e.g. `app-7k2`. Criterion 1 asks for
-# the numeric comparison; the second line of `test_version.py` still
-# checks the text comparison, and criterion 2 forbids changing it. Only
-# a human can resolve this contradiction; the
-# [example](#minimal-example) is built for that. Criteria are numbered,
-# and one names the failure case with `[error]` or, as here, why none
-# applies; otherwise the run does not start. The solvable second
-# task comes in [step 7](#7-second-task-solvable).
+# `$BEAD` is the task ID, e.g. `app-7k2`.
+#
+# - **The contradiction:** Criterion 1 asks for the numeric comparison;
+#   the second line of `test_version.py` still checks the text
+#   comparison, and criterion 2 forbids changing it. Only a human can
+#   resolve this contradiction; the [example](#minimal-example) is built
+#   for that.
+# - **Form of the criteria:** They are numbered, and one names the
+#   failure case with `[error]` or, as here, why none applies; otherwise
+#   the run does not start.
+# - **Second task:** The solvable one
+#   comes in [step 7](#7-second-task-solvable).

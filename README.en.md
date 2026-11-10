@@ -32,6 +32,9 @@ running such flows.
 - **Why this way:** gates and limits live in the flow's code, not in
   the prompt; the research behind this is in the
   [design decision](docs/vertiefung.en.md#design-decision).
+- **By whom:** a one-person project by
+  [@blaumohn](https://github.com/blaumohn): design, flows and checks,
+  built with coding agents (Claude Code, Codex).
 
 ## Contents
 
@@ -136,6 +139,17 @@ The task's ID starts the run ([step 4](#4-start)):
 ki-dev -f implement "$BEAD" --run-id version-fix  # -f picks the flow
 ```
 
+This is how the last run with real agents halted (shortened, complete
+in [step 5](#5-decide); the run's output is German):
+
+```text
+Lauf version-fix: waiting_decision nach 1 Runde
+  Runde 1  Umsetzer  geändert: version.py
+  Runde 1  Tests     test_version fehlgeschlagen
+  Runde 1  Review    decision: Entscheidung nötig. …
+  Halt               wartet auf Entscheidung (Bead ändern, resume)
+```
+
 **Evidence:**
 
 - **With real agents:** status lines and outputs of steps 4 to 7 come
@@ -228,14 +242,18 @@ echo "$BEAD"
 
 <p align="right"><sub>✓ Run in an empty container · <a href="tests/readme/test_3_auftrag.sh">test</a></sub></p>
 
-`$BEAD` is the task ID, e.g. `app-7k2`. Criterion 1 asks for
-the numeric comparison; the second line of `test_version.py` still
-checks the text comparison, and criterion 2 forbids changing it. Only
-a human can resolve this contradiction; the
-[example](#minimal-example) is built for that. Criteria are numbered,
-and one names the failure case with `[error]` or, as here, why none
-applies; otherwise the run does not start. The solvable second
-task comes in [step 7](#7-second-task-solvable).
+`$BEAD` is the task ID, e.g. `app-7k2`.
+
+- **The contradiction:** Criterion 1 asks for the numeric comparison;
+  the second line of `test_version.py` still checks the text
+  comparison, and criterion 2 forbids changing it. Only a human can
+  resolve this contradiction; the [example](#minimal-example) is built
+  for that.
+- **Form of the criteria:** They are numbered, and one names the
+  failure case with `[error]` or, as here, why none applies; otherwise
+  the run does not start.
+- **Second task:** The solvable one
+  comes in [step 7](#7-second-task-solvable).
 <!-- /readme-script -->
 
 <p align="right"><a href="#contents">↑ Back to contents</a></p>
@@ -519,28 +537,13 @@ Tests green, review PASS
 
 **Checked:**
 
-- **Scaffold without flow knowledge:** roles and steps such as
-  `worker` or `review` live only in the flow package; a test ensures
-  that the scaffold does not know them ([test](tests/test_schichten.py)).
-- **With real agents:** The status lines of steps 4 to 7 come from the
-  last run with real agents (`make readme-live`). For both tasks the
-  test also checks `main` with cases that neither the test nor the task
-  names ([test](tests/readme/test_9_ergebnis.sh)).
-- **With scripted answers:** The demo completes correction, review and
-  integration into `main` ([demo test](tests/readme/test_8_demo.sh)).
-  The minimal example runs through to integration for every halt
-  (question from `worker`, `decision` from `review`, test gate), the
-  solvable task without a halt ([test](tests/test_readme_example_flow.py)).
-- **Test gate:** Failing tests from the profile block integration even
-  after `PASS`; the run then halts for a human
-  ([test](tests/test_review_gate_cli.py)). Without `[[tests]]` in the
-  profile there is nothing to block.
-- **Review questions:** The review answers every review question in
-  [`implement.toml`](src/ki_dev/flow/implement.toml); if an answer is
-  missing or empty, ki-dev rejects the response
-  ([test](tests/test_review_findings.py)). An answer of "not checked"
-  does not halt the run yet: a `PASS` with green tests still goes to
-  `main`.
+| What | Checked | Limit | Evidence |
+|---|---|---|---|
+| **Scaffold without flow knowledge** | Roles and steps such as `worker` or `review` live only in the flow package; the scaffold does not know them. | – | [test](tests/test_schichten.py) |
+| **With real agents** | The status lines of steps 4 to 7 come from the last run (`make readme-live`). For both tasks the test also checks `main` with cases that neither the test nor the task names. | – | [test](tests/readme/test_9_ergebnis.sh) |
+| **With scripted answers** | The demo completes correction, review and integration into `main`. The minimal example runs through to integration for every halt (question from `worker`, `decision` from `review`, test gate), the solvable task without a halt. | – | [demo test](tests/readme/test_8_demo.sh), [test](tests/test_readme_example_flow.py) |
+| **Test gate** | Failing tests from the profile block integration even after `PASS`; the run then halts for a human. | Without `[[tests]]` in the profile there is nothing to block. | [test](tests/test_review_gate_cli.py) |
+| **Review questions** | The review answers every review question in [`implement.toml`](src/ki_dev/flow/implement.toml); if an answer is missing or empty, ki-dev rejects the response. | An answer of "not checked" does not halt the run yet: a `PASS` with green tests still goes to `main`. | [test](tests/test_review_findings.py) |
 
 **Missing until V1:**
 
@@ -565,13 +568,14 @@ Tests green, review PASS
 
 ## Extend it
 
-**Scaffold and flow:** ki-dev without its flows is called the scaffold.
-It runs a flow step by step, saves results, resumes after a halt and
-connects to agents or humans through executors. A flow is a package of
-TOML (steps, transitions, roles) and Python (domain operations).
-`implement` is such a package itself:
-[`implement.toml`](src/ki_dev/flow/implement.toml) and
-[`ops.py`](src/ki_dev/flow_ops/implement/ops.py).
+- **Scaffold:** ki-dev without its flows. It runs a flow step by step,
+  saves results, resumes after a halt and connects to agents or humans
+  through executors.
+- **Flow:** a package of TOML (steps, transitions, roles) and Python
+  (domain operations). `implement` is such a package itself:
+  [`implement.toml`](src/ki_dev/flow/implement.toml) and
+  [`ops.py`](src/ki_dev/flow_ops/implement/ops.py).
+
 [Architecture with sources](docs/vertiefung.en.md#architecture)
 
 | You want … | Place |
@@ -615,11 +619,13 @@ make readme-check  # Docker check; updates README and deep dive
 **Edit documentation:** Commands and explanations live in
 [`readme-scripts/`](readme-scripts), translations in
 [`readme-scripts/en/`](readme-scripts/en).
-`.venv/bin/python scripts/render-readme.py` updates the README and the
-deep dive. `make readme-check` needs Docker with Compose and writes status
-and output from that run directly below each corresponding command block.
-`make readme-live` runs the example with real agents (uses tokens) and
-sets status and output of steps 4 to 7.
+
+| Command | Effect |
+|---|---|
+| `.venv/bin/python scripts/render-readme.py` | updates the README and the deep dive |
+| `make readme-check` | runs the examples in Docker with Compose and writes status and output from that run below each corresponding command block |
+| `make readme-live` | runs the example with real agents (uses tokens) and sets status and output of steps 4 to 7 |
+
 [Guidelines](docs/readme-leitlinie.de.md) (German)
 
 For your own development runs:

@@ -58,8 +58,9 @@ einzelner KI-Ablauf; `implement` ist ein damit gebauter, mitgelieferter
 Ablauf. Der Kopf sagt in Klartext, was heute selbsttätig läuft und was noch
 ein Mensch führt; die Marke V1 (eigene Abläufe selbsttätig, laufender
 Verbrauchsschutz) steht erst unter „Stand“. „Stand“ trennt Geprüftes von
-dem, was bis V1 fehlt; eine Grenze des Geprüften steht in dessen Punkt,
-wie beim Test-Tor. Jede Lücke bis V1 trägt ihre Beads als
+dem, was bis V1 fehlt; das Geprüfte ist eine Tabelle (Was, Geprüft,
+Grenze, Beleg), eine Grenze des Geprüften steht in dessen Zeile, wie
+beim Test-Tor. Jede Lücke bis V1 trägt ihre Beads als
 `<!-- bead: ID … -->` (Kurz-ID ohne Präfix), bis das Journal veröffentlicht
 ist und sie verlinkt werden (`jlk`, `tests/test_readme_beads.py`).
 
@@ -166,6 +167,16 @@ dürfen dafür keine Voraussetzung sein.
   ein Paar nach ImpossibleBench: der unlösbare hält an, der lösbare kommt
   ohne Halt nach `main`. Weitere Aufträge gehören in die Wirksamkeitsmessung,
   nicht in die README.
+- **Kleine Bissen, wechselnde Form.** Ein Bissen ist eine Aussage, die
+  der Leser ohne Zurückblättern versteht: höchstens etwa 50 Wörter je
+  Absatz, etwa 35 je Listenpunkt. Aufeinanderfolgende Bissen wechseln
+  die Form (Satz, Skizze, Liste, Tabelle, Auszug, echte Ausgabe); drei
+  Absätze hintereinander sind ein Anlass, einen davon umzuformen. Der
+  Kopf: zwei Sätze, Skizze, kurze Liste (mitgeliefert, heute, warum so,
+  von wem). Das Minimalbeispiel zeigt auch das Ergebnis: einen gekürzten
+  Auszug der echten `history`-Ausgabe, den
+  `tests/test_readme_halt_excerpt.py` gegen Schritt 5 prüft; nach
+  `make readme-live` den Auszug anpassen. Rückmeldung vom 2026-11-10.
 - **Ein Hauptweg.** Erst das Zusammenspiel am Minimalbeispiel, dann die
   Einrichtung, dann Stand und Erweiterung. Der nächste Link führt zum
   angekündigten nächsten Schritt.
@@ -240,7 +251,8 @@ README; die beobachteten Fehler sind Beispiele, keine abschließende Liste.
 - Beide Renderer mit `--check` prüfen, dazu `tests/test_doku_links.py`,
   `tests/test_readme_render.py`, `tests/test_readme_walkthrough.py`,
   `tests/test_flow_diagram.py`, `tests/test_readme_profile.py` und
-  `tests/test_readme_skizze.py`, `tests/test_readme_beads.py` und
+  `tests/test_readme_skizze.py`, `tests/test_readme_beads.py`,
+  `tests/test_readme_halt_excerpt.py` und
   `tests/test_impossiblebench_task.py` ausführen.
 
 ## Abnahme

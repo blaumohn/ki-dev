@@ -32,8 +32,8 @@ Ein Adapter liefert mit `measure_context`/`measure_quota` nur den
 Messwert. Freigabe, Halt und Persistenz einer erreichten Kontext- oder
 Kontingentgrenze entscheidet ausschliesslich die Orchestrierung
 (`flow_ops.implement.runtime._context_guard`/`_quota_guard`, siehe
-[ausfuehrer.de.md](ausfuehrer.de.md#kontextvorpruefung) und
-[ausfuehrer.de.md](ausfuehrer.de.md#fuenfstundenkontingent-vorpruefung)),
+[ausfuehrer.de.md](ausfuehrer.de.md#kontextvorprüfung) und
+[ausfuehrer.de.md](ausfuehrer.de.md#fünfstundenkontingent-vorprüfung)),
 nie der Adapter selbst und nie eine Selbsteinschaetzung des Agenten.
 
 `TurnStatus` ist disjunkt: Erfolg, Nicht-null-Exit, Timeout und
@@ -212,7 +212,7 @@ Vor dem ersten Turn und nach einem Fensterwechsel gilt `PENDING`: Der
 Aufruf laeuft ungemessen, ab dem naechsten greifen Reserve und
 Delta-Budget. Ein Turn ohne `rate_limit_event` (Abbruch, Fehler) laesst den letzten Wert stehen
 (siehe
-[ausfuehrer.de.md](ausfuehrer.de.md#fuenfstundenkontingent-vorpruefung)).
+[ausfuehrer.de.md](ausfuehrer.de.md#fünfstundenkontingent-vorprüfung)).
 
 Das JSON-Resultat liefert Antworttext und `usage` getrennt. Auch bei
 Exitcode 0 gelten `is_error`, ein Fehler-`subtype` oder
@@ -267,7 +267,7 @@ Sitzungsprotokoll vergleichbare lokale Ablage, aus der sich ein
 Kontextmesswert unabhaengig belegen liesse. `codex-cli` nennt
 `context` deshalb nicht in `capabilities`, der Executor `codex`
 deklariert es nicht, und der Kontextwaechter gilt fuer ihn nicht
-(siehe [ausfuehrer.de.md](ausfuehrer.de.md#kontextvorpruefung)).
+(siehe [ausfuehrer.de.md](ausfuehrer.de.md#kontextvorprüfung)).
 
 `measure_quota` liest dagegen verbrauchsfrei die lokale Rollout-Ablage
 unter `~/.codex/sessions/JJJJ/MM/TT/rollout-*-<session_id>.jsonl`
@@ -318,7 +318,7 @@ pruefbare Betriebsvoraussetzung; weder `session_meta` noch
 Risiko zusaetzlich. Anders als bei `measure_context` blockiert ein
 fehlender Nachweis (`UNAVAILABLE`) hier den naechsten Aufruf
 (siehe
-[ausfuehrer.de.md](ausfuehrer.de.md#fuenfstundenkontingent-vorpruefung)).
+[ausfuehrer.de.md](ausfuehrer.de.md#fünfstundenkontingent-vorprüfung)).
 
 ## Sitzungstranskripte (Adaptergrenze)
 
