@@ -584,9 +584,18 @@ Tests green, review PASS
 | to connect another agent CLI | scaffold: an executor ([executors](docs/ausfuehrer.de.md#executoren), German) |
 | to change roles, models or limits | profile ([step 3](#3-save-the-profile)) |
 
-**Next work** is the gaps until V1 under [status](#status):
-[architecture work](docs/ausfuehrer-luecken.de.md) ·
-[direction](docs/zielbild.de.md) (German)
+**Roadmap** (linked documents are German):
+
+1. **Until V1:** the gaps under [status](#status)
+   ([architecture work](docs/ausfuehrer-luecken.de.md)).
+2. **After that, as a design:**
+   - splitting oversized tasks before they start
+     ([adaptive cuts](docs/zielbild.de.md#bauablauf-mit-adaptiven-schnitten-zielbild)),
+   - forecasting usage per task
+     ([token measurement and estimators](docs/zielbild.de.md#tokenmessung-und-estimatoren-zielbild)),
+   - testing a Bayesian estimator fitted to measured runs against the
+     simple upper bound
+     ([system design](docs/architecture/tokenmessung-estimatoren.de.md#nachgelagerte-verbesserungen)).
 
 Why control flow lives in code, and the research behind this choice:
 [Design decision](docs/vertiefung.en.md#design-decision).

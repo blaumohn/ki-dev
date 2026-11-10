@@ -575,9 +575,18 @@ Tests green, review PASS
 | eine weitere Agenten-CLI anbinden | Gerüst: ein Executor ([Executoren](docs/ausfuehrer.de.md#executoren)) |
 | Rollen, Modelle oder Grenzen ändern | Profil ([Schritt 3](#3-profil-speichern)) |
 
-**Nächste Arbeiten** sind die Lücken bis V1 unter [Stand](#stand):
-[Architekturarbeiten](docs/ausfuehrer-luecken.de.md) ·
-[Zielbild](docs/zielbild.de.md)
+**Roadmap:**
+
+1. **Bis V1:** die Lücken unter [Stand](#stand)
+   ([Architekturarbeiten](docs/ausfuehrer-luecken.de.md)).
+2. **Danach, als Entwurf:**
+   - zu große Aufgaben vor dem Start teilen
+     ([adaptive Schnitte](docs/zielbild.de.md#bauablauf-mit-adaptiven-schnitten-zielbild)),
+   - den Verbrauch je Aufgabe vorhersagen
+     ([Tokenmessung und Estimatoren](docs/zielbild.de.md#tokenmessung-und-estimatoren-zielbild)),
+   - einen Bayes-Schätzer auf eigenen Messdaten gegen die einfache
+     Obergrenze prüfen
+     ([Systementwurf](docs/architecture/tokenmessung-estimatoren.de.md#nachgelagerte-verbesserungen)).
 
 Warum die Steuerung in Code liegt und welche Forschung den Entwurf
 motiviert: [Entwurfsentscheidung](docs/vertiefung.de.md#entwurfsentscheidung).
