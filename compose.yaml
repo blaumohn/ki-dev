@@ -13,6 +13,10 @@ services:
       # Suchpfad für `ki-dev -f NAME` im Container-Namensraum; leer
       # schaltet ihn ab (docker/agent/README.md, Ablaufpakete).
       KI_DEV_FLOW_PATH: ${KI_DEV_AGENT_FLOW_PATH-/workspace/.local/ablaufpakete}
+      # Codex-Datenbanken im Container-Home statt im geteilten ~/.codex:
+      # SQLite-Sperren wirken nicht über die Grenze zwischen Host und VM
+      # (docker/agent/README.md, Anmeldung und Start).
+      CODEX_SQLITE_HOME: /home/agent/.local/state/codex
     volumes:
       - type: bind
         source: ${KI_DEV_AGENT_REPO:-.}

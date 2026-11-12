@@ -315,6 +315,15 @@ zusätzlich schreibgeschützt eingebunden und einmalig ins Container-Home kopier
 Bei einem anderen Benutzerverzeichnis:
 `KI_DEV_AGENT_AUTH_HOME=/Users/name ./scripts/agent-container shell`.
 
+Ihre SQLite-Datenbanken legt Codex im Container dagegen unter
+`/home/agent/.local/state/codex` ab (`CODEX_SQLITE_HOME` in
+`compose.yaml`). Öffnen Host und Container dieselbe Datenbank, wirken die
+Sperren von SQLite nicht über die Grenze zur VM; Codex meldet dann
+„SQLite quick check detected corruption“ und baut die Datei neu auf
+(Sicherungen unter `~/.codex/db-backups`). Die Sitzungen unter
+`~/.codex/sessions` bleiben geteilt; Codex trägt sie beim Start in die eigene
+Datenbank ein, `codex exec resume ID` findet sie also weiter.
+
 Auch die agy-Anmeldung bleibt durch den Host-Mount bei Container-Neustarts,
 `--fresh` und `reset` erhalten. Die OAuth-Datei
 `~/.gemini/antigravity-cli/antigravity-oauth-token` bleibt auf dem Host;
