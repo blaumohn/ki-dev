@@ -11,10 +11,18 @@ import argparse
 import sys
 from pathlib import Path
 
-from ki_dev.flow.diagram import diagram_markers, sync_diagrams
-from ki_dev.flow.model import load_flow
-
 ROOT = Path(__file__).resolve().parent.parent
+# Checkout verwenden, auch wenn ein älteres ki_dev installiert ist: Im
+# Worktree-Container liegt im venv-Volume die Kopie vom Image-Bau
+# (ki-dev-ablauf-fxvk).
+sys.path.insert(0, str(ROOT / "src"))
+
+from ki_dev.flow.diagram import (  # noqa: E402
+    diagram_markers,
+    sync_diagrams,
+)
+from ki_dev.flow.model import load_flow  # noqa: E402
+
 FILES = (
     "README.md",
     "README.en.md",

@@ -11,8 +11,15 @@ import argparse
 import sys
 from pathlib import Path
 
-from ki_dev.ops.context.guidelines import GuidelineContractError
-from ki_dev.ops.context.guidelines_source import (
+# Checkout verwenden, auch wenn ein älteres ki_dev installiert ist: Im
+# Worktree-Container liegt im venv-Volume die Kopie vom Image-Bau
+# (ki-dev-ablauf-fxvk).
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
+
+from ki_dev.ops.context.guidelines import (  # noqa: E402
+    GuidelineContractError,
+)
+from ki_dev.ops.context.guidelines_source import (  # noqa: E402
     GuidelineSourceError,
     sync_guideline_documents,
 )
