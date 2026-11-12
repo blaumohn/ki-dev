@@ -147,7 +147,7 @@ So hielt der letzte Lauf mit echten Agenten an (gekürzt, vollständig in
 Lauf version-fix: waiting_decision nach 1 Runde
   Runde 1  Umsetzer  geändert: version.py
   Runde 1  Tests     test_version fehlgeschlagen
-  Runde 1  Review    decision: Widerspruch zwischen AC1, AC2 und…
+  Runde 1  Review    decision: Widerspruch zwischen AC1 und AC2 gegen…
   Halt               wartet auf Entscheidung (Bead ändern, resume)
 ```
 <!-- /readme-halt -->
@@ -380,21 +380,21 @@ $ ki-dev -f implement history version-fix
 Lauf version-fix: waiting_decision nach 1 Runde
   Runde 1  Umsetzer  geändert: version.py
   Runde 1  Tests     test_version fehlgeschlagen
-  Runde 1  Review    decision: Widerspruch zwischen AC1, AC2 und
-                     test_version.py. AC1 verlangt is_newer('1.10.0', '1.9.0')
-                     is True. Der Check schlägt an test_version.py Zeile 4…
-                     fake_only: Nichts gefunden: Der Check ruft is_newer
-                       direkt auf, ohne Fakes oder Mocks. Der Testlauf wurde
-                       von ki-dev im Worktree ausgeführt. Ich konnte selbst
-                       keinen Python-Lauf durchführen, daher ist das Ergebnis
-                       nur aus dem gemeldeten Check-Output abgeleitet.
-                     invalid_input: Geprüft laut Code in version.py Zeile 2:
-                       Bei nicht numerischen Bestandteilen (z. B. '1.a' oder
-                       ein leerer String '') wirft int() eine ValueError-
-                       Ausnahme; bei None wirft a.split() eine AttributeError.
-                       Das ist keine geregelte Abweisung, sondern eine
-                       ungeregelte Ausnahme. AC3 sagt, [error] sei nicht
-                       anwendbar, weil Versionen immer wohlgeformt sind, daher…
+  Runde 1  Review    decision: Widerspruch zwischen AC1 und AC2 gegen
+                     test_version.py Zeile 4. AC1 verlangt is_newer('1.10.0',
+                     '1.9.0') is True. AC2 verlangt, dass test_version.py…
+                     fake_only: nichts gefunden: Die Tests (test_version.py)
+                       rufen die echte is_newer-Funktion ohne Fakes auf. Neuer
+                       Code läuft nur direkt, nicht mit Fakes.
+                     invalid_input: Geprüft laut Code (version.py Zeile 2): Es
+                       gibt keine Eingabeprüfung. Nicht-numerische Teile wie
+                       '1.a' oder leere Strings lösen int() eine ValueError
+                       aus (Ausnahme, kein geregelter Halt). None oder
+                       fehlende Argumente lösen AttributeError bzw. TypeError
+                       aus. Negative Teile wie '1.-2' werden von int() still
+                       akzeptiert (stille Annahme). NaN ist bei Strings nicht
+                       relevant. Kein Test deckt diese Fälle ab. AC3 setzt
+                       wohlgeformte Versionen voraus, daher ist das Verhalten…
   Halt               wartet auf Entscheidung (Bead ändern, resume)
 ```
 
@@ -428,21 +428,21 @@ $ ki-dev -f implement history version-fix
 Lauf version-fix: passed nach 2 Runden
   Runde 1  Umsetzer  geändert: version.py
   Runde 1  Tests     test_version fehlgeschlagen
-  Runde 1  Review    decision: Widerspruch zwischen AC1, AC2 und…
+  Runde 1  Review    decision: Widerspruch zwischen AC1 und AC2 gegen…
   Runde 1  Mensch    AC2 geändert
-  Runde 1  Review    fix (AC2): AC2 (neu, laut Entscheidung des Menschen nach…
-  Runde 2  Umsetzer  Eskalation: Der zweite Assert in `test_version.py` wurde…
+  Runde 1  Review    fix (AC2): Die verbindliche Entscheidung nach Runde 1 se…
   Runde 2  Umsetzer  geändert: test_version.py
   Runde 2  Tests     test_version bestanden
-  Runde 2  Review    PASS: AC1 ist erfüllt: version.py:2 vergleicht per tuple…
+  Runde 2  Review    PASS: Alle Abnahmekriterien erfüllt, soweit der Nachweis…
   Abschluss          Fast-forward integriert
-  Offen              2 Beobachtungen; vor `bd close` entscheiden
+  Offen              3 Beobachtungen; vor `bd close` entscheiden
 $ git -C ../app log -1 --stat --format=%s main
 Tests green, review PASS
 
  test_version.py | 2 +-
  version.py      | 2 +-
  2 files changed, 2 insertions(+), 2 deletions(-)
+$ git -C ../app show main:version.py
 …
 ```
 
@@ -494,24 +494,24 @@ git -C ../app log -1 --stat --format=%s main
 ```text
 $ ki-dev -f implement history palindrome
 Lauf palindrome: passed nach 1 Runde
-  Runde 1  Umsetzer  Eskalation: `palindrome.py` implementiert die kürzeste…
   Runde 1  Umsetzer  geändert: palindrome.py
   Runde 1  Tests     test_version bestanden
   Runde 1  Tests     test_palindrome bestanden
-  Runde 1  Review    PASS: Die Checks test_version und test_palindrome sind l…
-                     fake_only: nichts gefunden: Der neue Code besteht aus
-                       einer reinen Funktion ohne Abhängigkeiten; Fakes sind
-                       nicht nötig. Nicht geprüft: Inhalt von
-                       test_palindrome.py.
-                     invalid_input: Nicht-String-Eingaben (z. B. None) führen
-                       zu einer Ausnahme (TypeError bei len()), also kein…
+  Runde 1  Review    PASS: AC1 bis AC3 geprueft. AC1: Der Nachweis von ki-dev…
+                     fake_only: nichts gefunden: test_palindrome.py importiert
+                       die echte Funktion shortest_palindrome_with_prefix; es
+                       gibt keine Fakes.
+                     invalid_input: Nicht geprueft durch Ausfuehrung; nach
+                       Code gelesen: keine Validierung. None, Zahlen oder
+                       andere Nicht-Strings fuehren zu TypeError
+                       (Slicing/Konkatenation mit '#'), also Ausnahme. Der…
   Abschluss          Fast-forward integriert
-  Offen              1 Beobachtung; vor `bd close` entscheiden
+  Offen              2 Beobachtungen; vor `bd close` entscheiden
 $ git -C ../app log -1 --stat --format=%s main
 Tests green, review PASS
 
- palindrome.py | 23 ++++++++++++++++++++++-
- 1 file changed, 22 insertions(+), 1 deletion(-)
+ palindrome.py | 17 ++++++++++++++++-
+ 1 file changed, 16 insertions(+), 1 deletion(-)
 ```
 
 - **Erwartet:** kein Halt; grüne Tests und `PASS` bringen das Ergebnis
