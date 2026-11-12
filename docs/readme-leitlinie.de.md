@@ -175,8 +175,12 @@ dürfen dafür keine Voraussetzung sein.
   Kopf: zwei Sätze, Skizze, kurze Liste (mitgeliefert, heute, warum so,
   von wem). Das Minimalbeispiel zeigt auch das Ergebnis: einen gekürzten
   Auszug der echten `history`-Ausgabe, den
-  `tests/test_readme_halt_excerpt.py` gegen Schritt 5 prüft; nach
-  `make readme-live` den Auszug anpassen. Rückmeldung vom 2026-11-10.
+  `tests/test_readme_halt_excerpt.py` gegen Schritt 5 prüft.
+  `scripts/render-readme.py` erzeugt ihn in beiden Sprachen automatisch
+  aus derselben gespeicherten `history`-Ausgabe wie Schritt 5;
+  Fortsetzungen darf er weglassen, muss die Kürzungen aber kennzeichnen.
+  Fehlende oder ungültige Laufdaten sind ein Fehler, kein aktueller
+  Auszug. Rückmeldung vom 2026-11-10.
 - **Ein Hauptweg.** Erst das Zusammenspiel am Minimalbeispiel, dann die
   Einrichtung, dann Stand und Erweiterung. Der nächste Link führt zum
   angekündigten nächsten Schritt.

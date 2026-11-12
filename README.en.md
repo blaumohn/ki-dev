@@ -142,13 +142,15 @@ ki-dev -f implement "$BEAD" --run-id version-fix  # -f picks the flow
 This is how the last run with real agents halted (shortened, complete
 in [step 5](#5-decide); the run's output is German):
 
+<!-- readme-halt -->
 ```text
 Lauf version-fix: waiting_decision nach 1 Runde
   Runde 1  Umsetzer  geändert: version.py
   Runde 1  Tests     test_version fehlgeschlagen
-  Runde 1  Review    decision: Entscheidung nötig. …
+  Runde 1  Review    decision: Widerspruch zwischen AC1, AC2 und…
   Halt               wartet auf Entscheidung (Bead ändern, resume)
 ```
+<!-- /readme-halt -->
 
 **Evidence:**
 

@@ -141,6 +141,8 @@ def read_entries(
         entries = json.loads(path.read_text())
     except json.JSONDecodeError as error:
         return [], [f"{path.name}: kein JSON (Zeile {error.lineno})"]
+    except (OSError, UnicodeError) as error:
+        return [], [f"{path.name}: Laufdaten nicht lesbar: {error}"]
     problems = [
         f"{path.name}: {field_path(error)}: {error.validator}"
         for error in RESULT_SCHEMA.iter_errors(entries)

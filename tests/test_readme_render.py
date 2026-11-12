@@ -40,7 +40,8 @@ def repo(tmp_path):
         for path in (ROOT / "tests/readme").glob("test_*")
     )
     for name in (
-        RENDER, RESULTS_MODULE, *scripts, *tests, *READMES, *GUIDES
+        RENDER, RESULTS_MODULE, *scripts, *tests, *READMES, *GUIDES,
+        "docs/beispiele/echtlauf/9-entscheiden.json",
     ):
         (tmp_path / name).parent.mkdir(parents=True, exist_ok=True)
         shutil.copy(ROOT / name, tmp_path / name)
@@ -497,7 +498,7 @@ def test_live_result_is_marked_and_wins_over_the_container_stub(
     setzt Status und Ausgabe seines Blocks; der Container kann dort nur
     einen Stub liefern und überschreibt ihn nicht."""
     live = repo / "docs/beispiele/echtlauf"
-    live.mkdir(parents=True)
+    live.mkdir(parents=True, exist_ok=True)
     _result(
         live, "9-ergebnis", "passed",
         auszug=["Lauf version-fix: passed"],

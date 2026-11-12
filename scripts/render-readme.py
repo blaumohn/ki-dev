@@ -47,6 +47,12 @@ letzten, steht ein rechtsbündiger Rücksprung „↑ Zum Inhalt“ zur
 Überschrift über dem Block. Beides wird nicht von Hand gepflegt; ein
 Dokument ohne Inhaltsblock bleibt unberührt.
 
+Der Block ``<!-- readme-halt -->`` zitiert Kopf und Ereigniszeilen aus
+der gespeicherten history-Ausgabe von Schritt 5 (9-entscheiden.sh).
+Ausgelassene Fortsetzungen sind mit „…“ markiert. Diese Laufdaten sind
+auch ohne --write erforderlich; fehlen sie, endet der Renderer mit
+Fehler.
+
 Standard schreibt abweichende Dokumente; --check meldet sie ohne
 zu schreiben. --staged prüft zusätzlich, dass eine gestagte deutsche
 Datei ihre englische Entsprechung mitbringt (pre-commit). Exit 1 bei
@@ -117,6 +123,13 @@ NAV_LINE = re.compile(
     r'^(?:<p align="right"><a href="#[^"]+">↑ [^<]+</a></p>'
     r"|\[↑ [^\]]+\]\(#[^)]+\))$"
 )
+HALT_START = "<!-- readme-halt -->"
+HALT_END = "<!-- /readme-halt -->"
+HALT_BLOCK = re.compile(
+    rf"^{HALT_START}\n.*?^{HALT_END}$", re.MULTILINE | re.DOTALL
+)
+HALT_SCRIPT = "9-entscheiden.sh"
+HALT_COMMAND = "$ ki-dev -f implement history version-fix"
 
 
 def main(argv: list[str]) -> int:
@@ -129,13 +142,15 @@ def main(argv: list[str]) -> int:
         if problems:
             return report(problems)
     live, problems = live_results()
+    halt, halt_problems = halt_excerpt(live)
+    problems += halt_problems
     problems += coverage_problems()
     for scripts_dir in (DE_DIR, EN_DIR):
         problems += output_slot_problems(scripts_dir)
     if problems:
         return report(problems)
     for readme, _ in VARIANTS:
-        problems += sync_readme(readme, args.check, results, live)
+        problems += sync_readme(readme, args.check, results, live, halt)
     problems += filename_parity_problems() + command_parity_problems()
     if args.staged:
         problems += staged_change_symmetry_problems()
@@ -147,6 +162,48 @@ def live_results() -> tuple[dict[str, list[dict]], list[str]]:
     if not (ROOT / LIVE_DIR).is_dir():
         return {}, []
     return load_results(ROOT / LIVE_DIR, section_names(DE_DIR))
+
+
+def halt_excerpt(
+    live: dict[str, list[dict]],
+) -> tuple[list[str], list[str]]:
+    """Kopf und Ereignisse aus genau der Ausgabe von Schritt 5 zitieren.
+
+    Eingerückte Fortsetzungen entfallen; das Kürzungszeichen bleibt an
+    der letzten übernommenen Zeile. Antworttexte werden nicht erzeugt.
+    """
+    output = excerpt(live.get(HALT_SCRIPT))
+    problem = (
+        f"{LIVE_DIR / '9-entscheiden.json'}: Halt-Auszug benötigt eine "
+        "bestandene history-Ausgabe mit Laufkopf, Ereignissen und Halt"
+    )
+    if not output or output[0] != HALT_COMMAND:
+        return [], [problem]
+    history = output[1:]
+    if (
+        len(history) < 3
+        or not re.fullmatch(
+            r"Lauf version-fix: (waiting_decision|paused_interactive) "
+            r"nach \d+ Runden?",
+            history[0],
+        )
+        or not re.fullmatch(r"  Halt +\S.*", history[-1])
+    ):
+        return [], [problem]
+    kept = [history[0]]
+    events = 0
+    for line in history[1:]:
+        if re.match(r"  (?:Runde \d+ +\S|Halt +\S)", line):
+            kept.append(line)
+            events += not line.startswith("  Halt ")
+        elif line.startswith("    ") and line.strip() and events:
+            if not kept[-1].endswith("…"):
+                kept[-1] += "…"
+        else:
+            return [], [problem]
+    if not events:
+        return [], [problem]
+    return kept, []
 
 
 def parse_args(argv: list[str]) -> argparse.Namespace:
@@ -168,10 +225,19 @@ def sync_readme(
     check: bool,
     results: dict[str, list[dict]] | None,
     live: dict[str, list[dict]],
+    halt: list[str],
 ) -> list[str]:
     text = (ROOT / readme).read_text()
     problems = missing_scripts(readme, text)
     problems += toc_problems(readme, text)
+    if readme in ("README.md", "README.en.md") and (
+        text.splitlines().count(HALT_START) != 1
+        or text.splitlines().count(HALT_END) != 1
+        or not HALT_BLOCK.search(text)
+    ):
+        problems.append(
+            f"{readme}: Halt-Auszug unvollständig oder mehrfach"
+        )
     if problems:
         return problems
 
@@ -179,6 +245,11 @@ def sync_readme(
         return render_block(match, readme, results, live, problems)
 
     rendered = BLOCK.sub(render, text)
+    rendered = HALT_BLOCK.sub(
+        lambda _: "\n".join(
+            [HALT_START, TEXT_FENCE, *halt, FENCE_MARKER, HALT_END]
+        ), rendered
+    )
     rendered = with_navigation(rendered, language(readme))
     if problems or rendered == text:
         return problems

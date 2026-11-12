@@ -24,6 +24,7 @@ COPY = (
     "src/ki_dev/tool-versions.json",
     "scripts/render-readme.py",
     "scripts/readme_results.py",
+    "docs/beispiele/echtlauf/9-entscheiden.json",
 )
 # Anfang einer Statuszeile (scripts/readme_results.py).
 STATUS = '<p align="right"><sub>'
@@ -66,7 +67,20 @@ def test_failed_build_sets_all_not_run(repo, tmp_path):
         ("docs/vertiefung.de.md", de),
         ("docs/vertiefung.en.md", en),
     ):
-        lines = _status_lines(repo / name).values()
+        statuses = _status_lines(repo / name)
+        # Schritt 5 und der Kurzauszug zitieren den Echtlauf,
+        # unabhängig vom Containerstatus der übrigen Befehle.
+        live = next((
+            key for key in statuses
+            if key.endswith("/9-entscheiden.sh")
+        ), None)
+        if live:
+            label = (
+                "✓ Run with real agents" if ".en.md" in name
+                else "✓ Mit echten Agenten ausgeführt"
+            )
+            assert statuses.pop(live).startswith(f"{STATUS}{label}")
+        lines = statuses.values()
         assert lines
         assert all(line.startswith(not_run) for line in lines)
 
@@ -85,8 +99,11 @@ def test_run_results_set_status_lines(repo, tmp_path):
     assert lines["readme-scripts/3-auftrag.sh"].startswith(
         f"{STATUS}✓ Im leeren Container ausgeführt"
     )
+    assert "✓ Mit echten Agenten ausgeführt" in lines[
+        "readme-scripts/9-entscheiden.sh"
+    ]
     not_run = [line for line in lines.values() if "nicht aus" in line]
-    assert len(not_run) == len(lines) - 1
+    assert len(not_run) == len(lines) - 2
 
 
 def _make(repo, tmp_path, **env):
