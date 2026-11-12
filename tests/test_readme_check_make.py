@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import re
 import shutil
+import sys
 from pathlib import Path
 
 import pytest
@@ -46,7 +47,9 @@ def repo(tmp_path):
         (repo / name).parent.mkdir(parents=True, exist_ok=True)
         shutil.copy(ROOT / name, repo / name)
     shutil.copytree(ROOT / "readme-scripts", repo / "readme-scripts")
-    (repo / ".venv").symlink_to(ROOT / ".venv")
+    # Das venv dieses Testlaufs: Ein Git-Worktree hat kein eigenes .venv
+    # (ki-dev-ablauf-55cu), ein toter Link ließe make ein neues anlegen.
+    (repo / ".venv").symlink_to(sys.prefix)
     return repo
 
 
