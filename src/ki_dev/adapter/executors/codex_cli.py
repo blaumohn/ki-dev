@@ -15,7 +15,7 @@ from tempfile import TemporaryDirectory
 
 from ki_dev.tool_versions import load_tool_versions
 
-from .base import CliAdapter
+from .base import CliAdapter, call_file_parent
 from .codex_quota import QuotaPending, codex_quota
 from .codex_sessions import validate_codex_session_id
 from .contract import (
@@ -116,10 +116,14 @@ class CodexCliAdapter(CliAdapter):
         self, request: TurnRequest, timeout_s: float
     ) -> TurnResult:
         """Codex liest das Antwortschema aus einer Datei; sie gilt nur
-        für diesen Aufruf und liegt außerhalb des Worktrees."""
+        für diesen Aufruf, liegt außerhalb des Worktrees und dort, wo
+        der gestartete Prozess sie sieht (``call_file_parent``)."""
         if request.output_schema is None:
             return super()._run_process(request, timeout_s)
-        with TemporaryDirectory(prefix="ki-dev-schema-") as folder:
+        parent = call_file_parent(self._runner, request.workdir)
+        with TemporaryDirectory(
+            prefix="ki-dev-schema-", dir=parent
+        ) as folder:
             schema_file = Path(folder) / "output-schema.json"
             schema_file.write_text(
                 json.dumps(request.output_schema), encoding="utf-8"

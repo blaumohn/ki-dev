@@ -12,10 +12,14 @@ from dataclasses import dataclass, replace
 from pathlib import Path
 from uuid import uuid4
 
+from ki_dev.deltas import HOST_GIT, run_command
+
 from .contract import TurnResult, TurnStatus
 from .process import DEFAULT_TIMEOUT_S, run_cli_turn
 
 STOP_TIMEOUT_S = 30.0
+# Unterordner des Git-Verzeichnisses für Dateien eines Aufrufs.
+CALL_FILES = "ki-dev-calls"
 
 
 def default_launcher() -> Path:
@@ -68,6 +72,33 @@ class ContainerProcess:
         if problem:
             return replace(result, error=f"{result.error}; {problem}")
         return result
+
+    def call_file_parent(self, cwd: Path | None) -> Path:
+        """Ordner für Dateien, die der Prozess im Container lesen soll.
+
+        Das System-Temp des Hosts bindet der Launcher nicht ein. Das
+        Git-Verzeichnis des Worktrees dagegen immer, unter demselben
+        Pfad, und nichts darin erscheint im Diff.
+        """
+        if cwd is None:
+            raise ValueError("Lauf im Container braucht ein workdir")
+        output = run_command(
+            [
+                *HOST_GIT,
+                "-C",
+                str(cwd),
+                "rev-parse",
+                "--absolute-git-dir",
+            ]
+        )
+        if output.exit_code != 0:
+            raise ValueError(
+                f"{cwd} ist kein Git-Worktree; der Container bindet "
+                "nur Worktrees ein"
+            )
+        parent = Path(output.stdout.strip()) / CALL_FILES
+        parent.mkdir(exist_ok=True)
+        return parent
 
     def _command(
         self,

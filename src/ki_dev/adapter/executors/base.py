@@ -13,6 +13,8 @@ import re
 import time
 from abc import ABC, abstractmethod
 from collections.abc import Callable
+from pathlib import Path
+from typing import cast
 
 from .contract import (
     ContextMeasurement,
@@ -27,6 +29,22 @@ from .contract import (
 from .process import DEFAULT_TIMEOUT_S, run_cli_turn
 
 ProcessRunner = Callable[..., TurnResult]
+
+
+def call_file_parent(
+    runner: ProcessRunner, workdir: Path | None
+) -> Path | None:
+    """Elternordner für Dateien, die der gestartete Prozess lesen soll.
+
+    Ein Runner, der den Prozess anderswo startet (Container), nennt mit
+    ``call_file_parent`` einen Ordner, den der Prozess dort sieht; sonst
+    gilt das System-Temp (``None``).
+    """
+    choose = getattr(runner, "call_file_parent", None)
+    if choose is None:
+        return None
+    return cast(Path, choose(workdir))
+
 
 # Kurze eigene Frist fuer die ``--version``-Probe (R5, ki-dev-ablauf-
 # wu0.3): eine lokale Versionsausgabe braucht keine Modell-/
