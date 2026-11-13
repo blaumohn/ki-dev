@@ -32,6 +32,7 @@ def _raw(**fields) -> str:
         "event": "PASS",
         "detail": "",
         "requirement_ref": None,
+        **REVIEW_FINDINGS,
     }
     return json.dumps(value | fields)
 
@@ -47,7 +48,7 @@ def _parse(raw: str, check=_accept):
 def test_answer_carries_verdict():
     answer = _parse(_raw())
     assert answer.verdict.event == "PASS"
-    assert answer.extras == {}
+    assert answer.extras == REVIEW_FINDINGS
 
 
 def test_attempt_is_refused():
@@ -86,8 +87,9 @@ def test_extras_reach_the_plugged_check():
         _raw(event="decision", detail="d", preflight_skip={"a": "b"}),
         check,
     )
-    assert seen == [("decision", {"preflight_skip": {"a": "b"}})]
-    assert answer.extras == {"preflight_skip": {"a": "b"}}
+    extras = REVIEW_FINDINGS | {"preflight_skip": {"a": "b"}}
+    assert seen == [("decision", extras)]
+    assert answer.extras == extras
 
 
 def test_check_failures_become_protocol_errors():

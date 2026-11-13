@@ -11,7 +11,7 @@ import pytest
 from tests.fake_bd_command import BdScript
 from tests.guideline_fixtures import write_guidelines
 from tests.test_step_cli import FULL, _command, _preflight_project
-from tests.turn_helpers import flow_step
+from tests.turn_helpers import REVIEW_FINDINGS, flow_step
 
 PREFLIGHT = {
     "event": "checks_passed",
@@ -157,7 +157,7 @@ def test_human_decision_takes_its_edge(project):
 
 
 def test_pass_needs_the_preflight_facts_as_input(project):
-    _file(project, "review.json", _verdict("PASS"))
+    _file(project, "review.json", _verdict("PASS", **REVIEW_FINDINGS))
     result = flow_step(
         "implement",
         "x-1",
@@ -172,7 +172,7 @@ def test_pass_needs_the_preflight_facts_as_input(project):
 
 
 def test_pass_with_preflight_answer_finishes(project):
-    _file(project, "review.json", _verdict("PASS"))
+    _file(project, "review.json", _verdict("PASS", **REVIEW_FINDINGS))
     _file(project, "vorlauf.json", PREFLIGHT)
     result = flow_step(
         "implement",
@@ -187,7 +187,7 @@ def test_pass_with_preflight_answer_finishes(project):
 
 
 def test_pass_after_partial_run_is_refused_by_the_guard(project):
-    _file(project, "review.json", _verdict("PASS"))
+    _file(project, "review.json", _verdict("PASS", **REVIEW_FINDINGS))
     _file(project, "vorlauf.json", PREFLIGHT | {"facts": []})
     result = flow_step(
         "implement",
@@ -241,7 +241,8 @@ def test_review_control_becomes_options_for_the_next_call(project):
         project,
         "review.json",
         _verdict(
-            "fix", "AC1", preflight_skip={"tests": "nur Doku"}
+            "fix", "AC1", preflight_skip={"tests": "nur Doku"},
+            **REVIEW_FINDINGS,
         ),
     )
     (project / "pyproject.toml").write_text(
@@ -272,7 +273,9 @@ def test_write_handoff_names_the_done_format(project):
 
 
 def test_correction_handoff_names_the_done_format(project):
-    _file(project, "review.json", _verdict("fix", "AC1"))
+    _file(project, "review.json", _verdict(
+        "fix", "AC1", **REVIEW_FINDINGS
+    ))
     _file(project, "vorlauf.json", PREFLIGHT)
     result = flow_step(
         "implement",

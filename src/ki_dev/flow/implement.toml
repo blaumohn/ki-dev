@@ -10,6 +10,21 @@ start = "implement"
 # eines der genannten Ereignisse, Tatsachen, Bericht und Befund gehen
 # in die Laufdaten. turn und ask sind Übergaben an den Executor ihrer
 # Rolle.
+# Prüffragen des Reviews: jede in answers beantworten (wörtlich aus
+# legacy_implement.toml).
+[review_question.invalid_input]
+text = """\
+Was passiert bei ungültiger Eingabe? Gehe je neuer Eingabegrenze \
+NaN, negative Werte und fehlende Felder durch, auch in den \
+aufgerufenen bestehenden Funktionen, und nenne das Verhalten laut \
+Code oder Test: geregelter Halt, stille Annahme oder Ausnahme?"""
+[review_question.fake_only]
+text = """\
+Welcher neue Code läuft in den Tests nur mit Fakes und nie mit der \
+echten Klasse?"""
+[review_question.open_notes]
+text = "Was aus den Notizen des Auftrags wurde nicht umgesetzt?"
+
 [op.checks]
 do = "checks.preflight"
 input = ["run_base"]

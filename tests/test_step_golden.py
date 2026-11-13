@@ -42,11 +42,23 @@ PREFLIGHT = {
 }
 
 
-def _verdict(event: str, ref: str | None = None) -> str:
+QUESTIONS = ("invalid_input", "fake_only", "open_notes")
+"""Prüffragen von flow/implement.toml."""
+
+
+def _verdict(
+    event: str, ref: str | None = None, *, answers: bool = False
+) -> str:
+    """Review-Antwort; ``answers`` ergänzt Antworten auf die
+    Prüffragen und Beobachtungen (implement)."""
     detail = {"PASS": "", "fix": "Test fehlt"}.get(event, "Umfang?")
-    return json.dumps(
-        {"event": event, "detail": detail, "requirement_ref": ref}
-    )
+    value: dict[str, object] = {
+        "event": event, "detail": detail, "requirement_ref": ref,
+    }
+    if answers:
+        value["answers"] = dict.fromkeys(QUESTIONS, "nichts gefunden")
+        value["observations"] = []
+    return json.dumps(value)
 
 
 # (Name, Vorlauf-Prüfung oder None, Ablauf, Argumente nach x-1,
@@ -138,11 +150,11 @@ CASES = [
             },
         )
         for name, verdict in (
-            ("pass", _verdict("PASS")),
-            ("fix-bound", _verdict("fix", "AC1")),
-            ("fix-unbound", _verdict("fix", "AC9")),
-            ("source", _verdict("source")),
-            ("decision", _verdict("decision")),
+            ("pass", _verdict("PASS", answers=True)),
+            ("fix-bound", _verdict("fix", "AC1", answers=True)),
+            ("fix-unbound", _verdict("fix", "AC9", answers=True)),
+            ("source", _verdict("source", answers=True)),
+            ("decision", _verdict("decision", answers=True)),
         )
     ),
     (
@@ -150,7 +162,7 @@ CASES = [
         None,
         "implement",
         ["implement.review", "implement.review=review.json"],
-        {"review.json": _verdict("PASS")},
+        {"review.json": _verdict("PASS", answers=True)},
     ),
 ]
 

@@ -71,6 +71,8 @@ FINDING = "finding"
 VERDICT = "verdict"
 CONTROL = "control"
 FEEDBACK = "feedback"
+ANSWERS = "answers"
+OBSERVATIONS = "observations"
 
 
 @dataclass(frozen=True)
@@ -174,7 +176,8 @@ class ReviewOps:
         return self.flow.flow.state(state).kind
 
     def _verdict(self, raw: str, issue: BeadInput) -> tuple[dict, str]:
-        """Urteil und vorgeschlagene Prüfsteuerung."""
+        """Urteil, vorgeschlagene Prüfsteuerung und, wenn der Ablauf
+        Prüffragen hat, Antworten und Beobachtungen."""
         answer = self._parse(raw, issue)
         verdict = answer.verdict
         update = {
@@ -190,6 +193,11 @@ class ReviewOps:
                     strict=True,
                 )
             ),
+            **{
+                key: answer.extras[key]
+                for key in (ANSWERS, OBSERVATIONS)
+                if key in answer.extras
+            },
         }
         return update, verdict.event
 

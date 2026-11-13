@@ -24,6 +24,9 @@ Ausgabe: PASS oder die stärkste Befundklasse.
 Nenne zuerst je Befund kurz Klasse und Anforderungs- oder
 Codebezug.
 ${answer}
+Dazu "answers" je Prüffrage (auch "nichts gefunden"):
+${questions}
+"observations": Mängel ohne Kriterium, mit Fundstelle; oder [].
 Optional "preflight_args"/"preflight_skip" ({NAME: ARGS bzw.
 Grund}) begrenzen nur den Prüfumfang der nächsten Runde; nie
 bei PASS, keine Programme oder Korrekturen.

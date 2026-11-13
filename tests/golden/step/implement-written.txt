@@ -29,6 +29,11 @@ Ausgabe: PASS oder die stärkste Befundklasse.
 Nenne zuerst je Befund kurz Klasse und Anforderungs- oder
 Codebezug.
 Zum Schluss genau ein JSON-Objekt {"event": …, "detail": …, "requirement_ref": …}: event ist das Ergebnis laut Ausgabe (PASS oder eine Befundklasse), requirement_ref ist immer vorhanden: bei fix "AC<n>", sonst null. Der Mensch gibt es als Antwort dieses Zustands an ki-dev weiter.
+Dazu "answers" je Prüffrage (auch "nichts gefunden"):
+- invalid_input: Was passiert bei ungültiger Eingabe? Gehe je neuer Eingabegrenze NaN, negative Werte und fehlende Felder durch, auch in den aufgerufenen bestehenden Funktionen, und nenne das Verhalten laut Code oder Test: geregelter Halt, stille Annahme oder Ausnahme?
+- fake_only: Welcher neue Code läuft in den Tests nur mit Fakes und nie mit der echten Klasse?
+- open_notes: Was aus den Notizen des Auftrags wurde nicht umgesetzt?
+"observations": Mängel ohne Kriterium, mit Fundstelle; oder [].
 Optional "preflight_args"/"preflight_skip" ({NAME: ARGS bzw.
 Grund}) begrenzen nur den Prüfumfang der nächsten Runde; nie
 bei PASS, keine Programme oder Korrekturen.

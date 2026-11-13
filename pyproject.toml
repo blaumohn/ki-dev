@@ -44,22 +44,24 @@ markers = [
 base_max_chars = 4000
 feedback_max_chars = 600
 
+# Vorlauf-argv aus dem PATH: auf dem Host mit dem PATH des Aufrufers
+# (venv aktiv), im Container mit /workspace/.venv im PATH.
 [tool.ki-dev.handoff.preflight]
 corrections = []
 
 [[tool.ki-dev.handoff.preflight.checks]]
 name = "tests"
-argv = ["./.venv/bin/pytest"]
+argv = ["python", "-m", "pytest"]
 timeout_s = 360
 
 [[tool.ki-dev.handoff.preflight.checks]]
 name = "lint"
-argv = ["./.venv/bin/ruff", "check", "."]
+argv = ["ruff", "check", "."]
 timeout_s = 60
 
 [[tool.ki-dev.handoff.preflight.checks]]
 name = "quellenverweise"
-argv = ["./.venv/bin/python", "-m", "ki_dev.source_citations"]
+argv = ["python", "-m", "ki_dev.source_citations"]
 timeout_s = 60
 
 # Maßgeblich für die Verweisform; Regeltext und Prüfung lesen hier.
