@@ -38,7 +38,7 @@ from ki_dev.ops.checks.run import run_checks
 from ki_dev.ops.context.bead_input import BeadInput, criteria_with_refs
 from ki_dev.ops.context.blocks import TurnInput
 from ki_dev.review_decision import ReviewVerdict
-from ki_dev.runner.package import Handoff
+from ki_dev.runner.handoff import Handoff
 from ki_dev.runner.review_output import (
     AgentProtocolError,
     PlanningAnswer,

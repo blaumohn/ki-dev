@@ -1,0 +1,245 @@
+"""Persistenz und Halt-Notizen des Paket-Ausführers."""
+
+from collections.abc import Mapping
+from datetime import UTC, datetime
+from typing import cast
+
+from ki_dev.flow.binding import validate
+from ki_dev.flow.model import Transition
+from ki_dev.fsm import Durable, configuration_of
+from ki_dev.run_store import RunStoreError
+from ki_dev.runner.events import (
+    LAUF,
+    MACHINE,
+    RESTART,
+    event_record,
+    run_event_record,
+)
+from ki_dev.runner.session_handoff import build_handoff
+
+JUMP = "@jump"
+"""Ereignis der Protokollzeile eines Neubeginns an anderer Stelle."""
+
+
+class PackageStore:
+    """Persistenzmethoden für den Zustand von PackageRunner."""
+
+    def _at(self, state: str) -> dict:
+        """Datensatz einer frischen Maschine, deren Ablauf in
+        ``state`` steht (Start an einem Zustand)."""
+        self.flow.state(state)
+        fresh = Durable(self.chart, self.model_type())
+        rest = [
+            s
+            for s in fresh.configuration
+            if self.regions.get(s) != "ablauf"
+        ]
+        chain = configuration_of(self.chart, state)
+        ablauf = chain[chain.index("ablauf") :]
+        configuration = []
+        for item in (*rest[:1], *ablauf, *rest[1:]):
+            if item not in configuration:
+                configuration.append(item)
+        return {"state": configuration, "history": {}}
+
+    def _restart(self) -> None:
+        """Ein neuer Lauf im selben Protokoll: die Regionen des Laufs
+        beginnen wieder im Anfangszustand (Zeile
+        ``lauf --@start--> lauf``)."""
+        self.line += 1
+        self.store.append_event(
+            run_event_record(
+                line=self.line,
+                seq=self.revision,
+                ts=datetime.now(UTC).isoformat(),
+                run_id=self.store.run_id,
+                region=LAUF,
+                transition=Transition(LAUF, RESTART, LAUF),
+            )
+        )
+
+    def _jump(self, previous: Mapping[str, object]) -> None:
+        """Beginnt ein neuer Lauf desselben Ablaufs woanders, als der
+        letzte hielt, steht ``letzter Halt --@jump--> Start`` im
+        Protokoll; ``check_conformance`` meldet es als Abweichung."""
+        if (
+            previous.get("flow") != self.flow.name
+            or "machine" not in previous
+        ):
+            return
+        machine = cast(Mapping[str, list[str]], previous["machine"])
+        last = next(
+            (s for s in machine["state"] if s in self.flow.states),
+            None,
+        )
+        if last is None or last == self.state:
+            return
+        self.line += 1
+        self.store.append_event(
+            event_record(
+                line=self.line,
+                seq=self.revision,
+                ts=datetime.now(UTC).isoformat(),
+                flow=self.flow,
+                run_id=self.store.run_id,
+                transition=Transition(last, JUMP, self.state),
+                target=self.state,
+                adapter=MACHINE,
+            )
+        )
+
+    def _save(self) -> None:
+        self.store.save_record(
+            {
+                "flow": self.flow.name,
+                "digest": self.digest,
+                "machine": self.machine.record,
+                "pending": self.model.pending,
+                "data": self.data,
+                "limits": self.model.limits,
+                "halt_reason": self.model.halt_reason,
+                "revision": self.revision,
+                "line": self.line,
+                "attempts": self.attempts,
+                "max_steps": self.max_steps,
+            }
+        )
+
+    def _load(self) -> None:
+        record = self.store.load_record()
+        validate(record, _RECORD, "record")
+        if record["digest"] != self.digest:
+            raise RunStoreError("Paket wurde seit Laufbeginn verändert")
+        self.data = record["data"]
+        self.model = self.model_type(
+            record["pending"], self.data, record["limits"]
+        )
+        self.model.halt_reason = record["halt_reason"]
+        self.machine = Durable(
+            self.chart, self.model, record["machine"]
+        )
+        self.revision = record["revision"]
+        self.line = record["line"]
+        self.attempts = record["attempts"]
+        self.max_steps = record["max_steps"]
+
+    def _write_halt_note(self) -> None:
+        pending = self.model.pending
+        if self.status != "finished":
+            handoff_id = f"rev{self.revision:06d}-{self.status}"
+            path = self.store.run_dir / "handoffs"
+            if not (path / f"{handoff_id}.json").exists():
+                self.store.write_handoff(
+                    handoff_id,
+                    build_handoff(
+                        self.store,
+                        flow=self.flow.name,
+                        state=self.state,
+                        status=self.status,
+                        reason=self._halt_reason(),
+                        pending=(
+                            None if pending is None else pending["id"]
+                        ),
+                        data=self.data,
+                    ),
+                    directory="handoffs",
+                )
+
+    def _halt_reason(self) -> str | None:
+        if self.model.halt_reason is not None:
+            return self.model.halt_reason
+        if self.status == "waiting":
+            return self.state
+        if self.status == "paused_interactive":
+            return next(
+                str(row["event"])
+                for row in reversed(self.store.load_events())
+                if row["region"] == "halt"
+                and row["target"] == self.status
+            )
+        return None
+
+
+_RECORD = {
+    "type": "object",
+    "additionalProperties": False,
+    "required": [
+        "flow",
+        "digest",
+        "machine",
+        "pending",
+        "data",
+        "limits",
+        "halt_reason",
+        "revision",
+        "line",
+        "attempts",
+        "max_steps",
+    ],
+    "properties": {
+        "flow": {"type": "string"},
+        "digest": {"type": "string"},
+        "machine": {"type": "object"},
+        "data": {"type": "object"},
+        "limits": {"type": "object"},
+        "halt_reason": {
+            "anyOf": [{"type": "null"}, {"type": "string"}]
+        },
+        "pending": {
+            "anyOf": [
+                {"type": "null"},
+                {
+                    "type": "object",
+                    "additionalProperties": False,
+                    "required": [
+                        "id",
+                        "kind",
+                        "repeatable",
+                        "attempt",
+                        "call_id",
+                    ],
+                    "properties": {
+                        "id": {
+                            "type": "string",
+                            "pattern": r"^op-[0-9]{8,}$",
+                        },
+                        "kind": {"type": "string"},
+                        "repeatable": {"type": "boolean"},
+                        "attempt": {
+                            "anyOf": [
+                                {"type": "null"},
+                                {"type": "string"},
+                            ]
+                        },
+                        "call_id": {
+                            "anyOf": [
+                                {"type": "null"},
+                                {"type": "string", "minLength": 1},
+                            ]
+                        },
+                    },
+                },
+            ]
+        },
+        "revision": {"type": "integer", "minimum": 0},
+        "line": {"type": "integer", "minimum": 0},
+        "attempts": {"type": "integer", "minimum": 0},
+        "max_steps": {"type": "integer", "minimum": 1},
+    },
+}
+
+
+_ARTIFACT = {
+    "type": "object",
+    "additionalProperties": False,
+    "properties": {
+        "result": {},
+        "failed": {
+            "type": "object",
+            "required": ["failure"],
+            "additionalProperties": False,
+            "properties": {"failure": {"type": "string"}},
+        },
+    },
+    "oneOf": [{"required": ["result"]}, {"required": ["failed"]}],
+}

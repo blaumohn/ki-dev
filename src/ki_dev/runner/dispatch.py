@@ -24,8 +24,8 @@ from ki_dev.adapter.contract import (
 from ki_dev.adapter.executors.contract import Measure
 from ki_dev.flow.model import Flow
 from ki_dev.run_store import RunStoreError
+from ki_dev.runner.handoff import Handoff
 from ki_dev.runner.meter import Meter
-from ki_dev.runner.package import Handoff
 from ki_dev.runner.protocol import AwaitingAnswer, TurnFailed
 from ki_dev.runner.safety import CallLedger
 from ki_dev.usage import UsageStatus
@@ -42,7 +42,7 @@ Vertragsfehler ist eine Ausnahme des Aufrufers."""
 @dataclass(frozen=True)
 class Dispatch:
     """Bearbeitet eine Übergabe mit dem Executor ihrer Rolle
-    (:data:`~ki_dev.runner.package.TurnRun`)."""
+    (:data:`~ki_dev.runner.handoff.TurnRun`)."""
 
     flow: Flow
     executors: Mapping[str | None, TurnExecutor]

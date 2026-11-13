@@ -13,7 +13,7 @@ import pytest
 from ki_dev.flow import model
 from ki_dev.flow.model import FlowError, load_flow_file
 from ki_dev.flow.package import import_ops
-from ki_dev.runner.package import flow_digest
+from ki_dev.runner.digest import flow_digest
 from tests.test_step_package import _FLOW
 
 SHIPPED = Path(model.__file__).parent

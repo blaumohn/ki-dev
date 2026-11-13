@@ -105,7 +105,10 @@ def _layer(prefix: str) -> list[str]:
     [
         ("ki_dev.flow", ("ki_dev.runner", "ki_dev.adapter")),
         ("ki_dev.adapter", ("ki_dev.runner", "ki_dev.flow")),
-        ("ki_dev.runner", ("ki_dev.step", "ki_dev.ops")),
+        (
+            "ki_dev.runner",
+            ("ki_dev.step", "ki_dev.ops", "ki_dev.flow_ops"),
+        ),
         (
             "ki_dev.ops",
             ("ki_dev.runner", "ki_dev.adapter", "ki_dev.step"),

@@ -35,7 +35,8 @@ from ki_dev.ops.context.limit_config import load_base_max_chars
 from ki_dev.run_store import RunStore
 from ki_dev.runner.bound import BoundOperations
 from ki_dev.runner.dispatch import Dispatch, role_of
-from ki_dev.runner.package import Handoff, PackageRunner
+from ki_dev.runner.handoff import Handoff
+from ki_dev.runner.package import PackageRunner
 from ki_dev.step.options import NO_PREFLIGHT_OPTIONS, PreflightRequest
 from ki_dev.step.package import AnswerError, Call, PackageOps
 from ki_dev.step.turn import hand_over, require_valid
