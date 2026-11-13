@@ -104,6 +104,7 @@ from ki_dev.flow_ops.implement.run_machine import (
     RunMachine,
     Step,
 )
+from ki_dev.flow_ops.implement.session_handoff import build_handoff
 from ki_dev.fsm import RecordError, TransitionNotAllowed
 from ki_dev.repository_finalization import Finalizer
 from ki_dev.review_context import (
@@ -129,7 +130,6 @@ from ki_dev.runner.safety import (
     SafetyStop,
     stagnation_reason,
 )
-from ki_dev.runner.session_handoff import build_handoff
 from ki_dev.usage import UsageStatus
 from ki_dev.usage_accounting import UsageAttribution, UsagePurpose
 

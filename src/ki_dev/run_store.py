@@ -105,8 +105,15 @@ class RunStore:
         path.parent.mkdir(parents=True, exist_ok=True)
         self._write_once(path, value)
 
-    def write_handoff(self, handoff_id: str, value: object) -> None:
-        path = self.run_dir / "handoff" / f"{handoff_id}.json"
+    def write_handoff(
+        self,
+        handoff_id: str,
+        value: object,
+        *,
+        directory: str = "handoff",
+    ) -> None:
+        # Standard für den Altadapter; entfällt mit ige.6.4.14.
+        path = self.run_dir / directory / f"{handoff_id}.json"
         path.parent.mkdir(parents=True, exist_ok=True)
         self._write_once(path, value)
 

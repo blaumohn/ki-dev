@@ -51,6 +51,7 @@ from ki_dev.runner.protocol import (
     TurnFailed,
     compose,
 )
+from ki_dev.runner.session_handoff import build_handoff
 
 JUMP = "@jump"
 """Ereignis der Protokollzeile eines Neubeginns an anderer Stelle."""
@@ -312,6 +313,25 @@ class PackageRunner:
             self._step()
             self._save()
         pending = self.model.pending
+        if self.status != "finished":
+            handoff_id = f"rev{self.revision:06d}-{self.status}"
+            path = self.store.run_dir / "handoffs"
+            if not (path / f"{handoff_id}.json").exists():
+                self.store.write_handoff(
+                    handoff_id,
+                    build_handoff(
+                        self.store,
+                        flow=self.flow.name,
+                        state=self.state,
+                        status=self.status,
+                        reason=self._halt_reason(),
+                        pending=(
+                            None if pending is None else pending["id"]
+                        ),
+                        data=self.data,
+                    ),
+                    directory="handoffs",
+                )
         return {
             "status": self.status,
             "state": self.state,
@@ -320,6 +340,20 @@ class PackageRunner:
             "attempt": None if pending is None else pending["attempt"],
             "reason": self.model.halt_reason,
         }
+
+    def _halt_reason(self) -> str | None:
+        if self.model.halt_reason is not None:
+            return self.model.halt_reason
+        if self.status == "waiting":
+            return self.state
+        if self.status == "paused_interactive":
+            return next(
+                str(row["event"])
+                for row in reversed(self.store.load_events())
+                if row["region"] == "halt"
+                and row["target"] == self.status
+            )
+        return None
 
     def _holds(self, name: str) -> bool:
         return bool(getattr(self.model, name)())

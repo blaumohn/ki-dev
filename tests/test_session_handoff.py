@@ -2,9 +2,12 @@ from __future__ import annotations
 
 from pathlib import Path
 
+import pytest
+
 from ki_dev.adapter.contract import (
     RunTask,
 )
+from ki_dev.flow_ops.implement import session_handoff
 from ki_dev.run_store import RunStore
 from ki_dev.runner.session_handoff import build_handoff
 
@@ -22,7 +25,7 @@ def _task() -> RunTask:
 
 def test_handoff_carries_task_and_needed_decision(tmp_path):
     store = RunStore(tmp_path, "run-1")
-    handoff = build_handoff(
+    handoff = session_handoff.build_handoff(
         store,
         _task(),
         round_id=1,
@@ -64,7 +67,7 @@ def test_handoff_separates_resolved_from_open_reference(tmp_path):
             },
         )
 
-    handoff = build_handoff(
+    handoff = session_handoff.build_handoff(
         store,
         _task(),
         round_id=3,
@@ -103,7 +106,7 @@ def test_handoff_contains_no_raw_transcripts(tmp_path):
             "requirement_ref": "AC1",
         },
     )
-    handoff = build_handoff(
+    handoff = session_handoff.build_handoff(
         store,
         _task(),
         round_id=1,
@@ -113,3 +116,39 @@ def test_handoff_contains_no_raw_transcripts(tmp_path):
     encoded = str(handoff)
     assert "stdout" not in encoded
     assert "stderr" not in encoded
+
+
+@pytest.mark.parametrize(
+    ("status", "command"),
+    [
+        ("stopped", "resume run-1"),
+        ("awaiting_input", "resume run-1"),
+        ("uncertain", "reconcile run-1 --reconcile-result DATEI"),
+        ("paused_interactive", "answer run-1"),
+        ("waiting", "answer run-1"),
+    ],
+)
+@pytest.mark.parametrize("bead_id", [None, "", "x-1"])
+def test_framework_handoff_fields(tmp_path, status, command, bead_id):
+    store = RunStore(tmp_path, "run-1")
+    handoff = build_handoff(
+        store,
+        flow="example",
+        state="example.check",
+        status=status,
+        reason="Haltgrund",
+        pending="op-00000042",
+        data={"bead_id": bead_id, "task": "privater Auftrag"},
+    )
+    expected = {
+        "run_id": "run-1",
+        "flow": "example",
+        "state": "example.check",
+        "status": status,
+        "reason": "Haltgrund",
+        "pending": "op-00000042",
+        "next": f"ki-dev -f example {command}",
+    }
+    if bead_id:
+        expected["bead_id"] = bead_id
+    assert handoff == expected
