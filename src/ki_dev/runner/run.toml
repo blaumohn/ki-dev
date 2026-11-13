@@ -143,6 +143,12 @@ unless = "repeatable"
 target = "uncertain"
 
 [[statechart.states.lauf.states.halt.states.running.transitions]]
+event = "failed"
+cond = "unexpected_error"
+target = "stopped"
+on = "note_error"
+
+[[statechart.states.lauf.states.halt.states.running.transitions]]
 event = "turn_failed"
 target = "stopped"
 on = "note_failure"

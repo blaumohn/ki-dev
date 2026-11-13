@@ -155,8 +155,9 @@ def test_start_at_a_state(tmp_path):
 
 def test_role_without_executor_is_a_visible_error(tmp_path):
     run = _runner(tmp_path, {"review": Inbox()})
-    with pytest.raises(RunStoreError, match="kein Executor"):
-        run.start({})
+    halt = run.start({})
+    assert halt["status"] == "stopped"
+    assert "kein Executor" in halt["reason"]
 
 
 def _review_waits(tmp_path, catalog=None):
@@ -352,3 +353,30 @@ def test_codex_nonzero_resume_keeps_unknown_usage_block(
         resumed["reason"]
     )
     assert calls == [True]
+
+
+@pytest.mark.parametrize(
+    ("method", "error"),
+    [("measure", RunStoreError("messung")),
+     ("reserve", OSError("reservierung"))],
+)
+def test_preparation_error_stops(tmp_path, monkeypatch, method, error):
+    def fail(*args):
+        raise error
+
+    monkeypatch.setattr(Dispatch, method, fail)
+    run = _runner(tmp_path, {"worker": Inbox()})
+    halt = run.start({})
+    assert halt["status"] == "stopped"
+    assert halt["reason"] == f"{type(error).__name__}: {error}"
+
+
+@pytest.mark.parametrize("error", [ValueError("x"), RunStoreError("y")])
+def test_ask_error_stops(tmp_path, error):
+    class Failing(Inbox):
+        def ask(self, _request):
+            raise error
+
+    halt = _runner(tmp_path, {"worker": Failing()}).start({})
+    assert halt["status"] == "stopped"
+    assert halt["reason"] == f"{type(error).__name__}: {error}"

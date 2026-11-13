@@ -16,7 +16,7 @@ from __future__ import annotations
 from collections.abc import Mapping
 from datetime import UTC, datetime
 
-from ki_dev.flow.binding import OperationFailure, validate
+from ki_dev.flow.binding import BindingError, OperationFailure, validate
 from ki_dev.flow.model import Flow, Transition
 from ki_dev.fsm import Durable, bind
 from ki_dev.run_store import RunStore, RunStoreError
@@ -60,8 +60,7 @@ class PackageRunner(PackageStore):
         flow_limits: Mapping[str, object] | None = None,
         flow_limits_schema: Mapping[str, object] = EMPTY_FLOW_SCHEMA,
     ) -> None:
-        """``flow_limits`` und ``flow_limits_schema``: Standardwerte
-        und Schema der Ablaufgrenzen des Pakets (``limits.flow``)."""
+        """Standardwerte und Schema der Ablaufgrenzen."""
         validate(
             max_steps, {"type": "integer", "minimum": 1}, "max_steps"
         )
@@ -118,6 +117,7 @@ class PackageRunner(PackageStore):
                     self.items[(sid, index)] = transition
         self.digest = flow_digest(flow)
         self.path: list[Transition] = []
+
     def start(
         self,
         data: dict,
@@ -126,11 +126,7 @@ class PackageRunner(PackageStore):
         again: bool = False,
         limits: Mapping[str, object] | None = None,
     ) -> dict:
-        """Neuer Lauf am Start des Ablaufs oder in ``at``. Ein
-        gespeicherter Lauf bleibt, außer ``again`` beginnt ausdrücklich
-        neu (Zähler für Protokoll und Versuche laufen weiter).
-        ``limits``: Grenzwerte dieses Laufs; was fehlt, ist
-        Standardwert (:func:`~ki_dev.runner.limits.resolve`)."""
+        """Neuer Lauf; ``again`` beginnt ausdrücklich neu."""
         limits = resolve(
             limits or {},
             self.roles,
@@ -175,6 +171,7 @@ class PackageRunner(PackageStore):
                 self._send("resume")
                 self._save()
             return self._drive()
+
     def reconcile(self, artifact: object) -> dict:
         with self.store.acquire_writer():
             self._load()
@@ -225,11 +222,10 @@ class PackageRunner(PackageStore):
             "reason": self.model.halt_reason,
         }
 
-    def _holds(self, name: str) -> bool:
-        return bool(getattr(self.model, name)())
-
     def _step(self) -> None:
-        operation = self.flow.operation(self.state, self._holds)
+        operation = self.flow.operation(
+            self.state, lambda name: bool(getattr(self.model, name)())
+        )
         if operation is None:
             raise RunStoreError("Aktiver Zustand hat keine Operation")
         if self.model.pending is None:
@@ -242,9 +238,7 @@ class PackageRunner(PackageStore):
             self._send(
                 "hold",
                 operation={
-                    # Protokollzeile des Halts: sie läuft auch über
-                    # einen Neubeginn (again) weiter, eine Kennung
-                    # trifft also nie ein Artefakt eines alten Laufs.
+                    # Auch bei again bleibt die Kennung eindeutig.
                     "id": f"op-{self.line + 1:08d}",
                     "kind": operation.do,
                     "repeatable": operation.repeatable,
@@ -259,25 +253,25 @@ class PackageRunner(PackageStore):
             )
         artifact = self.store.load_artifact(pending["id"])
         if artifact is None:
-            if "started" in self.machine.configuration:
-                self._send("interrupted")
-                if self.status != "running":
-                    return
-            else:
-                measurement = self.effects.measure(
-                    pending, self.state, self.data, self.path
-                )
-                if measurement is not None:
-                    self._send("measured", measurement=measurement)
+            try:
+                if "started" in self.machine.configuration:
+                    self._send("interrupted")
                     if self.status != "running":
                         return
-                call_id = self.effects.reserve(
-                    pending, self.state, self.data, self.path
-                )
-                self._send("start", call_id=call_id)
-                self._save()
-                pending = dict(self.model.pending)
-            try:
+                else:
+                    measurement = self.effects.measure(
+                        pending, self.state, self.data, self.path
+                    )
+                    if measurement is not None:
+                        self._send("measured", measurement=measurement)
+                        if self.status != "running":
+                            return
+                    call_id = self.effects.reserve(
+                        pending, self.state, self.data, self.path
+                    )
+                    self._send("start", call_id=call_id)
+                    self._save()
+                    pending = dict(self.model.pending)
                 artifact = self.effects.execute(
                     pending, self.state, self.data, self.path
                 )
@@ -290,15 +284,20 @@ class PackageRunner(PackageStore):
             except TurnFailed as exc:
                 self._send("turn_failed", reason=str(exc))
                 return
-            except OperationFailure:
+            except OperationFailure as exc:
                 if operation.failure is None:
-                    raise
-                # Auch ein Fehlerergebnis ist ein dauerhafter Nachweis.
+                    self._send("failed", error=exc)
+                    return
                 artifact = {"failure": operation.failure}
                 self.store.write_artifact(
                     pending["id"], {"failed": artifact}
                 )
                 self._failure(operation.failure)
+                return
+            except BindingError:
+                raise
+            except (OSError, ValueError, RunStoreError) as exc:
+                self._send("failed", error=exc)
                 return
             self.store.write_artifact(
                 pending["id"], {"result": artifact}

@@ -107,7 +107,13 @@ class RunModel:
     def count_protocol_attempt(self) -> None:
         self.pending["protocol_attempt"] += 1
 
-    def note_error(self, error: ProcessError | ProtocolError) -> None:
+    def unexpected_error(self, error: Exception | None = None) -> bool:
+        return error is not None
+
+    def note_error(self, error: Exception) -> None:
+        if not isinstance(error, (ProcessError, ProtocolError)):
+            self.halt_reason = f"{type(error).__name__}: {error}"
+            return
         if isinstance(error, ProcessError):
             self.count_process_retry()
             count = self.pending["process_retry"]

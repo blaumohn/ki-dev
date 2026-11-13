@@ -216,3 +216,34 @@ def test_existing_run_message_names_id_and_way_on(tmp_path):
     assert "Lauf normalize existiert bereits" in message
     assert str(tmp_path) in message
     assert "resume" in message
+
+
+@pytest.mark.parametrize(
+    "error", [PermissionError("/x"), ValueError("kaputt")]
+)
+def test_unexpected_catalog_error_stops_and_resumes(tmp_path, error):
+    specs = catalog()
+    original = specs["text.normalize"].execute
+    calls = []
+
+    def fail_once(value):
+        calls.append(value)
+        if len(calls) == 1:
+            raise error
+        return original(value)
+
+    specs["text.normalize"] = replace(
+        specs["text.normalize"], execute=fail_once
+    )
+    run = runner(tmp_path, specs=specs)
+    halt = run.start({"source": "x"})
+    assert halt["status"] == "stopped"
+    assert halt["reason"] == f"{type(error).__name__}: {error}"
+    note, = (run.store.run_dir / "handoffs").glob("*.json")
+    assert halt["reason"] in note.read_text()
+    assert run.resume()["state"] == "accepted"
+    assert calls == ["x", "x"]
+    assert (
+        check_conformance(run.flow, run.store.load_events(), RUN_DOC)
+        == []
+    )
