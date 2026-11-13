@@ -13,7 +13,13 @@ from ki_dev.adapter.contract import (
     BeadsChange,
     RunTask,
 )
-from ki_dev.deltas import ChangeMedium, MediaRefs, VcsRef
+from ki_dev.deltas import (
+    ChangeMedium,
+    DeltaScope,
+    MediaRefs,
+    RoundStatus,
+    VcsRef,
+)
 from ki_dev.repository_evidence import (
     CheckCommand,
     RepositoryEvidenceCollector,
@@ -182,3 +188,33 @@ def test_checkpoint_message_names_own_bead_only(sources, expected):
     )
 
     assert _checkpoint_message(task, 3) == expected
+
+
+def test_collect_after_human_extension_beyond_round_limit(
+    tmp_path: Path, monkeypatch
+):
+    """Nach einer Antwort am Rundenende läuft Runde 4 bei Grenze 3: der
+    Rundenstand steht an der Grenze statt mit ValueError abzubrechen."""
+    step = SimpleNamespace(scope=DeltaScope.STEP)
+    run = SimpleNamespace(scope=DeltaScope.RUN)
+    ev = repository_evidence
+    monkeypatch.setattr(ev, "_decode_refs", lambda _: None)
+    monkeypatch.setattr(
+        ev, "checkpoint_step_result", lambda *_, **__: None
+    )
+    monkeypatch.setattr(
+        repository_evidence, "build_step_delta", lambda *_: step
+    )
+    monkeypatch.setattr(ev, "build_run_delta", lambda *_: run)
+    task = RunTask(
+        "run-1", "task", (), tmp_path, "write",
+        acceptance_criteria=("Kriterium 1",),
+    )
+    collector = RepositoryEvidenceCollector(round_limit=3)
+
+    context = collector.collect(task, 4, None, None, None)
+
+    assert context.round_status == RoundStatus(4, 4)
+    assert context.round_status.remaining == 0
+    second = collector.collect(task, 2, None, None, None)
+    assert second.round_status == RoundStatus(2, 3)

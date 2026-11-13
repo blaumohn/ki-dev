@@ -113,7 +113,12 @@ class RepositoryEvidenceCollector:
             step_delta=build_step_delta(
                 task.workdir, step_base, result
             ),
-            round_status=RoundStatus(round_id, self.round_limit),
+            # Eine menschliche Freigabe kann über die Grenze hinaus eine
+            # weitere Runde öffnen; der Rundenstand steht dann an der
+            # Grenze (remaining 0) statt den Lauf abzubrechen.
+            round_status=RoundStatus(
+                round_id, max(self.round_limit, round_id)
+            ),
             checks=tuple(
                 self._check(task, check) for check in self.checks
             ),
