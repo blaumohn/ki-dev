@@ -211,7 +211,9 @@ def _runner(
     )
     dispatch = Dispatch(
         flow, agents,
-        render=lambda h: rendering.text(h.state, h.data, h.path)
+        render=lambda h: rendering.text(
+            h.state, h.data, h.path, h.attempt
+        )
         or "",
         read=lambda h, raw: ops.read(call, h, raw),
         workdir=Path.cwd(), meter=Meter(store, agents),
