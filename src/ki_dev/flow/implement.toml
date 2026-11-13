@@ -1,6 +1,6 @@
 # Umsetzung auf dem Review-Muster mit Git-Finalisierung.
 name = "implement"
-ops = "ki_dev.flow_ops.implement.commands"
+ops = "ki_dev.runner.cli"
 templates = "review"
 pattern_catalog = ["ki_dev:review", "ki_dev:finalize"]
 start = "implement"

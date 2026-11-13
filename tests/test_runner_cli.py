@@ -9,7 +9,7 @@ from ki_dev.adapter.contract import (
     RunTask,
 )
 from ki_dev.flow_ops.implement.cli import RunConfigError, status_run
-from ki_dev.flow_ops.implement.machine import Limits, Phase
+from ki_dev.flow_ops.implement.machine import IMPLEMENT, Limits, Phase
 from ki_dev.flow_ops.implement.runtime import (
     RunResumeError,
     RunRuntime,
@@ -214,7 +214,7 @@ def test_status_rejects_an_invalid_record(tmp_path, mutate):
 def test_status_cli_exits_with_code_2_for_incomplete_record(
     tmp_path, capsys
 ):
-    from ki_dev.cli import main
+    from ki_dev.flow_ops.implement.commands import commands
 
     _waiting_run(tmp_path, "run-cli-corrupt").close()
     _corrupt_record(
@@ -222,10 +222,8 @@ def test_status_cli_exits_with_code_2_for_incomplete_record(
     )
 
     with pytest.raises(SystemExit) as raised:
-        main(
-            [
-                "-f",
-                "implement",
+        commands(IMPLEMENT, tmp_path / "implement.toml")(
+            args=[
                 "status",
                 "run-cli-corrupt",
                 "--runs-dir",

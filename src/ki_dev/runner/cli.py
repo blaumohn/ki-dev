@@ -1,0 +1,209 @@
+"""Zusammenstellung der Paket-Befehle über den einen Ausführer.
+
+Dieser CLI-Einstieg steckt Paket-Ops, Katalog und Executoren ein;
+der Ausführer selbst bleibt unabhängig von dieser Zusammenstellung.
+"""
+
+from __future__ import annotations
+
+import uuid
+from contextlib import chdir
+from dataclasses import asdict
+from pathlib import Path
+from typing import Annotated
+
+import typer
+from rich.console import Console
+from rich.text import Text
+
+from ki_dev.adapter.executors.container import (
+    ContainerProcess,
+    default_launcher,
+)
+from ki_dev.deltas import capture_media_refs
+from ki_dev.flow.binding import BindingError
+from ki_dev.flow.model import Flow, FlowError
+from ki_dev.flow_ops.review import package_ops as package_ops
+from ki_dev.ops.checks.empty import resolve_run_base
+from ki_dev.ops.checks.preflight import CommandSpec
+from ki_dev.ops.context.bead_input import BeadInputInvalidError
+from ki_dev.ops.context.beads_reader import BeadsReadError, read_issue
+from ki_dev.ops.context.limit_config import load_base_max_chars
+from ki_dev.ops.git.finalizer import RepositoryFinalizer
+from ki_dev.ops.git.identity import git_identity
+from ki_dev.ops.git.support import FinalizationFailure
+from ki_dev.run_paths import default_runs_dir
+from ki_dev.run_store import RunStore, RunStoreError
+from ki_dev.runner.dispatch import Dispatch
+from ki_dev.runner.history import run_history, status_document
+from ki_dev.runner.meter import Meter
+from ki_dev.runner.package import PackageRunner
+from ki_dev.runner.profile import (
+    ProfileError,
+    executors,
+    limits,
+    load_profile,
+)
+from ki_dev.runner.safety import CallLedger
+from ki_dev.step.boundary import guideline_choice
+from ki_dev.step.package import Call, load_package_ops
+from ki_dev.step.projection import Package, Rendering
+
+RUNS = Annotated[Path | None, typer.Option("--runs-dir")]
+_ERRORS = (ValueError, OSError, BeadsReadError, BeadInputInvalidError,
+           FlowError, RunStoreError, BindingError, FinalizationFailure)
+
+
+def commands(flow: Flow, path: Path) -> typer.Typer:
+    """Start, Status und Verlauf für einen Ablauf mit Profil."""
+    app = typer.Typer(
+        help=f"Ablauf {flow.name} ({path}) mit Profil fahren.",
+        no_args_is_help=True, add_completion=False,
+    )
+
+    @app.command()
+    def start(
+        bead_id: Annotated[str, typer.Argument(metavar="BEAD")],
+        profile: Annotated[str, typer.Option("--profile")] = "default",
+        run_id: Annotated[
+            str | None, typer.Option("--run-id")
+        ] = None,
+        runs_dir: RUNS = None,
+    ) -> None:
+        """Neuen Lauf für BEAD starten."""
+        _execute(lambda: start_run(
+            flow, bead_id, profile, run_id,
+            runs_dir or default_runs_dir(),
+        ))
+
+    @app.command()
+    def status(run_id: str, runs_dir: RUNS = None) -> None:
+        """Status und Verbrauch lesen, ohne Executor-Aufruf."""
+        _execute(lambda: status_document(
+            RunStore(runs_dir or default_runs_dir(), run_id)
+        ))
+
+    @app.command()
+    def history(run_id: str, runs_dir: RUNS = None) -> None:
+        """Runden, Tests, Review und Abschluss des Laufs zeigen."""
+        try:
+            lines = run_history(
+                RunStore(runs_dir or default_runs_dir(), run_id)
+            )
+        except _ERRORS as exc:
+            _abort(str(exc))
+        for line in lines:
+            print(line)
+
+    return app
+
+
+def start_run(
+    flow: Flow, bead_id: str, profile_name: str,
+    run_id: str | None, runs_dir: Path,
+) -> dict:
+    """Profil prüfen und den Paket-Ausführer vollständig verbinden."""
+    cwd = Path.cwd()
+    profile_path = (
+        cwd / profile_name
+        if "/" in profile_name or profile_name.endswith(".toml")
+        else cwd / ".ki-dev/profiles" / f"{profile_name}.toml"
+    )
+    profile = load_profile(profile_path.resolve())
+    roles = {
+        operation.role
+        for state in flow.states.values()
+        for operation in state.operations
+        if operation.do not in flow.bindings
+        and operation.role is not None
+    }
+    for role in sorted(roles - profile.roles.keys()):
+        raise ProfileError(f"{role}: required")
+    store = RunStore(runs_dir.resolve(), run_id or uuid.uuid4().hex)
+    with chdir(profile.workdir.resolve()):
+        ops = load_package_ops(flow)
+        issue = read_issue(bead_id, Path.cwd())
+        finalizer = _finalizer(profile.finalization)
+        call = Call(
+            issue, finalizer=finalizer,
+            checks=tuple(
+                CommandSpec(item["name"], tuple(item["argv"]),
+                            item.get("timeout_s", 360.0))
+                for item in profile.tests
+            ) if profile.tests else None,
+        )
+        package = Package.create(flow, ops, call)
+        rendering = Rendering(
+            issue, flow, ops, guideline_choice(flow, ops),
+            load_base_max_chars(Path.cwd()),
+        )
+        process = (
+            ContainerProcess(Path(profile.container.get(
+                "launcher", default_launcher()
+            ))) if profile.container is not None else None
+        )
+        agents = executors(profile, store, process=process)
+        dispatch = Dispatch(
+            flow, agents,
+            render=lambda h: rendering.text(h.state, h.data, h.path)
+            or "",
+            read=lambda h, raw: ops.read(call, h, raw),
+            workdir=Path.cwd(), meter=Meter(store, agents),
+            ledger=CallLedger(store),
+        )
+        runner = PackageRunner(
+            flow, package.bound, store, model=ops.model,
+            turns=dispatch, flow_limits=ops.flow_limits,
+            flow_limits_schema=ops.flow_limits_schema,
+        )
+        data = {
+            "bead_id": issue.id or bead_id,
+            "run_base": (
+                asdict(capture_media_refs(Path.cwd()))
+                if (Path.cwd() / ".beads").exists()
+                else resolve_run_base(Path.cwd(), None)
+            ),
+            "task": {
+                "run_id": store.run_id, "workdir": str(Path.cwd()),
+                "access_profile": profile.access_profile,
+            },
+        }
+        if data["run_base"] is None:
+            raise ValueError(
+                "workdir: git rev-parse HEAD fehlgeschlagen"
+            )
+        if profile.usage_task is not None:
+            data["usage_task"] = profile.usage_task
+        runner.start(
+            data, limits=limits(profile), manifest_extra={
+                "profile": {
+                    "path": str(profile.path),
+                    "sha256": profile.sha256,
+                },
+            },
+        )
+    return status_document(store)
+
+
+def _finalizer(values: dict) -> RepositoryFinalizer:
+    target = Path(values["target_workdir"]).resolve()
+    try:
+        git_identity(target)
+        return RepositoryFinalizer(
+            **{**values, "target_workdir": target}
+        )
+    except (ValueError, FinalizationFailure) as exc:
+        raise ValueError(f"finalization: {exc}") from exc
+
+
+def _execute(action) -> None:
+    try:
+        document = action()
+    except _ERRORS as exc:
+        _abort(str(exc))
+    Console().print_json(data=document)
+
+
+def _abort(message: str) -> None:
+    Console(stderr=True).print(Text(message, style="red"))
+    raise typer.Exit(code=2)

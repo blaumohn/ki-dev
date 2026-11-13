@@ -132,6 +132,7 @@ class PackageRunner(PackageStore):
         *,
         again: bool = False,
         limits: Mapping[str, object] | None = None,
+        manifest_extra: Mapping[str, object] | None = None,
     ) -> dict:
         """Neuer Lauf; ``again`` beginnt ausdrücklich neu."""
         limits = resolve(
@@ -162,7 +163,8 @@ class PackageRunner(PackageStore):
             self.attempts = 0
             if previous is None:
                 self.store.initialize(
-                    {"package": self.flow.name, "digest": self.digest}
+                    {**(manifest_extra or {}),
+                     "package": self.flow.name, "digest": self.digest}
                 )
             else:
                 self.line = int(previous.get("line", 0))

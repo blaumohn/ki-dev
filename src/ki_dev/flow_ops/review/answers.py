@@ -36,7 +36,11 @@ from ki_dev.ops.checks.options import (
     check_control,
     control_from,
 )
-from ki_dev.ops.checks.preflight import report_data, report_of
+from ki_dev.ops.checks.preflight import (
+    PreflightConfig,
+    report_data,
+    report_of,
+)
 from ki_dev.ops.checks.run import run_checks
 from ki_dev.ops.context.bead_input import BeadInput, criteria_with_refs
 from ki_dev.ops.context.blocks import TurnInput
@@ -291,7 +295,11 @@ def _checks(call: Call, run_base: object) -> dict[str, object]:
     """Vorlauf dieses Projekts mit den Optionen des Aufrufs."""
     request = call.preflight
     outcome = run_checks(
-        Path.cwd(), request.extra, request.skip, progress, run_base
+        Path.cwd(), request.extra, request.skip, progress, run_base,
+        config=(
+            PreflightConfig((), call.checks)
+            if call.checks is not None else None
+        ),
     )
     partial_run = outcome.report is not None and outcome.report.partial
     return {

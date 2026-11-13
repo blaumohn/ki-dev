@@ -13,6 +13,16 @@ from ki_dev.flow_ops.implement.runtime import RunResult
 runner = CliRunner()
 
 
+@pytest.fixture(autouse=True)
+def legacy_flow(tmp_path, monkeypatch):
+    root = Path(implement_ops.__file__).parent
+    shutil.copy(root / "legacy_implement.toml",
+                tmp_path / "implement.toml")
+    templates = Path(model.__file__).parent / "templates"
+    shutil.copytree(templates, tmp_path / "templates")
+    monkeypatch.chdir(tmp_path)
+
+
 def _main(capsys, *args):
     with pytest.raises(SystemExit) as raised:
         main(list(args))
@@ -64,7 +74,8 @@ def test_flow_file_in_cwd_wins_and_must_match_bound_flow(
     tmp_path = tmp_path / ("langer-pfad-" * 8)
     tmp_path.mkdir()
     shipped = Path(model.__file__).parent
-    text = (shipped / "implement.toml").read_text(encoding="utf-8")
+    text = (Path(implement_ops.__file__).parent /
+            "legacy_implement.toml").read_text(encoding="utf-8")
     (tmp_path / "implement.toml").write_text(
         text.replace("nur der Mensch kann entscheiden", "anders"),
         encoding="utf-8",
@@ -83,9 +94,10 @@ def test_flow_file_in_cwd_wins_and_must_match_bound_flow(
 def test_flow_template_error_names_flow_file(
     capsys, monkeypatch, tmp_path
 ):
-    shipped = Path(model.__file__).parent
     flow_path = tmp_path / "implement.toml"
-    shutil.copyfile(shipped / "implement.toml", flow_path)
+    source = Path(implement_ops.__file__).parent
+    shutil.copyfile(source / "legacy_implement.toml", flow_path)
+    shutil.rmtree(tmp_path / "templates")
     monkeypatch.chdir(tmp_path)
     code, _, err = _main(capsys, "-f", "implement", "--help")
     assert code == 2

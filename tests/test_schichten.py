@@ -8,6 +8,10 @@ Umweg über ein Hilfsmodul ist ebenso eine Abhängigkeit.
   Daten, die nichts ausführen.
 - ``ki_dev.adapter`` kennt weder Ausführer noch Ablauf: ein Adapter
   transportiert Eingabe und formale Ausgabe, mehr nicht.
+- ``ki_dev.runner.cli`` ist der äußere CLI-Einstieg: er steckt
+  Paket-Ops, Kontext, Katalog und Executoren zusammen. Nur dieses
+  Modul darf diese Schichten importieren; die übrigen Runner-Module
+  hängen nie von diesem Einstieg ab.
 - ``ki_dev.step`` ist die Projektion des Ausführers mit dem Adapter
   manual: es nutzt ``ki_dev.runner`` (den einen Ausführer), der
   Ausführer kennt step nie. Katalog, Deutung der Antworten und
@@ -126,6 +130,7 @@ def test_layers_never_import_upwards(layer, forbidden):
             if _within(target, forbidden)
         )
         for module in _layer(layer)
+        if module != "ki_dev.runner.cli"
     }
     assert {m: v for m, v in violations.items() if v} == {}
 
@@ -350,3 +355,10 @@ def test_step_leaves_verdicts_and_checks_to_the_package():
 
 def test_pattern_words_cover_kinds_and_events():
     assert {"correction", "machine", "done", "PASS"} <= _pattern_words()
+
+
+def test_package_cli_never_imports_legacy_implementation():
+    assert not [
+        m for m in _closure("ki_dev.runner.cli")
+        if _within(m, "ki_dev.flow_ops.implement")
+    ]

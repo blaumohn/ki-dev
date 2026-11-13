@@ -21,6 +21,7 @@ from ki_dev.ops.checks.findings import (
 )
 from ki_dev.ops.checks.options import apply_preflight_options
 from ki_dev.ops.checks.preflight import (
+    PreflightConfig,
     PreflightExecutionError,
     PreflightReport,
     load_preflight_config,
@@ -55,6 +56,8 @@ def run_checks(
     skip: Mapping[str, str],
     progress: Callable[[str], None],
     run_base: object = None,
+    *,
+    config: PreflightConfig | None = None,
 ) -> ChecksOutcome:
     """Vorlauf für den Prüfgegenstand implement; der Bead ist bereits
     validiert. Die Konfiguration wird vollständig geprüft, bevor der
@@ -63,7 +66,7 @@ def run_checks(
     ungültige Konfiguration (``PreflightConfigError``) gehen
     unverändert weiter."""
     config = apply_preflight_options(
-        load_preflight_config(project_root), extra, skip
+        config or load_preflight_config(project_root), extra, skip
     )
     try:
         run_base = resolve_run_base(project_root, run_base)

@@ -15,9 +15,11 @@ Laufverzeichnis schreibt, und der Ziel-Ref.
 from __future__ import annotations
 
 import json
+import shutil
 import sys
 from pathlib import Path
 
+import ki_dev.flow_ops.implement.commands as legacy
 from tests.spec.sandbox import Sandbox
 
 ORACLE = (
@@ -99,6 +101,14 @@ def _implement(
          "--silent"],
         cwd=work,
     ).stdout.strip()
+    source = Path(legacy.__file__).parent / "legacy_implement.toml"
+    (work / "implement.toml").write_bytes(source.read_bytes())
+    templates = Path(legacy.__file__).parents[2] / "flow/templates"
+    shutil.copytree(templates, work / "templates")
+    # Die CLI-Fixture ist kein Ergebnis des Bauauftrags.
+    exclude = sandbox.repo / ".git/info/exclude"
+    with exclude.open("a") as handle:
+        handle.write("\n/implement.toml\n/templates/\n")
     profile = sandbox.base / "profil.toml"
     configuration = PROFILE.format(
         workdir=work,

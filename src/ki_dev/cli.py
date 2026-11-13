@@ -38,7 +38,7 @@ app = typer.Typer(
     epilog=(
         "Abläufe: ki-dev -f NAME [BEFEHL] … sucht ./NAME.toml, "
         "$KI_DEV_FLOW_PATH, dann das mitgelieferte Paket. "
-        "Beispiel: ki-dev -f implement BEAD --adapter review=manual; "
+        "Beispiel: ki-dev -f implement start BEAD --profile p.toml; "
         "ein Turn mit dem Executor manual: "
         "ki-dev -f NAME step BEAD ZUSTAND [ZUSTAND=DATEI …]"
     ),

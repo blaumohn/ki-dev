@@ -16,6 +16,7 @@ from __future__ import annotations
 
 import logging
 from collections.abc import Callable
+from dataclasses import replace
 from pathlib import Path
 from typing import Annotated, NoReturn, cast
 
@@ -24,7 +25,7 @@ from rich.console import Console
 from rich.text import Text
 
 from ki_dev.adapter.executors import Executor
-from ki_dev.flow.model import Flow, FlowError, load_flow
+from ki_dev.flow.model import Flow, FlowError
 from ki_dev.flow.templates import render, text
 from ki_dev.flow_ops.implement.cli import (
     DEFAULT_PROFILE,
@@ -96,7 +97,7 @@ def commands(flow: Flow, path: Path) -> typer.Typer:
     mitgelieferten Ablauf, eine abweichende Datei wird abgewiesen.
     Bis ige.6.4.13 fahren diese Befehle den separaten Altvertrag;
     package_ops liefert die Review-Ops für step."""
-    if flow != load_flow("implement"):
+    if flow != replace(IMPLEMENT, root=flow.root):
         raise FlowError(
             f"{path}: weicht vom mitgelieferten implement.toml ab; "
             "der Ausführer bindet bisher nur diesen"

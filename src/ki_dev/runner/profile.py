@@ -39,6 +39,7 @@ from ki_dev.runner.limits import (
     RUN_DEFAULTS,
     RUN_SCHEMA,
 )
+from ki_dev.usage_accounting import metadata
 
 
 class ProfileError(ValueError):
@@ -56,6 +57,7 @@ class Profile:
     container: dict | None
     finalization: dict
     tests: list[dict]
+    usage_task: dict[str, str] | None = None
 
 
 _TEXT = {"type": "string", "pattern": r"\S"}
@@ -152,6 +154,19 @@ def profile_schema() -> dict:
             "container": _CONTAINER,
             "finalization": _FINALIZATION,
             "tests": {"type": "array", "items": _CHECK},
+            "usage_task": {
+                "type": "object",
+                "additionalProperties": False,
+                "required": [
+                    "bead_id", "task_revision", "family_id",
+                    "family_revision",
+                ],
+                "properties": dict.fromkeys(
+                    ("bead_id", "task_revision", "family_id",
+                     "family_revision", "parent_bead_id"),
+                    {"type": "string"},
+                ),
+            },
             "safety_limits": {"not": {}},
         },
         "additionalProperties": _role_schema(executor_specs()),
@@ -231,6 +246,7 @@ def load_profile(path: Path) -> Profile:
         container=raw.get("container"),
         finalization=raw["finalization"],
         tests=raw.get("tests", []),
+        usage_task=_usage_task(raw.get("usage_task")),
     )
 
 
@@ -300,3 +316,16 @@ def _stdout(text: str) -> None:
 
 def _stderr(text: str) -> None:
     print(text, file=sys.stderr, flush=True)
+
+
+def _usage_task(binding: dict | None) -> dict[str, str] | None:
+    """Explizite Aufgabenbindung mit denselben Metadatenregeln."""
+    if binding is None:
+        return None
+    result = {}
+    for key, value in binding.items():
+        try:
+            result[key] = metadata(value)
+        except ValueError as exc:
+            raise ProfileError(f"usage_task.{key}: {exc}") from exc
+    return result

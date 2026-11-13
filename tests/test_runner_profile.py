@@ -108,6 +108,7 @@ def test_omitted_flow_limits_use_package_defaults(tmp_path):
     assert resolved["flow"] == ops.flow_limits
     assert loaded.container is None
     assert loaded.tests == []
+    assert loaded.usage_task is None
 
 
 @pytest.mark.parametrize(
@@ -261,3 +262,17 @@ def test_schema_uses_executor_declarations(tmp_path, monkeypatch):
     )["review"]
     assert actor.spec.name == "custom"
     assert actor.spec.transport == "codex-cli"
+
+
+@pytest.mark.parametrize("parent", [False, True])
+def test_complete_usage_task_with_optional_parent(tmp_path, parent):
+    binding = {
+        "bead_id": "x-1", "task_revision": "v1",
+        "family_id": "x", "family_revision": "v1",
+    }
+    if parent:
+        binding["parent_bead_id"] = "x"
+    text = BASE + "[usage_task]\n" + "".join(
+        f'{key} = "{value}"\n' for key, value in binding.items()
+    )
+    assert profile(tmp_path, text).usage_task == binding

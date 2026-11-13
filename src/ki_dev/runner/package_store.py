@@ -153,6 +153,12 @@ class PackageStore:
         self.store.save_record(
             {
                 "flow": self.flow.name,
+                "status": self.status,
+                "state": (
+                    self.path[-1].target
+                    if self.status == "finished" and self.path
+                    else self.state
+                ),
                 "digest": self.digest,
                 "machine": self.machine.record,
                 "pending": self.model.pending,
@@ -239,6 +245,8 @@ _RECORD = {
     ],
     "properties": {
         "flow": {"type": "string"},
+        "status": {"type": "string"},
+        "state": {"type": "string"},
         "digest": {"type": "string"},
         "machine": {"type": "object"},
         "data": {"type": "object"},

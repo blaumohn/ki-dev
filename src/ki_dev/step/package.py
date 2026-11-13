@@ -20,6 +20,7 @@ from typing import Protocol
 from ki_dev.flow.binding import OperationSpec
 from ki_dev.flow.model import Flow, FlowError, Transition
 from ki_dev.flow.package import import_ops
+from ki_dev.ops.checks.preflight import CommandSpec
 from ki_dev.ops.context.bead_input import BeadInput
 from ki_dev.ops.context.blocks import TurnInput
 from ki_dev.ops.git.finalizer import Finalizer
@@ -44,6 +45,7 @@ class Call:
     position: str | None = None
     answered: bool = False
     finalizer: Finalizer | None = None
+    checks: tuple[CommandSpec, ...] | None = None
 
 
 class PackageOps(Protocol):
