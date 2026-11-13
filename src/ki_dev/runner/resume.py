@@ -4,6 +4,7 @@ Profil-Daten werden beim Start im Datensatz eingefroren. Das Manifest
 bleibt der unveränderliche Nachweis des ursprünglichen Profils.
 """
 
+import json
 from contextlib import chdir
 from copy import deepcopy
 from dataclasses import asdict, replace
@@ -31,6 +32,7 @@ from ki_dev.runner.profile import (
     limits,
     load_profile,
 )
+from ki_dev.runner.safety import SafetyStop
 
 
 def profile_path(name: str) -> Path:
@@ -157,9 +159,14 @@ class _Answer:
         return self.answer
 
 
+def _invalid_constant(value: str) -> None:
+    raise ValueError(f"Ungültige JSON-Konstante: {value}")
+
+
 def resume_run(
     flow, store: RunStore, profile_name: str | None,
     answer: str | None, accept_beads: str | None,
+    reconcile_result: Path | None,
     *, build, read_issue,
 ) -> dict:
     """CLI-Verbindung zum selben PackageRunner wie beim Start."""
@@ -167,6 +174,15 @@ def resume_run(
     if not isinstance(record, dict):
         raise RunStoreError(f"Lauf {store.run_id}: Datensatz fehlt")
     status = record["status"]
+    if reconcile_result is not None and status != "uncertain":
+        raise RunStoreError("Lauf wartet nicht auf einen Abgleich")
+    if reconcile_result is not None and any(
+        value is not None
+        for value in (answer, profile_name, accept_beads)
+    ):
+        raise ValueError(
+            "Abgleich nicht mit Antwort, Profil oder Beads mischen"
+        )
     if answer is not None and not answer.strip():
         raise ValueError("Antwort darf nicht leer sein")
     if answer is not None and status not in {
@@ -177,8 +193,19 @@ def resume_run(
         raise ValueError("Lauf wartet auf eine Antwort: --answer")
     if status == "finished":
         return status_document(store)
-    if status == "uncertain":
-        raise RunStoreError("Lauf wartet auf einen Abgleich")
+    if status == "uncertain" and reconcile_result is None:
+        raise RunStoreError(
+            "Lauf wartet auf einen Abgleich: --reconcile-result DATEI"
+        )
+    artifact = None
+    if reconcile_result is not None:
+        try:
+            artifact = json.loads(
+                reconcile_result.read_text(encoding="utf-8"),
+                parse_constant=_invalid_constant,
+            )
+        except (OSError, UnicodeError, ValueError) as exc:
+            raise ValueError(f"{reconcile_result}: {exc}") from exc
     old = _stored(store, record)
     profile = (
         old if profile_name is None
@@ -239,7 +266,12 @@ def resume_run(
             for change in changes:
                 Console(stderr=True).print(Text(change), soft_wrap=True)
 
-        if status in {"paused_interactive", "waiting"}:
+        if reconcile_result is not None:
+            try:
+                runner.reconcile(artifact)
+            except SafetyStop as exc:
+                raise ValueError(f"usage: {exc}") from exc
+        elif status in {"paused_interactive", "waiting"}:
             runner.answer(prepare=prepare)
         else:
             runner.resume(prepare=prepare)

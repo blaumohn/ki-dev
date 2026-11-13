@@ -217,8 +217,8 @@ class PackageRunner(PackageStore):
                     "Lauf wartet nicht auf einen Abgleich"
                 )
             pending = self.model.pending
-            self.effects.reconcile_call(pending, artifact)
             self._accept(pending, artifact)
+            self.effects.reconcile_call(pending, artifact)
             self.store.write_artifact(
                 pending["id"], {"result": artifact}
             )

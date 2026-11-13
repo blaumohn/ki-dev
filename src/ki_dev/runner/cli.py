@@ -96,13 +96,16 @@ def commands(flow: Flow, path: Path) -> typer.Typer:
         accept_beads: Annotated[
             str | None, typer.Option("--accept-beads")
         ] = None,
+        reconcile_result: Annotated[
+            Path | None, typer.Option("--reconcile-result")
+        ] = None,
         runs_dir: RUNS = None,
     ) -> None:
         """Angehaltenen Lauf mit seinen wirksamen Grenzen fortsetzen."""
         _execute(lambda: resume_run(
             flow, RunStore(
                 (runs_dir or default_runs_dir()).resolve(), run_id
-            ), profile, answer, accept_beads,
+            ), profile, answer, accept_beads, reconcile_result,
             build=_runner, read_issue=read_issue,
         ))
 
