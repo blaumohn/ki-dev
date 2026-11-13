@@ -308,3 +308,21 @@ def test_real_adapter_books_the_usage_from_the_cli_output(
     assert len(store.load_usage(call.call_id)) == 1
 
 
+
+def test_process_retries_book_every_failed_call(tmp_path):
+    from tests.test_runner_retries import _process_error
+
+    worker = Booked(error=_process_error())
+    run = _booked_runner(tmp_path, {"worker": worker})
+    halt = run.start({}, "implement")
+    assert halt["reason"] == (
+        "Prozessfehler (3/3): AgentTurnError: exit 1"
+    )
+    assert len(worker.prompts) == 3
+    results = list(_calls(tmp_path).glob("*-result.json"))
+    assert len(results) == 3
+    for path in results:
+        result = json.loads(path.read_text())
+        assert result["error"] == "AgentTurnError: exit 1"
+    report = CallLedger(RunStore(tmp_path, "b")).usage_report()
+    assert report.total == 3 * TokenCounts(10, 0, 0, 20).total

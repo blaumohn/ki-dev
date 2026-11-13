@@ -7,7 +7,7 @@ import tomllib
 from collections.abc import Mapping
 from importlib.resources import files
 
-from ki_dev.runner.limits import limit_reasons
+from ki_dev.runner.limits import RUN_DEFAULTS, limit_reasons
 
 Operation = dict[str, object]
 _ROOT = "lauf"
@@ -18,6 +18,18 @@ class AwaitingAnswer(Exception):
     """Die Übergabe ist ausgegeben, die Antwort fehlt noch (Bote): der
     Lauf hält in ``awaiting_input``; ``resume`` führt die Übergabe
     erneut aus."""
+
+
+class ProcessError(Exception):
+    """Der Executor-Aufruf ist mit einem erkannten Fehler beendet."""
+
+    event = "process_error"
+
+
+class ProtocolError(Exception):
+    """Die Antwort verletzt den formalen Vertrag."""
+
+    event = "protocol_error"
 
 
 class TurnFailed(Exception):
@@ -64,6 +76,49 @@ class RunModel:
 
     def hold_operation(self, operation: Operation) -> None:
         self.pending = {**operation, "call_id": None}
+        self.reset_error_counts()
+
+    def reset_error_counts(self) -> None:
+        if self.pending is not None:
+            self.pending = {
+                **self.pending,
+                "process_retry": 0,
+                "protocol_attempt": 0,
+            }
+
+    def _error_limit(self, name: str) -> int:
+        return self.limits.get("run", {}).get(name, RUN_DEFAULTS[name])
+
+    def process_retries_left(self) -> bool:
+        return (
+            self.pending["process_retry"] + 1
+            < self._error_limit("process_retries")
+        )
+
+    def protocol_attempts_left(self) -> bool:
+        return (
+            self.pending["protocol_attempt"] + 1
+            < self._error_limit("protocol_attempts")
+        )
+
+    def count_process_retry(self) -> None:
+        self.pending["process_retry"] += 1
+
+    def count_protocol_attempt(self) -> None:
+        self.pending["protocol_attempt"] += 1
+
+    def note_error(self, error: ProcessError | ProtocolError) -> None:
+        if isinstance(error, ProcessError):
+            self.count_process_retry()
+            count = self.pending["process_retry"]
+            limit = self._error_limit("process_retries")
+            label = "Prozessfehler"
+        else:
+            self.count_protocol_attempt()
+            count = self.pending["protocol_attempt"]
+            limit = self._error_limit("protocol_attempts")
+            label = "Protokollfehler"
+        self.halt_reason = f"{label} ({count}/{limit}): {error}"
 
     def begin_operation(self, call_id: str | None = None) -> None:
         """Absicht: die Wirkung beginnt (mit Budgetbuchung)."""

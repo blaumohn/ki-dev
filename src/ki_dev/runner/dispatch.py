@@ -17,6 +17,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 from ki_dev.adapter.contract import (
+    AgentTurnError,
     AnswerPending,
     TurnExecutor,
     TurnPrompt,
@@ -26,7 +27,12 @@ from ki_dev.flow.model import Flow
 from ki_dev.run_store import RunStoreError
 from ki_dev.runner.handoff import Handoff
 from ki_dev.runner.meter import Meter
-from ki_dev.runner.protocol import AwaitingAnswer, TurnFailed
+from ki_dev.runner.protocol import (
+    AwaitingAnswer,
+    ProcessError,
+    ProtocolError,
+    TurnFailed,
+)
 from ki_dev.runner.safety import CallLedger
 from ki_dev.usage import UsageStatus
 from ki_dev.usage_accounting import UsageAttribution, UsagePurpose
@@ -102,6 +108,10 @@ class Dispatch:
         except AnswerPending as exc:
             self._book(handoff, executor, f"Antwort ausstehend: {exc}")
             raise AwaitingAnswer(str(exc)) from exc
+        except (AgentTurnError, OSError) as exc:
+            reason = f"{type(exc).__name__}: {exc}"
+            self._book(handoff, executor, reason)
+            raise ProcessError(reason) from exc
         except Exception as exc:
             if handoff.call_id is None:
                 raise
@@ -109,7 +119,11 @@ class Dispatch:
             self._book(handoff, executor, reason)
             raise TurnFailed(reason) from exc
         self._book(handoff, executor, None)
-        update, event = self.read(handoff, answer)
+        try:
+            update, event = self.read(handoff, answer)
+        except ValueError as exc:
+            reason = f"{type(exc).__name__}: {exc}"
+            raise ProtocolError(reason) from exc
         return {
             "event": event,
             "update": update,

@@ -39,6 +39,8 @@ from ki_dev.runner.package_store import _ARTIFACT, PackageStore
 from ki_dev.runner.protocol import (
     RUN_DOC,
     AwaitingAnswer,
+    ProcessError,
+    ProtocolError,
     RunModel,
     TurnFailed,
     compose,
@@ -116,7 +118,6 @@ class PackageRunner(PackageStore):
                     self.items[(sid, index)] = transition
         self.digest = flow_digest(flow)
         self.path: list[Transition] = []
-
     def start(
         self,
         data: dict,
@@ -166,7 +167,6 @@ class PackageRunner(PackageStore):
                 self._jump(previous)
             self._save()
             return self._drive()
-
     def resume(self) -> dict:
         with self.store.acquire_writer():
             self._load()
@@ -175,7 +175,6 @@ class PackageRunner(PackageStore):
                 self._send("resume")
                 self._save()
             return self._drive()
-
     def reconcile(self, artifact: object) -> dict:
         with self.store.acquire_writer():
             self._load()
@@ -284,6 +283,9 @@ class PackageRunner(PackageStore):
                 )
             except AwaitingAnswer:
                 self._send("answer_pending")
+                return
+            except (ProcessError, ProtocolError) as exc:
+                self._send(exc.event, error=exc)
                 return
             except TurnFailed as exc:
                 self._send("turn_failed", reason=str(exc))

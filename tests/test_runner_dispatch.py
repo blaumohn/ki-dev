@@ -270,22 +270,24 @@ def test_codex_timeout_books_rollout_and_resumes(
     })
     halt = run.start({}, "implement")
     assert halt["status"] == "stopped"
-    assert "Zeitgrenze erreicht" in halt["reason"]
-    result_path, = _calls(tmp_path).glob("*-result.json")
-    result = json.loads(result_path.read_text())
-    assert result["status"] == "timeout"
-    assert (result["usage"] is not None) == (rollouts == 1)
+    assert "Verbrauch eines Agentenaufrufs unbekannt" in halt["reason"]
+    results = [
+        json.loads(p.read_text())
+        for p in _calls(tmp_path).glob("*-result.json")
+    ]
+    assert all(r["status"] == "timeout" for r in results)
+    assert len(calls) == (2 if rollouts == 1 else 1)
     if rollouts == 1:
-        assert result["usage"]["input_tokens"] == 52000
-        done = run.resume()
-        assert len(calls) == 2
-        assert "external_effect_unknown" not in done.get("reason", "")
+        measured = [r for r in results if r["usage"] is not None]
+        assert len(measured) == 1
+        assert measured[0]["usage"]["input_tokens"] == 52000
     else:
-        halted = run.resume()
-        assert "Verbrauch eines Agentenaufrufs unbekannt" in (
-            halted["reason"]
-        )
-        assert len(calls) == 1
+        assert all(r["usage"] is None for r in results)
+    halted = run.resume()
+    assert "Verbrauch eines Agentenaufrufs unbekannt" in (
+        halted["reason"]
+    )
+    assert len(calls) == len(results)
 
 
 @pytest.mark.parametrize("corrupt_baseline", [False, True])
@@ -339,7 +341,7 @@ def test_codex_nonzero_resume_keeps_unknown_usage_block(
     })
     halt = run.start({}, "implement")
     assert halt["status"] == "stopped"
-    assert "Zeitgrenze erreicht" in halt["reason"]
+    assert "Verbrauch eines Agentenaufrufs unbekannt" in halt["reason"]
     assert SECRET not in halt["reason"]
     result_path, = _calls(tmp_path).glob("*-result.json")
     result = json.loads(result_path.read_text())

@@ -72,31 +72,96 @@ target = "idle"
 event = "measured"
 
 [statechart.states.lauf.states.operation.states.started]
-transitions = [
-  { event = "artifact_saved", target = "idle" },
-  # Bote ohne Antwort: die Operation läuft nach der Antwort erneut
-  { event = "answer_pending", target = "prepared" },
-  # Wirkung begonnen, Ergebnis fehlt: bleibt begonnen (halt entscheidet)
-  { event = "interrupted" },
-  # Ausnahme des Executors, Verbrauch ist verbucht: Halt mit Grund
-  { event = "turn_failed", target = "idle" },
-]
+# Ergebnis, Bote und Unterbrechung der begonnenen Operation.
+[[statechart.states.lauf.states.operation.states.started.transitions]]
+event = "artifact_saved"
+target = "idle"
+
+[[statechart.states.lauf.states.operation.states.started.transitions]]
+event = "answer_pending"
+target = "prepared"
+
+[[statechart.states.lauf.states.operation.states.started.transitions]]
+event = "interrupted"
+
+[[statechart.states.lauf.states.operation.states.started.transitions]]
+event = "turn_failed"
+target = "idle"
+
+# Erkannter Fehler: auch eine Wirkung darf erneut beginnen. Beim
+# letzten Versuch bleibt sie vorbereitet, bis der Mensch fortsetzt.
+[[statechart.states.lauf.states.operation.states.started.transitions]]
+event = "process_error"
+cond = "process_retries_left"
+target = "prepared"
+on = "count_process_retry"
+
+[[statechart.states.lauf.states.operation.states.started.transitions]]
+event = "process_error"
+unless = "process_retries_left"
+target = "prepared"
+
+[[statechart.states.lauf.states.operation.states.started.transitions]]
+event = "protocol_error"
+cond = "protocol_attempts_left"
+target = "prepared"
+on = "count_protocol_attempt"
+
+[[statechart.states.lauf.states.operation.states.started.transitions]]
+event = "protocol_error"
+unless = "protocol_attempts_left"
+target = "prepared"
 
 # --- Region halt ------------------------------------------------------
 
 [statechart.states.lauf.states.halt.states.running]
 initial = true
-transitions = [
-  # nach Prozessende dort weiter, wo der Datensatz steht
-  { event = "resume" },
-  { event = "measured", unless = "within_limits", target = "stopped", on = "note_stop" },
-  { event = "escalation", target = "paused_interactive" },
-  { event = "wait", target = "waiting" },
-  { event = "answer_pending", target = "awaiting_input" },
-  { event = "interrupted", unless = "repeatable", target = "uncertain" },
-  { event = "turn_failed", target = "stopped", on = "note_failure" },
-  { event = "done.state.ablauf", target = "finished" },
-]
+[[statechart.states.lauf.states.halt.states.running.transitions]]
+event = "resume"
+
+[[statechart.states.lauf.states.halt.states.running.transitions]]
+event = "measured"
+unless = "within_limits"
+target = "stopped"
+on = "note_stop"
+
+[[statechart.states.lauf.states.halt.states.running.transitions]]
+event = "escalation"
+target = "paused_interactive"
+
+[[statechart.states.lauf.states.halt.states.running.transitions]]
+event = "wait"
+target = "waiting"
+
+[[statechart.states.lauf.states.halt.states.running.transitions]]
+event = "answer_pending"
+target = "awaiting_input"
+
+[[statechart.states.lauf.states.halt.states.running.transitions]]
+event = "interrupted"
+unless = "repeatable"
+target = "uncertain"
+
+[[statechart.states.lauf.states.halt.states.running.transitions]]
+event = "turn_failed"
+target = "stopped"
+on = "note_failure"
+
+[[statechart.states.lauf.states.halt.states.running.transitions]]
+event = "done.state.ablauf"
+target = "finished"
+
+[[statechart.states.lauf.states.halt.states.running.transitions]]
+event = "process_error"
+unless = "process_retries_left"
+target = "stopped"
+on = "note_error"
+
+[[statechart.states.lauf.states.halt.states.running.transitions]]
+event = "protocol_error"
+unless = "protocol_attempts_left"
+target = "stopped"
+on = "note_error"
 
 # Bote ohne Antwort: Halt des Ausführers, nicht des Ablaufs.
 [statechart.states.lauf.states.halt.states.awaiting_input]
@@ -104,7 +169,9 @@ transitions = [{ event = "resume", target = "running" }]
 
 # Schutzhalt: eine Grenze ist erreicht (Grund: `halt_reason`).
 [statechart.states.lauf.states.halt.states.stopped]
-transitions = [{ event = "resume", target = "running" }]
+transitions = [
+  { event = "resume", target = "running", on = "reset_error_counts" },
+]
 
 # Bis der Mensch das Ergebnis abgleicht (`--reconcile-result`).
 [statechart.states.lauf.states.halt.states.uncertain]

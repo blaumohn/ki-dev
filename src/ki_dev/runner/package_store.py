@@ -197,8 +197,16 @@ _RECORD = {
                         "repeatable",
                         "attempt",
                         "call_id",
+                        "process_retry",
+                        "protocol_attempt",
                     ],
                     "properties": {
+                        "process_retry": {
+                            "type": "integer", "minimum": 0,
+                        },
+                        "protocol_attempt": {
+                            "type": "integer", "minimum": 0,
+                        },
                         "id": {
                             "type": "string",
                             "pattern": r"^op-[0-9]{8,}$",
