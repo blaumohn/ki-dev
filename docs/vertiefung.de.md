@@ -262,31 +262,7 @@ Mensch mit `ki-dev step` weiter ([Stand](../README.md#stand)).
 
 ## Entwurfsentscheidung
 
-**Prüfung und Folgeschritt werden getrennt entschieden.** Ein Modell
-beurteilt das Arbeitsergebnis; ki-dev prüft das Antwortformat und wendet
-die festgelegten Übergänge und Rundengrenzen an. Das zeigt die
-[`fix`-Schleife](#ablaufregeln) oben.
-
-Drei Arbeiten stützen diese Bauweise:
-
-- [MAST](https://arxiv.org/html/2503.13657v3) beschreibt unter anderem
-  vorzeitigen Abschluss und fehlende oder falsche Prüfung in
-  Mehr-Agenten-Systemen. ki-dev macht Review und Korrektur zu ausdrücklichen
-  Schritten des Ablaufs.
-- [Anthropics Workflow-Ansatz](https://www.anthropic.com/engineering/building-effective-agents)
-  ordnet feste Codepfade und Modellarbeit ähnlich zu. In ki-dev steht der
-  Pfad in TOML. Für die Wahl des nächsten Schritts fällt so kein eigener
-  Modellaufruf an.
-- [ImpossibleBench](https://arxiv.org/abs/2510.20270) (ICLR 2026) zeigt,
-  dass Coding-Agenten widersprüchliche Tests oft per Abkürzung grün
-  machen, seltener, wenn sie an einen Menschen abgeben dürfen, und dass
-  modellbasierte Prüfer solche Abkürzungen bei kleinen Aufgaben
-  verlässlicher finden als bei großen. In ki-dev entsprechen dem
-  Test-Tor, Halt mit `decision` und das Review in eigener Sitzung.
-
-Die Arbeiten begründen die Bauweise. Wie stark sie in ki-dev wirkt und
-was sie an Tokens kostet, misst die
-[Wirksamkeitsmessung](wirksamkeitsmessung.de.md) (Plan).
+Siehe [Entwurfsentscheidung](entwurfsentscheidung.de.md).
 
 <p align="right"><a href="#inhalt">↑ Zum Inhalt</a></p>
 
@@ -380,11 +356,17 @@ stateDiagram-v2
     state "map.correction" as map_correction
     state "map.decision" as map_decision
     [*] --> map
-    map_review --> map_correction: fix
+    map --> map: hold [!attempts_left]
+    map --> map: hold [attempts_left] / count_attempt
+    map_review --> map_review: fix [!rounds_left]
+    map_review --> map_review: fix [rounds_left, !attempts_left]
+    map_review --> map_correction: fix [rounds_left, attempts_left] / count_round, count_attempt
+    map_review --> map_decision: answer
+    map --> map: answer / count_attempt
     map_review --> source: source
     map_review --> map_decision: decision
     map_decision --> finished: accept
-    map_decision --> map_correction: correct
+    map_decision --> map_correction: correct / count_round, count_attempt
     map_decision --> source: source
     map --> map_review: done
     map_correction --> map_review: done

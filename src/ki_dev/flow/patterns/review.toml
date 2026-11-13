@@ -309,14 +309,6 @@ hint = "Teillauf: Review mit Bericht, aber ohne PASS"
 
 [[pattern.write_review_preflight.transition]]
 source = "preflight"
-event = "checks_failed"
-target = "preflight"
-cond = ["!attempts_left"]
-escalation = "worker_attempts_exhausted"
-hint = "Schreibversuche ausgeschöpft; der Mensch entscheidet"
-
-[[pattern.write_review_preflight.transition]]
-source = "preflight"
 event = "answer"
 target = "correction"
 actions = ["count_attempt"]
@@ -339,6 +331,14 @@ context = [
   { use = "finding" }, { use = "feedback_repair" },
   { use = "next_steps" }, { use = "attempt" },
 ]
+
+[[pattern.write_review_preflight.transition]]
+source = "preflight"
+event = "checks_failed"
+target = "preflight"
+cond = ["!attempts_left"]
+escalation = "worker_attempts_exhausted"
+hint = "Schreibversuche ausgeschöpft; der Mensch entscheidet"
 
 [[pattern.write_review_preflight.transition]]
 source = "review"

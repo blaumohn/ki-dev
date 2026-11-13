@@ -12,7 +12,27 @@ FULL_CHECKS = "full_checks"
 FACTS = "facts"
 
 
+COUNT = {"type": "integer", "minimum": 1}
+FLOW_LIMITS = {
+    "changes_rounds": 5,
+    "worker_attempts": 12,
+    "max_failed_corrections": 2,
+    "max_stagnant_changes": 3,
+}
+"""Standardwerte der Ablaufgrenzen (``limits.flow``): Runden der
+Änderungen, Versuche des Schreibens, abgelehnte Korrekturen und
+Änderungen ohne Fortschritt."""
+FLOW_LIMITS_SCHEMA = {
+    "type": "object",
+    "additionalProperties": False,
+    "required": list(FLOW_LIMITS),
+    "properties": dict.fromkeys(FLOW_LIMITS, COUNT),
+}
+
 class ReviewModel(RunModel):
+    flow_limits = FLOW_LIMITS
+    flow_limits_schema = FLOW_LIMITS_SCHEMA
+
     def __init__(self, pending=None, data=None, limits=None):
         super().__init__(pending, data, limits)
         self.data.setdefault("rounds", 0)

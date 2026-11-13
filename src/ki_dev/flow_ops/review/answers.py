@@ -24,6 +24,8 @@ from ki_dev.flow.model import Transition
 from ki_dev.flow.review_flow import ReviewFlow
 from ki_dev.flow_ops.review.model import (
     FACTS,
+    FLOW_LIMITS,
+    FLOW_LIMITS_SCHEMA,
     FULL_CHECKS,
     ReviewModel,
 )
@@ -58,23 +60,6 @@ WRITE_KINDS = ("write", "correction")
 DONE = "done"
 """Ereignis „Schreiben bzw. Korrektur getan“: die Antwort des Boten
 auf eine Schreib- oder Korrekturübergabe."""
-
-COUNT = {"type": "integer", "minimum": 1}
-FLOW_LIMITS = {
-    "changes_rounds": 5,
-    "worker_attempts": 12,
-    "max_failed_corrections": 2,
-    "max_stagnant_changes": 3,
-}
-"""Standardwerte der Ablaufgrenzen (``limits.flow``): Runden der
-Änderungen, Versuche des Schreibens, abgelehnte Korrekturen und
-Änderungen ohne Fortschritt."""
-FLOW_LIMITS_SCHEMA = {
-    "type": "object",
-    "additionalProperties": False,
-    "required": list(FLOW_LIMITS),
-    "properties": dict.fromkeys(FLOW_LIMITS, COUNT),
-}
 
 # Laufdaten des Musters neben denen der Wächter (model.py).
 REPORT = "report"

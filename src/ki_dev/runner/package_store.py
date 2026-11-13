@@ -8,6 +8,7 @@ from ki_dev.flow.binding import validate
 from ki_dev.flow.model import Transition
 from ki_dev.fsm import Durable, configuration_of
 from ki_dev.run_store import RunStoreError
+from ki_dev.runner.digest import _names
 from ki_dev.runner.events import (
     LAUF,
     MACHINE,
@@ -15,6 +16,7 @@ from ki_dev.runner.events import (
     event_record,
     run_event_record,
 )
+from ki_dev.runner.limits import MEASUREMENT_SCHEMA
 from ki_dev.runner.session_handoff import build_handoff
 
 JUMP = "@jump"
@@ -23,6 +25,65 @@ JUMP = "@jump"
 
 class PackageStore:
     """Persistenzmethoden für den Zustand von PackageRunner."""
+
+    def _send(
+        self, event: str, by: str = MACHINE, **kwargs: object
+    ) -> None:
+        """Ereignis an die Lauf-Maschine; jede genommene Kante wird
+        protokolliert, die des Ablaufs mit ``by`` (wer das Ereignis
+        brachte)."""
+        source = self.state
+        if event == "measured":
+            validate(
+                kwargs.get("measurement"), MEASUREMENT_SCHEMA, event
+            )
+        self.machine.send(event, **kwargs)
+        if self.status == "running":
+            self.model.halt_reason = None
+        for taken in self.machine.journal:
+            region = self.regions[taken.owner]
+            key = (taken.owner, taken.index, source)
+            if region == "ablauf" and key not in self.flow.edges:
+                continue  # raise-Empfänger ohne eigene Ablaufkante
+            self.line += 1
+            common = {
+                "line": self.line,
+                "ts": datetime.now(UTC).isoformat(),
+                "run_id": self.store.run_id,
+            }
+            if region == "ablauf":
+                self.revision += 1
+                self.path.append(self.flow.edges[key])
+                row = event_record(
+                    **common,
+                    seq=self.revision,
+                    flow=self.flow,
+                    transition=self.flow.edges[key],
+                    target=self.state,
+                    adapter=by,
+                )
+            else:
+                item = self.items[(taken.owner, taken.index)]
+                row = run_event_record(
+                    **common,
+                    seq=self.revision,
+                    region=region,
+                    transition=Transition(
+                        taken.owner,
+                        taken.event,
+                        taken.target,
+                        cond=(
+                            *_names(item.get("cond")),
+                            *(
+                                "!" + n
+                                for n in _names(item.get("unless"))
+                            ),
+                        ),
+                        actions=tuple(_names(item.get("on"))),
+                    ),
+                )
+            self.store.append_event(row)
+        self.machine.journal.clear()
 
     def _at(self, state: str) -> dict:
         """Datensatz einer frischen Maschine, deren Ablauf in

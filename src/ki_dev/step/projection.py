@@ -27,6 +27,8 @@ from ki_dev.adapter.registry import executor_specs
 from ki_dev.flow.binding import BindingError
 from ki_dev.flow.model import Flow, Operation, Transition, Turn
 from ki_dev.fsm import TransitionNotAllowed
+from ki_dev.ops.checks.options import PreflightOptionError
+from ki_dev.ops.checks.preflight import PreflightConfigError
 from ki_dev.ops.context.bead_input import BeadInput
 from ki_dev.ops.context.beads_reader import read_issue
 from ki_dev.ops.context.blocks import MissingTurnData, TurnInput
@@ -251,6 +253,11 @@ class Package:
                 self.bound,
                 RunStore(Path(root), request.bead_id),
                 model=self.ops.model,
+                input_errors=(
+                    PreflightConfigError,
+                    PreflightOptionError,
+                    AnswerError,
+                ),
                 turns=self.dispatch(rendering, messenger),
                 flow_limits=self.ops.flow_limits,
                 flow_limits_schema=self.ops.flow_limits_schema,

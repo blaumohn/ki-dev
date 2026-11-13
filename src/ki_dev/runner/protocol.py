@@ -7,7 +7,11 @@ import tomllib
 from collections.abc import Mapping
 from importlib.resources import files
 
-from ki_dev.runner.limits import RUN_DEFAULTS, limit_reasons
+from ki_dev.runner.limits import (
+    EMPTY_FLOW_SCHEMA,
+    RUN_DEFAULTS,
+    limit_reasons,
+)
 
 Operation = dict[str, object]
 _ROOT = "lauf"
@@ -42,6 +46,9 @@ class RunModel:
     Operation. Ein Paket erweitert sie um die Wächter und Aktionen
     seines Ablaufs; sie lesen die Laufdaten (``data``) und die
     Grenzwerte des Laufs (``limits``, :mod:`ki_dev.runner.limits`)."""
+
+    flow_limits: Mapping[str, object] = {}
+    flow_limits_schema: Mapping[str, object] = EMPTY_FLOW_SCHEMA
 
     def __init__(
         self,

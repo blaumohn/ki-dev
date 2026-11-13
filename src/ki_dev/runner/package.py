@@ -14,27 +14,22 @@ Wächter und Aktionen setzt das RunModel des Pakets um.
 from __future__ import annotations
 
 from collections.abc import Mapping
-from datetime import UTC, datetime
 
 from ki_dev.flow.binding import BindingError, OperationFailure, validate
 from ki_dev.flow.model import Flow, Transition
 from ki_dev.fsm import Durable, bind
 from ki_dev.run_store import RunStore, RunStoreError
 from ki_dev.runner.bound import BoundOperations
-from ki_dev.runner.digest import _names, _walk, flow_digest
+from ki_dev.runner.digest import _walk, flow_digest
 from ki_dev.runner.effects import Effects
-from ki_dev.runner.events import MACHINE, event_record, run_event_record
+from ki_dev.runner.events import MACHINE
 from ki_dev.runner.handoff import (
     _ANSWER,
     Handoff,  # noqa: F401
     TurnRun,
     answered_by,
 )
-from ki_dev.runner.limits import (
-    EMPTY_FLOW_SCHEMA,
-    MEASUREMENT_SCHEMA,
-    resolve,
-)
+from ki_dev.runner.limits import resolve
 from ki_dev.runner.package_store import _ARTIFACT, PackageStore
 from ki_dev.runner.protocol import (
     RUN_DOC,
@@ -58,9 +53,14 @@ class PackageRunner(PackageStore):
         model: type[RunModel] = RunModel,
         turns: TurnRun | None = None,
         flow_limits: Mapping[str, object] | None = None,
-        flow_limits_schema: Mapping[str, object] = EMPTY_FLOW_SCHEMA,
+        flow_limits_schema: Mapping[str, object] | None = None,
+        input_errors: tuple[type[Exception], ...] = (),
     ) -> None:
-        """Standardwerte und Schema der Ablaufgrenzen."""
+        """Ablaufgrenzen aus dem Modell, explizit überschreibbar.
+
+        ``input_errors`` reicht Aufruffehler unverändert weiter; step
+        nutzt dies für seine zustandslose Argumentprüfung.
+        """
         validate(
             max_steps, {"type": "integer", "minimum": 1}, "max_steps"
         )
@@ -84,8 +84,15 @@ class PackageRunner(PackageStore):
         self.effects = Effects(operations, turns)
         self.max_steps = max_steps
         self.model_type = model
-        self.flow_limits = dict(flow_limits or {})
-        self.flow_limits_schema = flow_limits_schema
+        self.input_errors = input_errors
+        self.flow_limits = dict(
+            model.flow_limits if flow_limits is None else flow_limits
+        )
+        self.flow_limits_schema = (
+            model.flow_limits_schema
+            if flow_limits_schema is None
+            else flow_limits_schema
+        )
         self.roles = {
             op.role
             for s in flow.states.values()
@@ -163,6 +170,7 @@ class PackageRunner(PackageStore):
                 self._jump(previous)
             self._save()
             return self._drive()
+
     def resume(self) -> dict:
         with self.store.acquire_writer():
             self._load()
@@ -310,6 +318,8 @@ class PackageRunner(PackageStore):
                 )
                 self._failure(operation.failure)
                 return
+            except self.input_errors:
+                raise
             except BindingError:
                 raise
             except (OSError, ValueError, RunStoreError) as exc:
@@ -351,64 +361,3 @@ class PackageRunner(PackageStore):
     def _failure(self, event: str) -> None:
         self._send("failed")
         self._send(event)
-
-    def _send(
-        self, event: str, by: str = MACHINE, **kwargs: object
-    ) -> None:
-        """Ereignis an die Lauf-Maschine; jede genommene Kante wird
-        protokolliert, die des Ablaufs mit ``by`` (wer das Ereignis
-        brachte)."""
-        source = self.state
-        if event == "measured":
-            validate(
-                kwargs.get("measurement"), MEASUREMENT_SCHEMA, event
-            )
-        self.machine.send(event, **kwargs)
-        if self.status == "running":
-            self.model.halt_reason = None
-        for taken in self.machine.journal:
-            region = self.regions[taken.owner]
-            key = (taken.owner, taken.index, source)
-            if region == "ablauf" and key not in self.flow.edges:
-                continue  # raise-Empfänger ohne eigene Ablaufkante
-            self.line += 1
-            common = {
-                "line": self.line,
-                "ts": datetime.now(UTC).isoformat(),
-                "run_id": self.store.run_id,
-            }
-            if region == "ablauf":
-                self.revision += 1
-                self.path.append(self.flow.edges[key])
-                row = event_record(
-                    **common,
-                    seq=self.revision,
-                    flow=self.flow,
-                    transition=self.flow.edges[key],
-                    target=self.state,
-                    adapter=by,
-                )
-            else:
-                item = self.items[(taken.owner, taken.index)]
-                row = run_event_record(
-                    **common,
-                    seq=self.revision,
-                    region=region,
-                    transition=Transition(
-                        taken.owner,
-                        taken.event,
-                        taken.target,
-                        cond=(
-                            *_names(item.get("cond")),
-                            *(
-                                "!" + n
-                                for n in _names(item.get("unless"))
-                            ),
-                        ),
-                        actions=tuple(_names(item.get("on"))),
-                    ),
-                )
-            self.store.append_event(row)
-        self.machine.journal.clear()
-
-
