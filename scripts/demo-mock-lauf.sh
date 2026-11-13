@@ -13,13 +13,18 @@ set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 # CLI und Ablauf gehören zum Checkout, auch bei älterem installiertem Paket.
 export PYTHONPATH="$ROOT/src"
-FLOW="$ROOT/src/ki_dev/flow/implement.toml"
 KI_DEV="${KI_DEV:-$ROOT/.venv/bin/ki-dev}"
 DEMO="${1:-$(mktemp -d)/ki-dev-demo}"
 export GIT_AUTHOR_NAME=demo GIT_AUTHOR_EMAIL=demo@example.invalid
 export GIT_COMMITTER_NAME=demo GIT_COMMITTER_EMAIL=demo@example.invalid
 
 mkdir -p "$DEMO"
+# Bis zum Lösch-Bead alter Ausführer (ige.6.4.21 stellt um).
+mkdir -p "$DEMO/ablauf"
+cp "$ROOT/src/ki_dev/flow_ops/implement/legacy_implement.toml" \
+  "$DEMO/ablauf/implement.toml"
+cp -R "$ROOT/src/ki_dev/flow/templates" "$DEMO/ablauf/templates"
+FLOW="$DEMO/ablauf/implement.toml"
 git init -q -b main "$DEMO/ziel"
 printf '.beads.gate.lock\n' >"$DEMO/ziel/.gitignore"
 git -C "$DEMO/ziel" add .gitignore
