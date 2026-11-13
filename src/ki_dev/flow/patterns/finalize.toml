@@ -1,0 +1,113 @@
+# Ergänzung zu ki_dev:review; Reihenfolge hier, Wirkung in ops/git.
+final = ["finished", "error"]
+
+[vocabulary]
+kinds = ["finalization"]
+events = [
+  "frozen", "history_finalized", "final_ok", "final_mismatch",
+  "integrated", "integration_failed", "finalization_error",
+]
+operations = ["freeze", "finalize_history", "verify", "integrate"]
+escalations = ["final_verification_failed", "integration_failed"]
+
+[required]
+finalization = ["finalization_error"]
+
+[[state]]
+id = "error"
+kind = "final"
+
+[pattern.write_review_preflight_finalize]
+extends = "write_review_preflight"
+globals = ["error"]
+
+[[pattern.write_review_preflight_finalize.transition]]
+source = "review"
+event = "PASS"
+cond = ["full_checks"]
+actions = ["note_verdict"]
+input = { facts = "preflight" }
+target = "freeze"
+hint = "Finalisierung: ki-dev -f implement resume RUN"
+template = "decision-other"
+context = [
+  { use = "next_steps" }, { use = "control" }, { use = "attempt" },
+]
+
+[[pattern.write_review_preflight_finalize.state]]
+local = "freeze"
+kind = "finalization"
+actor = "ki-dev"
+operation = [{ do = "freeze", failure = "finalization_error" }]
+
+[[pattern.write_review_preflight_finalize.transition]]
+source = "freeze"
+event = "frozen"
+target = "finalize_history"
+
+[[pattern.write_review_preflight_finalize.transition]]
+source = "freeze"
+event = "finalization_error"
+target = "error"
+
+[[pattern.write_review_preflight_finalize.state]]
+local = "finalize_history"
+kind = "finalization"
+actor = "ki-dev"
+operation = [
+  { do = "finalize_history", failure = "finalization_error" },
+]
+
+[[pattern.write_review_preflight_finalize.transition]]
+source = "finalize_history"
+event = "history_finalized"
+target = "verify"
+
+[[pattern.write_review_preflight_finalize.transition]]
+source = "finalize_history"
+event = "finalization_error"
+target = "error"
+
+[[pattern.write_review_preflight_finalize.state]]
+local = "verify"
+kind = "finalization"
+actor = "ki-dev"
+operation = [{ do = "verify", failure = "finalization_error" }]
+
+[[pattern.write_review_preflight_finalize.transition]]
+source = "verify"
+event = "final_ok"
+target = "integrate"
+
+[[pattern.write_review_preflight_finalize.transition]]
+source = "verify"
+event = "finalization_error"
+target = "error"
+
+[[pattern.write_review_preflight_finalize.state]]
+local = "integrate"
+kind = "finalization"
+actor = "ki-dev"
+operation = [{ do = "integrate", failure = "finalization_error" }]
+
+[[pattern.write_review_preflight_finalize.transition]]
+source = "integrate"
+event = "integrated"
+target = "@next"
+
+[[pattern.write_review_preflight_finalize.transition]]
+source = "integrate"
+event = "finalization_error"
+target = "error"
+
+[[pattern.write_review_preflight_finalize.transition]]
+source = "verify"
+event = "final_mismatch"
+target = "verify"
+escalation = "final_verification_failed"
+
+[[pattern.write_review_preflight_finalize.transition]]
+source = "integrate"
+event = "integration_failed"
+target = "integrate"
+escalation = "integration_failed"

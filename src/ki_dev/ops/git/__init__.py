@@ -1,6 +1,8 @@
 """Git-Abschlussoperationen mit explizit gebundenen Eingaben."""
 
+from collections.abc import Mapping
 from functools import partial
+from pathlib import Path
 
 from ki_dev.flow.binding import OperationSpec
 from ki_dev.ops.git.finalizer import Finalizer
@@ -35,9 +37,15 @@ def catalog(finalizer: Finalizer) -> dict[str, OperationSpec]:
 
 
 def _freeze(finalizer, task, run_base, reviewed_refs) -> dict:
+    source = (
+        task["workdir"] if isinstance(task, Mapping) else task.workdir
+    )
+    run_id = (
+        task["run_id"] if isinstance(task, Mapping) else task.run_id
+    )
     return finalizer.freeze(
-        source=task.workdir,
-        run_id=task.run_id,
+        source=Path(source),
+        run_id=run_id,
         base_refs=run_base,
         reviewed_refs=reviewed_refs,
     )

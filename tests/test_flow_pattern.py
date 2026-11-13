@@ -140,3 +140,45 @@ def test_input_origin_must_be_a_local_or_global_state(change, message):
     raw = _mutated(change)
     with pytest.raises(FlowError, match=message):
         parse_flow(raw)
+
+
+def test_catalogs_extend_across_sources():
+    raw = read_raw("implement_review")
+    raw["pattern_catalog"].append("ki_dev:finalize")
+    raw["phase"][0]["use"] = "write_review_preflight_finalize"
+    flow = parse_flow(raw)
+    (edge,) = flow.candidates("implement.review", "PASS")
+    assert edge.target == "implement.freeze"
+    assert edge.cond == ("full_checks",)
+    assert edge.actions == ("note_verdict",)
+    assert edge.inputs == (("facts", "implement.preflight"),)
+    assert flow.final == ("finished", "error")
+    assert flow.state("implement.preflight").kind == "machine"
+    assert flow.state("implement.freeze").kind == "finalization"
+
+
+@pytest.mark.parametrize(
+    ("library", "message"),
+    [
+        ('[pattern.write_review]\nextends = "review_core"\n',
+         "write_review doppelt"),
+        ('ops = "other.ops"\n[pattern.extra]\n',
+         "ops: widersprüchlich"),
+        ('[required]\nreview = "PASS"\n[pattern.extra]\n',
+         "required.review: widersprüchlich"),
+    ],
+)
+def test_catalog_collisions_are_checked(tmp_path, library, message):
+    (tmp_path / "extra.toml").write_text(library)
+    raw = read_raw("map")
+    raw["pattern_catalog"].append("./extra")
+    with pytest.raises(FlowError, match=message):
+        with_pattern_catalog(raw, tmp_path)
+
+
+def test_inheritance_does_not_hide_duplicate_local_edges():
+    raw = _mutated(lambda _: None)
+    edges = raw["pattern"]["write_review"]["transition"]
+    edges.append(copy.deepcopy(edges[-1]))
+    with pytest.raises(FlowError, match="doppelter Übergang"):
+        parse_flow(raw)

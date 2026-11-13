@@ -44,6 +44,7 @@ from ki_dev.ops.git import catalog as git_catalog
 from ki_dev.ops.git.finalizer import StaticFinalizer
 from ki_dev.review_decision import ReviewVerdict
 from ki_dev.runner.handoff import Handoff
+from ki_dev.runner.protocol import AwaitingAnswer
 from ki_dev.runner.review_output import (
     AgentProtocolError,
     PlanningAnswer,
@@ -90,6 +91,17 @@ class ReviewOps:
                 failure="Finalisierung nur mit -f implement"
             )
         )
+        if call.position is not None:
+            git = {
+                name: replace(
+                    spec, execute=_finalization_pending,
+                    input_defaults={
+                        key: lambda: None
+                        for binding in self.flow.flow.bindings.values()
+                        if binding.do == name for key in binding.input
+                    },
+                ) for name, spec in git.items()
+            }
         return {
             **{k: v for k, v in git.items() if self.flow.binds(k)},
             PREFLIGHT: OperationSpec(
@@ -289,3 +301,7 @@ def _checks(call: Call, run_base: object) -> dict[str, object]:
         ),
         FINDING: outcome.failure,
     }
+
+
+def _finalization_pending(*_args: object) -> object:
+    raise AwaitingAnswer("Finalisierung nur mit Profil")

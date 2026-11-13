@@ -28,7 +28,9 @@ Namensregeln, ohne Ausdrücke in Strings:
   Vorlage nennt den Eintrag ``template.NAME`` der Phase, so wie
   ``@next`` den Parameter ``next``.
 - ``extends`` übernimmt Zustände und Kanten eines anderen Musters und
-  hängt eigene an. Ein neuer Schalter wird ein neues Muster, kein
+  ergänzt eigene. Gleiche Quelle, Ereignis und Wächter
+  ersetzen die geerbte Kante an ihrer bisherigen Position.
+  Ein neuer Schalter wird ein neues Muster, kein
   Bedingungsfeld (Leitlinie).
 
 Expandierte Phasen stehen vor den ausdrücklich deklarierten Zuständen
@@ -99,7 +101,21 @@ def _resolve(
     for pattern in reversed(chain):
         resolved["globals"] += pattern.get("globals", [])
         resolved["state"] += pattern.get("state", [])
-        resolved["transition"] += pattern.get("transition", [])
+        inherited = resolved["transition"]
+        previous = list(inherited)
+        replaced = set()
+        for edge in pattern.get("transition", []):
+            key = (edge["source"], edge["event"], edge.get("cond", []))
+            matches = [
+                i for i, old in enumerate(previous)
+                if (old["source"], old["event"], old.get("cond", []))
+                == key
+            ]
+            if matches and matches[0] not in replaced:
+                inherited[matches[0]] = edge
+                replaced.add(matches[0])
+            else:
+                inherited.append(edge)
     return resolved
 
 
