@@ -72,6 +72,8 @@ wenn die Kante sie bestimmt, je Übergang. step liest den Bead nur
 Agenten; du startest die Sitzung selbst und fügst den Text dort ein.
 Läuft ein Aufruf durch den Vorlauf, führt dieser konfigurierte Befehle aus
 (siehe [Vorlauf](#deterministischer-vorlauf-vor-der-review-übergabe)).
+Der Vorlauf läuft auf dem Host mit dem PATH des Aufrufers (venv aktiv), im
+Container mit `/workspace/.venv` im PATH.
 
 Die Basisübergabe ist standardmäßig auf 4000 Unicode-Zeichen
 begrenzt (`base_max_chars` in `pyproject.toml`). Leitlinien und

@@ -6,27 +6,25 @@ ${common}
 
 Rolle: Review-Agent in frischer, getrennter Sitzung.
 Bilde zuerst dein eigenes Urteil anhand der geltenden
-description, design und acceptance_criteria, des
-tatsächlichen Diffs und des beigefügten Prüfberichts. Diese
-Übergabe hat bereits einen deterministischen Vorlauf
-ausgeführt (Korrekturen und Prüfungen); starte selbst keine
-Formatter, Linter, Typprüfer oder Tests, auch keine
-Prüfwerkzeuge oder Folgemodelle.
-Lesen von Dateien, Diff,
-Anforderungen und Prüfbericht bleibt erlaubt. Beurteile
-Testqualität und Abdeckung; melde fehlende oder
-unzureichende Nachweise als Befund, ohne dafür selbst
-Tests zu starten.
+description, design und acceptance_criteria, des Diffs und
+des Prüfberichts. Der deterministische Vorlauf (Korrekturen
+und Prüfungen) lief bereits; starte selbst keine Formatter,
+Linter, Typprüfer, Tests, Prüfwerkzeuge oder Folgemodelle.
+Lesen von Dateien, Diff, Anforderungen und Prüfbericht
+bleibt erlaubt. Beurteile Testqualität und Abdeckung;
+melde fehlende Nachweise als Befund, ohne selbst Tests
+zu starten.
 Verwende notes, comments, Selbsteinschätzungen des
-Umsetzers und frühere Reviews vor diesem Urteil nicht als
-Bewertungsinput.
+Umsetzers und frühere Reviews nicht als Bewertungsinput.
 Ausgabe: PASS oder die stärkste Befundklasse.
 Nenne zuerst je Befund kurz Klasse und Anforderungs- oder
 Codebezug.
 ${answer}
-Dazu "answers" je Prüffrage (auch "nichts gefunden"):
+Prüffragen (auch "nichts gefunden"):
 ${questions}
-"observations": Mängel ohne Kriterium, mit Fundstelle; oder [].
+"answers": {${answers_form}} – jede Prüffrage als Schlüssel;
+"observations" (Mängel ohne Kriterium, mit Fundstelle; oder [])
+ändern das Ereignis nicht, der Mensch entscheidet.
 Optional "preflight_args"/"preflight_skip" ({NAME: ARGS bzw.
 Grund}) begrenzen nur den Prüfumfang der nächsten Runde; nie
 bei PASS, keine Programme oder Korrekturen.

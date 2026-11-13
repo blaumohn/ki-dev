@@ -108,6 +108,9 @@ FIELDS: dict[str, Callable[[TurnInput], object]] = {
     "ref": lambda turn: _verdict(turn).requirement_ref,
     "detail": _detail,
     "reason": lambda turn: _detail(turn) or "ohne Begründung",
+    "answers_form": lambda turn: ", ".join(
+        f'"{name}": "…"' for name in turn.flow.review_questions
+    ),
     "questions": lambda turn: "\n".join(
         f"- {name}: {question}"
         for name, question in turn.flow.review_questions.items()
