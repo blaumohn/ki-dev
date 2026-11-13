@@ -93,7 +93,11 @@ def test_new_run_is_running_without_operation():
 
 def test_hold_keeps_the_operation_without_call():
     machine = _at("hold")
-    assert machine.pending == {**_WORK, "call_id": None}
+    # Seit .5.1 initialisiert hold auch die technischen Fehlerzähler.
+    assert machine.pending == {
+        **_WORK, "call_id": None,
+        "process_retry": 0, "protocol_attempt": 0,
+    }
     assert not machine.started
 
 

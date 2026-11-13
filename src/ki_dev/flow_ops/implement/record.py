@@ -92,6 +92,8 @@ _PENDING = {
         "kind": _TEXT,
         "repeatable": {"type": "boolean"},
         "call_id": _nullable(_TEXT),
+        "process_retry": {"type": "integer", "minimum": 0},
+        "protocol_attempt": {"type": "integer", "minimum": 0},
     },
 }
 _DATA_PROPERTIES = {
@@ -154,6 +156,7 @@ def decode_record(document: object) -> tuple[RunMachine, RunData]:
         cast(Operation | None, fields["pending"]),
         run.state,
         run.revision,
+        run.limits,
     )
     return machine, data
 

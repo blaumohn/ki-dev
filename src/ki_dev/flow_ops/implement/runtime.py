@@ -291,7 +291,7 @@ class RunRuntime:
                 "beginnen: anderes --run-id"
             )
         self.store.initialize(manifest)
-        self._lauf = RunMachine()
+        self._lauf = RunMachine(limits=limits)
         self._data = {
             "run_state": encode_run_state(
                 RunState(

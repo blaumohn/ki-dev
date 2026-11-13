@@ -71,7 +71,7 @@ class ImplementModel:
     ) -> None:
         self.counters = state.counters
         self.checkpointed_result = state.checkpointed_result
-        self.limits = limits
+        self.implement_limits = limits
         self.facts = facts
         self.escalation: str | None = None
 
@@ -82,22 +82,27 @@ class ImplementModel:
         return self.checkpointed_result
 
     def changes_rounds_left(self) -> bool:
-        return self.counters.changes_round < self.limits.changes_rounds
+        return (
+            self.counters.changes_round
+            < self.implement_limits.changes_rounds
+        )
 
     def worker_attempts_left(self) -> bool:
         return (
-            self.counters.worker_attempt < self.limits.worker_attempts
+            self.counters.worker_attempt
+            < self.implement_limits.worker_attempts
         )
 
     def protocol_attempts_left(self) -> bool:
         return (
             self.counters.protocol_attempt
-            < self.limits.protocol_attempts
+            < self.implement_limits.protocol_attempts
         )
 
     def process_retries_left(self) -> bool:
         return (
-            self.counters.process_retry < self.limits.process_retries
+            self.counters.process_retry
+            < self.implement_limits.process_retries
         )
 
     def delta_effective(self, payload: Event) -> bool:

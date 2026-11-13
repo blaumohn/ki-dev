@@ -25,10 +25,10 @@ from dataclasses import dataclass
 
 from ki_dev.flow.model import Transition
 from ki_dev.flow_ops.implement.machine import (
+    DEFAULT_LIMITS,
     IMPLEMENT,
     OPERATION_GUARDS,
     Event,
-    ImplementModel,
     Limits,
     MachineState,
     Phase,
@@ -45,7 +45,9 @@ from ki_dev.fsm import (
     configuration_of,
 )
 from ki_dev.runner.events import ABLAUF, MACHINE
-from ki_dev.runner.protocol import RUN_DOC, RunModel, compose
+from ki_dev.runner.protocol import compose
+
+from .run_model import RUN_DOC, LaufModel
 
 Operation = dict[str, object]
 """Offene Operation: ``id``, ``kind``, ``repeatable``, ``call_id``."""
@@ -53,30 +55,6 @@ Operation = dict[str, object]
 
 _ROOT = "lauf"
 _HALT = "halt"
-
-
-
-
-class LaufModel(RunModel, ImplementModel):
-    """Ein Modell für alle Regionen: offene Operation und Stand des
-    Ablaufs (Zähler, Ergebnisflag, Eskalation)."""
-
-    def __init__(
-        self, pending: Operation | None, state: MachineState
-    ) -> None:
-        RunModel.__init__(self, pending)
-        ImplementModel.__init__(self, state)
-
-    def _load_flow(
-        self,
-        state: MachineState,
-        limits: Limits,
-        facts: frozenset[str],
-    ) -> None:
-        """Stand des Ablaufs vor einem Ablauf-Ereignis."""
-        ImplementModel.__init__(self, state, limits, facts)
-
-
 
 
 def _ids(states: Mapping) -> Iterator[str]:
@@ -176,11 +154,12 @@ class RunMachine:
         pending: Operation | None = None,
         state: MachineState | None = None,
         revision: int = 0,
+        limits: Limits = DEFAULT_LIMITS,
     ) -> None:
         flow = state or MachineState(phase=Phase.START)
         self._revision = revision
         self._steps: list[Step] = []
-        self._model = LaufModel(pending, flow)
+        self._model = LaufModel(pending, flow, limits)
         full = None
         if record is not None:
             check_record(record)

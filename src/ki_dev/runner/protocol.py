@@ -9,7 +9,6 @@ from importlib.resources import files
 
 from ki_dev.runner.limits import (
     EMPTY_FLOW_SCHEMA,
-    RUN_DEFAULTS,
     limit_reasons,
 )
 
@@ -94,7 +93,12 @@ class RunModel:
             }
 
     def _error_limit(self, name: str) -> int:
-        return self.limits.get("run", {}).get(name, RUN_DEFAULTS[name])
+        try:
+            return self.limits["run"][name]
+        except KeyError as exc:
+            raise ValueError(
+                f"Konfigurationsfehler: limits.run.{name} fehlt"
+            ) from exc
 
     def process_retries_left(self) -> bool:
         return (
