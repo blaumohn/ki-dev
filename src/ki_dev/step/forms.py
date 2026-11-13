@@ -13,6 +13,7 @@ from ki_dev.adapter.executors.session_transcript import (
 from ki_dev.adapter.executors.transcript import validate_session_request
 from ki_dev.ops.context.bead_input import BeadInputInvalidError
 from ki_dev.ops.context.beads_reader import BeadsReadError
+from ki_dev.ops.context.blocks import state_turn
 from ki_dev.ops.context.guidelines import select_common_guidelines
 from ki_dev.ops.context.limit import HandoffBaseTooLongError
 from ki_dev.session_snapshot import SnapshotTitleError, validate_title
@@ -20,8 +21,8 @@ from ki_dev.step.beads_source import BeadsSourceError
 from ki_dev.step.boundary import (
     base_limit,
     bound_flow,
+    guideline_choice,
     guideline_documents,
-    selected_guidelines,
 )
 from ki_dev.step.exits import fail
 from ki_dev.step.local import render_local_handoff
@@ -88,7 +89,7 @@ def map_text(agent: str, session: str, title: str) -> str:
     jeder Schreibwirkung."""
     limit = base_limit()
     flow, _ = bound_flow(MAP_WORD)
-    guidelines = selected_guidelines(flow, review=False)
+    guidelines = guideline_choice(flow)(state_turn(flow, flow.start))
     try:
         text = map_handoff(
             agent, session, title, Path.cwd(), guidelines, limit, flow

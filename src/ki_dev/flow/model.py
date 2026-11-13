@@ -112,7 +112,10 @@ def parse_flow(raw: object, root: Traversable = SHIPPED) -> Flow:
         table = expand(cast(dict, raw), where)
     except PatternError as exc:
         raise FlowError(str(exc)) from exc
-    return _flow(table, where, root)
+    return replace(
+        _flow(table, where, root),
+        phases=tuple(phase["id"] for phase in raw.get("phase", ())),
+    )
 
 
 # Quelle eines Musterkatalogs: ``ki_dev:NAME`` aus dem Gerüst
@@ -321,6 +324,7 @@ def _operation(item: dict) -> Operation:
         tuple(item.get("require", ())),
         item.get("role"),
         tuple(item.get("input", {}).items()),
+        item.get("turn_key"),
     )
 
 
@@ -355,6 +359,7 @@ def _edge_turn(item: dict) -> Turn | None:
     return Turn(
         item["template"],
         tuple(use["use"] for use in item.get("context", ())),
+        item.get("turn_key"),
     )
 
 

@@ -34,8 +34,8 @@ from ki_dev.step.options import NO_PREFLIGHT_OPTIONS, PreflightRequest
 from ki_dev.step.package import AnswerError, Call, PackageOps
 from ki_dev.step.turn import hand_over, require_valid
 
-Guidelines = Callable[[str], Sequence[GuidelineSection]]
-"""Leitlinien der Übergabe in einem Zustand."""
+Guidelines = Callable[[Turn], Sequence[GuidelineSection]]
+"""Leitlinien des gerenderten Turns (Zustand oder Kante)."""
 
 
 class InputMissingError(ValueError):
@@ -114,7 +114,7 @@ class Rendering:
             state,
             attempt=attempt,
             guidelines=(
-                self.guidelines(state)
+                self.guidelines(turn)
                 if "guidelines" in turn.context
                 else ()
             ),

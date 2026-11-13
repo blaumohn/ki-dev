@@ -11,7 +11,7 @@ from typing import BinaryIO, NoReturn
 import typer
 
 from ki_dev.adapter.manual import Console
-from ki_dev.flow.model import Flow, FlowError
+from ki_dev.flow.model import Flow, FlowError, Turn
 from ki_dev.flow.review_flow import load_review_flow
 from ki_dev.ops.checks.preflight import (
     PreflightConfig,
@@ -22,6 +22,7 @@ from ki_dev.ops.context.guidelines import (
     GuidelineDocument,
     GuidelineSection,
     select_guidelines,
+    validate_guideline_roles,
 )
 from ki_dev.ops.context.guidelines_source import (
     GuidelineSourceError,
@@ -62,33 +63,36 @@ def base_limit() -> int:
         fail(str(exc), code=1)
 
 def selected_guidelines(
-    flow: Flow, review: bool
+    documents: tuple[GuidelineDocument, ...], role: str
 ) -> tuple[GuidelineSection, ...]:
-    """Leitlinien vor Vorlauf und Schreibwirkungen laden und für die
-    Phase des Ablaufs (sein Start) auswählen."""
-    try:
-        return select_guidelines(
-            guideline_documents(), flow.start, review
-        )
-    except GuidelineContractError as exc:
-        _contract_failure(exc)
+    """Auswahl für eine qualifizierte Turn-Kennung des Ablaufs."""
+    return select_guidelines(documents, role)
 
 def guideline_choice(
-    flow: Flow, ops: PackageOps
-) -> Callable[[str], tuple[GuidelineSection, ...]]:
-    """Leitlinien je Zustand: Auswahl für die Phase des Ablaufs (sein
-    Start), bei prüfenden Übergaben mit Review-Teil. Quellen und
-    Auswahl werden vor jedem Vorlauf geladen und geprüft, nur wenn
-    eine Übergabe des Ablaufs Leitlinien trägt."""
-    if not any(
-        "guidelines" in turn.context for turn in declared_turns(flow)
-    ):
-        return lambda _state: ()
-    chosen = {
-        review: selected_guidelines(flow, review)
-        for review in (False, True)
-    }
-    return lambda state: chosen[ops.review(state)]
+    flow: Flow,
+) -> Callable[[Turn], tuple[GuidelineSection, ...]]:
+    """Leitlinien anhand der deklarierten Turn-Schlüssel auswählen.
+
+    Vor Vorlauf und Schreibwirkungen werden alle Quellen geprüft.
+    Rollen fremder Phasen sind erlaubt; unbekannte Turns einer Phase
+    dieses Ablaufs verletzen den Vertrag.
+    """
+    turns = declared_turns(flow)
+    if not any("guidelines" in turn.context for turn in turns):
+        return lambda _turn: ()
+    documents = guideline_documents()
+    keys = {turn.key for turn in turns if turn.key is not None}
+    try:
+        validate_guideline_roles(documents, keys, flow.phases)
+        chosen = {
+            turn.key: selected_guidelines(documents, turn.key)
+            for turn in turns
+            if turn.key is not None
+            and "guidelines" in turn.context
+        }
+    except GuidelineContractError as exc:
+        _contract_failure(exc)
+    return lambda turn: chosen.get(turn.key, ())
 
 def guideline_documents() -> tuple[GuidelineDocument, ...]:
     """Quellen laden. Fehlend/unlesbar: Exit 1; kein UTF-8, ungültiges

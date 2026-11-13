@@ -249,7 +249,7 @@ def _runner(
     call = replace(call, finalizer=_finalizer(profile.finalization))
     package = Package.create(flow, ops, call)
     rendering = Rendering(
-        issue, flow, ops, guideline_choice(flow, ops),
+        issue, flow, ops, guideline_choice(flow),
         load_base_max_chars(Path.cwd()),
     )
     agents = executors(profile, store, process=None)

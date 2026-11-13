@@ -193,6 +193,8 @@ def _turns(
         turns.setdefault(local, {})["input"] = _origins(
             phase, value, locals_, globals_, f"{label}: input.{local}"
         )
+    for local in phase.get("template", {}):
+        turns[local]["turn_key"] = f"{phase['id']}.{local}"
     return turns
 
 
@@ -253,6 +255,7 @@ def _transition(
         if name not in named:
             raise PatternError(f"{label}: template.{name} fehlt")
         transition["template"] = named[name]
+        transition["turn_key"] = f"{phase_id}.{name}"
     return transition
 
 

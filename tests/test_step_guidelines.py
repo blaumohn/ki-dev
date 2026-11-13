@@ -37,17 +37,14 @@ from tests.turn_helpers import (
 REPO = Path(__file__).resolve().parents[1]
 SOURCE = GUIDELINE_SOURCES[0]
 
-
 def _documents():
     return tuple(
         parse_guideline_document(source, guideline_data(f"Q{index}"))
         for index, source in enumerate(GUIDELINE_SOURCES)
     )
 
-
 def _ids(sections, source=SOURCE):
     return [s.id for s in sections if s.source == str(source.path)]
-
 
 def _issue():
     return BeadInput(
@@ -59,74 +56,7 @@ def _issue():
         source_refs=["a.md"],
     )
 
-
-# ---------------------------------------------------------------------
 # AC1: feste Auswahl common + task (+ review)
-# ---------------------------------------------------------------------
-
-
-@pytest.mark.parametrize("step", WRITE_STATES)
-def test_productive_step_selects_common_and_task(step):
-    selected = select_for(_documents(), step)
-    for source in GUIDELINE_SOURCES:
-        assert _ids(selected, source) == [
-            "common",
-            "shared",
-            f"{step}-task",
-        ]
-
-
-@pytest.mark.parametrize("target", WRITE_STATES)
-def test_review_selects_common_task_and_review_of_target(target):
-    selected = select_for(_documents(), f"{target}.review")
-    for source in GUIDELINE_SOURCES:
-        assert _ids(selected, source) == [
-            "common",
-            "shared",
-            f"{target}-task",
-            f"{target}-review",
-        ]
-
-
-def _with_map_common(ids):
-    data = guideline_data("Q0")
-    data["stages"]["map"]["common"] = ids
-    return parse_guideline_document(SOURCE, data)
-
-
-def test_stage_common_replaces_source_common():
-    documents = (_with_map_common(["shared"]),)
-    assert _ids(select_for(documents, "map")) == [
-        "shared",
-        "map-task",
-    ]
-    assert _ids(
-        select_for(documents, "map.review")
-    ) == ["shared", "map-task", "map-review"]
-
-
-def test_stage_common_leaves_other_steps_and_local_unchanged():
-    documents = (_with_map_common([]),)
-    assert _ids(select_for(documents, "graph")) == [
-        "common",
-        "shared",
-        "graph-task",
-    ]
-    assert _ids(select_common_guidelines(documents)) == [
-        "common",
-        "shared",
-    ]
-
-
-def test_stage_common_with_unknown_id_is_reference_problem():
-    data = guideline_data("Q0")
-    data["stages"]["map"]["common"] = ["geheim-id"]
-    with pytest.raises(GuidelineContractError) as caught:
-        parse_guideline_document(SOURCE, data)
-    assert caught.value.problems == (
-        "stages.map.common[0]: unbekannte Abschnitts-ID",
-    )
-
 
 def test_repository_map_gets_only_neutral_work_rules():
     """Kartierung ist bereichsneutral: keine Architektur-,
@@ -139,15 +69,13 @@ def test_repository_map_gets_only_neutral_work_rules():
         ("arbeitsregeln.de.yaml", "sitzungsende"),
     ]
 
-
-def test_common_selection_has_no_stage_sections_and_keeps_order():
+def test_common_selection_has_no_role_sections_and_keeps_order():
     selected = select_common_guidelines(_documents())
     for source in GUIDELINE_SOURCES:
         assert _ids(selected, source) == ["common", "shared"]
     sources = [s.source for s in selected]
     assert sources == sorted(sources, key=sources.index)
     assert sources[0] == str(GUIDELINE_SOURCES[0].path)
-
 
 def test_repository_common_sections_cover_former_entry_texts():
     selected = select_common_guidelines(load_guidelines(REPO))
@@ -161,7 +89,6 @@ def test_repository_common_sections_cover_former_entry_texts():
         ("arbeitsregeln.de.yaml", "verbrauchsmessung"),
     } <= ids
 
-
 def test_sources_keep_fixed_order_and_markdown():
     selected = select_for(_documents(), "implement")
     sources = [s.source for s in selected]
@@ -174,7 +101,6 @@ def test_sources_keep_fixed_order_and_markdown():
     ]
     assert sources[-1] == "docs/policies/arbeitsregeln.de.yaml"
     assert selected[0].text == "## Q0 common\n\n- Q0:common"
-
 
 # Phasenschwerpunkte (Geltungsbereich): nur dort zugeordnet; alle
 # übrigen Abschnitte gelten in jedem Schritt und Reviewziel außer der
@@ -191,7 +117,6 @@ _STATES = [
     for state in (phase, f"{phase}.review")
 ]
 
-
 @pytest.mark.parametrize("state", _STATES)
 def test_repository_mapping_keeps_full_reach(state):
     documents = load_guidelines(REPO)
@@ -205,16 +130,11 @@ def test_repository_mapping_keeps_full_reach(state):
         ]
         assert _ids(selected, document.source) == expected
 
-
 def test_focus_sections_exist_in_repository_source():
     prog = load_guidelines(REPO)[0]
     assert set(_FOCUS) <= {sid for sid, _ in prog.sections}
 
-
-# ---------------------------------------------------------------------
 # Rendering in der Übergabe (AC1, AC6)
-# ---------------------------------------------------------------------
-
 
 def test_block_follows_unchanged_base_with_source_labels():
     guidelines = (
@@ -230,7 +150,6 @@ def test_block_follows_unchanged_base_with_source_labels():
     assert "LEITLINIEN (mitgeliefert" in block
     assert "--- q.yaml#a ---\n## A\n\n```py\nx = 1\n```\n" in block
 
-
 def test_long_guidelines_are_neither_cut_nor_part_of_base():
     long_text = "Regel " + "x" * 20_000
     guidelines = (GuidelineSection("q.yaml", "lang", long_text),)
@@ -241,7 +160,6 @@ def test_long_guidelines_are_neither_cut_nor_part_of_base():
     assert long_text in text
     assert len(base) < 4000 < len(text)
     assert text.startswith(base)
-
 
 def test_build_review_puts_report_before_guidelines():
     report = PreflightReport(
@@ -257,11 +175,7 @@ def test_build_review_puts_report_before_guidelines():
     assert text.index("PRUEFBERICHT") < text.index("LEITLINIEN")
     assert text.endswith("REGEL\n")
 
-
-# ---------------------------------------------------------------------
 # AC3: Vertrag und Referenzen
-# ---------------------------------------------------------------------
-
 
 def _problems(data) -> tuple[str, ...]:
     with pytest.raises(GuidelineContractError) as caught:
@@ -269,12 +183,10 @@ def _problems(data) -> tuple[str, ...]:
     assert caught.value.source == SOURCE.path
     return caught.value.problems
 
-
 def _mutated(change):
     data = copy.deepcopy(guideline_data("Q"))
     change(data)
     return data
-
 
 @pytest.mark.parametrize(
     ("change", "expected"),
@@ -303,26 +215,24 @@ def _mutated(change):
             "(erlaubt: a-z, 0-9, -)",
         ),
         (
-            lambda d: d["stages"]["implement"].pop("review"),
-            "stages.implement: Pflichtfeld review fehlt",
+            lambda d: d["roles"]["implement.review"].pop("sections"),
+            "roles.implement.review: Pflichtfeld sections fehlt",
         ),
         (
-            lambda d: d["stages"].update(
-                Karte={"task": [], "review": []}
-            ),
-            "stages: ungültiger Phasenname (erlaubt: a-z, _)",
+            lambda d: d["roles"].update(Karte={"sections": []}),
+            "roles: ungültige Rollenkennung (erwartet: phase.turn)",
         ),
         (
             lambda d: d.update(extra="GEHEIM"),
-            "(Wurzel): unbekanntes Feld",
+            "extra: unbekanntes Feld",
         ),
         (
             lambda d: d["sections"][0].update(note="GEHEIM"),
-            "sections[0]: unbekanntes Feld",
+            "sections[0].note: unbekanntes Feld",
         ),
         (
-            lambda d: d["stages"]["map"].update(task="common"),
-            "stages.map.task: muss Liste sein",
+            lambda d: d["roles"]["map.write"].update(sections="common"),
+            "roles.map.write.sections: muss Liste sein",
         ),
         (
             lambda d: d.pop("common"),
@@ -333,10 +243,8 @@ def _mutated(change):
 def test_schema_problems_name_field_path(change, expected):
     assert expected in _problems(_mutated(change))
 
-
 def test_root_must_be_mapping():
     assert _problems(None) == ("(Wurzel): muss Mapping sein",)
-
 
 def test_duplicate_section_id_is_rejected():
     def duplicate(data):
@@ -345,26 +253,25 @@ def test_duplicate_section_id_is_rejected():
     problems = _problems(_mutated(duplicate))
     assert "sections[2].id: doppelte Abschnitts-ID" in problems
 
-
 def test_unknown_references_name_path_not_value():
     def unknown(data):
         data["common"].append("geheim-id")
-        data["stages"]["implement"]["review"].insert(0, "geheim-id")
+        data["roles"]["implement.review"]["sections"].insert(
+            0, "geheim-id"
+        )
 
     problems = _problems(_mutated(unknown))
     assert problems == (
         "common[2]: unbekannte Abschnitts-ID",
-        "stages.implement.review[0]: unbekannte Abschnitts-ID",
+        "roles.implement.review.sections[0]: unbekannte Abschnitts-ID",
     )
     assert "geheim" not in " ".join(problems)
-
 
 def test_problems_never_contain_rule_text():
     def bad(data):
         data["sections"][0]["text"] = ["GEHEIMER REGELTEXT"]
 
     assert "GEHEIM" not in " ".join(_problems(_mutated(bad)))
-
 
 def test_core_does_no_file_access(monkeypatch):
     def forbidden(*args, **kwargs):
@@ -374,22 +281,13 @@ def test_core_does_no_file_access(monkeypatch):
     monkeypatch.setattr(pathlib.Path, "read_text", forbidden)
     monkeypatch.setattr(pathlib.Path, "read_bytes", forbidden)
     documents = _documents()
-    select_guidelines(documents, "materialize", True)
+    select_guidelines(documents, "materialize.review")
     render_guideline_documents(documents)
 
+def test_missing_role_contributes_no_sections():
+    assert select_guidelines(_documents(), "nirgends.write") == ()
 
-def test_stage_names_come_from_the_flows():
-    """Welche Phasen es gibt, sagen die Abläufe; eine Quelle ohne die
-    Phase eines Ablaufs fällt bei der Auswahl auf."""
-    documents = _documents()
-    with pytest.raises(GuidelineContractError, match="stages.nirgends"):
-        select_guidelines(documents, "nirgends", False)
-
-
-# ---------------------------------------------------------------------
 # Quellen lesen (AC2-Fehlerpfade)
-# ---------------------------------------------------------------------
-
 
 def test_load_reads_all_sources_in_order(tmp_path):
     write_guidelines(tmp_path)
@@ -400,13 +298,11 @@ def test_load_reads_all_sources_in_order(tmp_path):
         "Titel Q2",
     ]
 
-
 def test_missing_source_is_read_error(tmp_path):
     write_guidelines(tmp_path)
     (tmp_path / GUIDELINE_SOURCES[1].path).unlink()
     with pytest.raises(GuidelineSourceError, match="technikleitlinie"):
         load_guidelines(tmp_path)
-
 
 def test_unreadable_source_is_read_error(tmp_path):
     write_guidelines(tmp_path)
@@ -415,7 +311,6 @@ def test_unreadable_source_is_read_error(tmp_path):
     path.mkdir()
     with pytest.raises(GuidelineSourceError, match="IsADirectoryError"):
         load_guidelines(tmp_path)
-
 
 def test_invalid_yaml_names_line_without_raw_text(tmp_path):
     write_guidelines(tmp_path)
@@ -426,14 +321,12 @@ def test_invalid_yaml_names_line_without_raw_text(tmp_path):
     assert problem.startswith("ungültiges YAML (Zeile ")
     assert "GEHEIM" not in problem
 
-
 def test_non_utf8_source_is_contract_error(tmp_path):
     write_guidelines(tmp_path)
     (tmp_path / SOURCE.path).write_bytes(b"title: \xff\n")
     with pytest.raises(GuidelineContractError) as caught:
         load_guidelines(tmp_path)
     assert caught.value.problems == ("kein gültiges UTF-8",)
-
 
 def test_yaml_tags_are_not_constructed(tmp_path):
     write_guidelines(tmp_path)
@@ -443,15 +336,10 @@ def test_yaml_tags_are_not_constructed(tmp_path):
     with pytest.raises(GuidelineContractError):
         load_guidelines(tmp_path)
 
-
-# ---------------------------------------------------------------------
 # AC4: Dokumentgenerierung und Drift
-# ---------------------------------------------------------------------
-
 
 def test_repository_documents_match_sources():
     assert sync_guideline_documents(REPO, check=True) == ()
-
 
 def test_rendered_document_keeps_front_matter_and_marks_generation():
     document = _documents()[0]
@@ -462,7 +350,6 @@ def test_rendered_document_keeps_front_matter_and_marks_generation():
     )
     assert "## Q0 common\n\n- Q0:common\n\n## Q0 shared" in text
     assert text.endswith("- Q0:implement-review\n")
-
 
 def test_sync_writes_then_check_detects_drift_without_writing(tmp_path):
     write_guidelines(tmp_path)
@@ -477,7 +364,6 @@ def test_sync_writes_then_check_detects_drift_without_writing(tmp_path):
     )
     assert target.read_text() == "von Hand geändert\n"
 
-
 def _script(*args):
     return subprocess.run(
         [
@@ -490,7 +376,6 @@ def _script(*args):
         check=False,
     )
 
-
 def test_script_check_exits_1_on_drift_and_writes_nothing(tmp_path):
     write_guidelines(tmp_path)
     result = _script("--check", "--root", str(tmp_path))
@@ -499,7 +384,6 @@ def test_script_check_exits_1_on_drift_and_writes_nothing(tmp_path):
     assert not (tmp_path / SOURCE.document).exists()
     assert _script("--root", str(tmp_path)).returncode == 0
     assert _script("--check", "--root", str(tmp_path)).returncode == 0
-
 
 def test_script_reports_contract_error_with_exit_2(tmp_path):
     write_guidelines(tmp_path)

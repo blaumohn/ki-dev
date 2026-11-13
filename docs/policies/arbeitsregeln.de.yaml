@@ -5,21 +5,35 @@ title: Arbeitsregeln für Agentensitzungen
 permalink: /de/policies/arbeitsregeln/
 # Gilt für jede Sitzung, mit und ohne Bead; daher vollständig gemeinsam.
 common: [leitlinien-pflege, beads-lesen, quellenverweise, rollenrechte, sitzungsende, python-pytest, verbrauchsmessung]
-stages:
-  # Kartierung ist bereichsneutral: stages.map.common ersetzt common.
-  map:
+roles:
+  # Rollen-common ersetzt das gemeinsame common der Quelle.
+  map.write:
     common: [beads-lesen, quellenverweise, rollenrechte, sitzungsende]
-    task: []
-    review: []
-  graph:
-    task: []
-    review: []
-  materialize:
-    task: []
-    review: []
-  implement:
-    task: []
-    review: []
+    sections: []
+  map.review:
+    common: [beads-lesen, quellenverweise, rollenrechte, sitzungsende]
+    sections: []
+  map.again:
+    common: [beads-lesen, quellenverweise, rollenrechte, sitzungsende]
+    sections: []
+  graph.write:
+    sections: []
+  graph.review:
+    sections: []
+  graph.again:
+    sections: []
+  materialize.write:
+    sections: []
+  materialize.review:
+    sections: []
+  materialize.again:
+    sections: []
+  implement.write:
+    sections: []
+  implement.review:
+    sections: []
+  implement.again:
+    sections: []
 sections:
   - id: leitlinien-pflege
     text: |-

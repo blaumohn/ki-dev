@@ -362,3 +362,13 @@ def test_package_cli_never_imports_legacy_implementation():
         m for m in _closure("ki_dev.runner.cli")
         if _within(m, "ki_dev.flow_ops.implement")
     ]
+
+
+def test_guideline_selection_knows_no_role_or_phase_literals():
+    forbidden = {"write", "review", "implement", "materialize", "map"}
+    modules = (
+        "ki_dev.step.boundary", "ki_dev.runner.turns",
+        "ki_dev.ops.context.guidelines",
+    )
+    for module in modules:
+        assert not _literals(module) & forbidden, module

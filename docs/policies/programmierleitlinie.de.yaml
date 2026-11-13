@@ -5,21 +5,35 @@ permalink: /de/policies/programmierleitlinien/
 # Breite Zuordnung: Alle allgemeinen Regeln gelten in jedem Schritt
 # (siehe geltungsbereich); nur die Phasenschwerpunkte sind zugeordnet.
 common: [einleitung, geltungsbereich, automatisierte-pruefung, gemeinsame-regeln, funktionen-eine-aufgabe, programmfluss, fallbacks, datenregeln, fehlerbehandlung, ueberschaubarkeit, modulgrenzen, eine-quelle, module-mit-nutzer, ressourcen, tests-fehlerpfade, tests-sicherheit, dokumentation-im-code]
-stages:
-  # Kartierung ist bereichsneutral: stages.map.common ersetzt common.
-  map:
+roles:
+  # Rollen-common ersetzt das gemeinsame common der Quelle.
+  map.write:
     common: []
-    task: []
-    review: []
-  graph:
-    task: [architektur-planung]
-    review: []
-  materialize:
-    task: [architektur-planung]
-    review: []
-  implement:
-    task: [programmierung-umsetzung, docstrings]
-    review: []
+    sections: []
+  map.review:
+    common: []
+    sections: []
+  map.again:
+    common: []
+    sections: []
+  graph.write:
+    sections: [architektur-planung]
+  graph.review:
+    sections: [architektur-planung]
+  graph.again:
+    sections: [architektur-planung]
+  materialize.write:
+    sections: [architektur-planung]
+  materialize.review:
+    sections: [architektur-planung]
+  materialize.again:
+    sections: [architektur-planung]
+  implement.write:
+    sections: [programmierung-umsetzung, docstrings]
+  implement.review:
+    sections: [programmierung-umsetzung, docstrings]
+  implement.again:
+    sections: [programmierung-umsetzung, docstrings]
 sections:
   - id: einleitung
     text: |-

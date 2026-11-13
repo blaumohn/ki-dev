@@ -71,11 +71,10 @@ def validate_for(issue: BeadInput, state: str) -> tuple[str, ...]:
 def select_for(
     documents: Sequence[GuidelineDocument], state: str
 ) -> tuple[GuidelineSection, ...]:
-    """Leitlinienwahl wie step: Phase des Ablaufs, Review oder nicht."""
+    """Leitlinienwahl anhand des Turn-Schlüssels aus dem Ablauf."""
     return select_guidelines(
         tuple(documents),
-        phase_flow(state).flow.start,
-        state in REVIEW_STATES,
+        state_turn(phase_flow(state).flow, state).key,
     )
 
 

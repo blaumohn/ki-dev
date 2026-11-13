@@ -4,21 +4,35 @@ title: Technikleitlinie für ki-dev
 permalink: /de/policies/technikleitlinie/
 # Gilt laut einleitung in allen Phasen; daher vollständig gemeinsam.
 common: [einleitung, sprache, validierung, prozesse, ablaeufe, ausnahmen]
-stages:
-  # Kartierung ist bereichsneutral: stages.map.common ersetzt common.
-  map:
+roles:
+  # Rollen-common ersetzt das gemeinsame common der Quelle.
+  map.write:
     common: []
-    task: []
-    review: []
-  graph:
-    task: []
-    review: []
-  materialize:
-    task: []
-    review: []
-  implement:
-    task: []
-    review: []
+    sections: []
+  map.review:
+    common: []
+    sections: []
+  map.again:
+    common: []
+    sections: []
+  graph.write:
+    sections: []
+  graph.review:
+    sections: []
+  graph.again:
+    sections: []
+  materialize.write:
+    sections: []
+  materialize.review:
+    sections: []
+  materialize.again:
+    sections: []
+  implement.write:
+    sections: []
+  implement.review:
+    sections: []
+  implement.again:
+    sections: []
 sections:
   - id: einleitung
     text: |-

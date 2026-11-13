@@ -130,7 +130,7 @@ def run_step(
         sources,
         flow,
         ops,
-        guideline_choice(flow, ops),
+        guideline_choice(flow),
     )
     send(CONSOLE, "", output.text)
     if output.exit_code:

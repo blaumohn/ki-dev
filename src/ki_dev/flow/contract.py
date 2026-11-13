@@ -42,6 +42,8 @@ class Turn:
 
     template: str
     context: tuple[str, ...] = ()
+    key: str | None = None
+    """Qualifizierter Schlüssel aus phase.template (phase.turn)."""
 
 
 @dataclass(frozen=True)
@@ -74,12 +76,15 @@ class Operation:
     sie liefert (TOML ``input = { report = "work" }``); prüft der
     Aufrufer."""
 
+    turn_key: str | None = None
+    """Qualifizierter Turn-Schlüssel aus den Ablaufdaten."""
+
     @property
     def turn(self) -> Turn | None:
         """Die Übergabe dieser Operation (``None`` ohne Vorlage)."""
         if self.template is None:
             return None
-        return Turn(self.template, self.context)
+        return Turn(self.template, self.context, self.turn_key)
 
 
 @dataclass(frozen=True)
@@ -162,6 +167,8 @@ class Flow:
     )
     """Kante der Sicht je Kante der Bibliothek (:meth:`edge`)."""
 
+    phases: tuple[str, ...] = ()
+    """Deklarierte Phasen, auch solche ohne Übergabevorlagen."""
     bindings: Mapping[str, Binding] = field(default_factory=dict)
 
     def outgoing(self, state: str) -> tuple[Transition, ...]:

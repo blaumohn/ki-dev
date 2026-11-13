@@ -11,27 +11,28 @@ from pathlib import Path
 
 from ki_dev.ops.context.guidelines import GUIDELINE_SOURCES
 
-STAGES = ("map", "graph", "materialize", "implement")
+PHASES = ("map", "graph", "materialize", "implement")
 
 
 def guideline_data(prefix: str) -> dict:
     """Je Schritt ein task- und ein review-Abschnitt plus common;
     ``shared`` steht mehrfach in Listen und muss einmal erscheinen."""
     ids = ["common", "shared"] + [
-        f"{stage}-{kind}"
-        for stage in STAGES
+        f"{phase}-{kind}"
+        for phase in PHASES
         for kind in ("task", "review")
     ]
     return {
         "title": f"Titel {prefix}",
         "permalink": f"/de/{prefix}/",
         "common": ["common", "shared"],
-        "stages": {
-            stage: {
-                "task": [f"{stage}-task", "shared"],
-                "review": [f"{stage}-review", "shared"],
+        "roles": {
+            f"{phase}.{turn}": {
+                "sections": [f"{phase}-task", "shared"]
+                + ([f"{phase}-review"] if turn != "write" else []),
             }
-            for stage in STAGES
+            for phase in PHASES
+            for turn in ("write", "review", "again")
         },
         "sections": [
             {

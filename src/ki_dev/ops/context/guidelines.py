@@ -1,4 +1,4 @@
-"""Leitlinien als Daten: Vertrag, feste Auswahl je Schritt, Rendering.
+"""Leitlinien als Daten: Vertrag, feste Auswahl je Rolle, Rendering.
 
 Reiner Kern ohne Dateizugriff. Lesen und YAML-Parsing liegen in
 ``guidelines_source``; dieses Modul erhält bereits geparste
@@ -67,7 +67,7 @@ class GuidelineDocument:
     permalink: str
     sections: tuple[tuple[str, str], ...]
     common: tuple[str, ...]
-    stages: dict[str, dict[str, tuple[str, ...]]]
+    roles: dict[str, dict[str, tuple[str, ...]]]
 
 
 class GuidelineContractError(ValueError):
@@ -87,15 +87,16 @@ _SINGLE_LINE_SCHEMA = {
 }
 _ID_SCHEMA = {"type": "string", "pattern": r"^[a-z0-9][a-z0-9-]*$"}
 _ID_LIST_SCHEMA = {"type": "array", "items": _ID_SCHEMA}
-_PHASE_SCHEMA = {"type": "string", "pattern": r"^[a-z_]+$"}
-_STAGE_SCHEMA = {
+_ROLE_NAME_SCHEMA = {
+    "type": "string", "pattern": r"^[a-z_]+\.[a-z_]+$"
+}
+_ROLE_SCHEMA = {
     "type": "object",
     "additionalProperties": False,
-    "required": ["task", "review"],
+    "required": ["sections"],
     "properties": {
         "common": _ID_LIST_SCHEMA,
-        "task": _ID_LIST_SCHEMA,
-        "review": _ID_LIST_SCHEMA,
+        "sections": _ID_LIST_SCHEMA,
     },
 }
 _SECTION_SCHEMA = {
@@ -107,18 +108,17 @@ _SECTION_SCHEMA = {
 GUIDELINE_SCHEMA = {
     "type": "object",
     "additionalProperties": False,
-    "required": ["title", "permalink", "common", "stages", "sections"],
+    "required": ["title", "permalink", "common", "roles", "sections"],
     "properties": {
         "title": _SINGLE_LINE_SCHEMA,
         "permalink": _SINGLE_LINE_SCHEMA,
         "common": _ID_LIST_SCHEMA,
-        # Je Phase eines Ablaufs (Name = Phase, z. B. map); welche
-        # es gibt, sagen die Abläufe, nicht dieser Code.
-        "stages": {
+        # Phase und Turn-Schlüssel stammen aus den Ablaufdaten.
+        "roles": {
             "type": "object",
             "minProperties": 1,
-            "propertyNames": _PHASE_SCHEMA,
-            "additionalProperties": _STAGE_SCHEMA,
+            "propertyNames": _ROLE_NAME_SCHEMA,
+            "additionalProperties": _ROLE_SCHEMA,
         },
         "sections": {
             "type": "array",
@@ -152,14 +152,24 @@ def parse_guideline_document(
         permalink=data["permalink"],
         sections=tuple((s["id"], s["text"]) for s in data["sections"]),
         common=tuple(data["common"]),
-        stages={
-            stage: {kind: tuple(ids) for kind, ids in lists.items()}
-            for stage, lists in data["stages"].items()
+        roles={
+            role: {kind: tuple(ids) for kind, ids in lists.items()}
+            for role, lists in data["roles"].items()
         },
     )
 
 
 def _diagnosis(error: ValidationError) -> str:
+    if error.validator == "additionalProperties":
+        unknown = sorted(
+            set(error.instance) - set(error.schema["properties"]),
+            key=str,
+        )
+        return "; ".join(
+            f"{_field_path([*error.absolute_path, name])}: "
+            "unbekanntes Feld"
+            for name in unknown
+        )
     return f"{_field_path(error.absolute_path)}: {_reason(error)}"
 
 
@@ -184,8 +194,8 @@ def _reason(error: ValidationError) -> str:
         return "unbekanntes Feld"
     if error.schema is _ID_SCHEMA:
         return "ungültige Abschnitts-ID (erlaubt: a-z, 0-9, -)"
-    if error.schema is _PHASE_SCHEMA:
-        return "ungültiger Phasenname (erlaubt: a-z, _)"
+    if error.schema is _ROLE_NAME_SCHEMA:
+        return "ungültige Rollenkennung (erwartet: phase.turn)"
     if error.schema is _SINGLE_LINE_SCHEMA:
         return "muss nichtleerer einzeiliger Text sein"
     if error.validator in ("minLength", "minItems", "pattern"):
@@ -204,8 +214,8 @@ def _reference_problems(data: dict) -> list[str]:
             )
         known.add(section["id"])
     references = [("common", data["common"])] + [
-        (f"stages.{stage}.{kind}", ids)
-        for stage, lists in data["stages"].items()
+        (f"roles.{role}.{kind}", ids)
+        for role, lists in data["roles"].items()
         for kind, ids in lists.items()
     ]
     for path, ids in references:
@@ -219,30 +229,40 @@ def _reference_problems(data: dict) -> list[str]:
 
 def select_guidelines(
     documents: tuple[GuidelineDocument, ...],
-    stage: str,
-    review: bool,
+    role: str,
 ) -> tuple[GuidelineSection, ...]:
-    """Feste Auswahl: common + task der Phase ``stage``, bei Review
-    + review.
+    """Common und Abschnitte der Rolle in Quellenreihenfolge wählen.
 
-    Ein optionales ``common`` der Phase ersetzt das gemeinsame
-    ``common`` der Quelle (z. B. ``map``: bereichsneutral, nur
-    Arbeitsregeln). Reihenfolge aus ``sections``, je Quelle jede ID
-    einmal. Eine Quelle ohne diese Phase verletzt den Vertrag.
+    Rollen-common ersetzt das gemeinsame common der Quelle. Jede ID
+    erscheint je Quelle einmal; eine Quelle ohne Rolle trägt nichts
+    bei. Welche Turns ein Ablauf deklariert, prüft die Ladegrenze.
     """
     selected = []
     for document in documents:
-        if stage not in document.stages:
-            raise GuidelineContractError(
-                document.source.path, (f"stages.{stage}: fehlt",)
-            )
-        part = document.stages[stage]
+        if role not in document.roles:
+            continue
+        part = document.roles[role]
         common = part.get("common", document.common)
-        wanted = set(common) | set(part["task"])
-        if review:
-            wanted |= set(part["review"])
+        wanted = set(common) | set(part["sections"])
         selected += _sections_of(document, wanted)
     return tuple(selected)
+
+
+def validate_guideline_roles(
+    documents: tuple[GuidelineDocument, ...],
+    roles: set[str],
+    phases: tuple[str, ...],
+) -> None:
+    """Turns bekannter Phasen müssen im Ablauf deklariert sein."""
+    known = set(phases) | {role.rpartition(".")[0] for role in roles}
+    for document in documents:
+        problems = tuple(
+            f"roles.{role}: nicht deklarierter Turn"
+            for role in document.roles
+            if role.rpartition(".")[0] in known and role not in roles
+        )
+        if problems:
+            raise GuidelineContractError(document.source.path, problems)
 
 
 def select_common_guidelines(

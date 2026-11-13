@@ -62,17 +62,26 @@ Beads lesen, Rollenrechte („Manueller Handoff“), Sitzungsende, Python/pytest
 Verbrauchsmessung; sie stehen vollständig in `common` und erreichen jede
 Sitzung. Jede Datei
 enthält `title`, `permalink`, `sections` (geordnete Liste `{id, text}`, Text
-als Markdown-Literalblock `|-`), `common` sowie `stages` mit genau `map`,
-`graph`, `materialize` und `implement`, jeweils `task` und `review` als
-ID-Listen. Ausgewählt wird fest, ohne Modell oder Themenklassifikation:
-`common` + `stages[ZIEL].task`; bei einer prüfenden Übergabe (Review-Zustand)
-zusätzlich `stages[ZIEL].review`. ZIEL ist die Phase des Ablaufs (sein
-Start, z. B. `implement` für `implement`). Reihenfolge wie in `sections`, jede ID je
-Datei einmal, auch wenn sie mehrfach zugeordnet ist. Die Zuordnung verringert
-die Geltung nicht: Allgemeine Regeln stehen in `common` und erreichen jeden
-Schritt; `stages` tragen nur die Phasenschwerpunkte (Architektur in Planung
-und Materialisierung für graph/materialize, Programmierung in Umsetzung und
-Review sowie Docstrings für build).
+als Markdown-Literalblock `|-`), `common` sowie `roles`. Jede
+Rollenkennung hat die Form `<phase>.<turn>`; der Turn-Schlüssel stammt
+aus `phase.template` des Ablaufs, etwa `implement.write` oder
+`implement.review`. Der Lader erhält diese Kennung auch bei der
+Expansion eines Musters. `roles` enthält je Kennung die ID-Liste
+`sections` und optional `common`, das das gemeinsame `common` der
+Quelle ersetzt.
+
+Ausgewählt wird `common` plus `roles[ROLLE].sections`, in der
+Reihenfolge der Abschnitte und je Quelle ohne doppelte IDs. Eine
+Quelle ohne Eintrag für die Rolle trägt nichts bei. Rollen fremder
+Phasen dürfen in derselben Quelle stehen; ein nicht deklarierter
+Turn einer Phase des geladenen Ablaufs ist ein Vertragsfehler
+(Exit 2, Datei und Feldpfad ohne Regeltext). Das frühere Feld
+`stages` ist unbekannt und wird abgewiesen.
+
+Die Zuordnung verringert die Geltung nicht: Allgemeine Regeln stehen
+in `common`; `roles` ergänzen die Phasenschwerpunkte. Die Auswahl
+folgt dem tatsächlich gerenderten Turn, auch bei Kantenübergaben,
+unabhängig vom Zielzustand, Ablaufstart und von Review-Flags.
 
 **Ausgabe.** Der Block `LEITLINIEN (mitgeliefert; …)` steht nach allen
 Teilen der Basisübergabe: nach dem Hinweis für den Menschen, beim map-Import
