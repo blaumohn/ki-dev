@@ -296,6 +296,7 @@ def _checks(call: Call, run_base: object) -> dict[str, object]:
     request = call.preflight
     outcome = run_checks(
         Path.cwd(), request.extra, request.skip, progress, run_base,
+        command_runner=call.command_runner,
         config=(
             PreflightConfig((), call.checks)
             if call.checks is not None else None

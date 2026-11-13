@@ -27,6 +27,7 @@ from ki_dev.ops.checks.preflight import (
     load_preflight_config,
     run_preflight,
 )
+from ki_dev.ops.checks.preflight_config import CommandRunner
 
 
 class ChecksOutcome(NamedTuple):
@@ -58,6 +59,7 @@ def run_checks(
     run_base: object = None,
     *,
     config: PreflightConfig | None = None,
+    command_runner: CommandRunner | None = None,
 ) -> ChecksOutcome:
     """Vorlauf für den Prüfgegenstand implement; der Bead ist bereits
     validiert. Die Konfiguration wird vollständig geprüft, bevor der
@@ -79,7 +81,11 @@ def run_checks(
             None, f"Laufdelta nicht prüfbar: {exc}", run_base=run_base
         )
     try:
-        report = run_preflight(config, project_root, progress)
+        report = run_preflight(
+            config, project_root, progress,
+            **({"command_runner": command_runner}
+               if command_runner is not None else {}),
+        )
     except PreflightExecutionError as exc:
         return ChecksOutcome(
             None, execution_error_finding(exc), run_base=run_base

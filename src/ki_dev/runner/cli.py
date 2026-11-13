@@ -9,6 +9,7 @@ from __future__ import annotations
 import uuid
 from contextlib import chdir
 from dataclasses import asdict
+from functools import partial
 from pathlib import Path
 from typing import Annotated
 
@@ -17,10 +18,7 @@ from rich.console import Console
 from rich.text import Text
 
 from ki_dev.adapter import manual
-from ki_dev.adapter.executors.container import (
-    ContainerProcess,
-    default_launcher,
-)
+from ki_dev.adapter.executors import TurnStatus
 from ki_dev.adapter.registry import executor_specs
 from ki_dev.deltas import capture_media_refs
 from ki_dev.flow.binding import BindingError
@@ -28,6 +26,8 @@ from ki_dev.flow.model import Flow, FlowError
 from ki_dev.flow_ops.review import package_ops as package_ops
 from ki_dev.ops.checks.empty import resolve_run_base
 from ki_dev.ops.checks.preflight import CommandSpec
+from ki_dev.ops.checks.preflight_config import CommandResult
+from ki_dev.ops.checks.preflight_output import _exit_detail
 from ki_dev.ops.context.bead_input import BeadInputInvalidError
 from ki_dev.ops.context.beads_reader import BeadsReadError, read_issue
 from ki_dev.ops.context.limit_config import load_base_max_chars
@@ -36,6 +36,7 @@ from ki_dev.ops.git.identity import git_identity
 from ki_dev.ops.git.support import FinalizationFailure
 from ki_dev.run_paths import default_runs_dir
 from ki_dev.run_store import RunStore, RunStoreError
+from ki_dev.runner.container import container_process
 from ki_dev.runner.dispatch import Dispatch
 from ki_dev.runner.history import run_history, status_document
 from ki_dev.runner.meter import Meter
@@ -137,6 +138,7 @@ def start_run(
 ) -> dict:
     """Profil prüfen und den Paket-Ausführer vollständig verbinden."""
     profile = load_profile(profile_path(profile_name))
+    container_process(profile.container)
     roles = {
         operation.role
         for state in flow.states.values()
@@ -185,10 +187,12 @@ def _runner(
     flow: Flow, profile: Profile, store: RunStore, issue,
 ) -> PackageRunner:
     """Gemeinsame Zusammenstellung für Start und Fortsetzung."""
+    process = container_process(profile.container)
     ops = load_package_ops(flow)
     finalizer = _finalizer(profile.finalization)
     call = Call(
         issue, finalizer=finalizer,
+        command_runner=(partial(_check, process) if process else None),
         checks=tuple(
             CommandSpec(item["name"], tuple(item["argv"]),
                         item.get("timeout_s", 360.0))
@@ -200,12 +204,7 @@ def _runner(
         issue, flow, ops, guideline_choice(flow, ops),
         load_base_max_chars(Path.cwd()),
     )
-    process = (
-        ContainerProcess(Path(profile.container.get(
-            "launcher", default_launcher()
-        ))) if profile.container is not None else None
-    )
-    agents = executors(profile, store, process=process)
+    agents = executors(profile, store, process=None)
     agents[None] = manual.ManualRelay(
         manual.Inbox(store.run_dir / "inbox"),
         "human", executor_specs()["inbox"],
@@ -222,6 +221,23 @@ def _runner(
         flow, package.bound, store, model=ops.model,
         turns=dispatch, flow_limits=ops.flow_limits,
         flow_limits_schema=ops.flow_limits_schema,
+    )
+
+
+def _check(process, root: Path, spec: CommandSpec) -> CommandResult:
+    """Container-Ergebnis in den Vorlaufbericht übersetzen."""
+    result = process(
+        list(spec.argv), stdin="", cwd=root, timeout_s=spec.timeout_s,
+    )
+    code = result.exit_code
+    detail = _exit_detail(
+        code if code is not None else -1,
+        result.stdout + result.stderr + (result.error or ""),
+    )
+    return CommandResult(
+        spec.name, spec.argv,
+        "pass" if result.status is TurnStatus.OK else "fail",
+        code, detail, omitted=False, added=spec.added,
     )
 
 

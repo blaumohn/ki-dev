@@ -46,6 +46,7 @@ from .preflight_config import (
 from .preflight_config import (
     CommandResult as CommandResult,
 )
+from .preflight_config import CommandRunner
 from .preflight_config import (
     CommandSpec as CommandSpec,
 )
@@ -105,6 +106,8 @@ def run_preflight(
     config: PreflightConfig,
     project_root: Path,
     on_start: Callable[[str], None] | None = None,
+    *,
+    command_runner: CommandRunner | None = None,
 ) -> PreflightReport:
     """Korrekturen seriell, dann Prüfungen, ohne Shell/Commit/Reset.
 
@@ -136,7 +139,9 @@ def run_preflight(
                 )
             )
             continue
-        result = _run_started(project_root, spec, on_start)
+        result = _run_started(
+            project_root, spec, on_start, command_runner
+        )
         results.append(result)
         if result.status != "pass":
             corrections_ok = False
@@ -162,7 +167,9 @@ def run_preflight(
         if spec.skip_reason is not None:
             results.append(_skipped(spec))
             continue
-        result = _run_started(project_root, spec, on_start)
+        result = _run_started(
+            project_root, spec, on_start, command_runner
+        )
         results.append(result)
         if result.status != "pass":
             checks_ok = False
@@ -195,10 +202,11 @@ def _run_started(
     project_root: Path,
     spec: CommandSpec,
     on_start: Callable[[str], None] | None,
+    command_runner: CommandRunner | None,
 ) -> CommandResult:
     if on_start is not None:
         on_start(progress_line(spec))
-    return _run_command(project_root, spec)
+    return (command_runner or _run_command)(project_root, spec)
 
 
 def _with_partial_results(results: list[CommandResult], func, *args):

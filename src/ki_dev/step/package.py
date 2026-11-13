@@ -21,6 +21,7 @@ from ki_dev.flow.binding import OperationSpec
 from ki_dev.flow.model import Flow, FlowError, Transition
 from ki_dev.flow.package import import_ops
 from ki_dev.ops.checks.preflight import CommandSpec
+from ki_dev.ops.checks.preflight_config import CommandRunner
 from ki_dev.ops.context.bead_input import BeadInput
 from ki_dev.ops.context.blocks import TurnInput
 from ki_dev.ops.git.finalizer import Finalizer
@@ -46,6 +47,7 @@ class Call:
     answered: bool = False
     finalizer: Finalizer | None = None
     checks: tuple[CommandSpec, ...] | None = None
+    command_runner: CommandRunner | None = None
 
 
 class PackageOps(Protocol):

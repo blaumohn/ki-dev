@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import math
 import tomllib
-from collections.abc import Iterable, Mapping, Sequence
+from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import asdict, dataclass
 from pathlib import Path
 from typing import Literal, cast
@@ -82,6 +82,9 @@ class CommandResult:
     omitted: bool
     added: tuple[str, ...] = ()
     skip_reason: str | None = None
+
+
+CommandRunner = Callable[[Path, CommandSpec], CommandResult]
 
 
 @dataclass(frozen=True)
