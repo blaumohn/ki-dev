@@ -45,6 +45,9 @@ def test_exhausted_mock_stops_without_traceback(tmp_path, project):
 
 
 def test_mock_file_integrates_reviewed_tree(tmp_path, monkeypatch):
+    git_config = tmp_path / "gitconfig"
+    git_config.write_text("[init]\n\tdefaultBranch = main\n")
+    monkeypatch.setenv("GIT_CONFIG_GLOBAL", str(git_config))
     target = tmp_path / "target"
     source = tmp_path / "source"
     target.mkdir()
@@ -59,7 +62,7 @@ def test_mock_file_integrates_reviewed_tree(tmp_path, monkeypatch):
             capture_output=True, text=True,
         ).stdout.strip()
 
-    git("checkout", "-b", "main")
+    git("checkout", "-B", "main")
     git("add", "-A")
     git("commit", "-m", "project")
     git("worktree", "add", "-b", "worker", str(source))
