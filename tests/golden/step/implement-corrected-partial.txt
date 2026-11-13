@@ -14,9 +14,9 @@ Hinweis: Der Bericht gilt für den Stand bei diesem Vorlauf; ein PASS bezieht si
 
 Empfänger und Befundkontext verantwortest du, auch den Stand seit dem Vorlauf (ki-dev prüft ihn nicht nach); Schließen und weitere Schritte entscheidest du selbst.
 
-Hinweis für den Menschen: Zustand implement.review; Folgeschritte laut implement_review.toml (Adapter manual, du trägst sie weiter):
+Hinweis für den Menschen: Zustand implement.review; Folgeschritte laut implement.toml (Adapter manual, du trägst sie weiter):
 - fix → implement.correction: Befunde an den Umsetzer (implementer) (bisherige Sitzung)
 - source → source: offene Fragen in einer Planungssitzung klären
 - decision → implement.decision: du entscheidest: accept, correct oder source
-- PASS → finished: Schließen entscheidest du (`bd close x-1`)
+- PASS → implement.freeze: Finalisierung läuft mit `ki-dev -f implement resume RUN`
 --- stderr ---

@@ -16,9 +16,7 @@ import pytest
 from ki_dev.flow.model import (
     WAIT_KIND,
     FlowError,
-    load_flow,
     parse_flow,
-    read_raw,
 )
 from ki_dev.flow_ops.implement.machine import (
     DecisionTaken,
@@ -26,8 +24,9 @@ from ki_dev.flow_ops.implement.machine import (
     Phase,
 )
 from ki_dev.fsm import FsmError, bind
+from tests.legacy_flow import legacy_flow, legacy_raw
 
-IMPLEMENT = load_flow("implement")
+IMPLEMENT = legacy_flow()
 COUNTING = {
     "begin_task",
     "begin_correction",
@@ -117,7 +116,7 @@ def test_operation_says_what_it_means_for_the_run():
 
 
 def test_failure_without_edge_stops_on_load():
-    raw = copy.deepcopy(read_raw("implement"))
+    raw = copy.deepcopy(legacy_raw())
     raw["state"]["worker_step"]["operation"][0]["failure"] = (
         "finalization_error"
     )
@@ -128,16 +127,17 @@ def test_failure_without_edge_stops_on_load():
 
 
 def test_guard_typo_in_the_flow_file_stops_on_load():
-    raw = copy.deepcopy(read_raw("implement"))
-    raw["statechart"]["states"]["active"]["states"]["capture_step_result"][
-        "transitions"
-    ][0]["cond"] = "delta_efective"
+    raw = copy.deepcopy(legacy_raw())
+    active = raw["statechart"]["states"]["active"]["states"]
+    active["capture_step_result"]["transitions"][0]["cond"] = (
+        "delta_efective"
+    )
     with pytest.raises(FsmError, match="fehlt: delta_efective"):
         bind(raw["statechart"], ImplementModel)
 
 
 def test_unguarded_candidate_must_come_last():
-    raw = copy.deepcopy(read_raw("implement"))
+    raw = copy.deepcopy(legacy_raw())
     edges = raw["statechart"]["states"]["active"]["states"][
         "controller_step"
     ]["transitions"]
@@ -147,7 +147,7 @@ def test_unguarded_candidate_must_come_last():
 
 
 def test_fact_layer_names_exactly_the_innermost_states():
-    raw = copy.deepcopy(read_raw("implement"))
+    raw = copy.deepcopy(legacy_raw())
     del raw["state"]["checkpoint"]
     with pytest.raises(FlowError, match="fehlt: checkpoint"):
         parse_flow(raw)
@@ -172,6 +172,6 @@ def test_view_is_derived_from_the_statechart():
 
 def raw_active_states() -> list[str]:
     return list(
-        read_raw("implement")["statechart"]["states"]["active"]["states"]
+        legacy_raw()["statechart"]["states"]["active"]["states"]
     )
 

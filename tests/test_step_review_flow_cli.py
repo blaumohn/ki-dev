@@ -153,13 +153,13 @@ def test_human_decision_takes_its_edge(project):
     assert "Antwort in map.decision ungültig" in refused.stderr
 
 
-# --- implement_review: Vorlauf, Wächter, Eingaben -------------------
+# --- implement: Vorlauf, Wächter, Eingaben -------------------
 
 
 def test_pass_needs_the_preflight_facts_as_input(project):
     _file(project, "review.json", _verdict("PASS"))
     result = flow_step(
-        "implement_review",
+        "implement",
         "x-1",
         "implement.review",
         "implement.review=review.json",
@@ -175,7 +175,7 @@ def test_pass_with_preflight_answer_finishes(project):
     _file(project, "review.json", _verdict("PASS"))
     _file(project, "vorlauf.json", PREFLIGHT)
     result = flow_step(
-        "implement_review",
+        "implement",
         "x-1",
         "implement.review",
         "implement.review=review.json",
@@ -190,7 +190,7 @@ def test_pass_after_partial_run_is_refused_by_the_guard(project):
     _file(project, "review.json", _verdict("PASS"))
     _file(project, "vorlauf.json", PREFLIGHT | {"facts": []})
     result = flow_step(
-        "implement_review",
+        "implement",
         "x-1",
         "implement.review",
         "implement.review=review.json",
@@ -206,7 +206,7 @@ def test_invalid_preflight_answer_exits_2(project):
     _file(project, "review.json", _verdict("PASS"))
     _file(project, "vorlauf.json", {"event": "checks_passed"})
     result = flow_step(
-        "implement_review",
+        "implement",
         "x-1",
         "implement.review",
         "implement.review=review.json",
@@ -217,7 +217,7 @@ def test_invalid_preflight_answer_exits_2(project):
 
 
 def test_review_handoff_needs_the_preflight_data(project):
-    result = flow_step("implement_review", "x-1", "implement.review")
+    result = flow_step("implement", "x-1", "implement.review")
     assert result.exit_code == 2
     assert "braucht facts (aus implement.preflight" in result.stderr
 
@@ -228,7 +228,7 @@ def test_written_answer_runs_the_preflight_into_the_review(project):
     )
     _file(project, "done.json", {})
     result = flow_step(
-        "implement_review", "x-1", "implement", "implement=done.json"
+        "implement", "x-1", "implement", "implement=done.json"
     )
     assert result.exit_code == 0, result.stderr
     assert result.stdout.startswith("Schritt: review\n")
@@ -250,7 +250,7 @@ def test_review_control_becomes_options_for_the_next_call(project):
         f"checks = [{_command('tests', 'print(1)')}]\n"
     )
     result = flow_step(
-        "implement_review",
+        "implement",
         "x-1",
         "implement.review",
         "implement.review=review.json",
@@ -266,7 +266,7 @@ DONE_FORMAT = 'genau ein JSON-Objekt: {} oder {"feedback": "…"}'
 
 
 def test_write_handoff_names_the_done_format(project):
-    result = flow_step("implement_review", "x-1", "implement")
+    result = flow_step("implement", "x-1", "implement")
     assert result.exit_code == 0, result.stderr
     assert DONE_FORMAT in result.stdout
 
@@ -275,7 +275,7 @@ def test_correction_handoff_names_the_done_format(project):
     _file(project, "review.json", _verdict("fix", "AC1"))
     _file(project, "vorlauf.json", PREFLIGHT)
     result = flow_step(
-        "implement_review",
+        "implement",
         "x-1",
         "implement.review",
         "implement.review=review.json",
@@ -289,7 +289,7 @@ def test_correction_handoff_names_the_done_format(project):
 def test_review_handoff_keeps_its_verdict_format(project):
     _file(project, "vorlauf.json", PREFLIGHT)
     result = flow_step(
-        "implement_review",
+        "implement",
         "x-1",
         "implement.review",
         "implement.preflight=vorlauf.json",

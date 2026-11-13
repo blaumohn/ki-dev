@@ -24,7 +24,7 @@ from rich.console import Console
 from rich.text import Text
 
 from ki_dev.adapter.executors import Executor
-from ki_dev.flow.model import Flow, FlowError
+from ki_dev.flow.model import Flow, FlowError, load_flow
 from ki_dev.flow.templates import render, text
 from ki_dev.flow_ops.implement.cli import (
     DEFAULT_PROFILE,
@@ -43,6 +43,7 @@ from ki_dev.flow_ops.implement.machine import IMPLEMENT
 from ki_dev.flow_ops.implement.runtime import RunResult, RunResumeError
 from ki_dev.flow_ops.live import LiveExecutor
 from ki_dev.flow_ops.options import ADAPTER_OPTION
+from ki_dev.flow_ops.review import package_ops as package_ops
 from ki_dev.ops.context.bead_input import (
     BeadInput,
     BeadInputInvalidError,
@@ -58,7 +59,7 @@ from ki_dev.run_paths import default_runs_dir
 from ki_dev.run_store import RunStore, RunStoreError
 
 # Bead-Felder, die ein Umsetzungsauftrag braucht (wie ``require`` am
-# Schreibzustand von implement_review.toml; ein Ablauf ab ige.6).
+# Schreibzustand von implement.toml).
 _REQUIRE = ("design", "acceptance_criteria")
 _ERRORS = (
     RunConfigError,
@@ -92,8 +93,10 @@ VERBOSE_OPTION = Annotated[
 
 def commands(flow: Flow, path: Path) -> typer.Typer:
     """Befehle des Pakets; der Ausführer bindet bisher genau den
-    mitgelieferten Ablauf, eine abweichende Datei wird abgewiesen."""
-    if flow != IMPLEMENT:
+    mitgelieferten Ablauf, eine abweichende Datei wird abgewiesen.
+    Bis ige.6.4.13 fahren diese Befehle den separaten Altvertrag;
+    package_ops liefert die Review-Ops für step."""
+    if flow != load_flow("implement"):
         raise FlowError(
             f"{path}: weicht vom mitgelieferten implement.toml ab; "
             "der Ausführer bindet bisher nur diesen"

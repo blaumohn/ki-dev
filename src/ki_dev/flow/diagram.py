@@ -74,7 +74,7 @@ def _history_sources(transitions: list[Transition]) -> list[Transition]:
 
 def _node(state: str) -> str:
     """Mermaid-Bezeichner; Punkte sind dort nicht erlaubt."""
-    return state.replace(".", "_")
+    return state.replace(".", "__")
 
 
 def _history(source: str) -> str:

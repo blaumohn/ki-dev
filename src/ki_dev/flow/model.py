@@ -127,7 +127,9 @@ def with_pattern_catalog(
     ``pattern_catalog`` einsetzen. Ein Katalog darf neben ``[pattern]``
     gemeinsame Abschnitte tragen (Vokabular, Befundklassen, Zustände):
     Listen (``state``, ``transition``) werden angehängt, alles andere
-    darf der Ablauf nicht überschreiben."""
+    darf der Ablauf nicht überschreiben. Ausnahme: ``ops`` kann das
+    Katalogmodul durch ein Paketmodul mit zusätzlichen CLI-Befehlen
+    ergänzen; dieses stellt auch ``package_ops(flow)`` bereit."""
     if not isinstance(raw, dict) or "pattern_catalog" not in raw:
         return raw
     raw = dict(raw)
@@ -169,6 +171,9 @@ def with_pattern_catalog(
             elif key in shared:
                 value = merge_shared(shared[key], value, key)
                 shared[key] = raw[key] = value
+            elif key == "ops" and key in raw:
+                shared[key] = value
+                continue
             elif key in raw:
                 raise FlowError(
                     f"{key}: überschreibt gemeinsamen Teil aus "

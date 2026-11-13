@@ -91,7 +91,7 @@ def test_review_catalog_injects_only_bound_git_operations(with_profile):
         "git.freeze", ("task", "run_base", "reviewed_refs"),
         "frozen", success="frozen",
     )
-    flow = replace(load_flow("implement_review"),
+    flow = replace(load_flow("implement"),
                    bindings={"freeze": binding})
     finalizer = StaticFinalizer() if with_profile else None
     ops = ReviewOps(ReviewFlow(flow))

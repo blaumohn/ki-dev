@@ -56,12 +56,12 @@ correction = "Materialisierungsagent (bisherige Sitzung)"
 done = "`ki-dev -f materialize step {bead} materialize.review`"
 
 [phase.hint.review]
-PASS = "`ki-dev -f implement_review step {bead} implement`"
+PASS = "`ki-dev -f implement step {bead} implement`"
 fix = "Befunde an den Materialisierungsagenten (bisherige Sitzung)"
 
 [phase.hint.correction]
 done = "`ki-dev -f materialize step {bead} materialize.correction materialize.correction=ANTWORT.json`"
 
 [phase.hint.decision]
-accept = "Entscheidung im Bead festhalten (kein PASS), dann `ki-dev -f implement_review step {bead} implement`"
+accept = "Entscheidung im Bead festhalten (kein PASS), dann `ki-dev -f implement step {bead} implement`"
 correct = "Entscheidung an den Materialisierungsagenten (bisherige Sitzung)"

@@ -70,41 +70,42 @@ und `review` (Reviewer). Ein Ausschnitt aus
 [`implement.toml`](../src/ki_dev/flow/implement.toml):
 
 ```toml
-[op.review]
-role = "review"                  # diese Rolle besetzt das Profil
-do = "review.decide"             # Python-Operation für das Review
-events = ["PASS", "fix", "decision", "escalate"]  # erlaubte Antworten
+[phase.role]
+write = "worker"
+review = "review"
+correction = "worker"
 ```
 
 **Der Ablauf bestimmt die Reaktion auf eine Antwort.** Zum Beispiel führt
 `fix` zurück zur Umsetzung, solange noch eine Runde übrig ist.
 `changes_rounds = 2` im [Profil](../README.md#3-profil-speichern) erlaubt bis zu zwei
 Korrekturrunden nach der ersten Umsetzung.
-Ein [Test des Zustandsraums](../tests/machine/test_reachability.py) prüft,
+Ein [Test des Zustandsraums](../tests/test_flow_review.py) prüft,
 dass jede Schleife in `implement` bis zum nächsten Halt begrenzt ist.
 
 <details>
 <summary>Die Korrekturschleife in TOML</summary>
 
 ```toml
-# Review sagt „fix“, keine Runde mehr übrig → Halt, der Mensch entscheidet
-[[statechart.states.active.states.controller_step.transitions]]
+[[pattern.review_core.transition]]
+source = "review"
 event = "fix"
-cond = "checked_result"
-unless = "changes_rounds_left"
-on = [{ raise = { event = "escalation.changes_rounds_exhausted" } }]
+target = "review"
+cond = ["!rounds_left"]
+actions = ["note_verdict"]
+escalation = "changes_rounds_exhausted"
 
-# sonst → zurück zur Umsetzung, Rundenzähler +1
-[[statechart.states.active.states.controller_step.transitions]]
+[[pattern.review_core.transition]]
+source = "review"
 event = "fix"
-cond = "checked_result"
-target = "worker_step_prepare"
-on = ["begin_correction", "drop_result"]
+target = "correction"
+cond = ["rounds_left", "attempts_left"]
+actions = ["note_verdict", "count_round", "count_attempt"]
 ```
 
-Die erste passende Transition gilt. Bedingungen wie `checked_result`
-und Aktionen wie `begin_correction` sind
-[Python im Ablaufpaket](../src/ki_dev/flow_ops/implement/machine/model.py).
+Die erste passende Transition gilt. Bedingungen wie `rounds_left`
+und Aktionen wie `count_round` sind
+[Python im Ablaufpaket](../src/ki_dev/flow_ops/review/model.py).
 [python-statemachine](https://python-statemachine.readthedocs.io/)
 führt die Zustandsmaschine aus.
 
@@ -121,6 +122,7 @@ geladen. [Paket anlegen](ablaufpakete.de.md#paket-außerhalb-des-gerüsts)
 ki-dev speichert Übergänge und Zwischenstände im Laufverzeichnis. Damit
 lässt sich etwa prüfen, warum ein Auftrag erneut beim Umsetzer gelandet ist.
 
+Der bisherige Agentenausführer bleibt bis ige.6.4.13 aktiv.
 Im [Protokoll eines Demo-Laufs](beispiele/demo-lauf.events.jsonl)
 steht dafür in Zeile 16, hier auf die entscheidenden Felder gekürzt:
 
@@ -143,46 +145,42 @@ Grenz- und Schutzhalte sind in dieser Ansicht ausgeblendet.
 ```mermaid
 stateDiagram-v2
     direction LR
-    [*] --> start
-    start --> controller_step: run_started / drop_result
-    controller_step --> worker_step_prepare: controller_task / begin_task, drop_result
-    controller_step --> worker_step_prepare: fix [checked_result] / begin_correction, drop_result
-    controller_step --> waiting_decision: decision
-    controller_step --> freeze_reviewed_result: PASS [checked_result]
-    controller_step --> controller_step: protocol_error / retry_protocol
-    controller_step --> controller_step: process_error / retry_process
-    worker_step_prepare --> worker_step: worker_inputs_prepared
-    worker_step_prepare --> worker_step_prepare: process_error / retry_process
-    worker_step --> capture_step_result: worker_completed
-    worker_step --> capture_step_result: worker_needs_decision [worker_changed]
-    worker_step --> waiting_decision: worker_needs_decision
-    worker_step --> capture_step_result: worker_escalate [worker_changed]
-    worker_step --> worker_step_prepare: worker_process_error / retry_process
-    worker_step --> worker_step: protocol_error / retry_protocol
-    capture_step_result --> checkpoint: step_result_captured [delta_effective]
-    capture_step_result --> checkpoint: step_result_captured [run_changed]
-    capture_step_result --> worker_step_prepare: step_result_captured / begin_correction, drop_result
-    capture_step_result --> capture_step_result: process_error / retry_process
-    checkpoint --> controller_step: checkpoint_recorded / keep_result
-    freeze_reviewed_result --> finalize_history: reviewed_result_frozen
-    finalize_history --> verify_final_result: history_finalized
-    finalize_history --> error: finalization_error
-    verify_final_result --> fast_forward_integrate: final_result_verified [result_ok]
-    verify_final_result --> error: finalization_error
-    fast_forward_integrate --> passed: integration_completed [result_ok]
-    fast_forward_integrate --> error: finalization_error
-    waiting_decision --> controller_step: resume_requested
-    start --> start: decision_taken / reset_corrections
-    controller_step --> controller_step: decision_taken / reset_corrections
-    worker_step_prepare --> worker_step_prepare: decision_taken / reset_corrections
-    worker_step --> worker_step: decision_taken / reset_corrections
-    capture_step_result --> capture_step_result: decision_taken / reset_corrections
-    checkpoint --> checkpoint: decision_taken / reset_corrections
-    freeze_reviewed_result --> freeze_reviewed_result: decision_taken / reset_corrections
-    finalize_history --> finalize_history: decision_taken / reset_corrections
-    verify_final_result --> verify_final_result: decision_taken / reset_corrections
-    fast_forward_integrate --> fast_forward_integrate: decision_taken / reset_corrections
-    passed --> [*]
+    state "implement.review" as implement__review
+    state "implement.correction" as implement__correction
+    state "implement.decision" as implement__decision
+    state "implement.preflight" as implement__preflight
+    state "implement.freeze" as implement__freeze
+    state "implement.finalize_history" as implement__finalize_history
+    state "implement.verify" as implement__verify
+    state "implement.integrate" as implement__integrate
+    [*] --> implement
+    implement --> implement: hold [attempts_left] / count_attempt
+    implement__review --> implement__correction: fix [rounds_left, attempts_left] / note_verdict, count_round, count_attempt
+    implement__review --> implement__decision: answer
+    implement --> implement: answer / count_attempt
+    implement__review --> source: source / note_verdict
+    implement__review --> implement__decision: decision / note_verdict
+    implement__decision --> finished: accept
+    implement__decision --> implement__correction: correct / count_round, count_attempt
+    implement__decision --> source: source
+    implement --> implement__preflight: done
+    implement__correction --> implement__preflight: done
+    implement__preflight --> implement__review: checks_passed
+    implement__preflight --> implement__review: checks_partial
+    implement__preflight --> implement__correction: checks_empty [rounds_left, attempts_left] / count_round, count_attempt
+    implement__preflight --> implement__correction: answer / count_attempt
+    implement__preflight --> implement__correction: checks_failed [attempts_left] / count_attempt
+    implement__review --> implement__freeze: PASS [full_checks] / note_verdict
+    implement__freeze --> implement__finalize_history: frozen
+    implement__freeze --> error: finalization_error
+    implement__finalize_history --> implement__verify: history_finalized
+    implement__finalize_history --> error: finalization_error
+    implement__verify --> implement__integrate: final_ok
+    implement__verify --> error: finalization_error
+    implement__integrate --> finished: integrated
+    implement__integrate --> error: finalization_error
+    source --> finished: imported
+    finished --> [*]
     error --> [*]
 ```
 
@@ -352,27 +350,27 @@ Aus `ki-dev flow show map` erzeugt.
 ```mermaid
 stateDiagram-v2
     direction LR
-    state "map.review" as map_review
-    state "map.correction" as map_correction
-    state "map.decision" as map_decision
+    state "map.review" as map__review
+    state "map.correction" as map__correction
+    state "map.decision" as map__decision
     [*] --> map
     map --> map: hold [!attempts_left]
     map --> map: hold [attempts_left] / count_attempt
-    map_review --> map_review: fix [changes_refused] / note_verdict, note_changes_refused
-    map_review --> map_review: fix [stagnation] / note_verdict, note_stagnation
-    map_review --> map_review: fix [!rounds_left] / note_verdict
-    map_review --> map_review: fix [rounds_left, !attempts_left] / note_verdict
-    map_review --> map_correction: fix [rounds_left, attempts_left] / note_verdict, count_round, count_attempt
-    map_review --> map_decision: answer
+    map__review --> map__review: fix [changes_refused] / note_verdict, note_changes_refused
+    map__review --> map__review: fix [stagnation] / note_verdict, note_stagnation
+    map__review --> map__review: fix [!rounds_left] / note_verdict
+    map__review --> map__review: fix [rounds_left, !attempts_left] / note_verdict
+    map__review --> map__correction: fix [rounds_left, attempts_left] / note_verdict, count_round, count_attempt
+    map__review --> map__decision: answer
     map --> map: answer / count_attempt
-    map_review --> source: source / note_verdict
-    map_review --> map_decision: decision / note_verdict
-    map_decision --> finished: accept
-    map_decision --> map_correction: correct / count_round, count_attempt
-    map_decision --> source: source
-    map --> map_review: done
-    map_correction --> map_review: done
-    map_review --> finished: PASS / note_verdict
+    map__review --> source: source / note_verdict
+    map__review --> map__decision: decision / note_verdict
+    map__decision --> finished: accept
+    map__decision --> map__correction: correct / count_round, count_attempt
+    map__decision --> source: source
+    map --> map__review: done
+    map__correction --> map__review: done
+    map__review --> finished: PASS / note_verdict
     source --> finished: imported
     finished --> [*]
 ```

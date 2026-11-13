@@ -13,14 +13,17 @@ from ki_dev.runner.package import PackageRunner
 from ki_dev.runner.protocol import RUN_DOC, AwaitingAnswer
 from ki_dev.step.package import Call
 from tests.checks_empty_fixtures import git, project
+from tests.finalize_helpers import finalization_catalog
 
 
 def runner(repo, turns):
-    flow = load_flow("implement_review")
+    flow = load_flow("implement")
     ops = package_ops(flow)
     return PackageRunner(
         flow,
-        BoundOperations(flow.bindings, ops.catalog(Call(BeadInput()))),
+        BoundOperations(flow.bindings, {
+            **ops.catalog(Call(BeadInput())), **finalization_catalog(),
+        }),
         RunStore(repo / ".local/runs", "empty"),
         model=ops.model,
         turns=turns,

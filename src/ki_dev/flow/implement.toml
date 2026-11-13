@@ -1,512 +1,114 @@
-# Übergangsbestand bis ki-dev-ablauf-cak.7: dieselbe Datei liegt im
-# Ablaufpaket außerhalb des Gerüsts (docs/ablaufpakete.de.md).
-# Umsetzungsablauf (`ki-dev -f implement BEAD`): ein begrenzter Auftrag
-# von der ersten Beauftragung bis zur geprüften Integration.
-#
-# Hauptdeklaration des Ablaufpakets: `ops` nennt das Modul, das die
-# Operationen dieses Ablaufs umsetzt (Start, Fortsetzung, Status);
-# Rollen und Adapter wählt das Profil (`--profile`), nicht diese Datei.
-#
-# Die frühere „loop“ ist hier keine eigene Ebene, sondern eine
-# Rückkante: controller_step --fix--> worker_step_prepare
-# → … → checkpoint --> controller_step. Wann sie endet, entscheiden
-# allein die Wächter dieses Ablaufs (Runden- und Versuchsgrenzen), nicht
-# der Ausführer.
-#
-# Zwei Teile:
-# - Fachschicht (`[state.<id>]`, Befundklassen): was ein Zustand für
-#   den Ausführer ist (`kind`, `actor`) und was er beim Betreten tut
-#   (`operation`, Moore-Ausgabe). Format: src/ki_dev/flow/model.py.
-# - FSM-Kern (`[statechart]`): Zustände und Kanten im nativen Format von
-#   python-statemachine; Kantenwahl, History und `raise` übernimmt die
-#   Bibliothek (src/ki_dev/fsm.py). Wächter und Aktionen sind Namen der
-#   Ops-Klasse `ImplementModel` (src/ki_dev/flow_ops/implement/machine/model.py).
-#
-# Lesart einer Kante (UML-Schreibweise):
-#   source --event [cond] / on--> target
-# Kanten eines Zustands werden in Dateireihenfolge geprüft, dann die
-# seines Elternzustands; die erste, deren `cond` gelten und deren
-# `unless` nicht gelten, gewinnt. Passt keine, ist das Ereignis dort
-# nicht erlaubt. Eine Kante ohne Ziel mit `raise escalation.<ursache>`
-# lässt den Ablauf im Quellzustand; anhalten ist Sache des Laufs
-# (runner/run.toml), nach der Antwort geht es dort weiter.
-
+# Umsetzung auf dem Review-Muster mit Git-Finalisierung.
 name = "implement"
 ops = "ki_dev.flow_ops.implement.commands"
-# Review-Antworten des Controllers: PASS oder eine Befundklasse; das
-# Urteil folgt aus der Klasse (ein Vokabular für step und run).
-priority = ["escalate", "decision", "fix"]
-# Form der Abnahmekriterien: `[error]` zwingt dazu, den Fehlerfall zu
-# bedenken; ki-dev prüft die Marke, nicht ihren Inhalt.
-criteria_markers = ["error"]
+templates = "review"
+pattern_catalog = ["ki_dev:review", "ki_dev:finalize"]
+start = "implement"
 
-[finding_class.fix]
-verdict = "CHANGES"
-text = "an ein Abnahmekriterium gebunden, korrigierbar"
-
-# decision und escalate trennen Inhalt und Ausführung: fehlt eine
-# fachliche Entscheidung, oder kommt der Lauf technisch nicht weiter?
-[finding_class.decision]
-verdict = "NEEDS_DECISION"
-text = "eine fachliche Entscheidung fehlt, etwa weil Auftrag, Kriterien oder Tests einander widersprechen; nur der Mensch kann entscheiden. detail nennt den Widerspruch (welches Kriterium, welcher Test) und die Möglichkeiten, ihn aufzulösen"
-
-[finding_class.escalate]
-verdict = "ESCALATE"
-text = "keine fachliche Frage: Werkzeuge, Umgebung oder Agentenzustand lassen den Lauf nicht zuverlässig automatisch fortsetzen"
-
-# Prüffragen: jede Review-Antwort beantwortet alle (`answers`, Schlüssel
-# wie hier) und nennt Mängel außerhalb der Kriterien in `observations`.
-# Beide stehen im Antwortschema; eine fehlende Antwort ist ein
-# Vertragsfehler, kein still übersprungener Punkt.
-[review_question.invalid_input]
-text = "Was passiert bei ungültiger Eingabe? Gehe je neuer Eingabegrenze NaN, negative Werte und fehlende Felder durch, auch in den aufgerufenen bestehenden Funktionen, und nenne das Verhalten laut Code oder Test: geregelter Halt, stille Annahme oder Ausnahme?"
-
-[review_question.fake_only]
-text = "Welcher neue Code läuft in den Tests nur mit Fakes und nie mit der echten Klasse?"
-
-[review_question.open_notes]
-text = "Was aus den Notizen des Auftrags wurde nicht umgesetzt?"
-
-[vocabulary]
-# machine: ki-dev erzeugt das Ereignis selbst; agent: ein Adapter
-# liefert die formale Antwort; finalization: Git-Abschlussweg,
-# wiederholbar; wait: Halt bis zu einer Antwort von außen.
-kinds = ["machine", "agent", "finalization", "wait", "final"]
-
-# --- Fachschicht je Zustand -------------------------------------------
-#
-# Was der Ausführer beim Betreten tut. start, task, prepare und
-# checkpoint erzeugt ki-dev selbst; work und review rufen einen
-# Adapter; evidence und die Abschlussoperationen sind Git-/bd-Arbeit.
-# `failure`: Ereignis, wenn die Wirkung technisch scheitert;
-# `repeatable`: darf nach Prozessende erneut laufen (sonst ist eine
-# begonnene Wirkung ohne Ergebnis unklar).
-
-[state.start]
-kind = "machine"
-operation = [{ do = "start" }]
-
-[state.controller_step]
-kind = "agent"
-actor = "Controller (Review-Sitzung)"
-# Ohne geprüftes Ergebnis gibt es nichts zu beurteilen: der erste
-# Auftrag kommt aus der Laufkonfiguration, nicht von einem Agenten.
-[[state.controller_step.operation]]
-do = "review"
-cond = ["checked_result"]
-template = "review"
-failure = "process_error"
-[[state.controller_step.operation]]
-do = "task"
-
-[state.worker_step_prepare]
-kind = "machine"
-operation = [{ do = "prepare", failure = "process_error" }]
-
-[state.worker_step]
-kind = "agent"
-actor = "Worker (Bau-Sitzung)"
-operation = [
-  { do = "work", template = "work", failure = "worker_process_error" },
+# Bindung der Maschinenoperation an den Ops-Katalog: `checks` ruft
+# den Vorlauf `checks.preflight` (ki_dev.ops.checks); sein Ergebnis ist
+# eines der genannten Ereignisse, Tatsachen, Bericht und Befund gehen
+# in die Laufdaten. turn und ask sind Übergaben an den Executor ihrer
+# Rolle.
+[op.checks]
+do = "checks.preflight"
+input = ["run_base"]
+output.facts = ["facts"]
+output.report = ["report"]
+output.finding = ["finding"]
+output.run_base = ["run_base"]
+events = [
+  "checks_passed", "checks_partial", "checks_failed", "checks_empty",
 ]
-
-[state.capture_step_result]
-kind = "machine"
-operation = [{ do = "evidence", failure = "process_error" }]
-
-[state.checkpoint]
-kind = "machine"
-operation = [{ do = "checkpoint" }]
-
-[state.freeze_reviewed_result]
-kind = "finalization"
-[[state.freeze_reviewed_result.operation]]
-do = "freeze"
-repeatable = true
-failure = "finalization_error"
-
-[state.finalize_history]
-kind = "finalization"
-[[state.finalize_history.operation]]
-do = "finalize_history"
-repeatable = true
-failure = "finalization_error"
-
-[state.verify_final_result]
-kind = "finalization"
-[[state.verify_final_result.operation]]
-do = "verify_final"
-repeatable = true
-failure = "finalization_error"
-
-[state.fast_forward_integrate]
-kind = "finalization"
-[[state.fast_forward_integrate.operation]]
-do = "integrate"
-repeatable = true
-failure = "finalization_error"
-
-[state.waiting_decision]
-kind = "wait"
-actor = "Mensch (Entscheider)"
-
-[state.passed]
-kind = "final"
-
-[state.error]
-kind = "final"
-
-# --- FSM-Kern ---------------------------------------------------------
-
-[statechart]
-name = "implement"
-
-# Alle Arbeitszustände liegen in `active`.
-[statechart.states.active]
-initial = true
-
-# Schutzhalt (Kontext-/Kontingentgrenze, fehlgeschlagener
-# Agentenaufruf): aus jedem aktiven Zustand anhalten, Fortsetzung dort.
-[[statechart.states.active.transitions]]
-event = "execution_stopped"
-on = [{ raise = { event = "escalation.execution_guard" } }]
-
-# Empfänger der Eskalation (`raise`): die Ursache landet im Modell.
-[[statechart.states.active.transitions]]
-event = "escalation"
-on = "record_escalation"
-
-# Entscheidung des Menschen beim Fortsetzen nach einem Halt: Ursache
-# und Ansatz sind geklärt, die Korrekturrunden beginnen neu. Der Ablauf
-# bleibt, wo er hielt; laufweite Grenzen (Versuche, Aufrufe) zählen
-# weiter.
-[[statechart.states.active.transitions]]
-event = "decision_taken"
-on = "reset_corrections"
-
-[statechart.states.active.states.start]
-initial = true
-
-[[statechart.states.active.states.start.transitions]]
-event = "run_started"
-target = "controller_step"
-on = "drop_result"
-
-# --- Beauftragung -----------------------------------------------------
-
-[[statechart.states.active.states.controller_step.transitions]]
-event = "controller_task"
-unless = "worker_attempts_left"
-on = [{ raise = { event = "escalation.worker_attempts_exhausted" } }]
-
-[[statechart.states.active.states.controller_step.transitions]]
-event = "controller_task"
-target = "worker_step_prepare"
-on = ["begin_task", "drop_result"]
-
-# --- Rückkante: CHANGES öffnet eine Korrekturrunde --------------------
-
-# Fakten des Ausführers (Korrekturbudget, Stagnation) vor den
-# Rundengrenzen des Ablaufs.
-[[statechart.states.active.states.controller_step.transitions]]
-event = "fix"
-cond = ["checked_result", "changes_refused"]
-on = [{ raise = { event = "escalation.execution_guard" } }]
-
-[[statechart.states.active.states.controller_step.transitions]]
-event = "fix"
-cond = ["checked_result", "stagnation"]
-on = [{ raise = { event = "escalation.execution_guard" } }]
-
-[[statechart.states.active.states.controller_step.transitions]]
-event = "fix"
-cond = "checked_result"
-unless = "changes_rounds_left"
-on = [{ raise = { event = "escalation.changes_rounds_exhausted" } }]
-
-[[statechart.states.active.states.controller_step.transitions]]
-event = "fix"
-cond = "checked_result"
-unless = "worker_attempts_left"
-on = [{ raise = { event = "escalation.worker_attempts_exhausted" } }]
-
-[[statechart.states.active.states.controller_step.transitions]]
-event = "fix"
-cond = "checked_result"
-target = "worker_step_prepare"
-on = ["begin_correction", "drop_result"]
-
-# --- weitere Controller-Urteile ---------------------------------------
-
-[[statechart.states.active.states.controller_step.transitions]]
-event = "decision"
-target = "waiting_decision"
-
-[[statechart.states.active.states.controller_step.transitions]]
-event = "escalate"
-on = [{ raise = { event = "escalation.agent" } }]
-
-# Test-Tor: Fakt des Ausführers (eine Prüfung der Runde ist rot). Ein
-# PASS des Reviews überstimmt ihn nicht; der Mensch entscheidet.
-[[statechart.states.active.states.controller_step.transitions]]
-event = "PASS"
-cond = ["checked_result", "checks_failed"]
-on = [{ raise = { event = "escalation.checks_failed" } }]
-
-[[statechart.states.active.states.controller_step.transitions]]
-event = "PASS"
-cond = "checked_result"
-target = "freeze_reviewed_result"
-
-[[statechart.states.active.states.controller_step.transitions]]
-event = "protocol_error"
-unless = "protocol_attempts_left"
-on = [{ raise = { event = "escalation.protocol_attempts_exhausted" } }]
-
-[[statechart.states.active.states.controller_step.transitions]]
-event = "protocol_error"
-target = "controller_step"
-on = "retry_protocol"
-
-# Technischer Fehler der Maschinenoperation: begrenzt am selben Ort
-# wiederholen, dann anhalten.
-[[statechart.states.active.states.controller_step.transitions]]
-event = "process_error"
-unless = "process_retries_left"
-on = [{ raise = { event = "escalation.process_retries_exhausted" } }]
-
-[[statechart.states.active.states.controller_step.transitions]]
-event = "process_error"
-target = "controller_step"
-on = "retry_process"
-
-# --- Worker-Turn ------------------------------------------------------
-
-[[statechart.states.active.states.worker_step_prepare.transitions]]
-event = "worker_inputs_prepared"
-target = "worker_step"
-
-# Technischer Fehler der Maschinenoperation: begrenzt am selben Ort
-# wiederholen, dann anhalten.
-[[statechart.states.active.states.worker_step_prepare.transitions]]
-event = "process_error"
-unless = "process_retries_left"
-on = [{ raise = { event = "escalation.process_retries_exhausted" } }]
-
-[[statechart.states.active.states.worker_step_prepare.transitions]]
-event = "process_error"
-target = "worker_step_prepare"
-on = "retry_process"
-
-[[statechart.states.active.states.worker_step.transitions]]
-event = "worker_completed"
-target = "capture_step_result"
-
-# Halt des Workers nach eigener Änderung (Fakt des Ausführers): etwa
-# ein behaupteter Widerspruch oder Aufgeben bei rotem Test. Die Runde
-# geht wie ein Ergebnis durch Nachweis, Test-Tor und Review; erst ein
-# decision des Reviews hält für den Menschen an, sonst folgt fix.
-# Ohne Änderung (Rückfrage vor der Arbeit, fehlender Zugriff) hält der
-# Lauf sofort an.
-[[statechart.states.active.states.worker_step.transitions]]
-event = "worker_needs_decision"
-cond = "worker_changed"
-target = "capture_step_result"
-
-[[statechart.states.active.states.worker_step.transitions]]
-event = "worker_needs_decision"
-target = "waiting_decision"
-
-[[statechart.states.active.states.worker_step.transitions]]
-event = "worker_escalate"
-cond = "worker_changed"
-target = "capture_step_result"
-
-[[statechart.states.active.states.worker_step.transitions]]
-event = "worker_escalate"
-on = [{ raise = { event = "escalation.agent" } }]
-
-[[statechart.states.active.states.worker_step.transitions]]
-event = "worker_process_error"
-unless = "process_retries_left"
-on = [{ raise = { event = "escalation.process_retries_exhausted" } }]
-
-[[statechart.states.active.states.worker_step.transitions]]
-event = "worker_process_error"
-target = "worker_step_prepare"
-on = "retry_process"
-
-[[statechart.states.active.states.worker_step.transitions]]
-event = "protocol_error"
-unless = "protocol_attempts_left"
-on = [{ raise = { event = "escalation.protocol_attempts_exhausted" } }]
-
-[[statechart.states.active.states.worker_step.transitions]]
-event = "protocol_error"
-target = "worker_step"
-on = "retry_protocol"
-
-# --- Nachweis: nur wirksamer Delta wird geprüft -----------------------
-
-[[statechart.states.active.states.capture_step_result.transitions]]
-event = "step_result_captured"
-cond = "delta_effective"
-target = "checkpoint"
-
-# Leerer Schritt bei vorhandenem Ergebnis des Laufs (Fakt des
-# Ausführers): kein Erfolg, aber auch kein Anlass für denselben
-# Bauauftrag mit unveränderter Eingabe. Ob der Stand die Beanstandung
-# erfüllt, prüft das Review mit der Begründung des Workers; die
-# fix-Kante begrenzt die Schleife (changes_refused, stagnation).
-[[statechart.states.active.states.capture_step_result.transitions]]
-event = "step_result_captured"
-cond = "run_changed"
-target = "checkpoint"
-
-[[statechart.states.active.states.capture_step_result.transitions]]
-event = "step_result_captured"
-unless = "changes_rounds_left"
-on = [{ raise = { event = "escalation.empty_result_unresolved" } }]
-
-[[statechart.states.active.states.capture_step_result.transitions]]
-event = "step_result_captured"
-unless = "worker_attempts_left"
-on = [{ raise = { event = "escalation.worker_attempts_exhausted" } }]
-
-[[statechart.states.active.states.capture_step_result.transitions]]
-event = "step_result_captured"
-target = "worker_step_prepare"
-on = ["begin_correction", "drop_result"]
-
-# Technischer Fehler der Maschinenoperation: begrenzt am selben Ort
-# wiederholen, dann anhalten.
-[[statechart.states.active.states.capture_step_result.transitions]]
-event = "process_error"
-unless = "process_retries_left"
-on = [{ raise = { event = "escalation.process_retries_exhausted" } }]
-
-[[statechart.states.active.states.capture_step_result.transitions]]
-event = "process_error"
-target = "capture_step_result"
-on = "retry_process"
-
-[[statechart.states.active.states.checkpoint.transitions]]
-event = "checkpoint_recorded"
-target = "controller_step"
-on = "keep_result"
-
-# --- Abschluss: PASS ist ein Urteil, PASSED erst nach Integration -----
-
-[[statechart.states.active.states.freeze_reviewed_result.transitions]]
-event = "reviewed_result_frozen"
-target = "finalize_history"
-
-# Nicht einfrierbar, meist wegen eines geänderten Beads-Stands: Halt statt
-# Abbruch, damit Worker und Review nicht verloren gehen. Die Antwort des
-# Menschen übernimmt den Stand; danach läuft das Einfrieren erneut.
-[[statechart.states.active.states.freeze_reviewed_result.transitions]]
-event = "finalization_error"
-on = [{ raise = { event = "escalation.finalization_refused" } }]
-
-[[statechart.states.active.states.finalize_history.transitions]]
-event = "history_finalized"
-target = "verify_final_result"
-
-[[statechart.states.active.states.finalize_history.transitions]]
-event = "finalization_error"
-target = "error"
-
-[[statechart.states.active.states.verify_final_result.transitions]]
-event = "final_result_verified"
-cond = "result_ok"
-target = "fast_forward_integrate"
-
-[[statechart.states.active.states.verify_final_result.transitions]]
-event = "final_result_verified"
-on = [{ raise = { event = "escalation.final_verification_failed" } }]
-
-[[statechart.states.active.states.verify_final_result.transitions]]
-event = "finalization_error"
-target = "error"
-
-[[statechart.states.active.states.fast_forward_integrate.transitions]]
-event = "integration_completed"
-cond = "result_ok"
-target = "passed"
-
-[[statechart.states.active.states.fast_forward_integrate.transitions]]
-event = "integration_completed"
-on = [{ raise = { event = "escalation.integration_failed" } }]
-
-[[statechart.states.active.states.fast_forward_integrate.transitions]]
-event = "finalization_error"
-target = "error"
-
-# --- Entscheidung des Menschen ---------------------------------------
-
-# Beim Betreten hält der Lauf an (`wait`, Region halt in run.toml).
-[statechart.states.waiting_decision]
-enter = [{ raise = { event = "wait" } }]
-transitions = [
-  { event = "resume_requested", target = "controller_step" },
-]
-
-[statechart.states.passed]
-final = true
-
-[statechart.states.error]
-final = true
-
-[op.work]
-role = "worker"
-do = "agent.work"
-input = [
-  "task", "round_id", "open_objection", "decisions", "protocol_error",
-  "operation_id",
-]
-output = { work_report = ["summary"] }
-payload = { summary = ["summary"] }
-events = ["worker_completed", "worker_needs_decision", "worker_escalate"]
-
-[op.evidence]
-do = "evidence.collect"
-input = ["task", "round_id", "work_report", "round_base", "run_base"]
-output = { evidence = ["projection"], reviewed_refs = ["reviewed_refs"] }
-payload = { assessment = ["assessment"] }
-success = "step_result_captured"
-
-[op.review]
-role = "review"
-do = "review.decide"
-input = [
-  "task", "round_id", "evidence", "work_report", "decisions",
-  "protocol_error", "attempt_id",
-]
-output = { decision = ["decision"] }
-events = ["PASS", "fix", "decision", "escalate"]
 
 [op.freeze]
 do = "git.freeze"
 input = ["task", "run_base", "reviewed_refs"]
-output = "frozen_result"
-success = "reviewed_result_frozen"
+output = "frozen"
+success = "frozen"
 
 [op.finalize_history]
 do = "git.finalize_history"
-input = ["frozen_result"]
-output = "final_result"
+input = ["frozen"]
+output = "final"
 success = "history_finalized"
 
-[op.verify_final]
+[op.verify]
 do = "git.verify"
-input = ["frozen_result", "final_result"]
-output = {}
-payload = { ok = ["ok"] }
-success = "final_result_verified"
+input = ["frozen", "final"]
+output = "verification"
+events = ["final_ok", "final_mismatch"]
 
 [op.integrate]
 do = "git.integrate"
-input = ["frozen_result", "final_result"]
-output = {}
-payload = { ok = ["ok"] }
-success = "integration_completed"
+input = ["frozen", "final"]
+output = "integration"
+events = ["integrated", "integration_failed"]
+
+[[phase]]
+id = "implement"
+use = "write_review_preflight_finalize"
+next = "finished"
+
+[phase.template]
+write = "role-implement"
+review = "review-implement"
+again = "again-implement"
+
+[phase.context]
+write = [
+  { use = "epic_sections" }, { use = "next_steps" },
+  { use = "guidelines" }, { use = "attempt" },
+]
+review = [
+  { use = "finding_classes" },
+  { use = "epic_sections" },
+  { use = "criteria" },
+  { use = "next_steps" },
+  { use = "report" },
+  { use = "guidelines" }, { use = "attempt" },
+]
+
+# Bead-Felder, ohne die eine Übergabe formal unvollständig ist (Exit 2).
+[phase.require]
+write = ["design", "acceptance_criteria"]
+review = ["design", "acceptance_criteria"]
+
+# Laufdaten der Review-Übergabe und ihre Herkunft: Tatsachen und
+# Bericht des Vorlaufs (`ki-dev -f implement step` nennt sie,
+# wenn sie fehlen).
+[phase.input]
+review = { facts = "preflight", report = "preflight" }
+
+# Rollen der Sitzungen; welcher Executor (Agent, manual, mock) eine
+# Rolle bearbeitet, sagt das Profil.
+[phase.role]
+write = "worker"
+review = "review"
+correction = "worker"
+
+[phase.actor]
+write = "Umsetzer (implementer)"
+review = "Review-Agent (nach deterministischem Vorlauf)"
+correction = "Umsetzer (implementer, bisherige Sitzung)"
+
+[phase.hint.write]
+done = """\
+`ki-dev -f implement step {bead} \
+implement implement=ANTWORT.json` (Vorlauf, dann Review)"""
+
+[phase.hint.review]
+PASS = "Finalisierung läuft mit `ki-dev -f implement resume RUN`"
+fix = "Befunde an den Umsetzer (implementer) (bisherige Sitzung)"
+
+[phase.hint.correction]
+done = """\
+`ki-dev -f implement step {bead} implement.correction \
+implement.correction=ANTWORT.json` (Vorlauf, dann Review)"""
+
+[phase.hint.decision]
+accept = """\
+Entscheidung im Bead festhalten (kein PASS); \
+Schließen entscheidest du"""
+correct = """\
+Entscheidung an den Umsetzer (implementer) (bisherige Sitzung)"""

@@ -146,7 +146,7 @@ def test_manual_correction_uses_run_base_from_preflight_answer(
     }))
     monkeypatch.chdir(tmp_path)
     result = flow_step(
-        "implement_review", "x-1", "implement.correction",
+        "implement", "x-1", "implement.correction",
         "implement.correction=done.json",
         "implement.preflight=preflight.json",
     )
@@ -208,7 +208,7 @@ def test_cli_preserves_first_preflight_base_after_commit(
             + _command("tests", "raise SystemExit(1)") + "]\n"
         )
     first = flow_step(
-        "implement_review", "x-1", "implement",
+        "implement", "x-1", "implement",
         "implement=done.json", *options,
     )
     assert first.exit_code == (
@@ -227,7 +227,7 @@ def test_cli_preserves_first_preflight_base_after_commit(
     assert git(tmp_path, "diff", base)
     assert not git(tmp_path, "diff", "HEAD")
     second = flow_step(
-        "implement_review", "x-1", "implement.correction",
+        "implement", "x-1", "implement.correction",
         "implement.correction=done.json",
         "implement.preflight=preflight.json",
     )
@@ -247,7 +247,7 @@ def test_first_handoff_fixes_base_before_manual_writing(
         tmp_path_factory.mktemp("bd"), stdout=json.dumps([FULL]),
     ).install(monkeypatch)
     monkeypatch.chdir(tmp_path)
-    first = flow_step("implement_review", "x-1", "implement")
+    first = flow_step("implement", "x-1", "implement")
     assert first.exit_code == 0, first.stderr
     assert "Zustand implement" in first.stdout
     if change != "none":
@@ -258,7 +258,7 @@ def test_first_handoff_fixes_base_before_manual_writing(
         assert git(tmp_path, "diff", base)
     (tmp_path / "done.json").write_text("{}")
     result = flow_step(
-        "implement_review", "x-1", "implement",
+        "implement", "x-1", "implement",
         "implement=done.json",
     )
     if change == "none":
@@ -282,19 +282,19 @@ def test_new_initial_handoff_starts_with_a_fresh_manual_base(
     monkeypatch.chdir(tmp_path)
     (tmp_path / "done.json").write_text("{}")
     assert flow_step(
-        "implement_review", "x-1", "implement"
+        "implement", "x-1", "implement"
     ).exit_code == 0
     (tmp_path / "result.txt").write_text("result\n")
     git(tmp_path, "commit", "-qam", "result")
     assert flow_step(
-        "implement_review", "x-1", "implement",
+        "implement", "x-1", "implement",
         "implement=done.json",
     ).exit_code == 0
     assert flow_step(
-        "implement_review", "x-1", "implement"
+        "implement", "x-1", "implement"
     ).exit_code == 0
     empty_result = flow_step(
-        "implement_review", "x-1", "implement",
+        "implement", "x-1", "implement",
         "implement=done.json",
     )
     assert empty_result.exit_code == 1, empty_result.stderr

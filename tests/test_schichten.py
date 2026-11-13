@@ -234,6 +234,10 @@ def _package_words() -> set[str]:
         words |= {
             b.role for b in flow.bindings.values() if b.role is not None
         }
+        words |= {
+            op.role for state in flow.states.values()
+            for op in state.operations if op.role is not None
+        }
     return words - _FRAMEWORK_WORDS
 
 
@@ -290,8 +294,8 @@ def test_package_words_cover_phases_roles_and_flows():
     """Die Prüfung oben greift: Phasen, Rollen und Abläufe stehen in
     der Wortliste, Gerüstwörter nicht."""
     words = _package_words()
-    assert {"map", "implement", "implement_review", "worker"} <= words
-    assert {"worker_step", "map.review"} <= words
+    assert {"map", "implement", "worker"} <= words
+    assert {"implement.freeze", "map.review"} <= words
     assert not words & _FRAMEWORK_WORDS
 
 

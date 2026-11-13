@@ -5,7 +5,7 @@ from __future__ import annotations
 
 import pytest
 
-from ki_dev.flow.model import Transition, load_flow
+from ki_dev.flow.model import Transition
 from ki_dev.flow_ops.implement.machine import Limits
 from ki_dev.flow_ops.implement.run_machine import RUN_DOC
 from ki_dev.run_store import RunStore
@@ -16,6 +16,7 @@ from ki_dev.runner.events import (
     run_event_record,
     validate_record,
 )
+from tests.legacy_flow import legacy_flow
 from tests.test_runner_runtime import (
     FakeReviewer,
     FakeWorker,
@@ -24,7 +25,7 @@ from tests.test_runner_runtime import (
     _task,
 )
 
-IMPLEMENT = load_flow("implement")
+IMPLEMENT = legacy_flow()
 
 
 def _record(**fields) -> dict[str, object]:

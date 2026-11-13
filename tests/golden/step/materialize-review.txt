@@ -44,7 +44,7 @@ Hinweis für den Menschen: Zustand materialize.review; Folgeschritte laut materi
 - fix → materialize.correction: Befunde an den Materialisierungsagenten (bisherige Sitzung)
 - source → source: offene Fragen in einer Planungssitzung klären
 - decision → materialize.decision: du entscheidest: accept, correct oder source
-- PASS → finished: `ki-dev -f implement_review step x-1 implement`
+- PASS → finished: `ki-dev -f implement step x-1 implement`
 
 LEITLINIEN (mitgeliefert; gesonderter Block nach der Übergabe)
 Diese Regeltexte gelten für diesen Schritt. Wende sie direkt

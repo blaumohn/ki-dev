@@ -48,7 +48,7 @@ HANDOFF_STATES = WRITE_STATES + REVIEW_STATES
 
 def flow_name(state: str) -> str:
     """Der Ablauf, zu dem ein Zustand gehört (``map.review`` →
-    ``map``, ``implement`` → ``implement_review``)."""
+    ``map``, ``implement`` → ``implement``)."""
     return review_flow_files()[state.partition(".")[0]]
 
 
@@ -170,7 +170,7 @@ def render_repair_turn(
     feedback: str | None,
 ) -> str:
     """Reparaturnachricht an den Umsetzer nach rotem Vorlauf."""
-    flow = load_review_flow("implement_review")
+    flow = load_review_flow("implement")
     subject = TurnInput(
         issue,
         flow.flow,

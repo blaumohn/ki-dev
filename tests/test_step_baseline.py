@@ -21,7 +21,7 @@ def saved_base(tmp_path, tmp_path_factory, monkeypatch):
         tmp_path_factory.mktemp("bd"), stdout=json.dumps([FULL]),
     ).install(monkeypatch)
     monkeypatch.chdir(tmp_path)
-    result = flow_step("implement_review", "x-1", "implement")
+    result = flow_step("implement", "x-1", "implement")
     assert result.exit_code == 0, result.stderr
     path, = (default_runs_dir(tmp_path) / "manual-baselines").glob(
         "*.json"
@@ -55,7 +55,7 @@ def test_invalid_saved_base_exits_2_without_head_fallback(
 
     monkeypatch.setattr(baseline, "resolve_run_base", forbidden)
     result = flow_step(
-        "implement_review", "x-1", "implement",
+        "implement", "x-1", "implement",
         "implement=done.json",
     )
     assert result.exit_code == 2, result.stderr

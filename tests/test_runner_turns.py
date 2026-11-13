@@ -15,7 +15,7 @@ from pathlib import Path
 import pytest
 
 from ki_dev.adapter.contract import ReviewVocabulary, RunTask
-from ki_dev.flow.model import FlowError, load_flow, parse_flow, read_raw
+from ki_dev.flow.model import FlowError, parse_flow
 from ki_dev.flow.review_flow import load_review_flow
 from ki_dev.flow_ops.implement import turns as implement_turns
 from ki_dev.flow_ops.implement.machine import IMPLEMENT
@@ -25,14 +25,15 @@ from ki_dev.review_context import ReviewProjection
 from ki_dev.runner import turns
 from ki_dev.runner.turns import Plug, bind_turns, render_turn
 from ki_dev.step import turn as step_turn
+from tests.legacy_flow import legacy_flow, legacy_raw
 from tests.turn_helpers import render_handoff
 
 TURNS = Path(turns.__file__)
-FLOW = load_review_flow("implement_review")
+FLOW = load_review_flow("implement")
 MAP = load_review_flow("map")
 REVIEW_FLOWS = tuple(
     load_review_flow(name).flow
-    for name in ("map", "graph", "materialize", "implement_review")
+    for name in ("map", "graph", "materialize", "implement")
 )
 
 
@@ -97,7 +98,7 @@ def test_run_and_step_render_through_the_same_function(monkeypatch):
         _vocabulary(),
     )
     assert render_handoff(_issue(), "implement", flow=FLOW)
-    assert seen == ["implement", "implement", "implement_review"]
+    assert seen == ["implement", "implement", "implement"]
 
 
 def test_every_turn_operation_names_a_template():
@@ -110,7 +111,7 @@ def test_every_turn_operation_names_a_template():
 
 
 def test_operation_without_template_is_rejected_at_bind():
-    raw = copy.deepcopy(read_raw("implement"))
+    raw = copy.deepcopy(legacy_raw())
     raw["state"]["worker_step"]["operation"] = [{"do": "work"}]
     flow = parse_flow(raw)
     with pytest.raises(FlowError, match="work ohne Vorlage"):
@@ -122,7 +123,7 @@ def test_missing_field_is_named_extra_field_is_allowed():
     sind erlaubt, fehlende nicht."""
     fields = dict(implement_turns.FIELDS)
     fields["orakel"] = lambda _turn: ""
-    flow = load_flow("implement")
+    flow = legacy_flow()
     bind_turns(flow, Plug(fields, {}), ("work", "review"))
     del fields["objection"]
     with pytest.raises(FlowError, match="Aufrufer: objection"):

@@ -1,6 +1,6 @@
 # Laufbasis vor der Schreibübergabe
 
-Beim Ablauf `implement_review` wird die Laufbasis vor dem ersten
+Beim Ablauf `implement` wird die Laufbasis vor dem ersten
 Schreib-Turn erfasst. Sie umfasst den Git-Commit und, in einem
 Beads-Projekt, die Dolt-Referenz. Vorläufe vergleichen das kumulierte
 Ergebnis mit dieser Grenze. Ein Commit des Workers verschiebt sie
@@ -14,7 +14,7 @@ Eine ausdrücklich mitgegebene Laufbasis hat Vorrang.
 Bei manuellen, getrennten `step`-Aufrufen beginnt der Lauf mit:
 
 ```sh
-ki-dev -f implement_review step projekt-42 implement
+ki-dev -f implement step projekt-42 implement
 ```
 
 Diese erste Schreibübergabe legt die Basis außerhalb des Repositories
@@ -24,7 +24,7 @@ Arbeitsverzeichnis und den Bead, sodass Worktrees getrennt bleiben.
 Die spätere Antwort kann weiterhin `{}` lauten:
 
 ```sh
-ki-dev -f implement_review step projekt-42 implement \
+ki-dev -f implement step projekt-42 implement \
   implement=done.json
 ```
 

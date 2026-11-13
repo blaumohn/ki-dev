@@ -5,6 +5,6 @@ Bead: x-1 - Titel [red]rot[/red]
 
 Review-Urteil PASS (PASS): ohne Begründung
 
-Hinweis für den Menschen: Zustand implement.review; Folgeschritte laut implement_review.toml (Adapter manual, du trägst sie weiter):
-- PASS → finished: Schließen entscheidest du (`bd close x-1`)
+Hinweis für den Menschen: Zustand implement.review; Folgeschritte laut implement.toml (Adapter manual, du trägst sie weiter):
+- PASS → implement.freeze: Finalisierung läuft mit `ki-dev -f implement resume RUN`
 --- stderr ---

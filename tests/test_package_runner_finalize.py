@@ -21,33 +21,8 @@ from ki_dev.step.package import Call
 from ki_dev.step.projection import Messenger, Rendering, _output
 
 
-def finalize_raw():
-    raw = read_raw("implement_review")
-    raw["pattern_catalog"].append("ki_dev:finalize")
-    raw["phase"][0]["use"] = "write_review_preflight_finalize"
-    for name, inputs, output, event in [
-        ("freeze", ["task", "run_base", "reviewed_refs"],
-         "frozen", "frozen"),
-        ("finalize_history", ["frozen"], "final", "history_finalized"),
-        ("verify", ["frozen", "final"], "verification", None),
-        ("integrate", ["frozen", "final"], "integration", None),
-    ]:
-        binding = {
-            "do": f"git.{name}", "input": inputs, "output": output,
-        }
-        if event:
-            binding["success"] = event
-        else:
-            binding["events"] = (
-                ["final_ok", "final_mismatch"] if name == "verify"
-                else ["integrated", "integration_failed"]
-            )
-        raw["op"][name] = binding
-    return raw
-
-
 def make_runner(tmp_path, finalizer=None, *, manual=False):
-    flow = parse_flow(finalize_raw())
+    flow = parse_flow(read_raw("implement"))
     specs = catalog(finalizer or StaticFinalizer())
     # The review entry point already carries the preflight facts.
     specs["checks.preflight"] = replace(
@@ -148,7 +123,7 @@ def test_step_stops_before_freeze_without_git_inputs(tmp_path):
     )
     output = _output(rendering, Messenger(), result)
     assert output.state == "implement.freeze"
-    hint = "Finalisierung: ki-dev -f implement resume RUN"
+    hint = "Finalisierung läuft mit `ki-dev -f implement resume RUN`"
     assert hint in output.text
     edge = result["path"][0]
-    assert edge.hint == "Finalisierung: ki-dev -f implement resume RUN"
+    assert edge.hint == hint

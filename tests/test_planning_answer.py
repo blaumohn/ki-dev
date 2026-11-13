@@ -23,7 +23,7 @@ from ki_dev.runner.review_output import (
 )
 from tests.turn_helpers import REVIEW_FINDINGS
 
-FLOW = load_review_flow("implement_review").flow
+FLOW = load_review_flow("implement").flow
 REFS = ["AC1", "AC2"]
 
 

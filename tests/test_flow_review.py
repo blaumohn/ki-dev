@@ -1,5 +1,5 @@
 """Abläufe auf dem Review-Muster (map, graph, materialize,
-implement_review): Gültigkeit, Erreichbarkeit, Läufe.
+implement): Gültigkeit, Erreichbarkeit, Läufe.
 
 Jede Tabelle ist endlich; deshalb wird die Erreichbarkeit des Endes
 erschöpfend geprüft. Hypothesis simuliert Agentenausgaben (Befundlisten
@@ -38,18 +38,21 @@ from tests.turn_helpers import (
     render_handoff,
 )
 
-NAMES = ("map", "graph", "materialize", "implement_review")
+NAMES = ("map", "graph", "materialize", "implement")
 FLOWS = {name: load_review_flow(name) for name in NAMES}
-FLOW = FLOWS["implement_review"]
+FLOW = FLOWS["implement"]
 A = FLOW.flow
 END = A.final[0]
 CLASSES = list(A.priority)
 # Ereignisse, mit denen ein Lauf vorankommt: Review besteht, Schreiber
 # ist fertig, Mensch nimmt an, neue Quelle ist importiert.
-PROGRESS = ("PASS", "done", "checks_passed", "accept", "imported")
+PROGRESS = (
+    "PASS", "done", "checks_passed", "accept", "imported",
+    "frozen", "history_finalized", "final_ok", "integrated",
+)
 
 
-def _raw(name: str = "implement_review") -> dict:
+def _raw(name: str = "implement") -> dict:
     """Expandierter Ablauf als Rohdaten: die Mutationen prüfen das
     flache Format, das der Lader nach den Mustern prüft."""
     return expand(
@@ -61,7 +64,10 @@ def _raw(name: str = "implement_review") -> dict:
 def test_shipped_table_is_valid_and_complete(name):
     flow = FLOWS[name].flow
     phase = flow.start
-    assert flow.final == ("finished",)
+    assert flow.final == (
+        ("finished", "error") if FLOWS[name].binds("git.freeze")
+        else ("finished",)
+    )
     for suffix in ("", ".review", ".correction", ".decision"):
         assert f"{phase}{suffix}" in flow.states
     assert {"source", "finished"} <= set(flow.states)
@@ -276,7 +282,7 @@ def test_random_walk_ends_once_agents_make_progress(choices):
     über source endet (neuer Lauf map)."""
     state = A.start
     for choice in choices:
-        if state == END:
+        if state in A.final:
             return
         options = FLOW.outgoing(state)
         transition = options[choice % len(options)]
@@ -284,10 +290,10 @@ def test_random_walk_ends_once_agents_make_progress(choices):
             assert transition.target == END
         state = transition.target
     for _ in range(len(A.states)):
-        if state == END:
+        if state in A.final:
             return
         state = _progress(state)
-    assert state == END
+    assert state in A.final
 
 
 def _progress(state: str) -> str:

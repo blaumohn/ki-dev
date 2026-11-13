@@ -1,0 +1,294 @@
+# Pflichtfelder und Antworten
+
+[Zur Übersicht](step.de.md)
+
+## Pflichtfelder je Schritt
+
+Welche Bead-Felder eine Übergabe braucht, steht im Ablauf am Zustand
+(`[phase.require]`, z. B. `review = ["source_refs"]`); die Prüfung in
+`ops/context` kennt keine Phase. Die Tabellen unten zeigen die Werte
+der mitgelieferten Abläufe.
+
+### Geerbte Epic-Hinweise
+
+Ein Epic-Hinweis vermittelt Ziel, Zusammenhang und begründende Entscheidungen
+des Elternvorhabens. Er hilft dem Agenten, die Aufgabe eines untergeordneten
+Vorgangs im Ganzen zu verstehen und eine dazu passende Lösung zu entwickeln.
+Die Übergabe fordert dazu auf, diesen Kontext zu berücksichtigen und
+Widersprüche zum konkreten Auftrag zu melden.
+
+Beispiel für den Kontext eines Epics:
+
+> Wir erproben manuelle Agentenübergaben, bevor wir den Ablauf automatisieren.
+> Der Mensch startet die Sitzungen und entscheidet über weitere Schritte.
+
+Ein Kind-Vorgang zur Vorbereitung einer Übergabe kann daraus verstehen,
+warum ein automatischer Agentenstart am Ziel des Epics vorbeigehen würde.
+Der Hinweis darf auch geltende Einschränkungen enthalten; sein Zweck reicht
+über eine Sammlung von Handlungsregeln hinaus.
+
+Untergeordnete Vorgänge erben automatisch `metadata.handoff.epic_context`
+aus ihren Epic-Vorfahren über Beads-Beziehungen vom Typ `parent-child`.
+Auch Zwischenvorgänge ohne eigenen Hinweis unterbrechen die Vererbung nicht.
+Die Ausgabe nennt die Epic-ID und zeigt Hinweise vom äußersten zum nächsten
+Epic; sie werden nicht überschrieben. Blockierungs- und Herkunftsbeziehungen
+liefern keinen Kontext. Widersprüche klärt der Mensch.
+
+Das Feld `epic_context` enthält diesen Epic-Kontext. Es gibt
+kein zusätzliches Pflichtfeld und keine automatische Bewertung, ob ein Text
+das Epic inhaltlich ausreichend erklärt.
+
+Das optionale Feld enthält einen nichtleeren Text mit höchstens 600 Zeichen.
+Fehlerhafte Hinweise, nicht lesbare Eltern, mehrdeutige Eltern und Zyklen
+verhindern eine unvollständige Übergabe (Exit 1). Eltern ohne Hinweis bleiben
+stumm; ihre Beschreibungen, Notizen und Kommentare werden nicht übernommen.
+
+Beispiel: `ki-dev-ablauf-zip` bündelt die Handoff-Vorgänge. Bei
+`ki-dev -f implement step ki-dev-ablauf-prx implement` erscheint automatisch:
+
+> Epic-Hinweis (ki-dev-ablauf-zip): Experimenteller „mensch-dev loop“ …
+
+Der Hinweis wird einmal am Epic gepflegt, nicht in jedem Kind verknüpft.
+
+### Pflichtwerte
+
+Immer: `id`, `title`, `description` als nichtleere Strings.
+
+| Zustand | zusätzlich |
+| --- | --- |
+| `map`, `graph`, `materialize` (und ihr `.review`) | `metadata.handoff.source_refs` |
+| `implement`, `implement.review` | `acceptance_criteria`, `design` |
+
+Geprüft wird der Zustand des Aufrufs und jede ausgegebene Übergabe.
+`implement` und `implement.review` brauchen keine Metadaten; fehlende Metadaten blockieren nur
+`map`, `graph` und `materialize`. `design` soll die relevanten
+Schnittstellen/Code-Einstiege und die konkreten Prüfaufträge enthalten. Das
+Werkzeug prüft nur Vorhandensein und Typ, nicht die inhaltliche
+Ausführungsreife.
+
+### Antworten im Review-Muster
+
+Die Ops des Review-Musters (`ki_dev.flow_ops.review`) deuten die
+Antworten je Zustandsart; jede Antwort ist ein JSON-Objekt:
+
+| Zustand | Antwort | Ereignis |
+| --- | --- | --- |
+| `P`, `P.correction` (Schreiben, Korrektur) | `{}` oder `{"feedback": "…"}` | `done` |
+| `P.review` | `{"event", "detail", "requirement_ref"}`, optional `preflight_args`/`preflight_skip` | das Urteil |
+| `P.decision`, `source` (Mensch) | `{"event": "accept"}` (bzw. `correct`, `source`, `imported`) | das genannte |
+
+Die Übergaben für Schreiben und Korrektur nennen ihr Format am Ende
+(`turns/answer-done.txt`), die des Reviews das Urteil
+(`turns/answer-json.txt`).
+
+**Rückmeldung.** `feedback` ist die Rückmeldung des Schreibagenten: nur,
+was nicht aus Diff und Prüfergebnissen hervorgeht. Sie erscheint in der
+nächsten Nachricht als unbestätigte Aussage (nicht geprüft, kein Beleg,
+Zeilen mit `| ` zitiert, Steuerzeichen entfernt). Grenze:
+`[tool.ki-dev.handoff] feedback_max_chars` in `pyproject.toml`, eine
+positive ganze Zahl (Standard 600, auch ohne Datei), Unicode-Zeichen
+einschließlich Leerraum; leer, zu lang oder ungültig konfiguriert ist
+Exit 2, nie gekürzt. `bd`-Notizen und -Kommentare werden weder gelesen
+noch beschrieben.
+
+**Urteil.** Die Review-Antwort folgt dem gemeinsamen Vertrag von step und
+`ki-dev -f implement` (`src/ki_dev/review_decision.py`):
+
+```json
+{"event": "fix", "detail": "Test für leere Eingabe fehlt", "requirement_ref": "AC2"}
+```
+
+`event` ist `PASS` oder eine Befundklasse (`fix`, `source`, `decision`);
+das Urteil (`CHANGES`, `NEEDS_DECISION`) folgt aus der Klasse.
+Nicht-PASS braucht `detail`. `requirement_ref` ist immer vorhanden: bei
+`fix` `"AC<n>"` (ohne gültige Referenz wird daraus `decision`), sonst
+`null`. Zeilen `N.` in `acceptance_criteria` ergeben `AC1..ACn`, ohne
+Nummerierung ist das ganze Feld `AC1`; eine Nummerierung mit Lücke oder
+Doppel ist ein formaler Mangel (Exit 2). Ungültiges JSON, fremde Felder,
+`escalate` oder verletzte Feldregeln: Exit 2 mit Feldpfad, ohne Rohwerte.
+
+| Antwort | nächste Übergabe | Kante |
+| --- | --- | --- |
+| `fix` mit gültigem `AC<n>` | Schreibagent (bisherige Sitzung) | `fix → P.correction` |
+| `fix` ohne/mit fremdem `AC` | Mensch, als `decision` | `decision → P.decision` |
+| `source` | Mensch | `source → source` |
+| `decision` | Mensch | `decision → P.decision` |
+| `PASS` | Mensch | `PASS → finished`; in `implement` nach `implement.freeze` |
+
+```bash
+ki-dev -f implement step projekt-42 implement.review \
+  implement.review=antwort.json implement.preflight=vorlauf.json
+pbpaste | ki-dev -f map step projekt-42 map.review map.review=-
+```
+
+Nach PASS hält `step` in `implement.freeze` vor der Finalisierung.
+Der Hinweis nennt `ki-dev -f implement resume RUN`. Die vier
+Maschinenschritte sind freeze, finalize_history, verify und integrate.
+
+**PASS nach dem Vorlauf.** In `implement` trägt die Kante `PASS`
+den Wächter `full_checks` (kein Teillauf) und deklariert die Tatsachen
+des Vorlaufs als Eingabe (`facts` aus `implement.preflight`). Ohne sie
+endet der Aufruf mit Exit 2:
+
+```text
+implement.review --PASS--> braucht facts (aus implement.preflight; Antwort mitgeben: implement.preflight=DATEI.json)
+```
+
+Die Antwort des Vorlaufs ist sein Ergebnis, etwa
+`{"event": "checks_passed", "facts": ["full_checks"], "report": null, "finding": null}`.
+step prüft nur ihre Form, nicht ob sie zum Arbeitsstand passt; das
+verantwortest du. Nach einem Teillauf (`"facts": []`) weist der Wächter
+PASS ab (Exit 2).
+
+**Begrenzte Prüfsteuerung des Reviewers.** Bei jedem Ereignis außer
+`PASS` darf die Review-Antwort den Prüfumfang der nächsten Runde
+vorschlagen (`"preflight_args": {"tests": "-k test_review"}`,
+`"preflight_skip": {"lint": "nur Doku geändert"}`). step prüft die Werte
+mit denselben Regeln wie die Optionen gegen die Vorlauf-Konfiguration und
+gibt sie in der Nachricht an den Umsetzer aus; anwenden tust du sie, indem
+du sie an den nächsten Aufruf mit Vorlauf hängst. Nie bei `PASS` (ein
+PASS braucht den Volllauf). Ungültige Steuerung: Exit 2.
+
+### Daten von weiter vorn (`input`)
+
+Eine Übergabe oder Kante kann Laufdaten brauchen, die ein früherer
+Zustand liefert. Der Ablauf deklariert sie mit ihrer Herkunft:
+
+```toml
+[[state]]
+id = "summary"
+kind = "work"
+operation = [{ do = "turn", template = "summary", input = { report = "work" } }]
+```
+
+Im Review-Muster braucht die Korrektur das Urteil des Reviews
+(`input = { verdict = "review" }`, lokale Namen), die Review-Übergabe in
+`implement` Tatsachen und Bericht des Vorlaufs (`[phase.input]`),
+die Kante `PASS` dort die Tatsachen. Liefert der Aufruf eine Eingabe
+nicht, weder als Antwort dieses Aufrufs noch als `ZUSTAND=DATEI`, ist das
+Exit 2 mit Name und Herkunft:
+
+```text
+ki-dev -f map step projekt-42 map.correction
+map.correction braucht verdict (aus map.review; Antwort mitgeben: map.review=DATEI.json)
+ki-dev -f map step projekt-42 map.correction map.review=review.json   # Übergabe an die Korrektur
+```
+
+Die Eingabe gilt für die Übergabe bzw. Kante, nicht für die Antwort auf
+sie: wer `map.correction=done.json` mitgibt, braucht das Urteil nicht.
+Fehlt einer Übergabe ein Datum, das der Ablauf nicht deklariert, nennt
+step nur den Namen.
+
+### Folgenachricht nach einer Korrektur
+
+```bash
+ki-dev -f map step projekt-42 map.correction map.correction=done.json
+ki-dev -f implement step projekt-42 implement.correction implement.correction=done.json
+```
+
+Die Kante `P.correction --done-->` bestimmt die Nachricht selbst: eine
+kurze Folgenachricht in die bisherige, vom Autor getrennte
+Review-Sitzung (Reviewziel, Bead, Prüfauftrag, Bericht, Rückmeldung),
+keine zweite Rollenübergabe; eine frische Sitzung bekommt die Übergabe
+von `P.review`. In `implement` läuft vorher der Vorlauf:
+
+| Ablauf | Ergebnis | Empfänger, stdout, Exit |
+| --- | --- | --- |
+| `implement` | Vorlauf fehlgeschlagen (Korrektur, Prüfung, Start, Timeout, Artefakt) | Umsetzer: Reparaturnachricht mit Befund und Grenze der Rückmeldung; Exit 1 |
+| `implement` | Vorlauf bestanden | bisherige Review-Sitzung: Korrekturen und betroffene Kriterien samt Regressionen erneut prüfen, Prüfbericht beigefügt; Exit 0 |
+| `map`, `graph`, `materialize` | ohne Vorlauf | dieselbe Review-Sitzung: erneute, phasengerechte Prüfung; Exit 0 |
+
+Der Fortschritt des Vorlaufs steht auf stderr, die Nachricht auf stdout
+(auch bei Exit 1). `checks_partial` erreicht das Review, aber kein PASS.
+
+### `--preflight-args`/`--preflight-skip`: Teillauf mit begründetem Umfang
+
+Scheitert der Vorlauf an einem unabhängigen Test, hängt `--preflight-args
+NAME=ARGS` die Argumente einmalig an die Prüfung `NAME` an;
+`--preflight-skip NAME=GRUND` lässt sie begründet aus. `pyproject.toml`
+bleibt unverändert:
+
+```bash
+ki-dev -f implement step projekt-42 implement implement=done.json \
+  --preflight-args 'tests=-k "not langsam"'
+ki-dev -f implement step projekt-42 implement.correction \
+  implement.correction=done.json --preflight-skip 'lint=nur Doku geändert'
+```
+
+`ARGS` wird wie in einer Shell zerlegt und hat keine Längengrenze. `GRUND`
+ist einzeilig, nichtleer und höchstens 200 Zeichen lang. Beide Optionen sind
+wiederholbar (je Prüfung einmal), gelten nur für einen Ablauf, der den
+Vorlauf bindet (`implement`; sonst Exit 2), und nur für Prüfungen, nie
+für Korrekturen. Exit 2 vor jeder Schreibwirkung: fehlendes `=`, leerer Name,
+leere `ARGS`, ungültiger `GRUND`, unvollständiges Quoting, NUL/CR/LF,
+doppelte Prüfung, dieselbe Prüfung in beiden Optionen, unbekannter Name oder
+Name einer Korrektur (stderr nennt die vorhandenen Prüfungen).
+
+Jede Angabe macht den Lauf zum **Teillauf**. Er erlaubt ein Zwischenreview,
+aber keinen PASS: Bericht und Folgerunde enthalten den Absatz `TEILLAUF`, die
+Folgerunde verlangt die stärkste Befundklasse statt `PASS`. Ein PASS braucht einen
+vollständigen Vorlauf ohne diese Optionen. Drei Dinge bleiben getrennt:
+
+| Begriff | Bedeutung | Folge |
+| --- | --- | --- |
+| `valid` | alle gelaufenen Befehle bestanden | sonst Nachricht an den Umsetzer (Exit 1) |
+| `partial` | Zusatzargumente oder Auslassungen | kein PASS |
+| Ausführungsfehler | Vorlauf nicht kontrolliert abgeschlossen | Exit 1, Reparaturnachricht statt Übergabe |
+
+Die Angaben bleiben sichtbar: Ergänzte Zeilen tragen `[ergänzt per
+--preflight-args]`, ausgelassene stehen als `SKIPPED` mit Grund im Bericht.
+Das Prüfartefakt nennt `added_args`, `skip_reason` und `partial`.
+
+Die frische Sitzung startest du selbst; `step` startet keinen Agenten
+und schließt sie nicht automatisch. Optional kannst du dafür ein anderes
+Modell oder einen anderen Anbieter wählen – kein Anbieter ist
+vorgeschrieben, es gibt keine automatische Übermittlung oder
+Modellanfrage und **keine Garantie unabhängiger Fehler**: Ein anderes
+Modell kann dieselben Lücken übersehen.
+
+| Review-Zustand | zusätzliche Pflichtfelder | deterministischer Vorlauf |
+| --- | --- | --- |
+| `map.review` | `metadata.handoff.source_refs` | nein |
+| `graph.review` | `metadata.handoff.source_refs` | nein |
+| `materialize.review` | `metadata.handoff.source_refs`, `acceptance_criteria`, `design` | nein |
+| `implement.review` | `acceptance_criteria`, `design` | ja (davor `implement.preflight`) |
+
+Nur `implement` bindet den
+[deterministischen Vorlauf](step-uebergaben.de.md#deterministischer-vorlauf-vor-der-review-übergabe)
+aus `ops/checks/preflight.py` (Operation `checks`, eingesteckt von den Ops
+des Musters); `map`, `graph` und `materialize` sind reine,
+lesende Quellenprüfungen ohne Prozessaufrufe und ohne `pyproject.toml`. Für
+`materialize` gilt zusätzlich: Es reicht nicht, den fertig materialisierten
+Auftrag gegen sich selbst zu prüfen – das Review vergleicht ihn gegen die
+ursprünglichen, bestätigten Nutzeranforderungen und Quellen und gibt bei
+fehlender Quelle `NEEDS_DECISION` statt eines Freibriefs für formal gefüllte
+Felder.
+
+Jede produktive Übergabe (`map`, `graph`, `materialize`, `implement`) nennt am
+Ende den passenden nächsten Aufruf, z. B. nach `materialize`:
+
+```bash
+ki-dev -f materialize step BEAD_ID materialize.review
+```
+
+Alle vier Prüfgegenstände geben `PASS` oder die stärkste Befundklasse aus, nennen
+Befunde mit Quellen-/Anforderungsbezug, konkreter Abweichung und betroffenem
+Abschnitt und starten selbst weder Prüfwerkzeuge noch Folgemodelle. Ein
+Review hat keine automatische Autorität gegenüber dem vorangegangenen Agenten
+und schließt nichts automatisch; `PASS` gilt nur für den vom Menschen
+zugeordneten Arbeitsstand/Scope, was `handoff` nicht technisch prüft, und
+unentscheidbare Konflikte entscheidet der Mensch. Es gibt keine erzwungene
+Review-Kette: Nach jedem produktiven Schritt folgt ein Review, nach einer
+substanziellen Korrektur nur eine erneute Prüfung der betroffenen Kriterien.
+
+### Metadatenbeispiel
+
+```json
+{"handoff": {"source_refs": ["docs/design/protokoll-a.md#L12-L40", "bd:projekt-karte"]}}
+```
+
+Setzen mit z. B.
+`bd update projekt-42 --metadata '{"handoff":{"source_refs":["docs/design/protokoll-a.md#L12-L40","bd:projekt-karte"]}}'`.
+`source_refs` ist eine nichtleere Liste nichtleerer Strings: relative
+Dateipfade mit Fundstelle oder `bd:`-IDs. Sie werden nur als Text
+weitergegeben, nicht aufgelöst und nicht auf Vollständigkeit geprüft.

@@ -28,7 +28,6 @@ cond = ["full_checks"]
 actions = ["note_verdict"]
 input = { facts = "preflight" }
 target = "freeze"
-hint = "Finalisierung: ki-dev -f implement resume RUN"
 template = "decision-other"
 context = [
   { use = "next_steps" }, { use = "control" }, { use = "attempt" },

@@ -11,7 +11,7 @@ und setzt Läufe fort.
 
 | Schicht | Aufgabe | Ort |
 |---|---|---|
-| Ablauf | Zustände, Kanten, Bindungen `[op.*]` | `flow/map.toml`, `flow/implement_review.toml`, `flow/implement.toml` |
+| Ablauf | Zustände, Kanten, Bindungen `[op.*]` | `flow/map.toml`, `flow/implement.toml` |
 | Gemeinsame Muster | wiederkehrende Abschnitte | `flow/patterns/review.toml` |
 | Ops-Katalog | Arbeit, Eingabeaufbereitung, Ergebnisdeutung | `ops/checks`, `flow_ops/implement/ops.py`, `flow_ops/review/` (Ops des Review-Musters) |
 | Ausführer | Op starten, Ergebnis sichern, Ereignis senden | `runner/` |
@@ -137,7 +137,7 @@ die Folgeschritte einen Commit erwarten.
 
 ## Gemeinsame Muster
 
-Jeder Review-Ablauf (`map`, `graph`, `materialize`, `implement_review`)
+Jeder Review-Ablauf (`map`, `graph`, `materialize`, `implement`)
 lädt seine Review-Topologie und die gemeinsamen Teile (Vokabular,
 Befundklassen, `source`/`finished`) aus dem Katalog:
 
@@ -174,12 +174,16 @@ Muster mit `extends`, kein Schalter.
 - `ki-dev -f implement` (Paket `flow_ops/implement/`, eigener Ausführer
   `runtime.py`): die sieben externen Operationen (Arbeit, Nachweise,
   Review, Einfrieren, Historie, Prüfung, Integration) laufen über ihre
-  Bindungen in `implement.toml`.
+  Bindungen im auslaufenden `flow_ops/implement/legacy_implement.toml`.
 - `runner/package.py` ist der generische Ausführer ohne Fachwissen:
   Regionen aus `runner/run.toml`, `RunStore`, Abbruchfenster
   (`repeatable`, `uncertain`, `reconcile`). Ihn prüfen die Tests mit
   einem Testablauf (`tests/package_fixtures.py`).
 
-Noch offen: `implement` und `implement_review` werden ein Ablauf auf
-dem gemeinsamen Ausführer mit parametrisierten Übergaben für manual und
-Agenten (`ki-dev-ablauf-ige.6`, `ki-dev-ablauf-ige.7`).
+`flow/implement.toml` nutzt das Review-Muster mit Vorlauf und der
+Finalisierung aus `ki_dev:finalize`. `step` hält nach PASS vor
+`implement.freeze` und nennt `ki-dev -f implement resume RUN`.
+Bis ige.6.4.13 ergänzt `flow_ops/implement/commands.py` die Review-Ops
+um die bisherigen Agentenbefehle; der Altvertrag liegt außerhalb von
+`flow/`. Die Umstellung dieser Befehle auf den gemeinsamen Ausführer
+folgt in ige.6.4.13.

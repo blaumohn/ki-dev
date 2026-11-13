@@ -14,7 +14,8 @@ from ki_dev.flow.diagram import (
     render_mermaid,
     sync_diagrams,
 )
-from ki_dev.flow.model import load_flow, parse_flow, read_raw
+from ki_dev.flow.model import load_flow, parse_flow
+from tests.legacy_flow import legacy_raw
 
 ROOT = Path(__file__).parent.parent
 IMPLEMENT = load_flow("implement")
@@ -24,8 +25,8 @@ MAP = load_flow("map")
 def test_every_transition_is_an_edge_with_its_label():
     text = render_mermaid(MAP)
     for t in MAP.transitions:
-        source = t.source.replace(".", "_")
-        target = t.target.replace(".", "_")
+        source = t.source.replace(".", "__")
+        target = t.target.replace(".", "__")
         assert f"    {source} --> {target}: {t.event}" in text
 
 
@@ -47,7 +48,7 @@ def test_without_escalations_hides_exactly_the_escalation_edges():
 
 def test_history_is_a_pseudo_state_not_a_guess():
     """Kein Paketablauf nutzt History; das Format kennt sie (SCXML)."""
-    raw = copy.deepcopy(read_raw("implement"))
+    raw = copy.deepcopy(legacy_raw())
     raw["statechart"]["states"]["active"]["history"] = {
         "h": {"type": "shallow"}
     }

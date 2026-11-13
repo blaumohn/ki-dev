@@ -21,7 +21,7 @@ from tests.turn_helpers import (
     render_handoff,
 )
 
-FLOW = load_review_flow("implement_review")
+FLOW = load_review_flow("implement")
 
 
 def test_caller_implements_exactly_the_declared_context():
@@ -36,21 +36,21 @@ def test_missing_block_is_named(monkeypatch):
 
 
 def test_unknown_context_name_is_rejected_at_load():
-    raw = copy.deepcopy(read_raw("implement_review"))
+    raw = copy.deepcopy(read_raw("implement"))
     raw["phase"][0]["context"]["write"].append({"use": "orakel"})
     with pytest.raises(FlowError, match="unbekannte Kontextbausteine"):
         parse_flow(raw)
 
 
 def test_missing_template_file_is_rejected_at_load():
-    raw = copy.deepcopy(read_raw("implement_review"))
+    raw = copy.deepcopy(read_raw("implement"))
     raw["phase"][0]["template"]["write"] = "role-fehlt"
     with pytest.raises(FlowError, match="role-fehlt.txt fehlt"):
         parse_flow(raw)
 
 
 def test_context_on_unknown_local_state_is_rejected():
-    raw = copy.deepcopy(read_raw("implement_review"))
+    raw = copy.deepcopy(read_raw("implement"))
     raw["phase"][0]["context"]["nirgends"] = [{"use": "criteria"}]
     with pytest.raises(FlowError, match="context.nirgends: unbekannt"):
         parse_flow(raw)
@@ -70,7 +70,7 @@ def test_validation_rules_match_the_declared_context(state):
 def test_declared_order_drives_the_rendered_order():
     """Eine andere Reihenfolge im Ablauf ändert die Übergabe ohne
     Codeänderung."""
-    raw = copy.deepcopy(read_raw("implement_review"))
+    raw = copy.deepcopy(read_raw("implement"))
     (implement,) = raw["phase"]
     implement["context"]["review"] = [
         {"use": "criteria"},

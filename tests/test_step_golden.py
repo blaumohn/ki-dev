@@ -19,7 +19,7 @@ import pytest
 from typer.testing import CliRunner
 
 from ki_dev.cli import app
-from ki_dev.ops.checks import preflight
+from ki_dev.ops.checks import preflight_output
 from tests import codex_session_fixtures as codex
 from tests.checks_empty_fixtures import commit_project
 from tests.fake_bd import FakeBd
@@ -56,7 +56,7 @@ CASES = [
         (f"step-{phase}", None, phase, [phase], {})
         for phase in ("map", "graph", "materialize")
     ),
-    ("step-implement", None, "implement_review", ["implement"], {}),
+    ("step-implement", None, "implement", ["implement"], {}),
     *(
         (f"{phase}-review", None, phase, [f"{phase}.review"], {})
         for phase in ("map", "graph", "materialize")
@@ -64,35 +64,35 @@ CASES = [
     (
         "implement-empty",
         "print(1)",
-        "implement_review",
+        "implement",
         ["implement", "implement=done.json"],
         {"done.json": "{}"},
     ),
     (
         "implement-written",
         "print(1)",
-        "implement_review",
+        "implement",
         ["implement", "implement=done.json"],
         {"done.json": "{}"},
     ),
     (
         "implement-corrected",
         "print(1)",
-        "implement_review",
+        "implement",
         ["implement.correction", "implement.correction=done.json"],
         {"done.json": '{"feedback": "Test ergänzt"}'},
     ),
     (
         "implement-corrected-red",
         FAIL,
-        "implement_review",
+        "implement",
         ["implement.correction", "implement.correction=done.json"],
         {"done.json": "{}"},
     ),
     (
         "implement-corrected-partial",
         "print(1)",
-        "implement_review",
+        "implement",
         [
             "implement.correction",
             "implement.correction=done.json",
@@ -126,7 +126,7 @@ CASES = [
         (
             f"implement-review-{name}",
             None,
-            "implement_review",
+            "implement",
             [
                 "implement.review",
                 "implement.review=review.json",
@@ -148,7 +148,7 @@ CASES = [
     (
         "implement-review-pass-without-preflight",
         None,
-        "implement_review",
+        "implement",
         ["implement.review", "implement.review=review.json"],
         {"review.json": _verdict("PASS")},
     ),
@@ -178,7 +178,7 @@ def test_step_output_matches_golden(
         # Die argv-Kürzung hinge sonst vom Pfad des venv ab;
         # geprüft ist sie in test_step_preflight.py.
         monkeypatch.setattr(
-            preflight, "_MAX_ARGV_DISPLAY_CHARS", 10_000
+            preflight_output, "_MAX_ARGV_DISPLAY_CHARS", 10_000
         )
         _preflight_project(
             tmp_path, checks=f"[{_command('tests', check)}]"

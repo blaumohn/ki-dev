@@ -20,10 +20,11 @@ from ki_dev.review_decision import (
     review_schema,
     split_acceptance_criteria,
 )
+from tests.legacy_flow import legacy_flow
 from tests.turn_helpers import REVIEW_FINDINGS
 
 MAP = load_flow("map")
-IMPLEMENT = load_flow("implement")
+IMPLEMENT = legacy_flow()
 
 
 def _core(event="fix", detail="x", ref="AC1") -> dict:

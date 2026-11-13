@@ -18,14 +18,14 @@ from ki_dev.flow.model import (
 
 
 def test_phases_expand_to_their_states_and_edges():
-    flow = load_flow("implement_review")
+    flow = load_flow("implement")
     for local in ("", ".review", ".correction", ".decision"):
         assert f"implement{local}" in flow.states
     assert "implement.preflight" in flow.states
     assert "map.preflight" not in load_flow("map").states
     (passed,) = flow.candidates("implement.review", "PASS")
     assert passed.cond == ("full_checks",)
-    assert passed.target == "finished"
+    assert passed.target == "implement.freeze"
     # Die Tatsachen des Vorlaufs sind Eingabe der Kante, mit Herkunft.
     assert passed.inputs == (("facts", "implement.preflight"),)
     (correction,) = flow.state("implement.correction").operations
@@ -143,9 +143,10 @@ def test_input_origin_must_be_a_local_or_global_state(change, message):
 
 
 def test_catalogs_extend_across_sources():
-    raw = read_raw("implement_review")
-    raw["pattern_catalog"].append("ki_dev:finalize")
-    raw["phase"][0]["use"] = "write_review_preflight_finalize"
+    raw = read_raw("implement")
+    assert raw["pattern_catalog"] == [
+        "ki_dev:review", "ki_dev:finalize",
+    ]
     flow = parse_flow(raw)
     (edge,) = flow.candidates("implement.review", "PASS")
     assert edge.target == "implement.freeze"

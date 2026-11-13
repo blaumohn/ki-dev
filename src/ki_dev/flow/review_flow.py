@@ -79,6 +79,7 @@ def load_review_flow(name: str) -> ReviewFlow:
         if (
             transition.hint is None
             and transition.event != "hold"
+            and flow.state(transition.source).kind != "finalization"
         ):
             raise FlowError(
                 f"{name}.toml: transition.{index}.hint fehlt"

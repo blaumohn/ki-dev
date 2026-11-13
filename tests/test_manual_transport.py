@@ -63,7 +63,7 @@ def test_run_and_step_hand_over_through_the_same_function(
     ).install(monkeypatch)
     write_guidelines(tmp_path)
     monkeypatch.chdir(tmp_path)
-    result = flow_step("implement_review", "x-1", "implement")
+    result = flow_step("implement", "x-1", "implement")
     assert result.exit_code == 0, result.stderr
 
     assert [name for name, _, _ in calls] == ["Inbox", "Console"]

@@ -32,12 +32,13 @@ from ki_dev.runner.events import check_conformance
 from ki_dev.runner.package import PackageRunner
 from ki_dev.runner.protocol import RUN_DOC
 from tests.executor_specs import LOCAL, spec_for
+from tests.finalize_helpers import finalization_catalog
 
 
 def _flow():
-    """implement_review mit einem Vorlauf, dessen Tatsachen in die
+    """implement mit einem Vorlauf, dessen Tatsachen in die
     Laufdaten gehen."""
-    raw = copy.deepcopy(read_raw("implement_review"))
+    raw = copy.deepcopy(read_raw("implement"))
     raw["op"]["checks"]["output"] = {"facts": ["facts"]}
     return parse_flow(raw)
 
@@ -50,6 +51,7 @@ def _catalog(facts=("full_checks",)):
         return {"event": "checks_passed", "facts": list(facts)}
 
     return {
+        **finalization_catalog(),
         "checks.preflight": OperationSpec(
             checks, {"type": "array", "maxItems": 1}, {"type": "object"}
         )
@@ -73,7 +75,9 @@ def _runner(tmp_path, executors, catalog=None):
     )
     return PackageRunner(
         FLOW,
-        BoundOperations(FLOW.bindings, catalog or _catalog()),
+        BoundOperations(FLOW.bindings, {
+            **finalization_catalog(), **(catalog or _catalog()),
+        }),
         RunStore(tmp_path, "b"),
         model=ReviewModel,
         turns=turns,
@@ -142,6 +146,10 @@ def test_messenger_halts_and_the_answer_resumes(tmp_path):
         ("implement", "done"),
         ("implement.preflight", "checks_passed"),
         ("implement.review", "PASS"),
+        ("implement.freeze", "frozen"),
+        ("implement.finalize_history", "history_finalized"),
+        ("implement.verify", "final_ok"),
+        ("implement.integrate", "integrated"),
     ]
 
 
@@ -185,6 +193,10 @@ def test_answer_names_the_executor_in_the_log(tmp_path):
     assert rows == [
         ("implement.preflight", "ki-dev"),
         ("implement.review", LOCAL.name),
+        *[(state, "ki-dev") for state in (
+            "implement.freeze", "implement.finalize_history",
+            "implement.verify", "implement.integrate",
+        )],
     ]
 
 

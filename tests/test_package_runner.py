@@ -256,8 +256,9 @@ def review_runner(tmp_path, turns, checks="checks_passed"):
         FLOW_LIMITS_SCHEMA,
     )
     from ki_dev.flow_ops.review.model import ReviewModel
+    from tests.finalize_helpers import finalization_catalog
 
-    flow = load_flow("implement_review")
+    flow = load_flow("implement")
     spec = OperationSpec(
         lambda _run_base: {
             "event": checks,
@@ -271,7 +272,9 @@ def review_runner(tmp_path, turns, checks="checks_passed"):
     )
     return PackageRunner(
         flow,
-        BoundOperations(flow.bindings, {"checks.preflight": spec}),
+        BoundOperations(flow.bindings, {
+            **finalization_catalog(), "checks.preflight": spec,
+        }),
         RunStore(tmp_path, "review"),
         model=ReviewModel,
         turns=turns,

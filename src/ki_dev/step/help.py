@@ -25,9 +25,9 @@ BEISPIELE
   ki-dev -f map step projekt-42 map.review map.review=review.json
   ki-dev -f map step projekt-42 map.correction \\
     map.correction=done.json
-  ki-dev -f implement_review step projekt-42 implement \\
+  ki-dev -f implement step projekt-42 implement \\
     implement=done.json --preflight-skip 'lint=nur Doku'
-  ki-dev -f implement_review step projekt-42 implement.review \\
+  ki-dev -f implement step projekt-42 implement.review \\
     implement.review=review.json implement.preflight=vorlauf.json
 
 ANTWORTEN (Review-Muster)
