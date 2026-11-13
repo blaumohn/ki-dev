@@ -76,7 +76,10 @@ def load_review_flow(name: str) -> ReviewFlow:
     if not flow.finding_classes:
         raise FlowError(f"{name}.toml: befundklasse fehlt")
     for index, transition in enumerate(flow.transitions):
-        if transition.hint is None:
+        if (
+            transition.hint is None
+            and transition.event != "hold"
+        ):
             raise FlowError(
                 f"{name}.toml: transition.{index}.hint fehlt"
             )

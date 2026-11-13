@@ -21,24 +21,29 @@
 # der sie liefert (z. B. verdict aus review); fehlen sie in einem
 # step-Aufruf, nennt step Name und Herkunft (Exit 2).
 #
-# Ops des Musters: was die Zustandsarten für `ki-dev -f NAME step` (Executor
-# manual) bedeuten, Vorlauf und Deutung der Antworten.
+# Ops des Musters: Zustandsarten für `ki-dev -f NAME step`
+# (Executor manual), Vorlauf und Deutung der Antworten.
 ops = "ki_dev.flow_ops.review"
 final = ["finished"]
 priority = ["decision", "source", "fix"]
 
 [vocabulary]
 kinds = [
-  "write", "review", "correction", "decision", "source", "machine", "final",
+  "write", "review", "correction", "decision", "source",
+  "machine", "final",
 ]
 events = [
   "PASS", "done", "fix", "source", "decision",
-  "accept", "correct", "imported",
+  "accept", "correct", "imported", "hold", "answer",
   "checks_passed", "checks_partial", "checks_failed",
 ]
 # full_checks: der letzte Vorlauf lief vollständig (kein Teillauf);
 # ohne ihn gibt es kein PASS.
-guards = ["full_checks"]
+guards = ["full_checks", "rounds_left", "attempts_left"]
+actions = ["count_round", "count_attempt"]
+escalations = [
+  "changes_rounds_exhausted", "worker_attempts_exhausted",
+]
 # Was der Ausführer beim Betreten tut: turn = Übergabe an eine Sitzung
 # (Adapter manual: Ausgabe für den Menschen als Boten), ask = der Mensch
 # entscheidet, checks = deterministischer Vorlauf (läuft automatisch).
@@ -111,13 +116,15 @@ actor = "Mensch"
 source = "source"
 event = "imported"
 target = "finished"
-hint = "`ki-dev step map --agent AGENT --session SITZUNG --title TITEL`; bestehende Karte ergänzen, keine zweite"
+hint = """\
+`ki-dev step map --agent AGENT --session SITZUNG --title TITEL`; \
+bestehende Karte ergänzen, keine zweite"""
 
 # --- Muster: Schreiben, getrenntes Review, Korrektur, Entscheidung ----
 # Lokale Zustände: write heißt wie die Phase, die übrigen PHASE.LOKAL.
 # Kantenziele: lokaler Zustand, @next (nächste Phase) oder globals.
 # review_core trägt alles außer dem Weg ins Review und dem PASS; die
-# beiden Varianten unterscheiden sich genau darin (Muster statt Schalter).
+# Varianten unterscheiden sich darin (Muster statt Schalter).
 
 [pattern.review_core]
 globals = ["source"]
@@ -153,10 +160,56 @@ operation = [
   ], input = { verdict = "review" } },
 ]
 
+# hold bereitet die erste Schreib-Übergabe vor; resume einer
+# offenen Übergabe sendet es nicht erneut.
+[[pattern.review_core.transition]]
+source = "write"
+event = "hold"
+target = "write"
+cond = ["!attempts_left"]
+escalation = "worker_attempts_exhausted"
+
+[[pattern.review_core.transition]]
+source = "write"
+event = "hold"
+target = "write"
+cond = ["attempts_left"]
+actions = ["count_attempt"]
+
+[[pattern.review_core.transition]]
+source = "review"
+event = "fix"
+target = "review"
+cond = ["!rounds_left"]
+escalation = "changes_rounds_exhausted"
+
+[[pattern.review_core.transition]]
+source = "review"
+event = "fix"
+target = "review"
+cond = ["rounds_left", "!attempts_left"]
+escalation = "worker_attempts_exhausted"
+
 [[pattern.review_core.transition]]
 source = "review"
 event = "fix"
 target = "correction"
+cond = ["rounds_left", "attempts_left"]
+actions = ["count_round", "count_attempt"]
+
+# Nach dem Halt entscheidet der Mensch über die Fortsetzung.
+[[pattern.review_core.transition]]
+source = "review"
+event = "answer"
+target = "decision"
+hint = "du entscheidest: accept, correct oder source"
+
+[[pattern.review_core.transition]]
+source = "write"
+event = "answer"
+target = "write"
+actions = ["count_attempt"]
+hint = "Schreiben nach menschlicher Freigabe fortsetzen"
 
 [[pattern.review_core.transition]]
 source = "review"
@@ -179,6 +232,7 @@ target = "@next"
 source = "decision"
 event = "correct"
 target = "correction"
+actions = ["count_round", "count_attempt"]
 
 [[pattern.review_core.transition]]
 source = "decision"
@@ -210,7 +264,9 @@ source = "review"
 event = "PASS"
 target = "@next"
 template = "decision-other"
-context = [{ use = "next_steps" }, { use = "control" }, { use = "attempt" }]
+context = [
+  { use = "next_steps" }, { use = "control" }, { use = "attempt" },
+]
 
 # Umsetzung: vor jedem Review ein deterministischer Vorlauf (checks);
 # ein Teillauf erreicht das Review, aber kein PASS. Die Tatsachen des
@@ -254,7 +310,29 @@ hint = "Teillauf: Review mit Bericht, aber ohne PASS"
 [[pattern.write_review_preflight.transition]]
 source = "preflight"
 event = "checks_failed"
+target = "preflight"
+cond = ["!attempts_left"]
+escalation = "worker_attempts_exhausted"
+hint = "Schreibversuche ausgeschöpft; der Mensch entscheidet"
+
+[[pattern.write_review_preflight.transition]]
+source = "preflight"
+event = "answer"
 target = "correction"
+actions = ["count_attempt"]
+hint = "Korrektur nach menschlicher Freigabe fortsetzen"
+template = "repair-head"
+context = [
+  { use = "finding" }, { use = "feedback_repair" },
+  { use = "next_steps" }, { use = "attempt" },
+]
+
+[[pattern.write_review_preflight.transition]]
+source = "preflight"
+event = "checks_failed"
+target = "correction"
+cond = ["attempts_left"]
+actions = ["count_attempt"]
 hint = "Exit 1: Reparaturnachricht an den Umsetzer (implementer)"
 template = "repair-head"
 context = [
@@ -269,4 +347,6 @@ cond = ["full_checks"]
 input = { facts = "preflight" }
 target = "@next"
 template = "decision-other"
-context = [{ use = "next_steps" }, { use = "control" }, { use = "attempt" }]
+context = [
+  { use = "next_steps" }, { use = "control" }, { use = "attempt" },
+]

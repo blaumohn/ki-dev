@@ -112,9 +112,9 @@ def edges_of(chart: Mapping, history: str) -> dict:
 def chart_of(table: Mapping, history: str) -> tuple[dict, dict]:
     """``[statechart]`` aus einer flachen Tabelle (Musterexpansion) und
     die Kantenzuordnung wie :func:`edges_of`: ein Zustand je Eintrag,
-    Kanten in Tabellenreihenfolge, ``!name`` als ``unless``. Erzeugt,
-    nicht gepflegt; History und Eskalationen gibt es nur in einem
-    geschriebenen ``[statechart]``."""
+    Kanten in Tabellenreihenfolge, ``!name`` als ``unless`` und
+    Eskalationen als ``raise``. History braucht ein geschriebenes
+    ``[statechart]``."""
     states: dict[str, dict] = {
         item["id"]: {} for item in table["state"]
     }
@@ -123,10 +123,10 @@ def chart_of(table: Mapping, history: str) -> tuple[dict, dict]:
         states[end]["final"] = True
     edges = {}
     for item in table["transition"]:
-        if item["target"] == history or "escalation" in item:
+        if item["target"] == history:
             raise StatechartError(
-                f"{item['source']} --{item['event']}-->: History und "
-                "Eskalation nur in [statechart]"
+                f"{item['source']} --{item['event']}-->: "
+                "History nur in [statechart]"
             )
         sources = item["source"]
         if not isinstance(sources, list):
@@ -138,6 +138,15 @@ def chart_of(table: Mapping, history: str) -> tuple[dict, dict]:
                 "source": source,
             }
             listed.append(_native(item))
+    # Der Empfänger hält den Ablauf am Ursprung der Eskalation.
+    # Die parallele Halt-Region des Runners verarbeitet dasselbe
+    # Ereignis und wechselt nach paused_interactive.
+    if any("escalation" in t for t in table["transition"]):
+        for state in states.values():
+            if not state.get("final"):
+                state.setdefault("transitions", []).append(
+                    {"event": ESCALATION_EVENT}
+                )
     return {"name": table["name"], "states": states}, edges
 
 
@@ -150,8 +159,15 @@ def _native(item: Mapping) -> dict:
         edge["cond"] = plain
     if negated:
         edge["unless"] = negated
-    if item.get("actions"):
-        edge["on"] = list(item["actions"])
+    actions = list(item.get("actions", ()))
+    if item.get("escalation"):
+        actions.append({
+            "raise": {
+                "event": f"escalation.{item['escalation']}",
+            }
+        })
+    if actions:
+        edge["on"] = actions
     return edge
 
 

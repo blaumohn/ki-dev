@@ -23,6 +23,7 @@ from ki_dev.runner.limits import (
 from ki_dev.runner.package import PackageRunner
 from ki_dev.runner.protocol import RUN_DOC, RunModel
 from tests.package_fixtures import catalog, raw_flow, text_flow
+from tests.test_package_runner import review_runner
 
 DEFAULTS = {
     "run": {
@@ -249,16 +250,14 @@ def test_review_model_reads_flow_limits_of_review_ops():
 
 
 def test_review_model_reads_limits_in_a_run(tmp_path):
-    flow = _guarded_flow("full_checks")
-    run = PackageRunner(
-        flow,
-        BoundOperations(flow.bindings, catalog()),
-        RunStore(tmp_path, "review"),
-        model=ReviewModel,
-        flow_limits=ReviewOps.flow_limits,
-        flow_limits_schema=ReviewOps.flow_limits_schema,
-    )
-    run.start({"source": "x"}, limits={"flow": {"changes_rounds": 1}})
+    def turns(handoff):
+        event = (
+            "PASS" if handoff.state == "implement.review" else "done"
+        )
+        return {"event": event, "update": {}}
+
+    run = review_runner(tmp_path, turns)
+    run.start({}, limits={"flow": {"changes_rounds": 1}})
     assert isinstance(run.model, ReviewModel)
     assert run.model.limits["flow"]["changes_rounds"] == 1
     assert run.model.limits["flow"]["worker_attempts"] == 12

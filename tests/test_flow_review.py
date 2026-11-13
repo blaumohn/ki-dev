@@ -111,12 +111,14 @@ def test_review_states_are_the_review_of_their_phase(phase):
     assert flow.state_of("review") == f"{phase}.review"
 
 
-def test_hint_inserts_bead_and_lists_every_transition():
+def test_hint_inserts_bead_and_lists_session_answers():
     graph = FLOWS["graph"]
     lines = next_step_lines(graph.flow, "graph.review", "b-7")
     assert lines[0].startswith("Hinweis für den Menschen: Zustand")
     assert "laut graph.toml" in lines[0]
-    assert len(lines) == 1 + len(graph.outgoing("graph.review"))
+    assert len(lines) == 5  # PASS und die drei Befundklassen
+    assert "answer →" not in "\n".join(lines)
+    assert "fix → graph.review" not in "\n".join(lines)
     assert "`ki-dev -f materialize step b-7 materialize`" in "\n".join(
         lines
     )

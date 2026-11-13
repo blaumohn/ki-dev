@@ -189,6 +189,12 @@ def next_step_lines(
         f"laut {flow.name}.toml (Adapter manual, du trägst sie weiter):"
     ]
     for transition in flow.outgoing(state):
+        # Lebenszyklus des Runners und Eskalationen sind keine
+        # Antwortmöglichkeiten der bearbeitenden Sitzung.
+        if transition.event in {"hold", "answer"}:
+            continue
+        if transition.escalation is not None:
+            continue
         if wanted is not None and transition.event not in wanted:
             continue
         command = (transition.hint or "").replace("{bead}", bead)

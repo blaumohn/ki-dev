@@ -296,3 +296,27 @@ def test_review_handoff_keeps_its_verdict_format(project):
     )
     assert result.exit_code == 0, result.stderr
     assert DONE_FORMAT not in result.stdout
+
+
+def test_manual_fix_at_round_limit_halts_without_handoff(
+    project, monkeypatch
+):
+    from ki_dev.flow_ops.review.model import ReviewModel
+
+    original = ReviewModel.__init__
+
+    def at_limit(model, pending=None, data=None, limits=None):
+        original(model, pending, data, limits)
+        model.data["rounds"] = 5
+
+    monkeypatch.setattr(ReviewModel, "__init__", at_limit)
+    _file(project, "review.json", _verdict("fix", "AC1"))
+    result = flow_step(
+        "map", "x-1", "map.review", "map.review=review.json"
+    )
+    assert result.exit_code == 1, result.stderr
+    assert result.stdout == (
+        "Halt: escalation.changes_rounds_exhausted\n"
+    )
+    assert "Empfänger" not in result.stdout
+    assert not (project / ".local").exists()

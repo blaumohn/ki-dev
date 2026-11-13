@@ -247,3 +247,138 @@ def test_unexpected_catalog_error_stops_and_resumes(tmp_path, error):
         check_conformance(run.flow, run.store.load_events(), RUN_DOC)
         == []
     )
+
+
+def review_runner(tmp_path, turns, checks="checks_passed"):
+    from ki_dev.flow.model import load_flow
+    from ki_dev.flow_ops.review.answers import (
+        FLOW_LIMITS,
+        FLOW_LIMITS_SCHEMA,
+    )
+    from ki_dev.flow_ops.review.model import ReviewModel
+
+    flow = load_flow("implement_review")
+    spec = OperationSpec(
+        lambda: {
+            "event": checks,
+            "facts": ["full_checks"],
+            "report": None,
+            "finding": "Prüfung fehlgeschlagen",
+        },
+        {"type": "array"},
+        {"type": "object"},
+    )
+    return PackageRunner(
+        flow,
+        BoundOperations(flow.bindings, {"checks.preflight": spec}),
+        RunStore(tmp_path, "review"),
+        model=ReviewModel,
+        turns=turns,
+        flow_limits=FLOW_LIMITS,
+        flow_limits_schema=FLOW_LIMITS_SCHEMA,
+    )
+
+
+@pytest.mark.parametrize(
+    ("limits", "cause"),
+    [
+        ({"changes_rounds": 2}, "changes_rounds_exhausted"),
+        ({"worker_attempts": 3}, "worker_attempts_exhausted"),
+    ],
+)
+def test_review_limits_stop_before_fourth_write(
+    tmp_path, limits, cause
+):
+    calls = []
+
+    def turns(handoff):
+        calls.append(handoff.state)
+        event = (
+            "fix" if handoff.state == "implement.review" else "done"
+        )
+        return {"event": event, "update": {}}
+
+    run = review_runner(tmp_path, turns)
+    result = run.start({}, limits={"flow": limits})
+    assert result["status"] == "paused_interactive"
+    assert result["state"] == "implement.review"
+    assert result["reason"] == f"escalation.{cause}"
+    assert calls.count("implement") == 1
+    assert calls.count("implement.correction") == 2
+    assert calls.count("implement.review") == 3
+    assert result["data"]["rounds"] == 2
+    assert result["data"]["attempts"] == 3
+    note, = (run.store.run_dir / "handoffs").glob("*.json")
+    assert cause in note.read_text()
+    resumed = review_runner(tmp_path, turns)
+    assert resumed.resume()["data"] == result["data"]
+    assert len(calls) == 6
+    assert (
+        check_conformance(run.flow, run.store.load_events(), RUN_DOC)
+        == []
+    )
+
+
+def test_human_can_correct_at_both_limits_and_answer_halt(tmp_path):
+    from ki_dev.runner.protocol import AwaitingAnswer
+
+    calls = []
+    events = iter(["correct", "done", "PASS"])
+
+    def turns(handoff):
+        calls.append(handoff.state)
+        if len(calls) == 1:
+            return {"event": "fix", "update": {}}
+        if handoff.state == "implement.decision" and len(calls) == 2:
+            raise AwaitingAnswer
+        return {"event": next(events), "update": {}}
+
+    run = review_runner(tmp_path, turns)
+    data = {"rounds": 2, "attempts": 3}
+    result = run.start(
+        data, at="implement.review",
+        limits={"flow": {"changes_rounds": 2, "worker_attempts": 3}},
+    )
+    assert result["status"] == "paused_interactive"
+    assert run.answer()["status"] == "awaiting_input"
+    assert calls == ["implement.review", "implement.decision"]
+    result = review_runner(tmp_path, turns).resume()
+    assert result["status"] == "finished"
+    assert result["data"]["rounds"] == 3
+    assert result["data"]["attempts"] == 4
+    assert calls.count("implement.correction") == 1
+
+
+def test_preflight_repairs_share_the_worker_limit(tmp_path):
+    calls = []
+
+    def turns(handoff):
+        calls.append(handoff.state)
+        return {"event": "done", "update": {}}
+
+    run = review_runner(tmp_path, turns, "checks_failed")
+    result = run.start({}, limits={"flow": {"worker_attempts": 3}})
+    assert result["status"] == "paused_interactive"
+    assert result["state"] == "implement.preflight"
+    assert result["reason"].endswith("worker_attempts_exhausted")
+    assert calls == ["implement", *["implement.correction"] * 2]
+    assert result["data"]["attempts"] == 3
+    assert result["data"]["rounds"] == 0
+
+
+def test_resume_does_not_count_open_write_twice(tmp_path):
+    from ki_dev.runner.protocol import AwaitingAnswer
+
+    calls = []
+
+    def turns(handoff):
+        calls.append(handoff.state)
+        raise AwaitingAnswer
+
+    run = review_runner(tmp_path, turns)
+    first = run.start({})
+    assert first["data"]["attempts"] == 1
+    assert first["data"]["rounds"] == 0
+    second = review_runner(tmp_path, turns).resume()
+    assert second["data"] == first["data"]
+    assert calls == ["implement", "implement"]

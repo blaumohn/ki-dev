@@ -172,6 +172,22 @@ class PackageRunner(PackageStore):
                 self._save()
             return self._drive()
 
+    def answer(self) -> dict:
+        """Ein Mensch gibt den interaktiven Halt zur Fortsetzung frei.
+
+        Was die Antwort im Ablauf bewirkt, bestimmt dessen Kante.
+        """
+        with self.store.acquire_writer():
+            self._load()
+            self.path = []
+            if self.status not in {"paused_interactive", "waiting"}:
+                raise RunStoreError(
+                    "Lauf wartet nicht auf eine menschliche Freigabe"
+                )
+            self._send("answer")
+            self._save()
+            return self._drive()
+
     def reconcile(self, artifact: object) -> dict:
         with self.store.acquire_writer():
             self._load()
@@ -219,7 +235,7 @@ class PackageRunner(PackageStore):
             "data": self.data,
             "path": list(self.path),
             "attempt": None if pending is None else pending["attempt"],
-            "reason": self.model.halt_reason,
+            "reason": self._halt_reason(),
         }
 
     def _step(self) -> None:

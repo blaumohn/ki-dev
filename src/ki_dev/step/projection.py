@@ -234,6 +234,17 @@ class Package:
         data: dict[str, object] = {}
         for state, raw in request.earlier:
             data.update(self.earlier(state, raw, data))
+        # Eine vorliegende manuelle Antwort vor dem Runner prüfen:
+        # Protokoll-Wiederholungen gelten für laufende Executoren,
+        # der Bote braucht bei ungültigen Dateien sofort Exit 2.
+        if request.answer is not None:
+            handoff = Handoff(request.position, "", data)
+            update, event = self.ops.read(
+                self.call, handoff, request.answer
+            )
+            self.check_edge(
+                request.position, event, {**data, **update}
+            )
         with TemporaryDirectory(prefix="ki-dev-step-") as root:
             runner = PackageRunner(
                 self.flow,
@@ -346,6 +357,10 @@ def _output(
     Übergabe einen Befund trägt."""
     state = str(result["state"])
     path = cast(list[Transition], result["path"])
+    if result["status"] == "paused_interactive":
+        return Output(
+            f"Halt: {result['reason']}\n", 1, state
+        )
     if messenger.handed is not None:
         text = messenger.handed.prompt
     else:
