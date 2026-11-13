@@ -9,7 +9,7 @@ from ki_dev.flow_ops.implement.history import (
     run_history,
 )
 from ki_dev.flow_ops.implement.runtime import StaticEvidenceCollector
-from ki_dev.repository_finalization import StaticFinalizer
+from ki_dev.ops.git.finalizer import StaticFinalizer
 from ki_dev.run_store import RunStore
 from tests.test_runner_runtime import _context
 

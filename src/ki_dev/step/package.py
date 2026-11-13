@@ -22,6 +22,7 @@ from ki_dev.flow.model import Flow, FlowError, Transition
 from ki_dev.flow.package import import_ops
 from ki_dev.ops.context.bead_input import BeadInput
 from ki_dev.ops.context.blocks import TurnInput
+from ki_dev.ops.git.finalizer import Finalizer
 from ki_dev.runner.handoff import Handoff
 from ki_dev.runner.protocol import RunModel
 from ki_dev.step.options import NO_PREFLIGHT_OPTIONS, PreflightRequest
@@ -42,6 +43,7 @@ class Call:
     preflight: PreflightRequest = NO_PREFLIGHT_OPTIONS
     position: str | None = None
     answered: bool = False
+    finalizer: Finalizer | None = None
 
 
 class PackageOps(Protocol):

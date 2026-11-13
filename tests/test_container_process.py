@@ -19,12 +19,12 @@ from ki_dev.adapter.executors.contract import (
 from ki_dev.deltas import checkpoint_git_step
 from ki_dev.flow_ops.implement.cli import _container_process
 from ki_dev.flow_ops.implement.config import RunConfigError
+from ki_dev.ops.git.support import _git
 from ki_dev.repository_evidence import (
     CheckCommand,
     RepositoryEvidenceCollector,
     _worktree_status,
 )
-from ki_dev.repository_finalization import _git
 
 LAUNCHER = Path("/rt/agent-container")
 

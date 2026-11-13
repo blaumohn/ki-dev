@@ -40,6 +40,8 @@ from ki_dev.ops.checks.preflight import report_data, report_of
 from ki_dev.ops.checks.run import run_checks
 from ki_dev.ops.context.bead_input import BeadInput, criteria_with_refs
 from ki_dev.ops.context.blocks import TurnInput
+from ki_dev.ops.git import catalog as git_catalog
+from ki_dev.ops.git.finalizer import StaticFinalizer
 from ki_dev.review_decision import ReviewVerdict
 from ki_dev.runner.handoff import Handoff
 from ki_dev.runner.review_output import (
@@ -83,7 +85,13 @@ class ReviewOps:
     )
 
     def catalog(self, call: Call) -> Mapping[str, OperationSpec]:
+        git = git_catalog(
+            call.finalizer or StaticFinalizer(
+                failure="Finalisierung nur mit -f implement"
+            )
+        )
         return {
+            **{k: v for k, v in git.items() if self.flow.binds(k)},
             PREFLIGHT: OperationSpec(
                 partial(_checks, call),
                 {"type": "array"},

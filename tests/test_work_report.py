@@ -19,6 +19,7 @@ from ki_dev.adapter.mock import MockWorker
 from ki_dev.flow.binding import BindingError
 from ki_dev.flow_ops.implement.machine import IMPLEMENT
 from ki_dev.flow_ops.implement.ops import ImplementationOperations
+from ki_dev.ops.git.finalizer import StaticFinalizer
 from ki_dev.runner.bound import BoundOperations
 from ki_dev.runner.review_output import AgentProtocolError
 from tests.executor_specs import BOOKED, LOCAL
@@ -109,7 +110,8 @@ def test_braces_inside_text_remain_completed(work):
         '{"outcome":"completed","summary":"ok","extra":true}',
         '{"summary":"ok"}',
         '{"outcome":"completed"}',
-        '{"outcome":"escalate","outcome":"completed","summary":"Grund"}',
+        '{"outcome":"escalate","outcome":"completed",'
+        '"summary":"Grund"}',
         '{"outcome":"escalate",',
         "[]",
         '```json\n{"outcome":"unknown","summary":"Grund"}\n```',
@@ -165,7 +167,7 @@ def test_stored_work_artifact_needs_event():
     """Kein Ersatzwert: ein abgeglichenes oder vor dem Worker-Halt
     gespeichertes Artefakt ohne ``event`` wird nicht zu completed."""
     catalog = ImplementationOperations(
-        None, None, None, None, None
+        None, None, None, StaticFinalizer(), None
     ).catalog()
     operations = BoundOperations(IMPLEMENT.bindings, catalog)
     with pytest.raises(BindingError, match="op.work.output"):

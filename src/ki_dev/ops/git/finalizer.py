@@ -4,16 +4,13 @@ Review-PASS."""
 from __future__ import annotations
 
 import os
-import subprocess
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Protocol
 
-from ki_dev.deltas import HOST_GIT, capture_beads_ref
-
-
-class FinalizationFailure(RuntimeError):
-    """Eine deterministische Abschlussbedingung ist nicht erfuellt."""
+from ki_dev.deltas import capture_beads_ref
+from ki_dev.ops.git.identity import check_identity, git_identity
+from ki_dev.ops.git.support import FinalizationFailure, _git
 
 
 class Finalizer(Protocol):
@@ -240,13 +237,16 @@ class StaticFinalizer:
 
     fail_verify: bool = False
     fail_integrate: bool = False
+    failure: str | None = None
 
     def freeze(self, **kwargs: object) -> dict[str, object]:
+        self._require_enabled()
         return {"run_id": kwargs["run_id"], "reviewed_tree": "tree-1"}
 
     def finalize_history(
         self, frozen: dict[str, object]
     ) -> dict[str, object]:
+        self._require_enabled()
         del frozen
         return {"final_commit": "final-1"}
 
@@ -255,6 +255,7 @@ class StaticFinalizer:
         frozen: dict[str, object],
         final: dict[str, object],
     ) -> dict[str, object]:
+        self._require_enabled()
         del frozen, final
         return {"ok": not self.fail_verify, "detail": "fake verify"}
 
@@ -263,6 +264,7 @@ class StaticFinalizer:
         frozen: dict[str, object],
         final: dict[str, object],
     ) -> dict[str, object]:
+        self._require_enabled()
         del frozen, final
         return {
             "ok": not self.fail_integrate,
@@ -270,81 +272,9 @@ class StaticFinalizer:
         }
 
 
-_PLATZHALTER_ADRESSEN = frozenset(
-    {"ki-dev@example.invalid", "agent@ki-dev-ablauf.invalid"}
-)
-_ABHILFE = (
-    'Abhilfe: git config user.name "Vorname Name" und '
-    "git config user.email ADRESSE im Zielrepo setzen oder "
-    "GIT_AUTHOR_NAME/GIT_AUTHOR_EMAIL (und GIT_COMMITTER_*) setzen"
-)
-
-
-def check_identity(name: str, email: str) -> None:
-    """Weist leere und Platzhalteridentitäten mit Abhilfe zurück.
-
-    Erlaubt bleiben beliebige andere Adressen, auch Testadressen wie
-    ``test@example.invalid``."""
-    problem = None
-    if not name.strip() or not email.strip():
-        problem = "Name oder E-Mail ist leer"
-    elif "=" in (name.strip(), email.strip()):
-        problem = (
-            'Name oder E-Mail ist "=" (Muster: '
-            "``git config user.name = Wert`` setzt den Schlüssel "
-            'auf "=")'
-        )
-    elif "@" not in email:
-        problem = "E-Mail enthält kein @"
-    elif email.strip().lower() in _PLATZHALTER_ADRESSEN:
-        problem = "E-Mail ist eine Platzhalteradresse"
-    if problem:
-        raise FinalizationFailure(
-            f"ungültige Git-Identität {name!r} <{email}>: {problem}; "
-            f"{_ABHILFE}"
-        )
-
-
-def _ident(repo: Path, which: str) -> tuple[str, str]:
-    ident = _git(
-        repo,
-        "-c",
-        "user.useConfigOnly=true",
-        "var",
-        which,
-    )
-    name, _, rest = ident.partition(" <")
-    return name, rest.split(">", 1)[0]
-
-
-def git_identity(repo: Path) -> tuple[str, str]:
-    """Identität, mit der Git im Ziel committen würde (Konfiguration
-    oder ``GIT_AUTHOR_*``), ohne geratenen Rechnernamen. Der Stand wird
-    beim Einfrieren festgehalten: ``finalize_history`` bleibt so bei
-    einer Wiederaufnahme idempotent. Fehlende oder Platzhalteridentität
-    bricht mit Abhilfe ab."""
-    try:
-        name, email = _ident(repo, "GIT_AUTHOR_IDENT")
-    except FinalizationFailure as exc:
-        raise FinalizationFailure(
-            f"{repo}: git config user.name und user.email fehlen; "
-            "der integrierte Commit trägt diese Identität. "
-            f"{_ABHILFE}"
-        ) from exc
-    try:
-        check_identity(name, email)
-        try:
-            committer = _ident(repo, "GIT_COMMITTER_IDENT")
-        except FinalizationFailure:
-            # Der Commit setzt den Committer aus der eingefrorenen
-            # Identität; ein unauflösbarer Committer schadet nicht.
-            committer = None
-        if committer is not None:
-            check_identity(*committer)
-    except FinalizationFailure as exc:
-        raise FinalizationFailure(f"{repo}: {exc}") from exc
-    return name, email
-
+    def _require_enabled(self) -> None:
+        if self.failure:
+            raise FinalizationFailure(self.failure)
 
 def _ref_value(refs: dict[str, object], medium: str) -> str:
     item = refs.get(medium)
@@ -397,19 +327,3 @@ def _require_equal(actual: str, expected: str, message: str) -> None:
         raise FinalizationFailure(f"{message}: {actual} != {expected}")
 
 
-def _git(
-    repo: Path, *args: str, env: dict[str, str] | None = None
-) -> str:
-    completed = subprocess.run(
-        [*HOST_GIT, "-C", str(repo), *args],
-        text=True,
-        capture_output=True,
-        check=False,
-        env=env,
-    )
-    if completed.returncode != 0:
-        detail = (completed.stderr or completed.stdout).strip()
-        raise FinalizationFailure(
-            f"Git-Aufruf fehlgeschlagen ({' '.join(args)}): {detail}"
-        )
-    return completed.stdout.strip()

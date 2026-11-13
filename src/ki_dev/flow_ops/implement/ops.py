@@ -31,6 +31,7 @@ from ki_dev.flow_ops.implement.review_output import (
     review_output_schema,
 )
 from ki_dev.flow_ops.implement.turns import review_prompt, work_prompt
+from ki_dev.ops.git import catalog as git_catalog
 from ki_dev.review_context import project_review_context
 from ki_dev.runner.review_output import (
     AgentProtocolError,
@@ -47,6 +48,7 @@ class ImplementationOperations:
 
     def catalog(self) -> dict[str, OperationSpec]:
         return {
+            **git_catalog(self.finalizer),
             "agent.work": OperationSpec(
                 self.work,
                 {"type": "array", "minItems": 6, "maxItems": 6},
@@ -79,26 +81,7 @@ class ImplementationOperations:
                 {"type": "object", "required": ["decision", "raw"]},
                 _review_output,
             ),
-            "git.freeze": OperationSpec(
-                self.freeze,
-                {"type": "array", "minItems": 3, "maxItems": 3},
-                {"type": "object"},
-            ),
-            "git.finalize_history": OperationSpec(
-                self.finalize_history,
-                {"type": "array", "minItems": 1, "maxItems": 1},
-                {"type": "object"},
-            ),
-            "git.verify": OperationSpec(
-                self.verify_final,
-                {"type": "array", "minItems": 2, "maxItems": 2},
-                {"type": "object"},
-            ),
-            "git.integrate": OperationSpec(
-                self.integrate,
-                {"type": "array", "minItems": 2, "maxItems": 2},
-                {"type": "object"},
-            ),
+
         }
 
     def work(
@@ -204,32 +187,6 @@ class ImplementationOperations:
             "decisions": decisions,
         }
 
-    def freeze(self, task, run_base, reviewed_refs) -> object:
-        base_refs = cast(dict[str, object], run_base)
-        reviewed_refs = cast(dict[str, object], reviewed_refs)
-        return self.finalizer.freeze(
-            source=task.workdir,
-            run_id=task.run_id,
-            base_refs=base_refs,
-            reviewed_refs=reviewed_refs,
-        )
-
-    def finalize_history(self, frozen_result) -> object:
-        return self.finalizer.finalize_history(
-            cast(dict[str, object], frozen_result)
-        )
-
-    def verify_final(self, frozen_result, final_result) -> object:
-        return self.finalizer.verify(
-            cast(dict[str, object], frozen_result),
-            cast(dict[str, object], final_result),
-        )
-
-    def integrate(self, frozen_result, final_result) -> object:
-        return self.finalizer.integrate(
-            cast(dict[str, object], frozen_result),
-            cast(dict[str, object], final_result),
-        )
 
 
 def _validate_context(

@@ -5,14 +5,13 @@ from pathlib import Path
 
 import pytest
 
-import ki_dev.repository_finalization
+import ki_dev.ops.git.finalizer
 from ki_dev.deltas import ChangeMedium, VcsRef
-from ki_dev.repository_finalization import (
+from ki_dev.ops.git.finalizer import (
     FinalizationFailure,
     RepositoryFinalizer,
-    check_identity,
-    git_identity,
 )
+from ki_dev.ops.git.identity import check_identity, git_identity
 
 
 def _git(repo: Path, *args: str) -> str:
@@ -35,7 +34,7 @@ def _refs(git: str, beads: str = "dolt-base") -> dict[str, object]:
 @pytest.fixture
 def finalization_repo(tmp_path: Path, monkeypatch):
     monkeypatch.setattr(
-        ki_dev.repository_finalization,
+        ki_dev.ops.git.finalizer,
         "capture_beads_ref",
         lambda _repo: VcsRef(ChangeMedium.BEADS, "dolt-base"),
     )
@@ -281,7 +280,7 @@ def test_git_integration_failure_does_not_report_success(
     target, source, base, reviewed, finalizer = finalization_repo
     frozen = _freeze(source, base, reviewed, finalizer)
     final = finalizer.finalize_history(frozen)
-    original = ki_dev.repository_finalization._git
+    original = ki_dev.ops.git.finalizer._git
 
     def fail_merge(repo, *args, env=None):
         if args[:2] == ("merge", "--ff-only"):
@@ -289,7 +288,7 @@ def test_git_integration_failure_does_not_report_success(
         return original(repo, *args, env=env)
 
     monkeypatch.setattr(
-        ki_dev.repository_finalization, "_git", fail_merge
+        ki_dev.ops.git.finalizer, "_git", fail_merge
     )
 
     result = finalizer.integrate(frozen, final)
@@ -317,7 +316,7 @@ def test_beads_drift_after_review_is_rejected(
 ):
     _, source, base, reviewed, finalizer = finalization_repo
     monkeypatch.setattr(
-        ki_dev.repository_finalization,
+        ki_dev.ops.git.finalizer,
         "capture_beads_ref",
         lambda _repo: VcsRef(ChangeMedium.BEADS, "foreign-dolt"),
     )

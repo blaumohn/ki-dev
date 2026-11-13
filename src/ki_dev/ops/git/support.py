@@ -1,0 +1,29 @@
+"""Git-Aufruf und gemeinsamer Finalisierungsfehler."""
+
+import subprocess
+from pathlib import Path
+
+from ki_dev.deltas import HOST_GIT
+from ki_dev.flow.binding import OperationFailure
+
+
+class FinalizationFailure(OperationFailure):
+    """Eine deterministische Abschlussbedingung ist nicht erfuellt."""
+
+
+def _git(
+    repo: Path, *args: str, env: dict[str, str] | None = None
+) -> str:
+    completed = subprocess.run(
+        [*HOST_GIT, "-C", str(repo), *args],
+        text=True,
+        capture_output=True,
+        check=False,
+        env=env,
+    )
+    if completed.returncode != 0:
+        detail = (completed.stderr or completed.stdout).strip()
+        raise FinalizationFailure(
+            f"Git-Aufruf fehlgeschlagen ({' '.join(args)}): {detail}"
+        )
+    return completed.stdout.strip()

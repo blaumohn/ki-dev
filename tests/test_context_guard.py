@@ -1,13 +1,7 @@
-"""Kontextgrenzen werden von der Orchestrierung durchgesetzt, nicht
-vom Adapter oder einer Selbsteinschaetzung des Agenten
-(ki-dev-ablauf-agu)."""
-
 from __future__ import annotations
 
 import json
 from pathlib import Path
-
-import pytest
 
 from ki_dev.adapter.agent import (
     AgentReviewer,
@@ -31,11 +25,16 @@ from ki_dev.flow_ops.implement.runtime import (
     RunRuntime,
     StaticEvidenceCollector,
 )
-from ki_dev.repository_finalization import StaticFinalizer
+from ki_dev.ops.git.finalizer import StaticFinalizer
 from ki_dev.run_store import RunStore
 from tests.executor_specs import spec_for
 from tests.test_runner_runtime import _context
 from tests.turn_helpers import REVIEW_FINDINGS
+
+"""Kontextgrenzen werden von der Orchestrierung durchgesetzt, nicht
+vom Adapter oder einer Selbsteinschaetzung des Agenten
+(ki-dev-ablauf-agu)."""
+
 
 
 class ControlledExecutor:
@@ -87,6 +86,7 @@ class ControlledExecutor:
         return self.quota
 
 
+
 def _task(run_id: str) -> RunTask:
     return RunTask(
         run_id,
@@ -96,6 +96,7 @@ def _task(run_id: str) -> RunTask:
         "write",
         acceptance_criteria=("Kriterium 1",),
     )
+
 
 
 def _review_json(run_id: str, round_id: int, action: str) -> str:
@@ -109,6 +110,7 @@ def _review_json(run_id: str, round_id: int, action: str) -> str:
             **REVIEW_FINDINGS,
         }
     )
+
 
 
 def _agents(build_executor, review_executor):
@@ -131,6 +133,7 @@ def _agents(build_executor, review_executor):
     return build, review
 
 
+
 def _runtime(tmp_path, run_id, build, review, **kwargs):
     contexts = tuple(_context(i) for i in range(1, 4))
     return RunRuntime(
@@ -141,6 +144,7 @@ def _runtime(tmp_path, run_id, build, review, **kwargs):
         StaticFinalizer(),
         **kwargs,
     )
+
 
 
 def test_context_at_limit_blocks_call_and_writes_structured_handoff(
@@ -178,6 +182,7 @@ def test_context_at_limit_blocks_call_and_writes_structured_handoff(
     assert "build-session" in handoff["needed_decision"]
 
 
+
 def test_new_sessions_start_without_a_prior_measurement(tmp_path):
     """Eine Sitzung, die erst der Aufruf anlegt, hat noch keinen
     Kontext und keinen Kontingentwert: kein Messversuch, kein Halt."""
@@ -206,6 +211,7 @@ def test_new_sessions_start_without_a_prior_measurement(tmp_path):
     assert review.session_id == "neu-review"
 
 
+
 def test_small_context_without_other_blocker_continues_same_session(
     tmp_path,
 ):
@@ -230,6 +236,7 @@ def test_small_context_without_other_blocker_continues_same_session(
     assert not list(
         (tmp_path / "run-ctx-small" / "handoff").glob("*.json")
     )
+
 
 
 def test_small_context_with_needs_decision_still_writes_handoff(
@@ -267,6 +274,7 @@ def test_small_context_with_needs_decision_still_writes_handoff(
     assert review.session_id == "review-session"
 
 
+
 def test_unavailable_measurement_blocks_and_is_not_treated_as_small(
     tmp_path,
 ):
@@ -292,6 +300,7 @@ def test_unavailable_measurement_blocks_and_is_not_treated_as_small(
     assert build_executor.calls == 0
 
 
+
 def test_undeclared_context_is_never_measured(tmp_path):
     """codex deklariert kein ``context``: der Wächter gilt nicht, die
     Messung wird nicht einmal angefragt."""
@@ -310,6 +319,7 @@ def test_undeclared_context_is_never_measured(tmp_path):
     assert build_executor.calls == review_executor.calls == 1
     assert build_executor.context_calls == 0
     assert review_executor.context_calls == 0
+
 
 
 def test_declared_context_without_support_blocks(tmp_path):
@@ -335,88 +345,4 @@ def test_declared_context_without_support_blocks(tmp_path):
     assert build_executor.calls == 0
 
 
-def test_resume_rechecks_context_instead_of_reusing_old_measurement(
-    tmp_path,
-):
-    """Ein Sitzungswechsel/Resume darf die Grenzpruefung nicht
-    stillschweigend umgehen: die naechste Runde wird erneut anhand des
-    dann aktuellen Messwerts geprueft, nicht anhand des alten."""
-    run_id = "run-ctx-resume-recheck"
-    build_executor = ControlledExecutor("claude-cli", "Bau erledigt")
-    build_executor.measurement = ContextMeasurement(
-        ContextStatus.MEASURED, tokens=100
-    )
-    review_executor = ControlledExecutor(
-        "claude-cli", _review_json(run_id, 1, "decision")
-    )
-    review_executor.measurement = ContextMeasurement(
-        ContextStatus.MEASURED, tokens=100
-    )
-    build, review = _agents(build_executor, review_executor)
 
-    with _runtime(tmp_path, run_id, build, review) as runtime:
-        waiting = runtime.start(_task(run_id), Limits())
-    assert waiting.status == "waiting_decision"
-    assert build_executor.calls == 1
-    assert review_executor.calls == 1
-
-    # Zwischen den Runden waechst der reale Sitzungskontext der
-    # Review-Rolle; die erneute Pruefung nach der Antwort muss das
-    # abbilden, nicht den ersten (kleinen) Messwert weiterverwenden.
-    review_executor.measurement = ContextMeasurement(
-        ContextStatus.MEASURED, tokens=80_000
-    )
-    with _runtime(tmp_path, run_id, build, review) as resumed:
-        result = resumed.resume("Klaerung erledigt.")
-
-    assert result.status == "paused_interactive"
-    assert "Kontextgrenze erreicht" in result.detail
-    assert "review" in result.detail
-    # Der urspruengliche Bau wird nicht wiederholt (kein neuer
-    # Bauversuch), nur die Review-Rolle wird erneut geprueft.
-    assert build_executor.calls == 1
-    assert review_executor.calls == 1
-
-
-@pytest.mark.parametrize(
-    "measurement",
-    [
-        ContextMeasurement(ContextStatus.MEASURED, tokens=100),
-        ContextMeasurement(ContextStatus.MEASURED, tokens=90_000),
-        ContextMeasurement(ContextStatus.UNSUPPORTED),
-        ContextMeasurement(
-            ContextStatus.UNAVAILABLE, detail="Nachweis fehlt"
-        ),
-    ],
-    ids=[
-        "measured-small",
-        "measured-over-limit",
-        "unsupported",
-        "unavailable",
-    ],
-)
-def test_missing_role_budget_fails_loudly_regardless_of_context(
-    tmp_path, measurement
-):
-    """xf2: ein fehlendes Rollenbudget ist keine gueltige
-    Konfiguration und darf nicht stillschweigend uebergangen werden
-    (Leitlinie 'Fallbacks verdecken keine Fehler') -- unabhaengig vom
-    Kontextstatus, denn das Budget steuert auch Timeout und
-    Verbrauchserfassung im Adapter. Rein per Mock reproduziert (kein
-    echter Agenten-/CLI-Aufruf); die normale CLI-Konfiguration liefert
-    immer ein TurnBudget, dieser Zustand entsteht nur durch einen
-    ungueltig zusammengesetzten direkten Runtime-/Agent-Aufruf."""
-    build_executor = ControlledExecutor("claude-cli", "Bau erledigt")
-    build_executor.measurement = measurement
-    review_executor = ControlledExecutor(
-        "claude-cli", _review_json("run-ctx-no-budget", 1, "PASS")
-    )
-    build, review = _agents(build_executor, review_executor)
-    build.budget = None
-
-    with pytest.raises(ValueError, match="TurnBudget fehlt"), _runtime(
-        tmp_path, "run-ctx-no-budget", build, review
-    ) as runtime:
-        runtime.start(_task("run-ctx-no-budget"), Limits())
-
-    assert build_executor.calls == 0

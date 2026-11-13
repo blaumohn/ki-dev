@@ -1,3 +1,57 @@
+from __future__ import annotations
+
+import hashlib
+import tomllib
+import uuid
+from collections.abc import Callable
+from dataclasses import asdict, dataclass
+from pathlib import Path
+from typing import cast
+
+from ki_dev.adapter.contract import RunTask
+from ki_dev.adapter.registry import executor_specs
+from ki_dev.config_sources import ConfigSource
+from ki_dev.flow_ops.implement.cli_adapters import (
+    ExecutorWrap,
+    _adapter,
+    _container_process,
+    _has_session,
+    _turn_budget,
+    _unwrapped,
+    adapter_overrides,
+    sessionless_executors,
+)
+from ki_dev.flow_ops.implement.cli_values import (
+    _check,
+    _limits,
+    _list,
+    _load_json,
+    _mapping,
+    _projection,
+    _required_object,
+    _safety,
+    _text,
+)
+from ki_dev.flow_ops.implement.config import (
+    ROLES,
+    RunConfigError,
+    check_run_config,
+)
+from ki_dev.flow_ops.implement.runtime import (
+    RunResult,
+    RunRuntime,
+    read_run_status,
+)
+from ki_dev.ops.git.finalizer import (
+    FinalizationFailure,
+    RepositoryFinalizer,
+)
+from ki_dev.ops.git.identity import git_identity
+from ki_dev.repository_evidence import RepositoryEvidenceCollector
+from ki_dev.review_context import ProjectionLimits
+from ki_dev.run_store import RunStore
+from ki_dev.usage_accounting import metadata
+
 """Lauf-Konfiguration und Befehle des Ausführers für ``implement``.
 
 Ein Profil (TOML) beschreibt Grenzen, Prüfungen, Finalisierung und je
@@ -8,63 +62,6 @@ Rolle den Adapter: ``claude`` oder ``codex`` (Agentensitzung, ohne
 ein; das Profil darf ihn nicht enthalten.
 """
 
-from __future__ import annotations
-
-import hashlib
-import json
-import sys
-import tomllib
-import uuid
-from collections.abc import Callable
-from dataclasses import asdict, dataclass
-from functools import partial
-from pathlib import Path
-from typing import cast
-
-from ki_dev.adapter import manual, mock
-from ki_dev.adapter.agent import (
-    AgentReviewer,
-    AgentWorker,
-)
-from ki_dev.adapter.contract import (
-    RunTask,
-)
-from ki_dev.adapter.executors import (
-    ContainerProcess,
-    Effort,
-    Executor,
-    ExecutorSpec,
-    build_executor,
-    cli_transports,
-    default_launcher,
-)
-from ki_dev.adapter.executors.contract import TurnBudget
-from ki_dev.adapter.registry import executor_specs
-from ki_dev.config_sources import ConfigSource
-from ki_dev.flow_ops.implement.config import (
-    ROLES,
-    RunConfigError,
-    check_run_config,
-)
-from ki_dev.flow_ops.implement.machine import Limits
-from ki_dev.flow_ops.implement.runtime import (
-    RunResult,
-    RunRuntime,
-    read_run_status,
-)
-from ki_dev.repository_evidence import (
-    CheckCommand,
-    RepositoryEvidenceCollector,
-)
-from ki_dev.repository_finalization import (
-    FinalizationFailure,
-    RepositoryFinalizer,
-    git_identity,
-)
-from ki_dev.review_context import ProjectionLimits
-from ki_dev.run_store import RunStore
-from ki_dev.runner.safety import SafetyLimits
-from ki_dev.usage_accounting import metadata
 
 # Profile liegen je Projekt unter .ki-dev/profiles/NAME.toml; ohne
 # --profile gilt NAME = default.
@@ -81,15 +78,9 @@ TASK_FIELDS = frozenset({"task", "acceptance_criteria", "sources"})
 
 # Hülle um den Executor einer Rolle (z. B. Live-Ansicht); der Aufrufer
 # steckt sie ein, der Ausführer kennt keine Anzeige.
-ExecutorWrap = Callable[[Executor, str], Executor]
 # Liest die Felder des Auftrags (``TASK_FIELDS``) für die gespeicherte
 # Konfiguration neu; der Aufrufer kennt die Quelle (Bead).
 TaskRefresh = Callable[[dict[str, object]], dict[str, object]]
-
-
-def _unwrapped(executor: Executor, role: str) -> Executor:
-    del role
-    return executor
 
 
 def profile_path(name: str, cwd: Path) -> Path:
@@ -357,195 +348,6 @@ def _usage_task(config: dict[str, object]) -> dict[str, str] | None:
     return result
 
 
-def _spec(value: dict[str, object]) -> ExecutorSpec:
-    """Deklarierter Executor der Rolle (``executor = NAME``)."""
-    name = value.get("executor")
-    specs = executor_specs()
-    if name not in specs:
-        raise RunConfigError(
-            f"executor {name!r}: bekannt "
-            + ", ".join(sorted(specs))
-        )
-    return specs[cast(str, name)]
-
-
-def _has_session(spec: ExecutorSpec) -> bool:
-    """CLI-Transporte arbeiten in einer Agentensitzung (aus dem Profil
-    oder beim ersten Aufruf angelegt)."""
-    return spec.transport in cli_transports()
-
-
-def adapter_overrides(
-    values: list[str],
-) -> dict[str, dict[str, object]]:
-    """``--adapter [ROLLE=]NAME``: Rollenkonfiguration je ersetzter
-    Rolle; ohne ROLLE alle Rollen. Nur Executoren ohne Sitzung."""
-    allowed = sessionless_executors()
-    result: dict[str, dict[str, object]] = {}
-    for value in values:
-        role, _, name = value.rpartition("=")
-        if name not in allowed:
-            raise RunConfigError(
-                f"--adapter {value}: per Argument nur "
-                f"{', '.join(allowed)}; Executoren mit Sitzung "
-                "im Profil festlegen"
-            )
-        if role and role not in ROLES:
-            raise RunConfigError(
-                f"--adapter {value}: Rolle {', '.join(ROLES)}"
-            )
-        for item in (role,) if role else ROLES:
-            result[item] = {"executor": name}
-    return result
-
-
-def sessionless_executors() -> tuple[str, ...]:
-    """Executoren ohne Sitzungsangaben; nur sie sind per Argument
-    (``--adapter``) wählbar, die übrigen stehen im Profil."""
-    return tuple(
-        sorted(
-            name
-            for name, spec in executor_specs().items()
-            if not _has_session(spec)
-        )
-    )
-
-
-def _container_process(
-    config: dict[str, object],
-) -> ContainerProcess | None:
-    """``[container]`` im Profil: Agenten und Prüfbefehle laufen im
-    Agent-Container; ohne die Tabelle bleibt der Prozess lokal."""
-    if "container" not in config:
-        return None
-    table = _required_object(config, "container")
-    launcher = (
-        Path(_text(table, "launcher")).expanduser()
-        if "launcher" in table
-        else default_launcher()
-    )
-    if not launcher.is_file():
-        raise RunConfigError(
-            f"container.launcher: {launcher} fehlt; make setup-runtime "
-            "installiert ihn"
-        )
-    return ContainerProcess(launcher)
-
-
-def _adapter(
-    value: dict[str, object],
-    role: str,
-    store: RunStore,
-    wrap: ExecutorWrap,
-    process: ContainerProcess | None = None,
-) -> object:
-    """Adapter einer Rolle aus ihrer Konfiguration bauen."""
-    spec = _spec(value)
-    if spec.transport in (manual.CONSOLE, manual.INBOX):
-        transport = _transport(spec, store)
-        return manual.ManualRelay(transport, role, spec)
-    if spec.transport == mock.NAME:
-        return _mock(value, role, spec)
-    agent = _role(value, spec, process)
-    agent["executor"] = wrap(cast(Executor, agent["executor"]), role)
-    if agent["session_id"] is None:
-        # Ohne Sitzung im Profil legt der erste Aufruf sie an; der Lauf
-        # hält sie fest, damit ``resume`` sie fortsetzt.
-        agent["session_id"] = store.load_session(role, spec.name)
-        agent["on_session"] = partial(
-            store.save_session, role, spec.name
-        )
-    if role == "worker":
-        return AgentWorker(**agent, spec=spec)
-    return AgentReviewer(**agent, spec=spec)
-
-
-def _transport(spec: ExecutorSpec, store: RunStore) -> manual.Transport:
-    if spec.transport == manual.INBOX:
-        return manual.Inbox(store.run_dir / "inbox")
-    return manual.Console(
-        write=_stdout,
-        stdin=lambda: sys.stdin.buffer,
-        notice=_stderr,
-    )
-
-
-def _stdout(text: str) -> None:
-    sys.stdout.write(text if text.endswith("\n") else f"{text}\n")
-    sys.stdout.flush()
-
-
-def _stderr(text: str) -> None:
-    print(text, file=sys.stderr, flush=True)
-
-
-def _mock(
-    value: dict[str, object], role: str, spec: ExecutorSpec
-) -> object:
-    if role == "worker":
-        if "file" in value:
-            return mock.MockWorker(spec, path=_text(value, "file"))
-        return mock.MockWorker(spec)
-    answers = cast(list[str], value.get("answers", ["PASS"]))
-    return mock.MockReviewer(spec, list(answers))
-
-
-def _role(
-    value: dict[str, object],
-    spec: ExecutorSpec,
-    process: ContainerProcess | None = None,
-) -> dict[str, object]:
-    kwargs: dict[str, object] = {}
-    if process is not None:
-        kwargs["runner"] = process
-    if "executable" in value:
-        kwargs["executable"] = _text(value, "executable")
-    if "timeout_s" in value:
-        kwargs["timeout_s"] = float(cast(float, value["timeout_s"]))
-    try:
-        effort = Effort(_text(value, "effort"))
-        executor = build_executor(spec.transport, **kwargs)
-    except ValueError as exc:
-        raise RunConfigError(str(exc)) from exc
-    return {
-        "executor": executor,
-        "session_id": (
-            _text(value, "session_id")
-            if "session_id" in value
-            else None
-        ),
-        "model": _text(value, "model"),
-        "effort": effort,
-        "budget": _turn_budget(value.get("budget", {})),
-    }
-
-
-def _turn_budget(value: object) -> TurnBudget:
-    try:
-        return TurnBudget(**_mapping(value, "budget"))
-    except (TypeError, ValueError) as exc:
-        raise RunConfigError(str(exc)) from exc
-
-
-def _safety(value: object) -> SafetyLimits:
-    try:
-        return SafetyLimits(**_mapping(value, "safety_limits"))
-    except (TypeError, ValueError) as exc:
-        raise RunConfigError(str(exc)) from exc
-
-
-def _check(value: object) -> CheckCommand:
-    item = cast(dict[str, object], value)
-    argv = cast(list[str], item["argv"])
-    timeout = cast(float, item.get("timeout_s", 600.0))
-    try:
-        return CheckCommand(
-            _text(item, "name"), tuple(argv), float(timeout)
-        )
-    except ValueError as exc:
-        raise RunConfigError(str(exc)) from exc
-
-
 def _finalizer(value: dict[str, object]) -> RepositoryFinalizer:
     # ``data_mode`` darf fehlen: der Finalisierer kennt seinen einzigen
     # unterstützten Wert selbst.
@@ -580,59 +382,6 @@ def _require_target_identity(config: dict[str, object]) -> None:
         ) from exc
 
 
-def _limits(value: object) -> Limits:
-    fields = asdict(Limits())
-    fields.update(_mapping(value, "limits"))
-    try:
-        return Limits(**fields)
-    except (TypeError, ValueError) as exc:
-        raise RunConfigError(str(exc)) from exc
-
-
-def _projection(value: object) -> ProjectionLimits:
-    fields = asdict(ProjectionLimits())
-    fields.update(_mapping(value, "projection_limits"))
-    try:
-        return ProjectionLimits(**fields)
-    except (TypeError, ValueError) as exc:
-        raise RunConfigError(str(exc)) from exc
-
-
-def _load_json(path: Path) -> object:
-    try:
-        value = json.loads(path.read_text(encoding="utf-8"))
-    except (OSError, json.JSONDecodeError) as exc:
-        raise RunConfigError(
-            f"Konfiguration nicht lesbar: {exc}"
-        ) from exc
-    return value
-
-
-def _required_object(
-    value: dict[str, object], name: str
-) -> dict[str, object]:
-    item = value.get(name)
-    if not isinstance(item, dict):
-        raise RunConfigError(f"{name} muss ein Objekt sein")
-    return cast(dict[str, object], item)
-
-
-def _mapping(value: object, name: str) -> dict[str, object]:
-    if not isinstance(value, dict):
-        raise RunConfigError(f"{name} muss ein Objekt sein")
-    return cast(dict[str, object], value)
-
-
-def _list(value: dict[str, object], name: str) -> list[object]:
-    item = value.get(name, [])
-    if not isinstance(item, list):
-        raise RunConfigError(f"{name} muss eine Liste sein")
-    return item
-
-
-def _text(value: dict[str, object], name: str) -> str:
-    item = value.get(name)
-    if not isinstance(item, str) or not item.strip():
-        raise RunConfigError(f"{name} muss nichtleerer Text sein")
-    return item
-
+__all__ = [
+    "adapter_overrides", "sessionless_executors",
+]

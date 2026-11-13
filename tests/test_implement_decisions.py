@@ -24,7 +24,7 @@ from ki_dev.flow_ops.implement.runtime import (
     RunRuntime,
     StaticEvidenceCollector,
 )
-from ki_dev.repository_finalization import (
+from ki_dev.ops.git.finalizer import (
     FinalizationFailure,
     StaticFinalizer,
 )
