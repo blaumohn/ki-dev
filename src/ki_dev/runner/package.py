@@ -13,7 +13,7 @@ Wächter und Aktionen setzt das RunModel des Pakets um.
 
 from __future__ import annotations
 
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
 
 from ki_dev.flow.binding import BindingError, OperationFailure, validate
 from ki_dev.flow.model import Flow, Transition
@@ -174,16 +174,23 @@ class PackageRunner(PackageStore):
             self._save()
             return self._drive()
 
-    def resume(self) -> dict:
+    def resume(
+        self, *, prepare: Callable[[PackageRunner], None] | None = None,
+    ) -> dict:
+        """Fortsetzen; Vorbereitung unter der Schreibsperre."""
         with self.store.acquire_writer():
             self._load()
             self.path = []
+            if prepare is not None:
+                prepare(self)
             if self.status in {"running", "awaiting_input", "stopped"}:
                 self._send("resume")
                 self._save()
             return self._drive()
 
-    def answer(self) -> dict:
+    def answer(
+        self, *, prepare: Callable[[PackageRunner], None] | None = None,
+    ) -> dict:
         """Ein Mensch gibt den interaktiven Halt zur Fortsetzung frei.
 
         Was die Antwort im Ablauf bewirkt, bestimmt dessen Kante.
@@ -195,6 +202,8 @@ class PackageRunner(PackageStore):
                 raise RunStoreError(
                     "Lauf wartet nicht auf eine menschliche Freigabe"
                 )
+            if prepare is not None:
+                prepare(self)
             self._send("answer")
             self._save()
             return self._drive()

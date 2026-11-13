@@ -16,10 +16,12 @@ import typer
 from rich.console import Console
 from rich.text import Text
 
+from ki_dev.adapter import manual
 from ki_dev.adapter.executors.container import (
     ContainerProcess,
     default_launcher,
 )
+from ki_dev.adapter.registry import executor_specs
 from ki_dev.deltas import capture_media_refs
 from ki_dev.flow.binding import BindingError
 from ki_dev.flow.model import Flow, FlowError
@@ -39,10 +41,16 @@ from ki_dev.runner.history import run_history, status_document
 from ki_dev.runner.meter import Meter
 from ki_dev.runner.package import PackageRunner
 from ki_dev.runner.profile import (
+    Profile,
     ProfileError,
     executors,
     limits,
     load_profile,
+)
+from ki_dev.runner.resume import (
+    profile_path,
+    resume_run,
+    snapshot,
 )
 from ki_dev.runner.safety import CallLedger
 from ki_dev.step.boundary import guideline_choice
@@ -77,6 +85,28 @@ def commands(flow: Flow, path: Path) -> typer.Typer:
         ))
 
     @app.command()
+    def resume(
+        run_id: str,
+        profile: Annotated[
+            str | None, typer.Option("--profile")
+        ] = None,
+        answer: Annotated[
+            str | None, typer.Option("--answer")
+        ] = None,
+        accept_beads: Annotated[
+            str | None, typer.Option("--accept-beads")
+        ] = None,
+        runs_dir: RUNS = None,
+    ) -> None:
+        """Angehaltenen Lauf mit seinen wirksamen Grenzen fortsetzen."""
+        _execute(lambda: resume_run(
+            flow, RunStore(
+                (runs_dir or default_runs_dir()).resolve(), run_id
+            ), profile, answer, accept_beads,
+            build=_runner, read_issue=read_issue,
+        ))
+
+    @app.command()
     def status(run_id: str, runs_dir: RUNS = None) -> None:
         """Status und Verbrauch lesen, ohne Executor-Aufruf."""
         _execute(lambda: status_document(
@@ -103,13 +133,7 @@ def start_run(
     run_id: str | None, runs_dir: Path,
 ) -> dict:
     """Profil prüfen und den Paket-Ausführer vollständig verbinden."""
-    cwd = Path.cwd()
-    profile_path = (
-        cwd / profile_name
-        if "/" in profile_name or profile_name.endswith(".toml")
-        else cwd / ".ki-dev/profiles" / f"{profile_name}.toml"
-    )
-    profile = load_profile(profile_path.resolve())
+    profile = load_profile(profile_path(profile_name))
     roles = {
         operation.role
         for state in flow.states.values()
@@ -120,43 +144,12 @@ def start_run(
     for role in sorted(roles - profile.roles.keys()):
         raise ProfileError(f"{role}: required")
     store = RunStore(runs_dir.resolve(), run_id or uuid.uuid4().hex)
+    saved_profile = snapshot(profile)
     with chdir(profile.workdir.resolve()):
-        ops = load_package_ops(flow)
         issue = read_issue(bead_id, Path.cwd())
-        finalizer = _finalizer(profile.finalization)
-        call = Call(
-            issue, finalizer=finalizer,
-            checks=tuple(
-                CommandSpec(item["name"], tuple(item["argv"]),
-                            item.get("timeout_s", 360.0))
-                for item in profile.tests
-            ) if profile.tests else None,
-        )
-        package = Package.create(flow, ops, call)
-        rendering = Rendering(
-            issue, flow, ops, guideline_choice(flow, ops),
-            load_base_max_chars(Path.cwd()),
-        )
-        process = (
-            ContainerProcess(Path(profile.container.get(
-                "launcher", default_launcher()
-            ))) if profile.container is not None else None
-        )
-        agents = executors(profile, store, process=process)
-        dispatch = Dispatch(
-            flow, agents,
-            render=lambda h: rendering.text(h.state, h.data, h.path)
-            or "",
-            read=lambda h, raw: ops.read(call, h, raw),
-            workdir=Path.cwd(), meter=Meter(store, agents),
-            ledger=CallLedger(store),
-        )
-        runner = PackageRunner(
-            flow, package.bound, store, model=ops.model,
-            turns=dispatch, flow_limits=ops.flow_limits,
-            flow_limits_schema=ops.flow_limits_schema,
-        )
+        runner = _runner(flow, profile, store, issue)
         data = {
+            "profile": saved_profile,
             "bead_id": issue.id or bead_id,
             "run_base": (
                 asdict(capture_media_refs(Path.cwd()))
@@ -183,6 +176,50 @@ def start_run(
             },
         )
     return status_document(store)
+
+
+def _runner(
+    flow: Flow, profile: Profile, store: RunStore, issue,
+) -> PackageRunner:
+    """Gemeinsame Zusammenstellung für Start und Fortsetzung."""
+    ops = load_package_ops(flow)
+    finalizer = _finalizer(profile.finalization)
+    call = Call(
+        issue, finalizer=finalizer,
+        checks=tuple(
+            CommandSpec(item["name"], tuple(item["argv"]),
+                        item.get("timeout_s", 360.0))
+            for item in profile.tests
+        ) if profile.tests else None,
+    )
+    package = Package.create(flow, ops, call)
+    rendering = Rendering(
+        issue, flow, ops, guideline_choice(flow, ops),
+        load_base_max_chars(Path.cwd()),
+    )
+    process = (
+        ContainerProcess(Path(profile.container.get(
+            "launcher", default_launcher()
+        ))) if profile.container is not None else None
+    )
+    agents = executors(profile, store, process=process)
+    agents[None] = manual.ManualRelay(
+        manual.Inbox(store.run_dir / "inbox"),
+        "human", executor_specs()["inbox"],
+    )
+    dispatch = Dispatch(
+        flow, agents,
+        render=lambda h: rendering.text(h.state, h.data, h.path)
+        or "",
+        read=lambda h, raw: ops.read(call, h, raw),
+        workdir=Path.cwd(), meter=Meter(store, agents),
+        ledger=CallLedger(store),
+    )
+    return PackageRunner(
+        flow, package.bound, store, model=ops.model,
+        turns=dispatch, flow_limits=ops.flow_limits,
+        flow_limits_schema=ops.flow_limits_schema,
+    )
 
 
 def _finalizer(values: dict) -> RepositoryFinalizer:

@@ -222,7 +222,7 @@ def test_public_flow_loads_package_cli(tmp_path, capsys):
     output = capsys.readouterr().out
     assert all(command in output for command in
                ("start", "status", "history"))
-    assert "resume" not in output
+    assert "resume" in output
 
 
 @pytest.mark.parametrize("missing_role", [None, "writer", "checker"])
