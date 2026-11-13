@@ -1,0 +1,263 @@
+"""Profile des neuen Ausführers: Daten, Diagnose und Rollentransport."""
+
+import hashlib
+import io
+from dataclasses import replace
+
+import pytest
+
+from ki_dev.adapter import manual, mock
+from ki_dev.adapter.agent import AgentSession
+from ki_dev.adapter.contract import AnswerPending, TurnPrompt
+from ki_dev.adapter.executors import (
+    ExecutorSpec,
+    TurnResult,
+    TurnStatus,
+)
+from ki_dev.flow.model import load_flow
+from ki_dev.flow.review_flow import ReviewFlow
+from ki_dev.flow_ops.review.answers import ReviewOps
+from ki_dev.run_store import RunStore
+from ki_dev.runner.limits import ROLE_DEFAULTS, RUN_DEFAULTS, resolve
+from ki_dev.runner.profile import (
+    ProfileError,
+    executors,
+    limits,
+    load_profile,
+)
+
+BASE = '''\
+workdir = "/tmp/project"
+access_profile = "write"
+[worker]
+executor = "mock"
+answers = ['{"event":"done","attempt":"{attempt}"}']
+[review]
+executor = "codex"
+model = "model-name"
+effort = "high"
+[finalization]
+target_workdir = "/tmp/target"
+target_ref = "main"
+commit_message = "Implement task"
+'''
+
+
+def profile(tmp_path, text=BASE):
+    path = tmp_path / "profile.toml"
+    path.write_text(text, encoding="utf-8")
+    return load_profile(path)
+
+
+def test_load_roles_limits_and_file_digest(tmp_path):
+    text = BASE + '''\
+[limits]
+max_agent_calls = 4
+[flow_limits]
+changes_rounds = 2
+[container]
+launcher = "/tmp/launcher"
+[[tests]]
+name = "unit"
+argv = ["pytest", "tests/test_unit.py"]
+timeout_s = 30
+'''
+    loaded = profile(tmp_path, text)
+    assert loaded.path == tmp_path / "profile.toml"
+    assert loaded.sha256 == hashlib.sha256(text.encode()).hexdigest()
+    assert str(loaded.workdir) == "/tmp/project"
+    assert loaded.access_profile == "write"
+    assert loaded.roles["worker"]["executor"] == "mock"
+    assert loaded.roles["review"]["executor"] == "codex"
+    assert loaded.limits == {
+        "run": {**RUN_DEFAULTS, "max_agent_calls": 4},
+        "role": dict.fromkeys(("worker", "review"), ROLE_DEFAULTS),
+        "flow": {"changes_rounds": 2},
+    }
+    assert loaded.container == {"launcher": "/tmp/launcher"}
+    assert loaded.tests[0]["argv"] == ["pytest", "tests/test_unit.py"]
+    assert loaded.finalization["target_ref"] == "main"
+
+
+def test_limits_resolve_with_implement_package(tmp_path):
+    loaded = profile(tmp_path, BASE + '''\
+[flow_limits]
+changes_rounds = 2
+worker_attempts = 7
+max_failed_corrections = 1
+max_stagnant_changes = 4
+''')
+    ops = ReviewOps(ReviewFlow(load_flow("implement")))
+    resolved = resolve(
+        limits(loaded), loaded.roles,
+        ops.flow_limits, ops.flow_limits_schema,
+    )
+    assert resolved == loaded.limits
+    given = limits(loaded)
+    given["run"]["max_agent_calls"] = 999
+    assert loaded.limits["run"]["max_agent_calls"] == 6
+
+
+def test_omitted_flow_limits_use_package_defaults(tmp_path):
+    loaded = profile(tmp_path)
+    ops = ReviewOps(ReviewFlow(load_flow("implement")))
+    resolved = resolve(
+        limits(loaded), loaded.roles,
+        ops.flow_limits, ops.flow_limits_schema,
+    )
+    assert resolved["flow"] == ops.flow_limits
+    assert loaded.container is None
+    assert loaded.tests == []
+
+
+@pytest.mark.parametrize(
+    ("text", "path", "secret"),
+    [
+        (BASE + "[safety_limits]\n", "safety_limits", None),
+        (
+            BASE.replace('executor = "mock"',
+                         'executor = "private-executor"'),
+            "worker.executor", "private-executor",
+        ),
+        (BASE + '[limits]\nmax_agent_calls = "4"\n',
+         "limits.max_agent_calls", '"4"'),
+        (BASE + '[limits]\nmax_claude_cost_usd = nan\n',
+         "limits.max_claude_cost_usd", "nan"),
+        (BASE.replace('model = "model-name"', 'timeout_s = nan\n'
+                      'model = "model-name"'),
+         "review.timeout_s", "nan"),
+        (BASE.replace('effort = "high"', 'effort = "secret-effort"'),
+         "review.effort", "secret-effort"),
+        (BASE + '[limits]\nmax_fresh_tokens = true\n',
+         "limits.max_fresh_tokens", "true"),
+        (BASE + '[limits]\nunknown = "secret-value"\n',
+         "limits.unknown", "secret-value"),
+        (BASE.replace('effort = "high"', 'timeout_s = -12345'),
+         "review.effort", "-12345"),
+        (BASE.replace('effort = "high"', 'effort = "high"\n'
+                      'budget = {timeout_s = 12}'),
+         "review.budget", "12"),
+        (BASE.replace('effort = "high"', 'effort = "high"\n'
+                      'max_context_tokens = 0'),
+         "review.max_context_tokens", None),
+        (BASE + '[flow_limits]\nchanges_rounds = "secret-count"\n',
+         "flow_limits.changes_rounds", "secret-count"),
+    ],
+)
+def test_invalid_profile_reports_path_without_value(
+    tmp_path, text, path, secret
+):
+    with pytest.raises(ProfileError) as error:
+        profile(tmp_path, text)
+    assert str(error.value).startswith(f"{path}:")
+    if secret:
+        assert secret not in str(error.value)
+
+
+def test_invalid_toml_does_not_expose_input(tmp_path):
+    with pytest.raises(ProfileError, match=r"^\$: TOML$"):
+        profile(tmp_path, 'secret-input = "unterminated')
+
+
+def test_process_and_role_budget_share_configuration(tmp_path):
+    loaded = profile(tmp_path, BASE.replace(
+        'effort = "high"', '''\
+ effort = "high"
+ timeout_s = 321
+ max_context_tokens = 12345
+ max_usage_delta_percentage_points = 9
+'''))
+    store = RunStore(tmp_path / "runs", "test")
+    calls = []
+
+    def process(*args, **kwargs):
+        calls.append((args, kwargs))
+        return TurnResult(
+            status=TurnStatus.OK, stdout="answer", session_id="new-id",
+            exit_code=0, stderr="", argv=[], duration_s=0,
+        )
+
+    actors = executors(loaded, store, process=process)
+    assert isinstance(actors["worker"], mock.MockAnswers)
+    actor = actors["review"]
+    assert isinstance(actor, AgentSession)
+    assert actor.executor._runner is process
+    assert actor.budget.timeout_s == actor.executor.timeout_s == 321
+    assert actor.budget.max_context_tokens == 12345
+    assert actor.budget.max_usage_delta_percentage_points == 9
+    assert loaded.limits["role"]["review"][
+        "max_context_tokens"
+    ] == actor.budget.max_context_tokens
+    # Die vollständige CLI-Auswertung ist durch Adaptertests gedeckt;
+    # hier prüfen wir Übergabe und Sitzungsnachweis ohne Anbieterzugang.
+    requests = []
+
+    def send(request):
+        requests.append(request)
+        return process()
+
+    actor.executor.send_turn = send
+    prompt = TurnPrompt("attempt-1", "prompt", tmp_path)
+    assert actor.ask(prompt) == "answer"
+    assert requests[0].budget == actor.budget
+    assert store.load_session("review", "codex") == "new-id"
+    again = executors(loaded, store, process=process)["review"]
+    assert again.session_id == "new-id"
+    explicit = replace(loaded, roles={
+        "review": {**loaded.roles["review"], "session_id": "explicit"}
+    })
+    actor = executors(explicit, store, process=None)["review"]
+    assert actor.session_id == "explicit"
+    assert actor.on_session is None
+    assert actors["worker"].ask(prompt) == (
+        '{"event":"done","attempt":"attempt-1"}'
+    )
+    with pytest.raises(RuntimeError, match="keine Antwort"):
+        actors["worker"].ask(prompt)
+
+
+@pytest.mark.parametrize("name", ["manual", "inbox"])
+def test_manual_transports(tmp_path, monkeypatch, capsys, name):
+    loaded = profile(tmp_path, BASE.replace(
+        '[worker]\nexecutor = "mock"\n'
+        'answers = [\'{"event":"done","attempt":"{attempt}"}\']',
+        f'[writer]\nexecutor = "{name}"',
+    ))
+    store = RunStore(tmp_path / "runs", "test")
+    actor = executors(loaded, store, process=None)["writer"]
+    assert isinstance(actor, manual.ManualRelay)
+    assert actor.role == "writer"
+    prompt = TurnPrompt("attempt-1", "prompt", tmp_path)
+    if name == "inbox":
+        with pytest.raises(AnswerPending):
+            actor.ask(prompt)
+        path, = actor.transport.directory.glob("*.input.md")
+        assert path.read_text() == "prompt"
+        path.with_name(path.name.replace(".input.", ".answer.")
+                       ).write_text("answer")
+    else:
+        class Input:
+            buffer = io.BytesIO(b"answer")
+
+        monkeypatch.setattr("sys.stdin", Input())
+    assert actor.ask(prompt) == "answer"
+    if name == "manual":
+        assert capsys.readouterr().out == "prompt\n"
+
+
+def test_schema_uses_executor_declarations(tmp_path, monkeypatch):
+    from ki_dev.adapter.registry import executor_specs
+
+    declared = dict(executor_specs())
+    declared["custom"] = ExecutorSpec(
+        "custom", "codex-cli", frozenset()
+    )
+    monkeypatch.setattr(
+        "ki_dev.runner.profile.executor_specs", lambda: declared
+    )
+    loaded = profile(tmp_path, BASE.replace('"codex"', '"custom"'))
+    actor = executors(
+        loaded, RunStore(tmp_path, "custom"), process=None
+    )["review"]
+    assert actor.spec.name == "custom"
+    assert actor.spec.transport == "codex-cli"
