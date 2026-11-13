@@ -245,5 +245,7 @@ def _execute(action) -> None:
 
 
 def _abort(message: str) -> None:
-    Console(stderr=True).print(Text(message, style="red"))
+    Console(stderr=True).print(
+        Text(message, style="red"), soft_wrap=True
+    )
     raise typer.Exit(code=2)

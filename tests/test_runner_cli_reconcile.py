@@ -98,6 +98,23 @@ def test_invalid_json_constants_preserve_uncertain(
     assert not list((store.run_dir / "calls").glob("*-result.json"))
 
 
+def test_invalid_result_path_is_not_wrapped(
+    tmp_path, project, monkeypatch,
+):
+    interrupted(tmp_path, project, monkeypatch)
+    directory = tmp_path / ("a" * 120)
+    directory.mkdir()
+    artifact = directory / "result.json"
+    artifact.write_text("{")
+    monkeypatch.setenv("COLUMNS", "40")
+
+    result = invoke(tmp_path, "resume", "r7", "--reconcile-result",
+                    str(artifact))
+
+    assert result.exit_code != 0
+    assert str(artifact) in result.output.splitlines()[-1]
+
+
 def test_reconcile_without_pending_operation(
     tmp_path, project, monkeypatch,
 ):
