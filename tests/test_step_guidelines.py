@@ -25,6 +25,7 @@ from ki_dev.ops.context.guidelines_source import (
     load_guidelines,
     sync_guideline_documents,
 )
+from ki_dev.ops.context.limit import DEFAULT_BASE_MAX_CHARS
 from tests.guideline_fixtures import guideline_data, write_guidelines
 from tests.turn_helpers import (
     WRITE_STATES,
@@ -158,7 +159,7 @@ def test_long_guidelines_are_neither_cut_nor_part_of_base():
         _issue(), "implement", guidelines=guidelines
     )
     assert long_text in text
-    assert len(base) < 4000 < len(text)
+    assert len(base) < DEFAULT_BASE_MAX_CHARS < len(text)
     assert text.startswith(base)
 
 def test_build_review_puts_report_before_guidelines():
@@ -172,7 +173,7 @@ def test_build_review_puts_report_before_guidelines():
     text = render_review_handoff(_issue(), report, guidelines)
     base = render_base_handoff(_issue(), "implement.review")
     assert text.startswith(base)
-    assert text.index("PRUEFBERICHT") < text.index("LEITLINIEN")
+    assert text.index("PRUEFBERICHT") < text.index("\nLEITLINIEN")
     assert text.endswith("REGEL\n")
 
 # AC3: Vertrag und Referenzen

@@ -769,7 +769,7 @@ def test_build_review_appends_guidelines_after_report(
     result = write_done("implement")
     assert result.exit_code == 0, result.stderr
     text = result.stdout
-    assert text.index("PRUEFBERICHT") < text.index("LEITLINIEN")
+    assert text.index("PRUEFBERICHT") < text.index("\nLEITLINIEN")
     assert "- Q0:implement-review" in text
     assert "- Q1:implement-task" in text
 

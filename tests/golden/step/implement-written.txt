@@ -10,6 +10,7 @@ den tatsächlichen Arbeitsstand gezielt. Melde konkrete fehlende
 Voraussetzungen, statt zu raten.
 
 Rolle: Review-Agent in frischer, getrennter Sitzung.
+Prüfe auch gegen den Block „LEITLINIEN (mitgeliefert; …)“.
 Bilde zuerst dein eigenes Urteil anhand der geltenden
 description, design und acceptance_criteria, des
 tatsächlichen Diffs und des beigefügten Prüfberichts. Diese

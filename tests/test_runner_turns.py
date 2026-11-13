@@ -21,6 +21,7 @@ from ki_dev.flow_ops.implement import turns as implement_turns
 from ki_dev.flow_ops.implement.machine import IMPLEMENT
 from ki_dev.ops.context.bead_input import BeadInput
 from ki_dev.ops.context.blocks import BLOCKS, TurnInput, state_turn
+from ki_dev.ops.context.guidelines import GuidelineSection
 from ki_dev.review_context import ReviewProjection
 from ki_dev.runner import turns
 from ki_dev.runner.turns import Plug, bind_turns, render_turn
@@ -262,7 +263,10 @@ def test_declared_edge_turn_wins_over_the_state_operation():
 
 
 def test_blocks_render_in_declared_order_and_parts_stay_apart():
-    subject = TurnInput(_issue(), FLOW.flow, "implement")
+    subject = TurnInput(
+        _issue(), FLOW.flow, "implement",
+        guidelines=(GuidelineSection("q.yaml", "regel", "Regel"),),
+    )
     rendered = turns.render_turn(
         FLOW.flow,
         state_turn(FLOW.flow, "implement"),

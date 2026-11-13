@@ -246,6 +246,11 @@ def _report_followup(turn: TurnInput) -> list[str]:
 
 
 def _guidelines(turn: TurnInput) -> list[str]:
+    if not turn.guidelines:
+        raise FlowError(
+            f"Übergabe in {turn.state}: "
+            "Baustein guidelines ohne Inhalt"
+        )
     return guideline_lines(turn.guidelines)
 
 

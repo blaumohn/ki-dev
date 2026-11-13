@@ -7,6 +7,7 @@ from __future__ import annotations
 import json
 import os
 from collections.abc import Sequence
+from dataclasses import replace
 from pathlib import Path
 
 from typer.testing import CliRunner, Result
@@ -106,9 +107,14 @@ def render_handoff(
         reading_hint=reading_hint,
         report=report,
     )
-    return hand_over(
-        flow.flow, state_turn(flow.flow, state), subject, base_max_chars
-    )
+    turn = state_turn(flow.flow, state)
+    if not guidelines:
+        # Basistests deklarieren ausdrücklich keinen Leitlinienblock.
+        turn = replace(
+            turn,
+            context=tuple(n for n in turn.context if n != "guidelines"),
+        )
+    return hand_over(flow.flow, turn, subject, base_max_chars)
 
 
 def render_base_handoff(
