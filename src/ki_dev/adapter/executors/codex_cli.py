@@ -14,10 +14,16 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 
 from ki_dev.tool_versions import load_tool_versions
+from ki_dev.usage import normalize_codex_turn_usage
 
 from .base import CliAdapter, call_file_parent
 from .codex_quota import QuotaPending, codex_quota
-from .codex_sessions import validate_codex_session_id
+from .codex_rollout_usage import new_exec_rollouts, session_total
+from .codex_sessions import (
+    find_session_rollout,
+    list_session_rollouts,
+    validate_codex_session_id,
+)
 from .contract import (
     Access,
     Measure,
@@ -25,8 +31,18 @@ from .contract import (
     QuotaStatus,
     TurnRequest,
     TurnResult,
+    TurnStatus,
 )
-from .metering import codex_result, missing_result
+from .metering import (
+    _codex_usage_from_source,
+    codex_result,
+    missing_result,
+)
+
+
+def _sessions_root() -> Path:
+    return Path.home() / ".codex/sessions"
+
 
 # Gemeinsamer Versionsstand fuer Build und Laufzeit.
 CLI_VERSION = load_tool_versions()["CODEX_VERSION"]
@@ -66,7 +82,7 @@ class CodexCliAdapter(CliAdapter):
     def measure_quota(self, session_id: str | None) -> QuotaMeasurement:
         try:
             used_percent, resets_at = codex_quota(
-                session_id, Path.home() / ".codex/sessions"
+                session_id, _sessions_root()
             )
         except QuotaPending as exc:
             return QuotaMeasurement(
@@ -94,6 +110,20 @@ class CodexCliAdapter(CliAdapter):
                     "neue Codex-Sitzung nur mit TurnBudget (--json)"
                 )
             return super().send_turn(request)
+        root = _sessions_root()
+        before = set()
+        rollout = baseline = None
+        read_error = None
+        try:
+            if request.session_id is None:
+                before = {p for _, p in list_session_rollouts(root)}
+            else:
+                rollout = find_session_rollout(root, request.session_id)
+                baseline = session_total(rollout)
+                if baseline is None:
+                    raise ValueError("Codex-baseline ohne token_count")
+        except (OSError, ValueError) as exc:
+            read_error = str(exc)
         cli_version, result, turn_ran = self.send_metered_turn(request)
         if not turn_ran:
             return result
@@ -103,7 +133,7 @@ class CodexCliAdapter(CliAdapter):
                 session_id = _started_thread(result.stdout)
             except ValueError as exc:
                 return missing_result(result, str(exc))
-        return replace(
+        measured = replace(
             codex_result(
                 result,
                 session_id=session_id,
@@ -111,6 +141,27 @@ class CodexCliAdapter(CliAdapter):
             ),
             session_id=session_id,
         )
+
+        if (
+            measured.status is TurnStatus.TIMEOUT
+            and result.error
+            and result.error not in (measured.error or "")
+        ):
+            measured = replace(
+                measured,
+                error="; ".join(filter(None, (
+                    result.error, measured.error,
+                ))),
+            )
+        if (
+            measured.status is TurnStatus.TIMEOUT
+            and measured.usage is None
+        ):
+            return _timeout_usage(
+                measured, root, before, rollout, baseline,
+                read_error, cli_version,
+            )
+        return measured
 
     def _run_process(
         self, request: TurnRequest, timeout_s: float
@@ -184,3 +235,45 @@ def _started_thread(stdout: str) -> str:
         raise ValueError("Codex-thread_id ist kein Text")
     validate_codex_session_id(thread_id)
     return thread_id
+
+
+def _timeout_usage(
+    result, root, before, rollout, baseline, read_error, cli_version
+) -> TurnResult:
+    """Nur Zeitgrenzen ohne CLI-Beleg nutzen den Rollout-Stand."""
+    try:
+        if read_error:
+            raise ValueError(read_error)
+        if rollout is None:
+            found = new_exec_rollouts(root, before)
+            if len(found) != 1:
+                raise ValueError(
+                    "Codex-Rollout fehlt oder ist mehrdeutig "
+                    f"({len(found)} neue codex_exec-Rollouts)"
+                )
+            rollout = found[0]
+        session_id = result.session_id or {
+            path: sid for sid, path in list_session_rollouts(root)
+        }[rollout]
+        total = session_total(rollout)
+        if total is None:
+            raise ValueError("Codex-Rollout ohne token_count-Verbrauch")
+        delta = {
+            key: value - (baseline[key] if baseline else 0)
+            for key, value in total.items()
+        }
+        if any(value < 0 for value in delta.values()):
+            raise ValueError("Codex-Rollout: negatives Verbrauchsdelta")
+        usage = _codex_usage_from_source(delta)
+        event = normalize_codex_turn_usage(
+            delta, cli_version=cli_version, session_id=session_id
+        )
+        return replace(
+            result, session_id=session_id, usage=usage,
+            usage_event=replace(event, source="codex_rollout"),
+        )
+    except (OSError, ValueError) as exc:
+        return replace(
+            result,
+            error="; ".join(filter(None, (result.error, str(exc)))),
+        )

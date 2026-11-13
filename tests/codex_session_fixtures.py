@@ -77,3 +77,25 @@ def write_session(root: Path, session_id: str, rows, day="2026/09/17"):
     path = directory / f"rollout-2026-09-17T09-10-35-{session_id}.jsonl"
     path.write_text(jsonl(rows), encoding="utf-8")
     return path
+
+
+def token_count(input_tokens, cached_input_tokens, output_tokens):
+    return {
+        "type": "event_msg",
+        "payload": {
+            "type": "token_count",
+            "info": {
+                "total_token_usage": {
+                    "input_tokens": input_tokens,
+                    "cached_input_tokens": cached_input_tokens,
+                    "output_tokens": output_tokens,
+                }
+            },
+        },
+    }
+
+
+def exec_meta(session_id):
+    row = session_meta(session_id)
+    row["payload"].update(originator="codex_exec", cwd="/fake")
+    return row
