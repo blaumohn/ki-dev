@@ -263,6 +263,7 @@ def review_runner(tmp_path, turns, checks="checks_passed"):
         lambda _run_base: {
             "event": checks,
             "run_base": _run_base,
+            "reviewed_refs": {},
             "facts": ["full_checks"],
             "report": None,
             "finding": "Prüfung fehlgeschlagen",

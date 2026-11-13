@@ -4,16 +4,18 @@ Review-PASS."""
 from __future__ import annotations
 
 import os
-from dataclasses import dataclass
+from dataclasses import asdict, dataclass
 from pathlib import Path
 from typing import Protocol
 
-from ki_dev.deltas import capture_beads_ref
+from ki_dev.deltas import capture_beads_ref, checkpoint_step_result
 from ki_dev.ops.git.identity import check_identity, git_identity
 from ki_dev.ops.git.support import FinalizationFailure, _git
 
 
 class Finalizer(Protocol):
+    def prepare_review(self, source: Path) -> dict[str, object]: ...
+
     def freeze(
         self,
         *,
@@ -56,6 +58,11 @@ class RepositoryFinalizer:
     target_ref: str
     commit_message: str
     data_mode: str = "file_proposal"
+
+    def prepare_review(self, source: Path) -> dict[str, object]:
+        return asdict(checkpoint_step_result(
+            source, message="ki-dev: Review-Arbeitsstand"
+        ))
 
     def __post_init__(self) -> None:
         if self.data_mode != "file_proposal":
@@ -238,6 +245,10 @@ class StaticFinalizer:
     fail_verify: bool = False
     fail_integrate: bool = False
     failure: str | None = None
+
+    def prepare_review(self, source: Path) -> dict[str, object]:
+        del source
+        return {}
 
     def freeze(self, **kwargs: object) -> dict[str, object]:
         self._require_enabled()

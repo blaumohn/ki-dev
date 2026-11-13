@@ -174,7 +174,7 @@ Kopie aus `make setup-runtime`
 | `claude`, `codex` | `session_id`, `model`, `effort`, optional `timeout_s`, `budget` | Schutzhalt (`execution_stopped`) bei Kontext-/Kontingentgrenze |
 | `manual` | – | Eingabe auf stdout, formale Antwort von stdin (Ende mit Strg-D); leere Antwort → `awaiting_input`, danach `ki-dev -f implement resume RUN_ID` |
 | `inbox` | – | Eingabe in `<runs>/<RUN_ID>/inbox/*.input.md` → `awaiting_input`; Antwort als `*.answer.md` daneben legen, dann `resume` |
-| `mock` | Worker: optional `file`; Review: `answers` (Review-Ereignisse: `PASS`, `fix`, `decision`, `escalate`) | erschöpfte Antwortliste ist ein Prozessfehler |
+| `mock` | `answers`, optional `file` | Prozessfehler bei Listenende |
 
 `--adapter [ROLLE=]NAME` ersetzt den Executor einer Rolle (`worker`,
 `review`) oder beider durch einen Executor ohne Sitzungsangaben

@@ -111,10 +111,14 @@ class ReviewOps:
         return {
             **{k: v for k, v in git.items() if self.flow.binds(k)},
             PREFLIGHT: OperationSpec(
-                partial(_checks, call),
+                partial(
+                    _checks, call, self.flow.binds("git.freeze")
+                ),
                 {"type": "array"},
                 {"type": "object"},
-                normalize=lambda result: {"run_base": None, **result},
+                normalize=lambda result: {
+                    "run_base": None, "reviewed_refs": None, **result
+                },
                 input_defaults={
                     "run_base": partial(
                         initial_run_base, call, self.flow.flow.start
@@ -291,7 +295,9 @@ def _json(raw: str, schema: dict, what: str) -> dict:
     return cast(dict, value)
 
 
-def _checks(call: Call, run_base: object) -> dict[str, object]:
+def _checks(
+    call: Call, finalize: bool, run_base: object
+) -> dict[str, object]:
     """Vorlauf dieses Projekts mit den Optionen des Aufrufs."""
     request = call.preflight
     outcome = run_checks(
@@ -303,9 +309,17 @@ def _checks(call: Call, run_base: object) -> dict[str, object]:
         ),
     )
     partial_run = outcome.report is not None and outcome.report.partial
+    reviewed_refs = None
+    if (
+        finalize and call.position is None
+        and call.finalizer is not None
+        and outcome.event in ("checks_passed", "checks_partial")
+    ):
+        reviewed_refs = call.finalizer.prepare_review(Path.cwd())
     return {
         "event": outcome.event,
         "run_base": outcome.run_base,
+        "reviewed_refs": reviewed_refs,
         FACTS: (
             [FULL_CHECKS]
             if outcome.event == "checks_passed" and not partial_run

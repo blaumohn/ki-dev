@@ -14,12 +14,14 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 from ki_dev.adapter.contract import (
+    AgentTurnError,
     ReviewRequest,
     TurnPrompt,
     WorkReport,
     WorkRequest,
 )
 from ki_dev.adapter.executors import ExecutorSpec, Measure
+from ki_dev.adapter.executors.contract import TurnResult, TurnStatus
 
 NAME = "mock"
 CAPABILITIES: frozenset[Measure] = frozenset()
@@ -81,10 +83,18 @@ class MockAnswers:
     spec: ExecutorSpec
     answers: list[str] = field(default_factory=list)
     prompts: list[str] = field(default_factory=list)
+    file: str | None = None
 
     def ask(self, request: TurnPrompt) -> str:
         if len(self.prompts) >= len(self.answers):
-            raise RuntimeError("mock: keine Antwort mehr vorgegeben")
+            raise AgentTurnError(TurnResult(
+                TurnStatus.NONZERO_EXIT, 1, "", "", (), 0,
+                error="mock: keine Antwort mehr vorgegeben",
+            ))
         answer = self.answers[len(self.prompts)]
+        if self.file is not None:
+            target = request.workdir / self.file
+            with target.open("a", encoding="utf-8") as handle:
+                handle.write(f"Runde {request.key}\n")
         self.prompts.append(request.prompt)
         return answer.replace("{attempt}", request.key)

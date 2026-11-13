@@ -131,6 +131,7 @@ def _role_fields(spec: ExecutorSpec) -> dict:
         properties["answers"] = {
             "type": "array", "items": {"type": "string"}
         }
+        properties["file"] = _TEXT
     elif spec.transport not in (manual.CONSOLE, manual.INBOX):
         raise ProfileError(f"executor.{spec.name}: transport")
     return {
@@ -277,7 +278,9 @@ def _executor(
     process: ProcessRunner | None,
 ) -> TurnExecutor:
     if spec.transport == mock.NAME:
-        return mock.MockAnswers(spec, list(value.get("answers", [])))
+        return mock.MockAnswers(
+            spec, list(value.get("answers", [])), file=value.get("file")
+        )
     if spec.transport in (manual.CONSOLE, manual.INBOX):
         transport = (
             manual.Inbox(store.run_dir / "inbox")
