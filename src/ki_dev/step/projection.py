@@ -1,16 +1,7 @@
-"""``ki-dev -f ABLAUF step``: ein Turn eines Paketablaufs mit dem
-Executor manual, zustandslos.
+"""``ki-dev -f ABLAUF step``: ein Turn mit Executor manual.
 
-Der Aufruf nennt den Zustand und die Antworten (je Zustand eine
-Datei). step fährt den Ablauf auf dem einen Ausführer
-(:class:`~ki_dev.runner.package.PackageRunner`) ab diesem Zustand, in
-einem Lauf, der nur für diesen Aufruf besteht. Jede Übergabe
-bearbeitet der Bote (:class:`Messenger`): hat der Zustand eine
-Antwort, deuten die Ops des Pakets sie und der Ablauf nimmt die Kante,
-sonst gibt step die Übergabe aus. Antworten früherer Zustände liefern
-Laufdaten von weiter vorn; was eine Übergabe oder Kante davon braucht,
-deklariert der Ablauf (``input``), fehlt etwas, nennt step Name und
-Herkunft. Nichts wird gespeichert, nichts erraten.
+Position und Antworten kommen aus dem Aufruf. PackageRunner führt
+seinen temporären Lauf aus; Paket-Ops liefern Eingaben und Übergaben.
 """
 
 from __future__ import annotations
@@ -196,7 +187,11 @@ def step_output(
     limit = load_base_max_chars(Path.cwd())
     issue = read_issue(request.bead_id, Path.cwd())
     require_valid(issue, flow, request.position)
-    package = Package.create(flow, ops, Call(issue, request.preflight))
+    call = Call(
+        issue, request.preflight, request.position,
+        request.answer is not None,
+    )
+    package = Package.create(flow, ops, call)
     rendering = Rendering(issue, flow, ops, guidelines, limit)
     messenger = Messenger(request.answer)
     result = package.run(request, rendering, messenger)

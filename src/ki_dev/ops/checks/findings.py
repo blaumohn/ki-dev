@@ -21,6 +21,14 @@ from ki_dev.ops.checks.preflight import (
 )
 
 
+def empty_finding() -> str:
+    """Neue Eingabe für die Korrektur eines ergebnislosen Laufs."""
+    return (
+        "Kein Unterschied zum Stand vor der Schreibrunde; "
+        "nichts geändert."
+    )
+
+
 def execution_error_finding(exc: PreflightExecutionError) -> str:
     """Artefaktfehler außerhalb eines einzelnen Befehls.
 

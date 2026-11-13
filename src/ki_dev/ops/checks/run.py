@@ -12,7 +12,10 @@ from collections.abc import Callable, Mapping
 from pathlib import Path
 from typing import NamedTuple
 
+from ki_dev.deltas.command import DeltaCommandError
+from ki_dev.ops.checks.empty import resolve_run_base, run_delta_empty
 from ki_dev.ops.checks.findings import (
+    empty_finding,
     execution_error_finding,
     repair_finding,
 )
@@ -31,10 +34,14 @@ class ChecksOutcome(NamedTuple):
 
     report: PreflightReport | None
     failure: str | None
+    empty: bool = False
+    run_base: object = None
 
     @property
     def event(self) -> str:
         """Ereignis des Zustands, der den Vorlauf ausführt."""
+        if self.empty:
+            return "checks_empty"
         if self.failure is not None:
             return "checks_failed"
         if self.report is not None and self.report.partial:
@@ -47,6 +54,7 @@ def run_checks(
     extra: Mapping[str, tuple[str, ...]],
     skip: Mapping[str, str],
     progress: Callable[[str], None],
+    run_base: object = None,
 ) -> ChecksOutcome:
     """Vorlauf für den Prüfgegenstand implement; der Bead ist bereits
     validiert. Die Konfiguration wird vollständig geprüft, bevor der
@@ -58,9 +66,23 @@ def run_checks(
         load_preflight_config(project_root), extra, skip
     )
     try:
+        run_base = resolve_run_base(project_root, run_base)
+        if run_delta_empty(project_root, run_base):
+            return ChecksOutcome(
+                None, empty_finding(), empty=True, run_base=run_base
+            )
+    except DeltaCommandError as exc:
+        return ChecksOutcome(
+            None, f"Laufdelta nicht prüfbar: {exc}", run_base=run_base
+        )
+    try:
         report = run_preflight(config, project_root, progress)
     except PreflightExecutionError as exc:
-        return ChecksOutcome(None, execution_error_finding(exc))
+        return ChecksOutcome(
+            None, execution_error_finding(exc), run_base=run_base
+        )
     if not report.valid:
-        return ChecksOutcome(report, repair_finding(report, config))
-    return ChecksOutcome(report, None)
+        return ChecksOutcome(
+            report, repair_finding(report, config), run_base=run_base
+        )
+    return ChecksOutcome(report, None, run_base=run_base)

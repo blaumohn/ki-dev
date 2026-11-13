@@ -38,6 +38,7 @@ class ReviewModel(RunModel):
         self.data.setdefault("rounds", 0)
         self.data.setdefault("attempts", 0)
         self.data.setdefault("fix_refs", [])
+        self.data.setdefault("run_base", None)
 
     def full_checks(self) -> bool:
         """Der letzte Vorlauf lief vollständig (kein Teillauf)."""

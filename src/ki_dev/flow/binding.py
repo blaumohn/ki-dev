@@ -113,6 +113,12 @@ class OperationSpec:
     input_schema: dict
     output_schema: dict
     normalize: Callable[[object], object] | None = None
+    input_defaults: Mapping[str, Callable[[], object]] | None = None
+    """Fehlende Eingaben einmal beim Laufstart erfassen (Wirkung).
+
+    Der Runner persistiert sie vor dem ersten Turn. Bei resume werden
+    die vorhandenen Laufdaten verwendet, keine neuen Defaults.
+    """
 
 
 def project(value: object, fields: Mapping[str, list[str]]) -> dict:

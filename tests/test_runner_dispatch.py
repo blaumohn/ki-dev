@@ -46,12 +46,12 @@ FLOW = _flow()
 
 
 def _catalog(facts=("full_checks",)):
-    def checks():
+    def checks(run_base):
         return {"event": "checks_passed", "facts": list(facts)}
 
     return {
         "checks.preflight": OperationSpec(
-            checks, {"type": "array", "maxItems": 0}, {"type": "object"}
+            checks, {"type": "array", "maxItems": 1}, {"type": "object"}
         )
     }
 

@@ -21,6 +21,7 @@ from typer.testing import CliRunner
 from ki_dev.cli import app
 from ki_dev.ops.checks import preflight
 from tests import codex_session_fixtures as codex
+from tests.checks_empty_fixtures import commit_project
 from tests.fake_bd import FakeBd
 from tests.fake_bd_command import BdScript
 from tests.guideline_fixtures import write_guidelines
@@ -59,6 +60,13 @@ CASES = [
     *(
         (f"{phase}-review", None, phase, [f"{phase}.review"], {})
         for phase in ("map", "graph", "materialize")
+    ),
+    (
+        "implement-empty",
+        "print(1)",
+        "implement_review",
+        ["implement", "implement=done.json"],
+        {"done.json": "{}"},
     ),
     (
         "implement-written",
@@ -178,6 +186,8 @@ def test_step_output_matches_golden(
     write_guidelines(tmp_path)
     for file, content in files.items():
         (tmp_path / file).write_text(content, encoding="utf-8")
+    if name == "implement-empty":
+        commit_project(tmp_path)
     monkeypatch.chdir(tmp_path)
     _compare(name, flow_step(flow, "x-1", *args), tmp_path)
 

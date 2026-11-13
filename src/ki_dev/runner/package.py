@@ -150,6 +150,7 @@ class PackageRunner(PackageStore):
                 )
             self.path = []
             self.data = dict(data)
+            self.operations.prepare(self.data)
             self.model = self.model_type(data=self.data, limits=limits)
             self.machine = Durable(
                 self.chart,

@@ -6,8 +6,8 @@
 # Paketablauf auf dem Review-Muster: Zustände und Kanten aus dem
 # Muster, gemeinsame Teile aus dem Katalog flow/patterns/review.toml;
 # hier stehen nur Parameter. PASS führt nach finished, der Hinweis
-# nennt den nächsten Schritt. `ki-dev -f NAME step` führt einen Turn mit dem
-# Executor manual aus.
+# nennt den nächsten Schritt. `ki-dev -f NAME step` führt einen Turn
+# mit dem Executor manual aus.
 
 name = "implement_review"
 templates = "review"
@@ -21,9 +21,14 @@ start = "implement"
 # Rolle.
 [op.checks]
 do = "checks.preflight"
-input = []
-output = { facts = ["facts"], report = ["report"], finding = ["finding"] }
-events = ["checks_passed", "checks_partial", "checks_failed"]
+input = ["run_base"]
+output.facts = ["facts"]
+output.report = ["report"]
+output.finding = ["finding"]
+output.run_base = ["run_base"]
+events = [
+  "checks_passed", "checks_partial", "checks_failed", "checks_empty",
+]
 
 [[phase]]
 id = "implement"
@@ -73,15 +78,22 @@ review = "Review-Agent (nach deterministischem Vorlauf)"
 correction = "Umsetzer (implementer, bisherige Sitzung)"
 
 [phase.hint.write]
-done = "`ki-dev -f implement_review step {bead} implement implement=ANTWORT.json` (Vorlauf, dann Review)"
+done = """\
+`ki-dev -f implement_review step {bead} \
+implement implement=ANTWORT.json` (Vorlauf, dann Review)"""
 
 [phase.hint.review]
 PASS = "Schließen entscheidest du (`bd close {bead}`)"
 fix = "Befunde an den Umsetzer (implementer) (bisherige Sitzung)"
 
 [phase.hint.correction]
-done = "`ki-dev -f implement_review step {bead} implement.correction implement.correction=ANTWORT.json` (Vorlauf, dann Review)"
+done = """\
+`ki-dev -f implement_review step {bead} implement.correction \
+implement.correction=ANTWORT.json` (Vorlauf, dann Review)"""
 
 [phase.hint.decision]
-accept = "Entscheidung im Bead festhalten (kein PASS); Schließen entscheidest du"
-correct = "Entscheidung an den Umsetzer (implementer) (bisherige Sitzung)"
+accept = """\
+Entscheidung im Bead festhalten (kein PASS); \
+Schließen entscheidest du"""
+correct = """\
+Entscheidung an den Umsetzer (implementer) (bisherige Sitzung)"""

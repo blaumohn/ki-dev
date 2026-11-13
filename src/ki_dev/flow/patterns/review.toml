@@ -35,7 +35,7 @@ kinds = [
 events = [
   "PASS", "done", "fix", "source", "decision",
   "accept", "correct", "imported", "hold", "answer",
-  "checks_passed", "checks_partial", "checks_failed",
+  "checks_passed", "checks_partial", "checks_failed", "checks_empty",
 ]
 # full_checks: der letzte Vorlauf lief vollständig (kein Teillauf);
 # ohne ihn gibt es kein PASS.
@@ -59,19 +59,6 @@ escalations = [
 # an der Kante; gilt die letzte Kante des Weges mit Vorlage, sonst die
 # Operation des Haltezustands.
 operations = ["turn", "ask", "checks"]
-# Kontextbausteine einer Übergabe (turn), in der deklarierten
-# Reihenfolge nach der Rollenvorlage: finding_classes = Befundklassen
-# für Review-Rollen, epic_sections = Hinweise der Eltern-Epics,
-# source_refs = Quellenreferenzen (unaufgelöst), criteria = Referenzen
-# der Abnahmekriterien, next_steps = Folgeschritte laut Kanten dieses
-# Ablaufs, reading_hint = Lesehinweis des Sitzungsimports, report =
-# Vorlaufbericht (report_followup: mit Leerzeile davor), guidelines =
-# Leitlinien (docs/policies, je Phase), feedback_review/feedback_repair
-# = Rückmeldung des Schreibagenten, human_note = Hinweis an den
-# Menschen, finding = Befund des Vorlaufs, control = vorgeschlagene
-# Prüfsteuerung. Was ein Baustein liefert, steckt der Aufrufer ein
-# (step: ki_dev.ops.context.blocks). Die Kopfzeilen und gemeinsamen
-# Regeln stehen in der Vorlage.
 context = [
   "finding_classes", "epic_sections", "source_refs", "criteria",
   "next_steps", "attempt", "reading_hint", "report", "report_followup",
@@ -87,7 +74,9 @@ review = ["PASS", "fix", "source", "decision"]
 correction = ["done"]
 decision = ["accept", "correct", "source"]
 source = ["imported"]
-machine = ["checks_passed", "checks_partial", "checks_failed"]
+machine = [
+  "checks_passed", "checks_partial", "checks_failed", "checks_empty",
+]
 
 [finding_class.fix]
 verdict = "CHANGES"
@@ -335,6 +324,35 @@ source = "preflight"
 event = "checks_partial"
 target = "review"
 hint = "Teillauf: Review mit Bericht, aber ohne PASS"
+
+[[pattern.write_review_preflight.transition]]
+source = "preflight"
+event = "checks_empty"
+target = "correction"
+cond = ["rounds_left", "attempts_left"]
+actions = ["count_round", "count_attempt"]
+hint = "Exit 1: Reparaturnachricht an den Umsetzer (implementer)"
+template = "repair-head"
+context = [
+  { use = "finding" }, { use = "feedback_repair" },
+  { use = "next_steps" }, { use = "attempt" },
+]
+
+[[pattern.write_review_preflight.transition]]
+source = "preflight"
+event = "checks_empty"
+target = "preflight"
+cond = ["!rounds_left"]
+escalation = "changes_rounds_exhausted"
+hint = "Änderungsrunden ausgeschöpft; der Mensch entscheidet"
+
+[[pattern.write_review_preflight.transition]]
+source = "preflight"
+event = "checks_empty"
+target = "preflight"
+cond = ["rounds_left", "!attempts_left"]
+escalation = "worker_attempts_exhausted"
+hint = "Schreibversuche ausgeschöpft; der Mensch entscheidet"
 
 [[pattern.write_review_preflight.transition]]
 source = "preflight"

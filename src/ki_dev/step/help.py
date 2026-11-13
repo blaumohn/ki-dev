@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 HELP = """\
-Eine Übergabe eines Ablaufs ausgeben (Executor manual, zustandslos).
+Eine Übergabe eines Ablaufs ausgeben (Executor manual).
 
 AUFRUF
   ki-dev -f ABLAUF step BEAD_ID ZUSTAND [ZUSTAND=DATEI ...]
@@ -16,7 +16,8 @@ AUFRUF
     Weitere ZUSTAND=DATEI liefern Laufdaten von weiter vorn (die
     Datei ist die Antwort dieses Zustands); fehlt eine, die der
     Ablauf deklariert (input), Exit 2 mit Name und Herkunft.
-    DATEI - liest stdin. Nichts wird gespeichert.
+    DATEI - liest stdin. Nichts wird gespeichert, außer der Laufbasis
+    bei Vorlauf-Abläufen (siehe unten).
 
 BEISPIELE
   ki-dev -f map step projekt-42 map
@@ -42,6 +43,10 @@ VORLAUF
   --preflight-args NAME=ARGS hängt ARGS einmalig an die Prüfung NAME
   an; --preflight-skip NAME=GRUND lässt sie begründet aus (beide
   wiederholbar). Beides ergibt einen Teillauf: Review ja, PASS nein.
+  Die erste Schreibübergabe erfasst die Laufbasis vor dem Schreiben.
+  step bewahrt sie außerhalb des Repositories für die Antwort auf.
+  Ein erneuter Aufruf der ersten Schreibübergabe ohne Antwort
+  beginnt mit einer neuen Basis. Details: docs/step-run-base.de.md.
 
 BASISGRENZE
   Die gerenderte Basisübergabe (ohne Leitlinien und Prüfbericht) hat

@@ -259,8 +259,9 @@ def review_runner(tmp_path, turns, checks="checks_passed"):
 
     flow = load_flow("implement_review")
     spec = OperationSpec(
-        lambda: {
+        lambda _run_base: {
             "event": checks,
+            "run_base": _run_base,
             "facts": ["full_checks"],
             "report": None,
             "finding": "Prüfung fehlgeschlagen",

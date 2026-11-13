@@ -38,6 +38,18 @@ class BoundOperations:
                     f"op.{name}.do: unbekannte Operation"
                 )
 
+    def prepare(self, data: dict[str, object]) -> None:
+        """Deklarierte Eingaben vor dem ersten Turn vervollständigen.
+
+        Externe Erfassung bleibt außerhalb der Zustandsmaschine;
+        explizite Eingaben haben Vorrang vor Katalog-Defaults.
+        """
+        for binding in self.bindings.values():
+            defaults = self.catalog[binding.do].input_defaults or {}
+            for key in binding.input:
+                if data.get(key) is None and key in defaults:
+                    data[key] = defaults[key]()
+
     def execute(self, name: str, data: Mapping[str, object]) -> object:
         args = self.inputs(name, data)
         spec = self.catalog[self.bindings[name].do]

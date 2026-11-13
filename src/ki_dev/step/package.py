@@ -1,7 +1,8 @@
 """Schnittstelle step ↔ Paket: was ein Ablauf für
 ``ki-dev -f ABLAUF step`` liefert.
 
-step ist zustandslos: der Aufruf nennt den Zustand und die Antworten.
+Der Aufruf nennt den Zustand und die Antworten. Vorlaufpakete können
+die Laufbasis als Artefakt zwischen manuellen Aufrufen bewahren.
 step fährt den Ablauf ab diesem Zustand, führt jede Rolle über den
 Boten (Executor manual) aus und gibt die nächste Übergabe aus. Was eine
 Antwort bedeutet, welche Katalogoperationen der Ablauf eingesteckt
@@ -33,11 +34,14 @@ class AnswerError(ValueError):
 
 @dataclass(frozen=True)
 class Call:
-    """Eingaben dieses Aufrufs an das Paket: Bead und die Optionen
-    des Vorlaufs."""
+    """Eingaben dieses Aufrufs: Bead, Vorlaufoptionen und manuelle
+    Position mit Antwortstatus; ohne Position ist es ein Runner-Lauf.
+    """
 
     issue: BeadInput
     preflight: PreflightRequest = NO_PREFLIGHT_OPTIONS
+    position: str | None = None
+    answered: bool = False
 
 
 class PackageOps(Protocol):

@@ -22,6 +22,7 @@ from jsonschema import Draft202012Validator
 from ki_dev.flow.binding import OperationSpec
 from ki_dev.flow.model import Transition
 from ki_dev.flow.review_flow import ReviewFlow
+from ki_dev.flow_ops.review.baseline import initial_run_base
 from ki_dev.flow_ops.review.model import (
     FACTS,
     FLOW_LIMITS,
@@ -87,6 +88,12 @@ class ReviewOps:
                 partial(_checks, call),
                 {"type": "array"},
                 {"type": "object"},
+                normalize=lambda result: {"run_base": None, **result},
+                input_defaults={
+                    "run_base": partial(
+                        initial_run_base, call, self.flow.flow.start
+                    ),
+                },
             )
         }
 
@@ -252,16 +259,21 @@ def _json(raw: str, schema: dict, what: str) -> dict:
     return cast(dict, value)
 
 
-def _checks(call: Call) -> dict[str, object]:
+def _checks(call: Call, run_base: object) -> dict[str, object]:
     """Vorlauf dieses Projekts mit den Optionen des Aufrufs."""
     request = call.preflight
     outcome = run_checks(
-        Path.cwd(), request.extra, request.skip, progress
+        Path.cwd(), request.extra, request.skip, progress, run_base
     )
     partial_run = outcome.report is not None and outcome.report.partial
     return {
         "event": outcome.event,
-        FACTS: [] if partial_run else [FULL_CHECKS],
+        "run_base": outcome.run_base,
+        FACTS: (
+            [FULL_CHECKS]
+            if outcome.event == "checks_passed" and not partial_run
+            else []
+        ),
         REPORT: (
             None
             if outcome.report is None

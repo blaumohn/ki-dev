@@ -53,6 +53,26 @@ def build_git_delta(repo: Path, boundary: RefBoundary) -> GitDelta:
     return GitDelta(boundary=boundary, files=files, patch=patch)
 
 
+def build_worktree_git_delta(repo: Path, base: VcsRef) -> GitDelta:
+    """Laufbasis gegen HEAD, Index und Arbeitsbaum, ohne Checkpoint.
+
+    Neue, nicht ignorierte Dateien gehören ebenfalls zum Ergebnis.
+    Ein anderer HEAD allein ist noch kein inhaltlicher Unterschied.
+    """
+    boundary = RefBoundary(base, capture_git_ref(repo))
+    files = _name_status(repo, base.value)
+    untracked = _git(
+        repo, "ls-files", "--others", "--exclude-standard", "-z"
+    )
+    files += tuple(
+        GitFileChange("?", path)
+        for path in untracked.split("\0") if path
+    )
+    return GitDelta(
+        boundary, files, _git(repo, "diff", base.value, "--")
+    )
+
+
 def _name_status(repo: Path, span: str) -> tuple[GitFileChange, ...]:
     raw = _git(repo, "diff", "--name-status", span)
     changes = []
