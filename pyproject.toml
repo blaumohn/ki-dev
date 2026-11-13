@@ -41,7 +41,7 @@ markers = [
 ]
 
 [tool.ki-dev.handoff]
-base_max_chars = 4000
+base_max_chars = 5000
 feedback_max_chars = 600
 
 # Vorlauf-argv aus dem PATH: auf dem Host mit dem PATH des Aufrufers

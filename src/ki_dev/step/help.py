@@ -50,7 +50,7 @@ VORLAUF
 
 BASISGRENZE
   Die gerenderte Basisübergabe (ohne Leitlinien und Prüfbericht) hat
-  höchstens base_max_chars Unicode-Zeichen (Standard 4000, in
+  höchstens base_max_chars Unicode-Zeichen (Standard 5000, in
   pyproject.toml, Abschnitt tool.ki-dev.handoff). Zu lang: Exit 2, kein
   stdout, nie gekürzt.
 

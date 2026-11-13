@@ -75,7 +75,7 @@ Läuft ein Aufruf durch den Vorlauf, führt dieser konfigurierte Befehle aus
 Der Vorlauf läuft auf dem Host mit dem PATH des Aufrufers (venv aktiv), im
 Container mit `/workspace/.venv` im PATH.
 
-Die Basisübergabe ist standardmäßig auf 4000 Unicode-Zeichen
+Die Basisübergabe ist standardmäßig auf 5000 Unicode-Zeichen
 begrenzt (`base_max_chars` in `pyproject.toml`). Leitlinien und
 Prüfbericht zählen nicht mit. Details stehen unter
 [Grenze der Basisübergabe](step-kontext.de.md#grenze-der-basisübergabe).

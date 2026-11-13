@@ -121,7 +121,7 @@ def test_guidelines_do_not_count_to_the_base(bd, project):
     assert len(text) > size
 
 
-def test_default_4000_applies_without_configuration(bd, project):
+def test_default_5000_applies_without_configuration(bd, project):
     assert not (project / "pyproject.toml").exists()
     assert _handoff("implement").exit_code == 0
     bd.state["stdout"] = json.dumps([FULL | {"title": "T" * 6000}])
@@ -156,8 +156,8 @@ def test_epic_hint_counts_and_is_named_by_index(bd, project):
         "base_max_chars = 0",
         "base_max_chars = -3",
         "base_max_chars = true",
-        "base_max_chars = 4000.0",
-        'base_max_chars = "4000"',
+        "base_max_chars = 5000.0",
+        'base_max_chars = "5000"',
         "base_max_chars = [1]",
     ],
 )
@@ -251,26 +251,26 @@ def _enlarge_guidelines(project: Path, filler: str) -> None:
 def test_review_base_at_limit_keeps_large_report_and_guidelines(
     bd, project
 ):
-    """AC2: Basis exakt 4000, Bericht und mehr als 17000 Zeichen
+    """AC2: Basis exakt 5000, Bericht und mehr als 17000 Zeichen
     Leitlinien vollständig und nicht mitgezählt."""
     filler = "F" * 6000
     _enlarge_guidelines(project, filler)
-    _review_project(project, 4000)
+    _review_project(project, 5000)
     bd.state["stdout"] = json.dumps([FULL | {"title": "x"}])
     short = write_done("implement").stdout.index("PRUEFBERICHT")
-    title = "x" + "ä" * (4000 - short)
+    title = "x" + "ä" * (5000 - short)
     bd.state["stdout"] = json.dumps([FULL | {"title": title}])
     result = write_done("implement")
     assert result.exit_code == 0, result.stderr
     out = result.stdout
-    assert out.index("PRUEFBERICHT") == 4000
+    assert out.index("PRUEFBERICHT") == 5000
     for line in (
         "PRUEFBERICHT vorlauf-start=",
         "- marker: PASS",
         "Vollständig: .local/handoff/preflight/",
         "Hinweis: Der Bericht gilt für den Stand",
     ):
-        assert line in out[4000:]
+        assert line in out[5000:]
     sections = select_for(load_guidelines(project), "implement.review")
     block = render_guideline_block(sections)
     assert out.endswith(block)
@@ -294,7 +294,7 @@ def test_review_invalid_configuration_blocks_before_preflight(
 def test_help_and_doc_explain_the_limit():
     for text in (HELP, (ROOT / "docs/step.de.md").read_text()):
         assert "base_max_chars" in text
-        assert "4000" in text
+        assert "5000" in text
 
 
 # --- Sitzungsform ---------------------------------------------------
@@ -363,7 +363,7 @@ def test_map_overlong_base_keeps_idempotent_artifacts(session, project):
     [artifact] = _artifacts(project)
     [bead] = session.rows
     content = artifact.read_text()
-    _limit(project, 4000)
+    _limit(project, 5000)
     again = runner.invoke(app, MAP)
     assert again.exit_code == 0, again.stderr
     assert "Quelle: normalisiertes Transkript" in again.stdout

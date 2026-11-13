@@ -13,7 +13,7 @@ from collections.abc import Sequence
 
 CONFIG_TABLE = "tool.ki-dev.handoff"
 CONFIG_KEY = "base_max_chars"
-DEFAULT_BASE_MAX_CHARS = 4000
+DEFAULT_BASE_MAX_CHARS = 5000
 
 MAX_DIAGNOSIS_CHARS = 1000
 

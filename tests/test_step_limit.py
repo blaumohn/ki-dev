@@ -51,34 +51,34 @@ def _padded_title(state, size: int) -> str:
 # --- reiner Kern ----------------------------------------------------
 
 
-@pytest.mark.parametrize("size", [3999, 4000])
+@pytest.mark.parametrize("size", [4999, 5000])
 def test_length_up_to_the_limit_is_allowed(size):
-    check_base_length("ä\n" * (size // 2) + "x" * (size % 2), 4000, [])
+    check_base_length("ä\n" * (size // 2) + "x" * (size % 2), 5000, [])
 
 
 def test_length_above_the_limit_is_rejected():
     with pytest.raises(HandoffBaseTooLongError) as error:
-        check_base_length("x" * 4001, 4000, [("title", 3)])
-    assert (error.value.actual, error.value.limit) == (4001, 4000)
+        check_base_length("x" * 5001, 5000, [("title", 3)])
+    assert (error.value.actual, error.value.limit) == (5001, 5000)
 
 
 def test_unicode_characters_not_bytes_are_counted():
-    # 4000 Zeichen, aber 8000 Bytes.
-    check_base_length("ä" * 4000, 4000, [])
+    # 5000 Zeichen, aber 10000 Bytes.
+    check_base_length("ä" * 5000, 5000, [])
     with pytest.raises(HandoffBaseTooLongError):
-        check_base_length("😀" * 4001, 4000, [])
+        check_base_length("😀" * 5001, 5000, [])
 
 
 def test_newlines_and_spaces_count():
     with pytest.raises(HandoffBaseTooLongError):
-        check_base_length("\n" * 2000 + " " * 2001, 4000, [])
+        check_base_length("\n" * 2500 + " " * 2501, 5000, [])
 
 
 def test_diagnosis_names_actual_limit_and_shares_without_values():
     fields = [("title", 12), ("epic_context[0]", 600)]
-    error = HandoffBaseTooLongError(4321, 4000, fields)
+    error = HandoffBaseTooLongError(5321, 5000, fields)
     text = str(error)
-    assert "4321" in text and "4000" in text
+    assert "5321" in text and "5000" in text
     assert "base_max_chars" in text
     assert text.index("epic_context[0] 600") < text.index("title 12")
     assert len(text) <= MAX_DIAGNOSIS_CHARS
@@ -86,7 +86,7 @@ def test_diagnosis_names_actual_limit_and_shares_without_values():
 
 def test_diagnosis_stays_within_1000_chars_with_many_fields():
     fields = [(f"source_refs[{i}]", 100 + i) for i in range(500)]
-    error = HandoffBaseTooLongError(99999, 4000, fields)
+    error = HandoffBaseTooLongError(99999, 5000, fields)
     note = " ".join(["Notiz"] * 10)
     for text in (str(error), error.diagnosis(note)):
         assert len(text) <= MAX_DIAGNOSIS_CHARS
@@ -104,22 +104,22 @@ def test_diagnosis_without_fields_is_still_valid():
 
 @pytest.mark.parametrize("state", HANDOFF_STATES)
 @pytest.mark.parametrize(
-    ("size", "allowed"), [(3999, True), (4000, True), (4001, False)]
+    ("size", "allowed"), [(4999, True), (5000, True), (5001, False)]
 )
 def test_rendered_base_boundary_for_every_step(state, size, allowed):
     title = _padded_title(state, size)
     assert len(_base(state, title=title)) == size
     if allowed:
         text = render_handoff(
-            _issue(title=title), state, base_max_chars=4000
+            _issue(title=title), state, base_max_chars=5000
         )
         assert len(text) == size
         return
     with pytest.raises(HandoffBaseTooLongError):
-        render_handoff(_issue(title=title), state, base_max_chars=4000)
+        render_handoff(_issue(title=title), state, base_max_chars=5000)
 
 
-def test_default_limit_is_4000_and_fits_every_step_with_one_epic():
+def test_default_limit_is_5000_and_fits_every_step_with_one_epic():
     epic = [("ep", "E" * 600)]
     for state in HANDOFF_STATES:
         text = _base(state, epic=epic)
@@ -134,7 +134,7 @@ def test_without_limit_nothing_is_checked():
 
 
 def test_guidelines_are_not_counted():
-    title = _padded_title("implement", 4000)
+    title = _padded_title("implement", 5000)
     sections = [
         GuidelineSection(
             source="doc.yaml", id="a", text="Regel " * 3000
@@ -144,9 +144,9 @@ def test_guidelines_are_not_counted():
         _issue(title=title),
         "implement",
         sections,
-        base_max_chars=4000,
+        base_max_chars=5000,
     )
-    assert len(text) >= 4000 + 17000
+    assert len(text) >= 5000 + 17000
     assert "Regel " * 3000 in text
 
 
@@ -208,7 +208,7 @@ def _doc(value) -> dict:
     [{}, {"tool": {}}, {"tool": {"ki-dev": {"handoff": {}}}}],
 )
 def test_missing_optional_value_uses_default(document):
-    assert base_max_chars_from(document) == 4000
+    assert base_max_chars_from(document) == 5000
 
 
 def test_other_valid_value_wins_and_siblings_are_ignored():
@@ -218,7 +218,7 @@ def test_other_valid_value_wins_and_siblings_are_ignored():
 
 
 @pytest.mark.parametrize(
-    "value", [None, True, False, 4000.0, 0, -1, "4000", [4000], {}]
+    "value", [None, True, False, 5000.0, 0, -1, "5000", [5000], {}]
 )
 def test_present_invalid_value_is_rejected_with_field_path(value):
     with pytest.raises(LimitConfigInvalidError) as error:
@@ -259,7 +259,7 @@ def _write(root: Path, text: str) -> None:
 
 
 def test_missing_file_uses_default(tmp_path):
-    assert load_base_max_chars(tmp_path) == 4000
+    assert load_base_max_chars(tmp_path) == 5000
 
 
 def test_value_is_read_from_the_table(tmp_path):
@@ -269,11 +269,11 @@ def test_value_is_read_from_the_table(tmp_path):
 
 def test_file_without_the_table_uses_default(tmp_path):
     _write(tmp_path, "[project]\nname = 'x'\n")
-    assert load_base_max_chars(tmp_path) == 4000
+    assert load_base_max_chars(tmp_path) == 5000
 
 
 @pytest.mark.parametrize(
-    "value", ["4000.0", "true", "0", "-5", '"4000"', "[1]"]
+    "value", ["5000.0", "true", "0", "-5", '"5000"', "[1]"]
 )
 def test_invalid_toml_value_is_exit_2_error(tmp_path, value):
     _write(

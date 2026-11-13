@@ -13,7 +13,7 @@ keine Tokenzusage, keine Summe von Bead-Feldern und keine zweite Definition der
 Beads-Feldgrenzen.
 
 **Grenze:** `[tool.ki-dev.handoff] base_max_chars` in `pyproject.toml`, eine
-positive TOML-Ganzzahl (Standard 4000 bei fehlender Datei oder Angabe; dieses
+positive TOML-Ganzzahl (Standard 5000 bei fehlender Datei oder Angabe; dieses
 Projekt setzt sie ausdrücklich). Gezählt werden Unicode-Zeichen des
 tatsächlich ausgegebenen Basistexts einschließlich Leerzeichen,
 Zeilenumbrüchen und des abschließenden Zeilenumbruchs. Gleich der Grenze ist
