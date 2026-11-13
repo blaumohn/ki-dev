@@ -87,7 +87,10 @@ def _parse_text(text: str, where: str, root: Traversable) -> Flow:
         raw = tomllib.loads(text)
     except (tomllib.TOMLDecodeError, UnicodeError) as exc:
         raise FlowError(f"{where}: kein gültiges TOML") from exc
-    return parse_flow(raw, root)
+    try:
+        return parse_flow(raw, root)
+    except FlowError as exc:
+        raise FlowError(f"{where}: {exc}") from exc
 
 
 def read_raw(name: str) -> dict:

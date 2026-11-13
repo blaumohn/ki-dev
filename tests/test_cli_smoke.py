@@ -70,14 +70,27 @@ def test_flow_file_in_cwd_wins_and_must_match_bound_flow(
         encoding="utf-8",
     )
     shutil.copytree(
-        shipped / "templates" / "implement",
-        tmp_path / "templates" / "implement",
+        shipped / "templates",
+        tmp_path / "templates",
     )
     monkeypatch.chdir(tmp_path)
     code, _, err = _main(capsys, "-f", "implement", "--help")
     assert code == 2
     assert str(tmp_path / "implement.toml") in err
     assert "weicht vom mitgelieferten" in err
+
+
+def test_flow_template_error_names_flow_file(
+    capsys, monkeypatch, tmp_path
+):
+    shipped = Path(model.__file__).parent
+    flow_path = tmp_path / "implement.toml"
+    shutil.copyfile(shipped / "implement.toml", flow_path)
+    monkeypatch.chdir(tmp_path)
+    code, _, err = _main(capsys, "-f", "implement", "--help")
+    assert code == 2
+    assert str(flow_path) in err
+    assert "Vorlage" in err
 
 
 PROFILE = """\

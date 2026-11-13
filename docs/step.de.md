@@ -120,36 +120,70 @@ soll, sagt das in der Sitzung selbst.
 - [Übergaben und Vorlauf](step-uebergaben.de.md)
 - [Kontext und Grenzen](step-kontext.de.md)
 
-<a id="pflichtfelder-je-schritt"></a> [Pflichtfelder je Schritt](step-antworten.de.md#pflichtfelder-je-schritt)
+### Pflichtfelder je Schritt
 
-<a id="geerbte-epic-hinweise"></a> [Geerbte Epic-Hinweise](step-antworten.de.md#geerbte-epic-hinweise)
+[Weiterlesen](step-antworten.de.md#pflichtfelder-je-schritt)
 
-<a id="pflichtwerte"></a> [Pflichtwerte](step-antworten.de.md#pflichtwerte)
+### Geerbte Epic-Hinweise
 
-<a id="antworten-im-review-muster"></a> [Antworten im Review-Muster](step-antworten.de.md#antworten-im-review-muster)
+[Weiterlesen](step-antworten.de.md#geerbte-epic-hinweise)
 
-<a id="daten-von-weiter-vorn-input"></a> [Daten von weiter vorn (`input`)](step-antworten.de.md#daten-von-weiter-vorn-input)
+### Pflichtwerte
 
-<a id="folgenachricht-nach-einer-korrektur"></a> [Folgenachricht nach einer Korrektur](step-antworten.de.md#folgenachricht-nach-einer-korrektur)
+[Weiterlesen](step-antworten.de.md#pflichtwerte)
 
-<a id="--preflight-args--preflight-skip-teillauf-mit-begründetem-umfang"></a> [`--preflight-args`/`--preflight-skip`: Teillauf mit begründetem Umfang](step-antworten.de.md#--preflight-args--preflight-skip-teillauf-mit-begründetem-umfang)
+### Antworten im Review-Muster
 
-<a id="metadatenbeispiel"></a> [Metadatenbeispiel](step-antworten.de.md#metadatenbeispiel)
+[Weiterlesen](step-antworten.de.md#antworten-im-review-muster)
 
-<a id="fehlende-felder-und-fehlerfälle"></a> [Fehlende Felder und Fehlerfälle](step-uebergaben.de.md#fehlende-felder-und-fehlerfälle)
+### Daten von weiter vorn (`input`)
 
-<a id="ablauf-in-wenigen-minuten"></a> [Ablauf in wenigen Minuten](step-uebergaben.de.md#ablauf-in-wenigen-minuten)
+[Weiterlesen](step-antworten.de.md#daten-von-weiter-vorn-input)
 
-<a id="zustände-und-befundklassen"></a> [Zustände und Befundklassen](step-uebergaben.de.md#zustände-und-befundklassen)
+### Folgenachricht nach einer Korrektur
 
-<a id="sitzung-als-quelle-step-map"></a> [Sitzung als Quelle (`step map`)](step-uebergaben.de.md#sitzung-als-quelle-step-map)
+[Weiterlesen](step-antworten.de.md#folgenachricht-nach-einer-korrektur)
 
-<a id="deterministischer-vorlauf-vor-der-review-übergabe"></a> [Deterministischer Vorlauf vor der Review-Übergabe](step-uebergaben.de.md#deterministischer-vorlauf-vor-der-review-übergabe)
+### `--preflight-args`/`--preflight-skip`: Teillauf mit begründetem Umfang
 
-<a id="grenze-der-basisübergabe"></a> [Grenze der Basisübergabe](step-kontext.de.md#grenze-der-basisübergabe)
+[Weiterlesen](step-antworten.de.md#--preflight-args--preflight-skip-teillauf-mit-begründetem-umfang)
 
-<a id="mitgelieferte-leitlinien"></a> [Mitgelieferte Leitlinien](step-kontext.de.md#mitgelieferte-leitlinien)
+### Metadatenbeispiel
 
-<a id="agentsmdclaudemd-leer-und-lokal-geschützt"></a> [`AGENTS.md`/`CLAUDE.md` leer und lokal geschützt](step-kontext.de.md#agentsmdclaudemd-leer-und-lokal-geschützt)
+[Weiterlesen](step-antworten.de.md#metadatenbeispiel)
 
-<a id="grenzen"></a> [Grenzen](step-kontext.de.md#grenzen)
+### Fehlende Felder und Fehlerfälle
+
+[Weiterlesen](step-uebergaben.de.md#fehlende-felder-und-fehlerfälle)
+
+### Ablauf in wenigen Minuten
+
+[Weiterlesen](step-uebergaben.de.md#ablauf-in-wenigen-minuten)
+
+### Zustände und Befundklassen
+
+[Weiterlesen](step-uebergaben.de.md#zustände-und-befundklassen)
+
+### Sitzung als Quelle (`step map`)
+
+[Weiterlesen](step-uebergaben.de.md#sitzung-als-quelle-step-map)
+
+### Deterministischer Vorlauf vor der Review-Übergabe
+
+[Weiterlesen](step-uebergaben.de.md#deterministischer-vorlauf-vor-der-review-übergabe)
+
+### Grenze der Basisübergabe
+
+[Weiterlesen](step-kontext.de.md#grenze-der-basisübergabe)
+
+### Mitgelieferte Leitlinien
+
+[Weiterlesen](step-kontext.de.md#mitgelieferte-leitlinien)
+
+### `AGENTS.md`/`CLAUDE.md` leer und lokal geschützt
+
+[Weiterlesen](step-kontext.de.md#agentsmdclaudemd-leer-und-lokal-geschützt)
+
+### Grenzen
+
+[Weiterlesen](step-kontext.de.md#grenzen)

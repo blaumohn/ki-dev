@@ -337,34 +337,64 @@ Worker-Halts gespeichert wurde.
 - [Verbrauchsschutz](ausfuehrer-schutz.de.md)
 - [Sitzungen und Abschluss](ausfuehrer-abschluss.de.md)
 
-<a id="auftragsbindung-für-changes"></a> [Auftragsbindung für CHANGES](ausfuehrer-auftraege.de.md#auftragsbindung-für-changes)
+### Auftragsbindung für CHANGES
 
-<a id="prüffragen-und-beobachtungen"></a> [Prüffragen und Beobachtungen](ausfuehrer-auftraege.de.md#prüffragen-und-beobachtungen)
+[Weiterlesen](ausfuehrer-auftraege.de.md#auftragsbindung-für-changes)
 
-<a id="form-der-abnahmekriterien"></a> [Form der Abnahmekriterien](ausfuehrer-auftraege.de.md#form-der-abnahmekriterien)
+### Prüffragen und Beobachtungen
 
-<a id="notizen-des-beads"></a> [Notizen des Beads](ausfuehrer-auftraege.de.md#notizen-des-beads)
+[Weiterlesen](ausfuehrer-auftraege.de.md#prüffragen-und-beobachtungen)
 
-<a id="statusabfrage-ohne-fortschreiben"></a> [Statusabfrage ohne Fortschreiben](ausfuehrer-auftraege.de.md#statusabfrage-ohne-fortschreiben)
+### Form der Abnahmekriterien
 
-<a id="ereignisprotokoll-je-übergang"></a> [Ereignisprotokoll je Übergang](ausfuehrer-auftraege.de.md#ereignisprotokoll-je-übergang)
+[Weiterlesen](ausfuehrer-auftraege.de.md#form-der-abnahmekriterien)
 
-<a id="verbrauchsschutz"></a> [Verbrauchsschutz](ausfuehrer-schutz.de.md#verbrauchsschutz)
+### Notizen des Beads
 
-<a id="executoren"></a> [Executoren](ausfuehrer-schutz.de.md#executoren)
+[Weiterlesen](ausfuehrer-auftraege.de.md#notizen-des-beads)
 
-<a id="kontextvorprüfung"></a> [Kontextvorprüfung](ausfuehrer-schutz.de.md#kontextvorprüfung)
+### Statusabfrage ohne Fortschreiben
 
-<a id="fünfstundenkontingent-vorprüfung"></a> [Fünfstundenkontingent-Vorprüfung](ausfuehrer-schutz.de.md#fünfstundenkontingent-vorprüfung)
+[Weiterlesen](ausfuehrer-auftraege.de.md#statusabfrage-ohne-fortschreiben)
 
-<a id="kompakte-sitzungsübergabe-statt-unbegrenztem-resume"></a> [Kompakte Sitzungsübergabe statt unbegrenztem Resume](ausfuehrer-abschluss.de.md#kompakte-sitzungsübergabe-statt-unbegrenztem-resume)
+### Ereignisprotokoll je Übergang
 
-<a id="eskalation-bei-stillstand"></a> [Eskalation bei Stillstand](ausfuehrer-abschluss.de.md#eskalation-bei-stillstand)
+[Weiterlesen](ausfuehrer-auftraege.de.md#ereignisprotokoll-je-übergang)
 
-<a id="geprüfter-abschluss"></a> [Geprüfter Abschluss](ausfuehrer-abschluss.de.md#geprüfter-abschluss)
+### Verbrauchsschutz
+[Weiterlesen](ausfuehrer-schutz.de.md#verbrauchsschutz)
 
-<a id="autorenidentität-des-integrierten-commits"></a> [Autorenidentität des integrierten Commits](ausfuehrer-abschluss.de.md#autorenidentität-des-integrierten-commits)
+### Executoren
+[Weiterlesen](ausfuehrer-schutz.de.md#executoren)
 
-<a id="git--und-beads-dolt-grenze"></a> [Git- und Beads-/Dolt-Grenze](ausfuehrer-abschluss.de.md#git--und-beads-dolt-grenze)
+### Kontextvorprüfung
 
-<a id="begrenzte-review-projektion"></a> [Begrenzte Review-Projektion](ausfuehrer-abschluss.de.md#begrenzte-review-projektion)
+[Weiterlesen](ausfuehrer-schutz.de.md#kontextvorprüfung)
+
+### Fünfstundenkontingent-Vorprüfung
+
+[Weiterlesen](ausfuehrer-schutz.de.md#fünfstundenkontingent-vorprüfung)
+
+### Kompakte Sitzungsübergabe statt unbegrenztem Resume
+
+[Weiterlesen](ausfuehrer-abschluss.de.md#kompakte-sitzungsübergabe-statt-unbegrenztem-resume)
+
+### Eskalation bei Stillstand
+
+[Weiterlesen](ausfuehrer-abschluss.de.md#eskalation-bei-stillstand)
+
+### Geprüfter Abschluss
+
+[Weiterlesen](ausfuehrer-abschluss.de.md#geprüfter-abschluss)
+
+### Autorenidentität des integrierten Commits
+
+[Weiterlesen](ausfuehrer-abschluss.de.md#autorenidentität-des-integrierten-commits)
+
+### Git- und Beads-/Dolt-Grenze
+
+[Weiterlesen](ausfuehrer-abschluss.de.md#git--und-beads-dolt-grenze)
+
+### Begrenzte Review-Projektion
+
+[Weiterlesen](ausfuehrer-abschluss.de.md#begrenzte-review-projektion)
