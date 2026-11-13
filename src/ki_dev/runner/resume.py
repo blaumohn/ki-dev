@@ -5,6 +5,7 @@ bleibt der unveränderliche Nachweis des ursprünglichen Profils.
 """
 
 import json
+from collections.abc import Mapping
 from contextlib import chdir
 from copy import deepcopy
 from dataclasses import asdict, replace
@@ -168,6 +169,8 @@ def resume_run(
     answer: str | None, accept_beads: str | None,
     reconcile_result: Path | None,
     *, build, read_issue,
+    extra: Mapping[str, tuple[str, ...]],
+    skip: Mapping[str, str],
 ) -> dict:
     """CLI-Verbindung zum selben PackageRunner wie beim Start."""
     record = store.load_record()
@@ -176,12 +179,14 @@ def resume_run(
     status = record["status"]
     if reconcile_result is not None and status != "uncertain":
         raise RunStoreError("Lauf wartet nicht auf einen Abgleich")
-    if reconcile_result is not None and any(
-        value is not None
-        for value in (answer, profile_name, accept_beads)
+    if reconcile_result is not None and (
+        any(value is not None
+            for value in (answer, profile_name, accept_beads))
+        or extra or skip
     ):
         raise ValueError(
-            "Abgleich nicht mit Antwort, Profil oder Beads mischen"
+            "Abgleich nicht mit Antwort, Profil, Beads oder "
+            "Vorlaufoptionen mischen"
         )
     if answer is not None and not answer.strip():
         raise ValueError("Antwort darf nicht leer sein")
@@ -213,7 +218,9 @@ def resume_run(
     )
     with chdir(profile.workdir):
         issue = read_issue(record["data"]["bead_id"], Path.cwd())
-        runner = build(flow, profile, store, issue)
+        runner = build(
+            flow, profile, store, issue, extra=extra, skip=skip,
+        )
         if status == "awaiting_input" and answer is not None:
             role = role_of(flow, record["state"])
             runner.turns.executors[role] = _Answer(
@@ -247,14 +254,19 @@ def resume_run(
                     )
             current.model.limits = updated
             current.data["profile"] = snapshot(profile)
+            current.data["preflight"] = {
+                "extra": dict(extra), "skip": dict(skip),
+            }
             if answer is not None:
                 current.data["feedback"] = answer
             if (changes or answer is not None
-                    or profile_name is not None):
+                    or profile_name is not None
+                    or extra or skip):
                 document = {
                     "ts": datetime.now(UTC).isoformat(),
                     "profile_sha256": profile.sha256,
                     "changes": changes, "answer": answer,
+                    "preflight": current.data["preflight"],
                 }
                 current.data.setdefault("resumptions", []).append(
                     document

@@ -7,8 +7,9 @@ der Ausführer selbst bleibt unabhängig von dieser Zusammenstellung.
 from __future__ import annotations
 
 import uuid
+from collections.abc import Mapping
 from contextlib import chdir
-from dataclasses import asdict
+from dataclasses import asdict, replace
 from functools import partial
 from pathlib import Path
 from typing import Annotated
@@ -24,8 +25,18 @@ from ki_dev.deltas import capture_media_refs
 from ki_dev.flow.binding import BindingError
 from ki_dev.flow.model import Flow, FlowError
 from ki_dev.flow_ops.review import package_ops as package_ops
+from ki_dev.ops.checks import PREFLIGHT
 from ki_dev.ops.checks.empty import resolve_run_base
-from ki_dev.ops.checks.preflight import CommandSpec
+from ki_dev.ops.checks.options import (
+    PreflightOptionError,
+    apply_preflight_options,
+)
+from ki_dev.ops.checks.preflight import (
+    CommandSpec,
+    PreflightConfig,
+    PreflightConfigError,
+    load_preflight_config,
+)
 from ki_dev.ops.checks.preflight_config import CommandResult
 from ki_dev.ops.checks.preflight_output import _exit_detail
 from ki_dev.ops.context.bead_input import BeadInputInvalidError
@@ -55,6 +66,11 @@ from ki_dev.runner.resume import (
 )
 from ki_dev.runner.safety import CallLedger
 from ki_dev.step.boundary import guideline_choice
+from ki_dev.step.options import (
+    PreflightRequest,
+    PreflightValues,
+    preflight_request,
+)
 from ki_dev.step.package import Call, load_package_ops
 from ki_dev.step.projection import Package, Rendering
 
@@ -100,15 +116,37 @@ def commands(flow: Flow, path: Path) -> typer.Typer:
         reconcile_result: Annotated[
             Path | None, typer.Option("--reconcile-result")
         ] = None,
+        preflight_args: Annotated[
+            list[str] | None, typer.Option(
+                "--preflight-args", metavar="NAME=ARGS",
+                help="Prüfargumente anhängen (wiederholbar; Teillauf).",
+            ),
+        ] = None,
+        preflight_skip: Annotated[
+            list[str] | None, typer.Option(
+                "--preflight-skip", metavar="NAME=GRUND",
+                help="Prüfung auslassen (wiederholbar; Teillauf).",
+            ),
+        ] = None,
         runs_dir: RUNS = None,
     ) -> None:
         """Angehaltenen Lauf mit seinen wirksamen Grenzen fortsetzen."""
-        _execute(lambda: resume_run(
-            flow, RunStore(
-                (runs_dir or default_runs_dir()).resolve(), run_id
-            ), profile, answer, accept_beads, reconcile_result,
-            build=_runner, read_issue=read_issue,
-        ))
+        def continue_run():
+            preflight = preflight_request(
+                PreflightValues(
+                    preflight_args or [], preflight_skip or [],
+                ),
+                any(b.do == PREFLIGHT for b in flow.bindings.values()),
+            )
+            return resume_run(
+                flow, RunStore(
+                    (runs_dir or default_runs_dir()).resolve(), run_id
+                ), profile, answer, accept_beads, reconcile_result,
+                build=_runner, read_issue=read_issue,
+                extra=preflight.extra, skip=preflight.skip,
+            )
+
+        _execute(continue_run)
 
     @app.command()
     def status(run_id: str, runs_dir: RUNS = None) -> None:
@@ -185,13 +223,15 @@ def start_run(
 
 def _runner(
     flow: Flow, profile: Profile, store: RunStore, issue,
+    *, extra: Mapping[str, tuple[str, ...]] | None = None,
+    skip: Mapping[str, str] | None = None,
 ) -> PackageRunner:
     """Gemeinsame Zusammenstellung für Start und Fortsetzung."""
+    preflight = PreflightRequest(dict(extra or {}), dict(skip or {}))
     process = container_process(profile.container)
     ops = load_package_ops(flow)
-    finalizer = _finalizer(profile.finalization)
     call = Call(
-        issue, finalizer=finalizer,
+        issue, preflight=preflight,
         command_runner=(partial(_check, process) if process else None),
         checks=tuple(
             CommandSpec(item["name"], tuple(item["argv"]),
@@ -199,6 +239,14 @@ def _runner(
             for item in profile.tests
         ) if profile.tests else None,
     )
+    if preflight.extra or preflight.skip:
+        config = (
+            PreflightConfig((), call.checks)
+            if call.checks is not None
+            else load_preflight_config(Path.cwd())
+        )
+        apply_preflight_options(config, preflight.extra, preflight.skip)
+    call = replace(call, finalizer=_finalizer(profile.finalization))
     package = Package.create(flow, ops, call)
     rendering = Rendering(
         issue, flow, ops, guideline_choice(flow, ops),
@@ -257,6 +305,10 @@ def _finalizer(values: dict) -> RepositoryFinalizer:
 def _execute(action) -> None:
     try:
         document = action()
+    except PreflightOptionError as exc:
+        _abort(f"Aufruf ungültig: {exc}")
+    except PreflightConfigError as exc:
+        _abort(f"Vorlauf-Konfiguration ungültig: {exc}")
     except _ERRORS as exc:
         _abort(str(exc))
     Console().print_json(data=document)

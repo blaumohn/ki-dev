@@ -298,6 +298,15 @@ bd update BEAD --acceptance "…"   # Entscheidung am Auftrag
 ki-dev -f implement resume run-42 # oder mit --answer "…"
 ```
 
+Mit `resume RUN --preflight-args 'NAME=ARGS'` ergänzt du
+Prüfargumente; `--preflight-skip 'NAME=GRUND'` lässt eine Prüfung
+begründet aus. Beide Optionen sind wiederholbar und gelten für diese
+Fortsetzung. Die Angaben werden im Laufdatensatz festgehalten.
+Ohne Optionen läuft der Vorlauf vollständig wie bisher. Teilläufe
+erlauben keinen PASS; der Bericht nennt Ergänzungen und Auslassungen.
+Ein im Review angezeigter `control`-Vorschlag wird durch diese Optionen
+vom Menschen übernommen.
+
 Wohin `resume` nach einer Eskalation führt:
 
 - **Eskalation des Reviewers:** wieder zum Reviewer und niemals direkt zu
