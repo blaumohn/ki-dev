@@ -358,19 +358,21 @@ stateDiagram-v2
     [*] --> map
     map --> map: hold [!attempts_left]
     map --> map: hold [attempts_left] / count_attempt
-    map_review --> map_review: fix [!rounds_left]
-    map_review --> map_review: fix [rounds_left, !attempts_left]
-    map_review --> map_correction: fix [rounds_left, attempts_left] / count_round, count_attempt
+    map_review --> map_review: fix [changes_refused] / note_verdict, note_changes_refused
+    map_review --> map_review: fix [stagnation] / note_verdict, note_stagnation
+    map_review --> map_review: fix [!rounds_left] / note_verdict
+    map_review --> map_review: fix [rounds_left, !attempts_left] / note_verdict
+    map_review --> map_correction: fix [rounds_left, attempts_left] / note_verdict, count_round, count_attempt
     map_review --> map_decision: answer
     map --> map: answer / count_attempt
-    map_review --> source: source
-    map_review --> map_decision: decision
+    map_review --> source: source / note_verdict
+    map_review --> map_decision: decision / note_verdict
     map_decision --> finished: accept
     map_decision --> map_correction: correct / count_round, count_attempt
     map_decision --> source: source
     map --> map_review: done
     map_correction --> map_review: done
-    map_review --> finished: PASS
+    map_review --> finished: PASS / note_verdict
     source --> finished: imported
     finished --> [*]
 ```

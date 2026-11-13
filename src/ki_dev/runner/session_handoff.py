@@ -40,6 +40,8 @@ def build_handoff(
         "pending": pending,
         "next": next_command,
     }
+    if data.get("escalation_detail"):
+        handoff["escalation_detail"] = data["escalation_detail"]
     if data.get("bead_id"):
         handoff["bead_id"] = data["bead_id"]
     return handoff

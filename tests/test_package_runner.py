@@ -299,7 +299,9 @@ def test_review_limits_stop_before_fourth_write(
         return {"event": event, "update": {}}
 
     run = review_runner(tmp_path, turns)
-    result = run.start({}, limits={"flow": limits})
+    result = run.start({}, limits={"flow": {
+        "max_failed_corrections": 10, **limits,
+    }})
     assert result["status"] == "paused_interactive"
     assert result["state"] == "implement.review"
     assert result["reason"] == f"escalation.{cause}"

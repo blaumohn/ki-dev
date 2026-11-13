@@ -39,10 +39,17 @@ events = [
 ]
 # full_checks: der letzte Vorlauf lief vollständig (kein Teillauf);
 # ohne ihn gibt es kein PASS.
-guards = ["full_checks", "rounds_left", "attempts_left"]
-actions = ["count_round", "count_attempt"]
+guards = [
+  "full_checks", "rounds_left", "attempts_left",
+  "changes_refused", "stagnation",
+]
+actions = [
+  "count_round", "count_attempt", "note_verdict",
+  "note_changes_refused", "note_stagnation",
+]
 escalations = [
   "changes_rounds_exhausted", "worker_attempts_exhausted",
+  "changes_refused", "stagnation",
 ]
 # Was der Ausführer beim Betreten tut: turn = Übergabe an eine Sitzung
 # (Adapter manual: Ausgabe für den Menschen als Boten), ask = der Mensch
@@ -176,8 +183,26 @@ target = "write"
 cond = ["attempts_left"]
 actions = ["count_attempt"]
 
+# Schutzregeln vor Runden- und Versuchsgrenzen.
 [[pattern.review_core.transition]]
 source = "review"
+event = "fix"
+target = "review"
+cond = ["changes_refused"]
+actions = ["note_verdict", "note_changes_refused"]
+escalation = "changes_refused"
+
+[[pattern.review_core.transition]]
+source = "review"
+event = "fix"
+target = "review"
+cond = ["stagnation"]
+actions = ["note_verdict", "note_stagnation"]
+escalation = "stagnation"
+
+[[pattern.review_core.transition]]
+source = "review"
+actions = ["note_verdict"]
 event = "fix"
 target = "review"
 cond = ["!rounds_left"]
@@ -185,6 +210,7 @@ escalation = "changes_rounds_exhausted"
 
 [[pattern.review_core.transition]]
 source = "review"
+actions = ["note_verdict"]
 event = "fix"
 target = "review"
 cond = ["rounds_left", "!attempts_left"]
@@ -195,7 +221,7 @@ source = "review"
 event = "fix"
 target = "correction"
 cond = ["rounds_left", "attempts_left"]
-actions = ["count_round", "count_attempt"]
+actions = ["note_verdict", "count_round", "count_attempt"]
 
 # Nach dem Halt entscheidet der Mensch über die Fortsetzung.
 [[pattern.review_core.transition]]
@@ -213,12 +239,14 @@ hint = "Schreiben nach menschlicher Freigabe fortsetzen"
 
 [[pattern.review_core.transition]]
 source = "review"
+actions = ["note_verdict"]
 event = "source"
 target = "source"
 hint = "offene Fragen in einer Planungssitzung klären"
 
 [[pattern.review_core.transition]]
 source = "review"
+actions = ["note_verdict"]
 event = "decision"
 target = "decision"
 hint = "du entscheidest: accept, correct oder source"
@@ -261,6 +289,7 @@ context = [
 
 [[pattern.write_review.transition]]
 source = "review"
+actions = ["note_verdict"]
 event = "PASS"
 target = "@next"
 template = "decision-other"
@@ -342,6 +371,7 @@ hint = "Schreibversuche ausgeschöpft; der Mensch entscheidet"
 
 [[pattern.write_review_preflight.transition]]
 source = "review"
+actions = ["note_verdict"]
 event = "PASS"
 cond = ["full_checks"]
 input = { facts = "preflight" }

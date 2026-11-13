@@ -37,6 +37,7 @@ class ReviewModel(RunModel):
         super().__init__(pending, data, limits)
         self.data.setdefault("rounds", 0)
         self.data.setdefault("attempts", 0)
+        self.data.setdefault("fix_refs", [])
 
     def full_checks(self) -> bool:
         """Der letzte Vorlauf lief vollständig (kein Teillauf)."""
@@ -59,3 +60,45 @@ class ReviewModel(RunModel):
 
     def count_attempt(self) -> None:
         self.data["attempts"] += 1
+
+    def changes_refused(self) -> bool:
+        return (
+            self.data["rounds"]
+            >= self.limits["flow"]["max_failed_corrections"]
+        )
+
+    def _next_fix_refs(self) -> list[str]:
+        verdict = self.data.get("verdict") or {}
+        ref = verdict.get("requirement_ref")
+        if verdict.get("event") != "fix" or not ref:
+            return []
+        refs = self.data["fix_refs"]
+        return [*refs, ref] if refs and refs[-1] == ref else [ref]
+
+    def stagnation(self) -> bool:
+        # Wächter laufen vor Kantenaktionen: das aktuelle Urteil
+        # mitzählen, ohne beim Prüfen die Laufdaten zu verändern.
+        return (
+            len(self._next_fix_refs())
+            >= self.limits["flow"]["max_stagnant_changes"]
+        )
+
+    def note_verdict(self) -> None:
+        self.data["fix_refs"] = self._next_fix_refs()
+        self.data.pop("escalation_detail", None)
+
+    def note_changes_refused(self) -> None:
+        verdict = self.data.get("verdict") or {}
+        self.data["escalation_detail"] = (
+            "Korrekturen wiederholt abgelehnt; "
+            "Ursache/Lösungsansatz vor weiterem Bau klären. "
+            + verdict.get("detail", "")
+        )
+
+    def note_stagnation(self) -> None:
+        refs = self.data["fix_refs"]
+        self.data["escalation_detail"] = (
+            f"Stillstand: {refs[-1]} bleibt seit {len(refs)} "
+            "Korrekturrunden in Folge verletzt; "
+            "Ursache/Lösungsansatz vor weiterem Bau klären."
+        )

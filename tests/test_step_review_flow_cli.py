@@ -308,6 +308,8 @@ def test_manual_fix_at_round_limit_halts_without_handoff(
     def at_limit(model, pending=None, data=None, limits=None):
         original(model, pending, data, limits)
         model.data["rounds"] = 5
+        if "flow" in model.limits:
+            model.limits["flow"]["max_failed_corrections"] = 10
 
     monkeypatch.setattr(ReviewModel, "__init__", at_limit)
     _file(project, "review.json", _verdict("fix", "AC1"))
@@ -319,4 +321,48 @@ def test_manual_fix_at_round_limit_halts_without_handoff(
         "Halt: escalation.changes_rounds_exhausted\n"
     )
     assert "Empfänger" not in result.stdout
+    assert not (project / ".local").exists()
+
+
+@pytest.mark.parametrize(
+    ("refs", "rounds", "ref", "cause"),
+    [
+        (["AC1", "AC1"], 2, "AC1", "stagnation"),
+        (["AC2", "AC2"], 2, "AC1", None),
+        (["AC1", "AC1"], 2, "AC1", "changes_refused"),
+    ],
+)
+def test_step_uses_same_review_guards(
+    project, monkeypatch, refs, rounds, ref, cause
+):
+    from ki_dev.flow_ops.review.model import ReviewModel
+
+    original = ReviewModel.__init__
+
+    def seeded(model, pending=None, data=None, limits=None):
+        original(model, pending, data, limits)
+        model.data.update(rounds=rounds, fix_refs=refs)
+        if "flow" in model.limits:
+            model.limits["flow"].update(
+                changes_rounds=(
+                    2 if cause == "changes_refused" else 5
+                ),
+                max_failed_corrections=(
+                    2 if cause == "changes_refused" else 10
+                ),
+            )
+
+    monkeypatch.setattr(ReviewModel, "__init__", seeded)
+    _file(project, "review.json", _verdict("fix", ref))
+    result = flow_step(
+        "map", "x-1", "map.review", "map.review=review.json"
+    )
+    if cause:
+        assert result.exit_code == 1, result.stderr
+        assert result.stdout.startswith(f"Halt: escalation.{cause}\n")
+        assert "Ursache/Lösungsansatz" in result.stdout
+        assert "Empfänger" not in result.stdout
+    else:
+        assert result.exit_code == 0, result.stderr
+        assert result.stdout.startswith("Empfänger: Umsetzer")
     assert not (project / ".local").exists()

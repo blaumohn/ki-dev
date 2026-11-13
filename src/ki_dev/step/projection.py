@@ -365,9 +365,12 @@ def _output(
     state = str(result["state"])
     path = cast(list[Transition], result["path"])
     if result["status"] == "paused_interactive":
-        return Output(
-            f"Halt: {result['reason']}\n", 1, state
-        )
+        data = cast(Mapping[str, object], result["data"])
+        detail = data.get("escalation_detail")
+        text = f"Halt: {result['reason']}\n"
+        if detail:
+            text += f"{detail}\n"
+        return Output(text, 1, state)
     if messenger.handed is not None:
         text = messenger.handed.prompt
     else:
