@@ -97,3 +97,37 @@ Erledigt in dieser Sitzung: ige.6.6 (Umbenennung `answers.py`,
 `PackageOps`), ige.6.5 (Antwortformat in Schreib-/Korrekturvorlagen;
 Tests ignorieren `KI_DEV_FLOW_PATH` der Umgebung). Das Paket-Repo
 `.local/ablaufpakete` hat die neuen Vorlagen noch nicht.
+
+## Techniken von ki-dev step im Betrieb
+
+Stand c22b0a4, aus dem Code (`ki-dev-ablauf-9rsa`). Betrieb ist der
+neue Pfad `-f implement`: `runner/cli.py:_runner` baut
+`step/projection.py:Rendering` und `Package` wie step; die Bausteine
+rendert `step/turn.py:hand_over` → `runner/turns.py:render_turn`.
+Der alte Pfad (`legacy_implement.toml`, `flow_ops/implement/turns.py`)
+steckt keinen Baustein ein; er entfällt mit dem Lösch-Bead.
+Folgebead-IDs trägt der Verwalter nach.
+
+| Technik | in step | im Betrieb | Folgebead |
+| --- | --- | --- | --- |
+| `finding_classes` | `ops/context/blocks.py:_finding_classes` über `step/projection.py:Rendering.text` | vorhanden: `runner/cli.py:_runner` (dieselbe `Rendering`) | – |
+| `epic_sections` | `blocks.py:_epic_sections` über `Rendering.text` | vorhanden: `runner/cli.py:_runner` | – |
+| `source_refs` | `blocks.py:_source_refs`; deklariert nur in `flow/map.toml`, `flow/graph.toml` | vorhanden: `Rendering.text` (generisch, `issue.source_refs`) | – |
+| `criteria` | `blocks.py:_criteria` über `Rendering.text` | vorhanden: `runner/cli.py:_runner` | – |
+| `next_steps` | `blocks.py:_next_steps`; Kante aus `review/answers.py:ReviewOps.subject` | vorhanden: `runner/cli.py:_runner` | – |
+| `attempt` | `blocks.py:_attempt`; `Rendering.text` setzt `TurnInput.attempt` nie, Zeile bleibt leer | anders: Kennung nur an den Executor, `runner/dispatch.py:Dispatch` (`handoff.attempt`), nicht im Text | Versuchskennung in der Übergabe: `Rendering.text` erhält `attempt` aus `runner/package.py` (pending); Test: Übergabe nennt `run:n` |
+| `reading_hint` | `blocks.py:_reading_hint`; gesetzt nur in `step/map.py:map_handoff` | fehlt; gewollt: gehört zum Sitzungsimport (Handübergabe, siehe unten) | – |
+| `report` | `blocks.py:_report`; Bericht aus `review/answers.py:_checks` | vorhanden: `runner/cli.py:_runner` (`Call.checks`, `command_runner`) | – |
+| `report_followup` | `blocks.py:_report_followup` (Muster `flow/patterns/review.toml`) | vorhanden: dieselbe `ReviewOps.subject` | – |
+| `guidelines` | `blocks.py:_guidelines`; Auswahl `step/boundary.py:guideline_choice` | vorhanden: `runner/cli.py:_runner` ruft `guideline_choice`; Rest (Rolle, Review-Vorlage) in `ki-dev-ablauf-8l7p` | ki-dev-ablauf-8l7p |
+| `feedback_review` | `blocks.py:_feedback`; Rückmeldung aus `review/answers.py:_done` | vorhanden: `ReviewOps.subject`; Menschenantwort `runner/resume.py` (`feedback`) | – |
+| `feedback_repair` | `blocks.py:_feedback` wie oben | vorhanden: wie `feedback_review` | – |
+| `human_note` | `blocks.py:_human_note` (fester Text) | vorhanden: Muster `review.toml` über `Rendering.text` | – |
+| `finding` | `blocks.py:_finding`; Befund aus `review/answers.py:_checks` | vorhanden: `ReviewOps.subject` (`finding`) | – |
+| `control` | `blocks.py:_control`; Vorschlag aus `review/answers.py:ReviewOps._verdict` | vorhanden als Text; Anwendung siehe Prüfsteuerung | – |
+| Basisgrenze `base_max_chars` | `step/projection.py:step_output` (`load_base_max_chars`), `step/turn.py:hand_over` | vorhanden: `runner/cli.py:_runner` (`Rendering(..., load_base_max_chars)`) | – |
+| Vorlauf mit Bericht | `review/answers.py:_checks` mit `step/package.py:Call.preflight` | vorhanden: `runner/cli.py:_runner`, Befehle aus Profil `[[tests]]`, `container_process` | – |
+| Prüfsteuerung (`--preflight-args`, `--preflight-skip`) | `step/options.py:preflight_request`, `step/cli.py:run_step` | fehlt: `runner/cli.py:_runner` setzt `Call.preflight` nicht (`NO_PREFLIGHT_OPTIONS`); vorgeschlagene `control` wird nur angezeigt | Prüfsteuerung im Betrieb: `resume`/`answer` nehmen Optionen an oder übernehmen `control`; nächster Vorlauf nutzt sie; Test mit Mock-Executor |
+| Rückmeldung `feedback_max_chars` | `step/feedback.py:load_feedback_max_chars`, `review/answers.py:_done` | vorhanden: dieselbe `ReviewOps.read` | – |
+| Sitzungsimport (`map`-Form) | `step/forms.py:map_form`, `step/map.py:map_handoff`, `step/source.py:store_source` | fehlt; gewollt: Handübergabe einer Mensch-Sitzung, kein Executor-Schritt; Betrieb hält am `manual`-Halt | – |
+| Positionsprüfung, Exitcodes | `step/cli.py:_check_position`, `step/cli.py:_output` | anders: `runner/cli.py:_abort` (Fehlermeldung, Halt); gewollt, Betrieb hat Laufzustand statt Position | – |
