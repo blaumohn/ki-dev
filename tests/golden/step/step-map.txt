@@ -23,13 +23,14 @@ Hinterlasse bei Kontextende den aktuellen Stand und den
 nächsten unbearbeiteten Abschnitt in Beads. Erstelle noch
 keine Executor-Aufträge.
 
-Zum Schluss genau ein JSON-Objekt: {} oder {"feedback": "…"}. feedback nur, was aus Diff und Prüfergebnissen nicht hervorgeht (offene Entscheidungen, Hindernisse); sonst {}. Der Mensch gibt es als Antwort dieses Zustands an ki-dev weiter.
+Zum Schluss genau ein JSON-Objekt: {} oder {"feedback": "…"} (done); bei fehlender Voraussetzung oder nötigen Änderungen außerhalb von description/design: {"event": "blocked", "feedback": "…"} melden und aufhören. feedback nur, was aus Diff und Prüfergebnissen nicht hervorgeht (offene Entscheidungen, Hindernisse); sonst {}. Der Mensch gibt es als Antwort dieses Zustands an ki-dev weiter.
 
 Quellenreferenzen (unaufgelöst):
 - a.md#L1-L2
 - bd:k
 
 Hinweis für den Menschen: Zustand map; Folgeschritte laut map.toml (Adapter manual, du trägst sie weiter):
+- blocked → map.blocked: Fehlende Voraussetzung oder Auftragswiderspruch: Entscheidung erforderlich
 - done → map.review: `ki-dev -f map step KARTE map.review` (KARTE = erstellte oder ergänzte Karte)
 
 LEITLINIEN (mitgeliefert; gesonderter Block nach der Übergabe)

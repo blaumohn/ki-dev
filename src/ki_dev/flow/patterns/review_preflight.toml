@@ -1,0 +1,120 @@
+[vocabulary]
+kinds = ["machine"]
+events = ["checks_passed", "checks_partial", "checks_failed", "checks_empty"]
+operations = ["checks"]
+
+[required]
+machine = ["checks_passed", "checks_partial", "checks_failed", "checks_empty"]
+
+# Umsetzung: vor jedem Review ein deterministischer Vorlauf (checks);
+# ein Teillauf erreicht das Review, aber kein PASS. Die Tatsachen des
+# Vorlaufs (facts) braucht PASS als Eingabe aus dem Vorlauf.
+[pattern.write_review_preflight]
+extends = "review_core"
+
+[[pattern.write_review_preflight.state]]
+local = "preflight"
+kind = "machine"
+actor = "ki-dev (Vorlauf: Korrekturen und Prüfungen)"
+operation = [{ do = "checks" }]
+
+[[pattern.write_review_preflight.transition]]
+source = "write"
+event = "done"
+target = "preflight"
+
+[[pattern.write_review_preflight.transition]]
+source = "correction"
+event = "done"
+target = "preflight"
+template = "@again"
+context = [
+  { use = "report_followup" }, { use = "feedback_review" },
+  { use = "human_note" }, { use = "next_steps" }, { use = "attempt" },
+]
+
+[[pattern.write_review_preflight.transition]]
+source = "preflight"
+event = "checks_passed"
+target = "review"
+hint = "Prüfbericht geht mit der Übergabe an das Review"
+
+[[pattern.write_review_preflight.transition]]
+source = "preflight"
+event = "checks_partial"
+target = "review"
+hint = "Teillauf: Review mit Bericht, aber ohne PASS"
+
+[[pattern.write_review_preflight.transition]]
+source = "preflight"
+event = "checks_empty"
+target = "correction"
+cond = ["rounds_left", "attempts_left"]
+actions = ["count_round", "count_attempt"]
+hint = "Exit 1: Reparaturnachricht an den Umsetzer (implementer)"
+template = "repair-head"
+context = [
+  { use = "finding" }, { use = "feedback_repair" },
+  { use = "next_steps" }, { use = "attempt" },
+]
+
+[[pattern.write_review_preflight.transition]]
+source = "preflight"
+event = "checks_empty"
+target = "preflight"
+cond = ["!rounds_left"]
+escalation = "changes_rounds_exhausted"
+hint = "Änderungsrunden ausgeschöpft; der Mensch entscheidet"
+
+[[pattern.write_review_preflight.transition]]
+source = "preflight"
+event = "checks_empty"
+target = "preflight"
+cond = ["rounds_left", "!attempts_left"]
+escalation = "worker_attempts_exhausted"
+hint = "Schreibversuche ausgeschöpft; der Mensch entscheidet"
+
+[[pattern.write_review_preflight.transition]]
+source = "preflight"
+event = "answer"
+target = "correction"
+actions = ["count_attempt"]
+hint = "Korrektur nach menschlicher Freigabe fortsetzen"
+template = "repair-head"
+context = [
+  { use = "finding" }, { use = "feedback_repair" },
+  { use = "next_steps" }, { use = "attempt" },
+]
+
+[[pattern.write_review_preflight.transition]]
+source = "preflight"
+event = "checks_failed"
+target = "correction"
+cond = ["attempts_left"]
+actions = ["count_attempt"]
+hint = "Exit 1: Reparaturnachricht an den Umsetzer (implementer)"
+template = "repair-head"
+context = [
+  { use = "finding" }, { use = "feedback_repair" },
+  { use = "next_steps" }, { use = "attempt" },
+]
+
+[[pattern.write_review_preflight.transition]]
+source = "preflight"
+event = "checks_failed"
+target = "preflight"
+cond = ["!attempts_left"]
+escalation = "worker_attempts_exhausted"
+hint = "Schreibversuche ausgeschöpft; der Mensch entscheidet"
+
+[[pattern.write_review_preflight.transition]]
+source = "review"
+actions = ["note_verdict"]
+event = "PASS"
+cond = ["full_checks"]
+input = { facts = "preflight" }
+target = "@next"
+template = "decision-other"
+context = [
+  { use = "next_steps" }, { use = "control" }, { use = "attempt" },
+]

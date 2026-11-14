@@ -56,6 +56,15 @@ class ReviewModel(RunModel):
             < self.limits["flow"]["worker_attempts"]
         )
 
+    def write_authorized(self) -> bool:
+        return self.data.get("write_authorized", False)
+
+    def authorize_write(self) -> None:
+        self.data["write_authorized"] = True
+
+    def clear_write_authorization(self) -> None:
+        self.data.pop("write_authorized", None)
+
     def count_round(self) -> None:
         self.data["rounds"] += 1
 

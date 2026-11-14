@@ -83,6 +83,16 @@ _SCHEMA = {
             "type": "object",
             "additionalProperties": _NAMES,
         },
+        "write_event": {
+            "type": "object",
+            "propertyNames": _NAME,
+            "additionalProperties": {
+                "type": "object",
+                "required": ["feedback"],
+                "additionalProperties": False,
+                "properties": {"feedback": {"enum": ["required"]}},
+            },
+        },
         "finding_class": {
             "type": "object",
             "minProperties": 1,
@@ -321,6 +331,7 @@ _CHART_SCHEMA = {
                 "ops",
                 "op",
                 "finding_class",
+                "write_event",
                 "priority",
                 "review_question",
                 "criteria_markers",

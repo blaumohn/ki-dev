@@ -31,7 +31,7 @@ class RecordingExecutor:
         if request.access == Access.WRITE:
             # Der Vorlauf braucht eine wirksame Änderung.
             (request.workdir / "result.txt").write_text("Ergebnis\n")
-        if "event" in request.output_schema["properties"]:
+        if "detail" in request.output_schema["properties"]:
             answer = {
                 "event": "PASS", "detail": "",
                 "requirement_ref": None,
@@ -41,7 +41,7 @@ class RecordingExecutor:
                 "observations": [],
             }
         else:
-            answer = {}
+            answer = {"event": "done", "feedback": None}
         return TurnResult(
             TurnStatus.OK, 0, json.dumps(answer), "", (), 0.0,
             session_id="recorded",

@@ -10,7 +10,8 @@
 #   P             Schreibsitzung (erstellt oder ergänzt das Ergebnis)
 #   P.review      getrennte Review-Sitzung
 #   P.correction  Schreibagent behebt Befunde der Klasse fix
-#   P.decision    der Mensch entscheidet
+#   P.decision    der Mensch entscheidet über einen Review-Befund
+#   P.blocked     Entscheidung über ein gemeldetes Schreibhindernis
 # Die Korrekturschleife ist nur eine Rückkante
 # (P.review --fix--> P.correction --done--> P.review), keine eigene
 # Ebene. Ein Review endet mit PASS oder mit der stärksten Befundklasse
@@ -29,23 +30,23 @@ priority = ["decision", "source", "fix"]
 
 [vocabulary]
 kinds = [
-  "write", "review", "correction", "decision", "source",
-  "machine", "final",
+  "write", "review", "correction", "decision", "source", "blocked",
+  "final",
 ]
 events = [
-  "PASS", "done", "fix", "source", "decision",
+  "PASS", "done", "blocked", "fix", "source", "decision",
   "accept", "correct", "imported", "hold", "answer",
-  "checks_passed", "checks_partial", "checks_failed", "checks_empty",
 ]
 # full_checks: der letzte Vorlauf lief vollständig (kein Teillauf);
 # ohne ihn gibt es kein PASS.
 guards = [
   "full_checks", "rounds_left", "attempts_left",
-  "changes_refused", "stagnation",
+  "changes_refused", "stagnation", "write_authorized",
 ]
 actions = [
   "count_round", "count_attempt", "note_verdict",
   "note_changes_refused", "note_stagnation",
+  "authorize_write", "clear_write_authorization",
 ]
 escalations = [
   "changes_rounds_exhausted", "worker_attempts_exhausted",
@@ -58,7 +59,7 @@ escalations = [
 # Zustands oder, wenn die Kante sie bestimmt (Nachricht am Übergang),
 # an der Kante; gilt die letzte Kante des Weges mit Vorlage, sonst die
 # Operation des Haltezustands.
-operations = ["turn", "ask", "checks"]
+operations = ["turn", "ask"]
 context = [
   "finding_classes", "epic_sections", "source_refs", "criteria",
   "next_steps", "attempt", "reading_hint", "report", "report_followup",
@@ -69,14 +70,15 @@ context = [
 # Pflichtereignisse je Zustandsart: jeder Zustand dieser Art muss sie
 # behandeln, sonst bleibt ein Ausgang einer Sitzung ohne Folge.
 [required]
-write = ["done"]
+write = ["done", "blocked"]
 review = ["PASS", "fix", "source", "decision"]
-correction = ["done"]
+correction = ["done", "blocked"]
 decision = ["accept", "correct", "source"]
+blocked = ["accept", "correct"]
 source = ["imported"]
-machine = [
-  "checks_passed", "checks_partial", "checks_failed", "checks_empty",
-]
+
+[write_event.blocked]
+feedback = "required"
 
 [finding_class.fix]
 verdict = "CHANGES"
@@ -123,7 +125,7 @@ bestehende Karte ergänzen, keine zweite"""
 # Varianten unterscheiden sich darin (Muster statt Schalter).
 
 [pattern.review_core]
-globals = ["source"]
+globals = ["source", "finished"]
 
 [[pattern.review_core.state]]
 local = "write"
@@ -156,20 +158,76 @@ operation = [
   ], input = { verdict = "review" } },
 ]
 
+[[pattern.review_core.state]]
+local = "blocked"
+kind = "blocked"
+actor = "Mensch"
+operation = [
+  { do = "ask", template = "write-decision", context = [
+    { use = "feedback_review" }, { use = "next_steps" }, { use = "attempt" },
+  ] },
+]
+
+[[pattern.review_core.transition]]
+source = "blocked"
+event = "accept"
+target = "finished"
+hint = "Lauf ohne Integration beenden; neue Quellen außerhalb des Laufs klären"
+
+[[pattern.review_core.transition]]
+source = "blocked"
+event = "correct"
+target = "write"
+actions = ["count_round", "count_attempt", "authorize_write"]
+hint = "Schreiben nach Entscheidung im Bead fortsetzen (bisherige Sitzung)"
+template = "write-again"
+context = [
+  { use = "feedback_review" }, { use = "human_note" },
+  { use = "next_steps" }, { use = "attempt" },
+]
+
+[[pattern.review_core.transition]]
+source = "write"
+event = "blocked"
+target = "blocked"
+hint = "Fehlende Voraussetzung oder Auftragswiderspruch: Entscheidung erforderlich"
+template = "write-decision"
+context = [
+  { use = "feedback_review" }, { use = "next_steps" }, { use = "attempt" },
+]
+
+[[pattern.review_core.transition]]
+source = "correction"
+event = "blocked"
+target = "blocked"
+hint = "Fehlende Voraussetzung oder Auftragswiderspruch: Entscheidung erforderlich"
+template = "write-decision"
+context = [
+  { use = "feedback_review" }, { use = "next_steps" }, { use = "attempt" },
+]
+
+# correct hat den nächsten Schreibversuch bereits gezählt und freigegeben.
+[[pattern.review_core.transition]]
+source = "write"
+event = "hold"
+target = "write"
+cond = ["write_authorized"]
+actions = ["clear_write_authorization"]
+
 # hold bereitet die erste Schreib-Übergabe vor; resume einer
 # offenen Übergabe sendet es nicht erneut.
 [[pattern.review_core.transition]]
 source = "write"
 event = "hold"
 target = "write"
-cond = ["!attempts_left"]
+cond = ["!write_authorized", "!attempts_left"]
 escalation = "worker_attempts_exhausted"
 
 [[pattern.review_core.transition]]
 source = "write"
 event = "hold"
 target = "write"
-cond = ["attempts_left"]
+cond = ["!write_authorized", "attempts_left"]
 actions = ["count_attempt"]
 
 # Schutzregeln vor Runden- und Versuchsgrenzen.
@@ -280,119 +338,6 @@ context = [
 source = "review"
 actions = ["note_verdict"]
 event = "PASS"
-target = "@next"
-template = "decision-other"
-context = [
-  { use = "next_steps" }, { use = "control" }, { use = "attempt" },
-]
-
-# Umsetzung: vor jedem Review ein deterministischer Vorlauf (checks);
-# ein Teillauf erreicht das Review, aber kein PASS. Die Tatsachen des
-# Vorlaufs (facts) braucht PASS als Eingabe aus dem Vorlauf.
-[pattern.write_review_preflight]
-extends = "review_core"
-
-[[pattern.write_review_preflight.state]]
-local = "preflight"
-kind = "machine"
-actor = "ki-dev (Vorlauf: Korrekturen und Prüfungen)"
-operation = [{ do = "checks" }]
-
-[[pattern.write_review_preflight.transition]]
-source = "write"
-event = "done"
-target = "preflight"
-
-[[pattern.write_review_preflight.transition]]
-source = "correction"
-event = "done"
-target = "preflight"
-template = "@again"
-context = [
-  { use = "report_followup" }, { use = "feedback_review" },
-  { use = "human_note" }, { use = "next_steps" }, { use = "attempt" },
-]
-
-[[pattern.write_review_preflight.transition]]
-source = "preflight"
-event = "checks_passed"
-target = "review"
-hint = "Prüfbericht geht mit der Übergabe an das Review"
-
-[[pattern.write_review_preflight.transition]]
-source = "preflight"
-event = "checks_partial"
-target = "review"
-hint = "Teillauf: Review mit Bericht, aber ohne PASS"
-
-[[pattern.write_review_preflight.transition]]
-source = "preflight"
-event = "checks_empty"
-target = "correction"
-cond = ["rounds_left", "attempts_left"]
-actions = ["count_round", "count_attempt"]
-hint = "Exit 1: Reparaturnachricht an den Umsetzer (implementer)"
-template = "repair-head"
-context = [
-  { use = "finding" }, { use = "feedback_repair" },
-  { use = "next_steps" }, { use = "attempt" },
-]
-
-[[pattern.write_review_preflight.transition]]
-source = "preflight"
-event = "checks_empty"
-target = "preflight"
-cond = ["!rounds_left"]
-escalation = "changes_rounds_exhausted"
-hint = "Änderungsrunden ausgeschöpft; der Mensch entscheidet"
-
-[[pattern.write_review_preflight.transition]]
-source = "preflight"
-event = "checks_empty"
-target = "preflight"
-cond = ["rounds_left", "!attempts_left"]
-escalation = "worker_attempts_exhausted"
-hint = "Schreibversuche ausgeschöpft; der Mensch entscheidet"
-
-[[pattern.write_review_preflight.transition]]
-source = "preflight"
-event = "answer"
-target = "correction"
-actions = ["count_attempt"]
-hint = "Korrektur nach menschlicher Freigabe fortsetzen"
-template = "repair-head"
-context = [
-  { use = "finding" }, { use = "feedback_repair" },
-  { use = "next_steps" }, { use = "attempt" },
-]
-
-[[pattern.write_review_preflight.transition]]
-source = "preflight"
-event = "checks_failed"
-target = "correction"
-cond = ["attempts_left"]
-actions = ["count_attempt"]
-hint = "Exit 1: Reparaturnachricht an den Umsetzer (implementer)"
-template = "repair-head"
-context = [
-  { use = "finding" }, { use = "feedback_repair" },
-  { use = "next_steps" }, { use = "attempt" },
-]
-
-[[pattern.write_review_preflight.transition]]
-source = "preflight"
-event = "checks_failed"
-target = "preflight"
-cond = ["!attempts_left"]
-escalation = "worker_attempts_exhausted"
-hint = "Schreibversuche ausgeschöpft; der Mensch entscheidet"
-
-[[pattern.write_review_preflight.transition]]
-source = "review"
-actions = ["note_verdict"]
-event = "PASS"
-cond = ["full_checks"]
-input = { facts = "preflight" }
 target = "@next"
 template = "decision-other"
 context = [

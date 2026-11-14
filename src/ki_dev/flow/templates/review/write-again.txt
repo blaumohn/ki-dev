@@ -1,0 +1,6 @@
+Empfänger: Schreibagent (bisherige Sitzung)
+Bead: ${bead}
+
+Setze den Auftrag fort. Die Entscheidung zur gemeldeten Blockade steht im Bead; lies dessen aktuellen Stand.
+
+${answer_done}

@@ -57,8 +57,8 @@ def test_worker_cli_requires_nullable_feedback(package):
     validator = Draft202012Validator(
         package.output_schemas["implement"]
     )
-    assert validator.is_valid({"feedback": None})
-    assert validator.is_valid({"feedback": "x"})
+    assert validator.is_valid({"event": "done", "feedback": None})
+    assert validator.is_valid({"event": "done", "feedback": "x"})
     assert not validator.is_valid({})
     assert not validator.is_valid({"feedback": 1})
 

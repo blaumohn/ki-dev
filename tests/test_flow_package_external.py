@@ -42,6 +42,9 @@ TEMPLATES = {
              "${answer_done}\n",
     "review": "Paketprüfung: ${bead}\n\n${answer}\n",
     "decision-other": "Entscheidung: ${bead}\n",
+    "write-again": "Schreiben fortsetzen: ${bead}\n\n"
+                   "${answer_done}\n",
+    "write-decision": "Schreibblockade: ${bead}\n",
     "decision-changes": "Korrektur: ${bead}\n\n${answer_done}\n",
 }
 

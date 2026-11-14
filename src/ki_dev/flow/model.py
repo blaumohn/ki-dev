@@ -254,6 +254,7 @@ def _flow(
             for name, item in table.get("finding_class", {}).items()
         },
         priority=tuple(table.get("priority", ())),
+        write_events=table.get("write_event", {}),
         review_questions={
             name: item["text"]
             for name, item in table.get("review_question", {}).items()

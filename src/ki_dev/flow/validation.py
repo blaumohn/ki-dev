@@ -16,6 +16,7 @@ from ki_dev.flow.templates import text
 def _check_relations(flow: Flow, where: str) -> None:
     _check_kinds(flow, where)
     _check_classes(flow, where)
+    _check_write_events(flow, where)
     _check_endpoints(flow, where)
     _check_operations(flow, where)
     _check_bindings(flow, where)
@@ -49,6 +50,14 @@ def _check_classes(flow: Flow, where: str) -> None:
         raise FlowError(
             f"{where}: priority: muss genau die Befundklassen nennen"
         )
+
+
+def _check_write_events(flow: Flow, where: str) -> None:
+    for event in flow.write_events:
+        if event not in flow.vocabulary.events:
+            raise FlowError(
+                f"{where}: write_event.{event}: unbekanntes Ereignis"
+            )
 
 
 def _check_endpoints(flow: Flow, where: str) -> None:

@@ -290,20 +290,16 @@ Der Lauf liegt unter
 - **Projektion:** Die an den Reviewer übergebene Projektion bleibt auch
   nach einem Neustart byte-, zeilen- und gesamtbegrenzt.
 
-Bei `NEEDS_DECISION` und `ESCALATE` hält der Prozess dauerhaft an.
-
-**Ausnahme:** Meldet der Worker `needs_decision` oder `escalate`, nachdem
-er selbst Dateien geändert hat, geht die Runde wie ein Ergebnis durch
-Nachweis, Test-Tor und Review. Das Review prüft den gemeldeten Grund
-gegen Auftrag und Tests:
-
-- `decision` hält für den Menschen an,
-- `fix` schickt den Worker in die nächste Runde.
-
-So hält ein behaupteter Widerspruch, den es nicht gibt, oder ein Aufgeben
-bei rotem Test den Lauf nicht allein an. Ob der Worker etwas geändert
-hat, ermittelt der Ausführer aus dem Arbeitsstand (Fakt `worker_changed`
-in `implement.toml`).
+Im neuen Review-Muster meldet der Schreibagent eine fehlende Voraussetzung
+oder einen Widerspruch zwischen Auftrag und Code mit
+`{"event": "blocked", "feedback": "…"}`. Schreiben und Korrektur halten
+sofort in `P.blocked` (`awaiting_input`), auch nach Dateiänderungen.
+Vorlauf und Review werden nicht aufgerufen. Die Entscheidung erfolgt über
+den bestehenden Antwortmechanismus (`answer`/`--answer`); der Ablauf legt
+keine eigene Rolle für den Antwortenden fest. `accept` beendet den Lauf
+ohne Integration, `correct` führt zum Schreibzustand zurück. Die
+Entscheidung steht im Bead. Neue Quellen werden nach `accept` außerhalb
+dieses Laufs geklärt; `source` steht am Blockadehalt nicht zur Auswahl.
 
 Fortsetzen nach einem Halt:
 

@@ -74,12 +74,24 @@ Antworten je Zustandsart; jede Antwort ist ein JSON-Objekt:
 | Zustand | Antwort | Ereignis |
 | --- | --- | --- |
 | `P`, `P.correction` (Schreiben, Korrektur) | `{}` oder `{"feedback": "…"}` | `done` |
+| `P`, `P.correction` | `{"event": "blocked", "feedback": "…"}` | `blocked → P.blocked` (auch nach Dateiänderungen, ohne Vorlauf und Review) |
+| `P.blocked` | `{"event": "accept"}` oder `{"event": "correct"}` | Lauf ohne Integration beenden oder Schreiben in `P` fortsetzen |
 | `P.review` | `{"event", "detail", "requirement_ref"}`, optional `preflight_args`/`preflight_skip` | das Urteil |
 | `P.decision`, `source` (Mensch) | `{"event": "accept"}` (bzw. `correct`, `source`, `imported`) | das genannte |
 
 Die Übergaben für Schreiben und Korrektur nennen ihr Format am Ende
 (`turns/answer-done.txt`), die des Reviews das Urteil
 (`turns/answer-json.txt`).
+
+Die Schreibantwort darf optional `event` nennen: erlaubt sind die aus dem
+Zustand führenden Ereignisse. Ohne `event` gilt `done`. Bei `blocked` ist
+eine nichtleere Rückmeldung Pflicht; ungültige Ereignisse oder Rückmeldungen
+sind Protokollfehler. Die Antwort auf die Entscheidung erfolgt über den
+bestehenden Mechanismus mit `answer`/`--answer`. `P.blocked` benötigt kein
+Review-Urteil und zeigt die Rückmeldung auch nach Wiederaufnahme. `correct`
+führt in die bisherige Schreibsitzung zurück; die Entscheidung steht im
+Bead. Für eine neue Quelle: `accept`, dann Planung außerhalb dieses Laufs.
+`source` ist hier kein zulässiges Ereignis.
 
 **Rückmeldung.** `feedback` ist die Rückmeldung des Schreibagenten: nur,
 was nicht aus Diff und Prüfergebnissen hervorgeht. Sie erscheint in der
@@ -161,23 +173,19 @@ kind = "work"
 operation = [{ do = "turn", template = "summary", input = { report = "work" } }]
 ```
 
-Im Review-Muster braucht die Korrektur das Urteil des Reviews
-(`input = { verdict = "review" }`, lokale Namen), die Review-Übergabe in
-`implement` Tatsachen und Bericht des Vorlaufs (`[phase.input]`),
-die Kante `PASS` dort die Tatsachen. Liefert der Aufruf eine Eingabe
-nicht, weder als Antwort dieses Aufrufs noch als `ZUSTAND=DATEI`, ist das
-Exit 2 mit Name und Herkunft:
+Im Review-Muster brauchen die Standardübergaben von `P.decision` und
+`P.correction` das Urteil (`input = { verdict = "review" }`, lokale Namen).
+So bleiben Befund und Kriterienreferenz bei Wiederaufnahme und nach
+`P.decision --correct--> P.correction` erhalten. Der eigene Haltezustand
+`P.blocked` liest nur die Rückmeldung der Schreibantwort und verlangt kein
+Review-Urteil.
 
-```text
-ki-dev -f map step projekt-42 map.correction
-map.correction braucht verdict (aus map.review; Antwort mitgeben: map.review=DATEI.json)
-ki-dev -f map step projekt-42 map.correction map.review=review.json   # Übergabe an die Korrektur
-```
-
-Die Eingabe gilt für die Übergabe bzw. Kante, nicht für die Antwort auf
-sie: wer `map.correction=done.json` mitgibt, braucht das Urteil nicht.
-Fehlt einer Übergabe ein Datum, das der Ablauf nicht deklariert, nennt
-step nur den Namen.
+Die Review-Übergabe in `implement` braucht Tatsachen und Bericht des
+Vorlaufs (`[phase.input]`), die Kante `PASS` dort die Tatsachen. Fehlt eine
+deklarierte Eingabe, endet der Aufruf mit Exit 2 und nennt Name und
+Herkunft. Die Eingabe gilt für die Übergabe bzw. Kante, nicht für die
+Antwort auf sie. Fehlt einer Übergabe ein Datum, das der Ablauf nicht
+deklariert, nennt step nur den Namen.
 
 ### Folgenachricht nach einer Korrektur
 

@@ -3,4 +3,6 @@ Bead: ${bead}
 
 Bitte die gemeldeten Fehler beheben. Melde anschließend nur zurück, was aus Diff und Prüfergebnissen nicht hervorgeht, etwa offene Entscheidungen oder Hindernisse. Die Rückmeldung darf höchstens ${limit} Zeichen lang sein.
 
+Erfordert der Auftrag oder die Behebung Änderungen außerhalb von description/design (Produktionscode in Test-Aufgaben, Ablaufkanten, Verträge) oder fehlt eine Voraussetzung: nicht selbst ändern, {"event": "blocked", "feedback": "…"} melden und aufhören.
+
 ${answer_done}

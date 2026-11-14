@@ -17,13 +17,14 @@ fachlichen Zuschnitt und meldest unentscheidbare Konflikte.
 Bestehen aus dieser Karte schon Vorgänge, ergänze oder
 ersetze deren Inhalt, statt Doppel anzulegen.
 
-Zum Schluss genau ein JSON-Objekt: {} oder {"feedback": "…"}. feedback nur, was aus Diff und Prüfergebnissen nicht hervorgeht (offene Entscheidungen, Hindernisse); sonst {}. Der Mensch gibt es als Antwort dieses Zustands an ki-dev weiter.
+Zum Schluss genau ein JSON-Objekt: {} oder {"feedback": "…"} (done); bei fehlender Voraussetzung oder nötigen Änderungen außerhalb von description/design: {"event": "blocked", "feedback": "…"} melden und aufhören. feedback nur, was aus Diff und Prüfergebnissen nicht hervorgeht (offene Entscheidungen, Hindernisse); sonst {}. Der Mensch gibt es als Antwort dieses Zustands an ki-dev weiter.
 
 Quellenreferenzen (unaufgelöst):
 - a.md#L1-L2
 - bd:k
 
 Hinweis für den Menschen: Zustand graph; Folgeschritte laut graph.toml (Adapter manual, du trägst sie weiter):
+- blocked → graph.blocked: Fehlende Voraussetzung oder Auftragswiderspruch: Entscheidung erforderlich
 - done → graph.review: je dünnem Vorgang `ki-dev -f graph step VORGANG graph.review`
 
 LEITLINIEN (mitgeliefert; gesonderter Block nach der Übergabe)

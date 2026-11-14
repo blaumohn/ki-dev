@@ -15,4 +15,6 @@ Melde kurz Ergebnis, Prüfungen und Blocker. Durchsuche
 keine allgemeinen ADR-Sammlungen, um den Auftrag zu
 rekonstruieren; melde konkrete Vertragslücken zurück.
 
+Erfordert der Auftrag oder die Behebung Änderungen außerhalb von description/design (Produktionscode in Test-Aufgaben, Ablaufkanten, Verträge) oder fehlt eine Voraussetzung: nicht selbst ändern, {"event": "blocked", "feedback": "…"} melden und aufhören.
+
 ${answer_done}

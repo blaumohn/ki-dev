@@ -65,6 +65,8 @@ pakete/
     review.txt
     decision-other.txt
     decision-changes.txt
+    write-decision.txt
+    write-again.txt
 ```
 
 `implement.toml` verwendet die Review-Topologie des Gerüsts und dessen
@@ -118,6 +120,24 @@ Entscheidung: ${bead}
 
 ```text
 Korrektur: ${bead}
+
+${answer_done}
+```
+
+Für Schreibblockaden gehört außerdem
+`templates/external/write-decision.txt` zum Muster. Die Rückmeldung und
+die möglichen Entscheidungen ergänzt der Kontext des Blockadezustands:
+
+```text
+Schreibblockade: ${bead}
+```
+
+Nach `correct` führt `templates/external/write-again.txt` in die
+bisherige Schreibsitzung zurück. Der Kontext ergänzt den Hinweis auf
+die Entscheidung im Bead:
+
+```text
+Schreiben fortsetzen: ${bead}
 
 ${answer_done}
 ```

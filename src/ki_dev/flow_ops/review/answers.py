@@ -17,8 +17,6 @@ from functools import partial
 from pathlib import Path
 from typing import ClassVar, cast
 
-from jsonschema import Draft202012Validator
-
 from ki_dev.deltas import DeltaCommandError
 from ki_dev.flow.binding import OperationFailure, OperationSpec
 from ki_dev.flow.model import Transition
@@ -31,6 +29,11 @@ from ki_dev.flow_ops.review.model import (
     FULL_CHECKS,
     FinalizationModel,
     ReviewModel,
+)
+from ki_dev.flow_ops.review.write_answer import (
+    read_json,
+    read_write,
+    write_schema,
 )
 from ki_dev.ops.checks import PREFLIGHT
 from ki_dev.ops.checks.options import (
@@ -73,10 +76,6 @@ REVIEW_KIND = "review"
 MACHINE_KIND = "machine"
 WRITE_KINDS = ("write", "correction")
 
-DONE = "done"
-"""Ereignis „Schreiben bzw. Korrektur getan“: die Antwort des Boten
-auf eine Schreib- oder Korrekturübergabe."""
-
 # Laufdaten des Musters neben denen der Wächter (model.py).
 REPORT = "report"
 FINDING = "finding"
@@ -101,55 +100,62 @@ class ReviewOps:
     @property
     def model(self) -> type[ReviewModel]:
         return (
-            FinalizationModel if self.flow.binds("git.freeze")
+            FinalizationModel
+            if self.flow.binds("git.freeze")
             else ReviewModel
         )
 
     def catalog(self, call: Call) -> Mapping[str, OperationSpec]:
         git = git_catalog(
-            call.finalizer or StaticFinalizer(
+            call.finalizer
+            or StaticFinalizer(
                 failure="Finalisierung nur mit -f implement"
             )
         )
         if call.position is not None:
             git = {
                 name: replace(
-                    spec, execute=_finalization_pending,
+                    spec,
+                    execute=_finalization_pending,
                     input_defaults={
                         key: lambda: None
                         for binding in self.flow.flow.bindings.values()
-                        if binding.do == name for key in binding.input
+                        if binding.do == name
+                        for key in binding.input
                     },
-                ) for name, spec in git.items()
+                )
+                for name, spec in git.items()
             }
         return {
             **{k: v for k, v in git.items() if self.flow.binds(k)},
             PREFLIGHT: OperationSpec(
-                partial(
-                    _checks, call, self.flow.binds("git.freeze")
-                ),
+                partial(_checks, call, self.flow.binds("git.freeze")),
                 {"type": "array"},
                 {"type": "object"},
                 normalize=lambda result: {
-                    "run_base": None, "reviewed_refs": None, **result
+                    "run_base": None,
+                    "reviewed_refs": None,
+                    **result,
                 },
                 input_defaults={
                     "run_base": partial(
                         initial_run_base, call, self.flow.flow.start
                     ),
                 },
-            )
+            ),
         }
 
     def read(
         self, call: Call, handoff: Handoff, raw: str
     ) -> tuple[dict, str]:
-        """Schreiben und Korrektur enden mit ``done`` (optional mit
-        Rückmeldung), das Review mit einem geprüften Urteil,
+        """Schreibereignisse und Rückmeldung nach dem Ablauf prüfen,
+        das Review endet mit einem geprüften Urteil,
         Entscheidung und Quelle mit einem ihrer Ereignisse."""
         kind = self._kind(handoff.state)
         if kind in WRITE_KINDS:
-            return _done(raw), DONE
+            return read_write(
+                raw, write_schema(self.flow.flow, handoff.state)
+            )
         if kind == REVIEW_KIND:
             return self._verdict(raw, call.issue)
         return {}, self._chosen(handoff.state, raw)
@@ -165,7 +171,7 @@ class ReviewOps:
     def _output_schema(self, state: str) -> dict:
         kind = self._kind(state)
         if kind in WRITE_KINDS:
-            return {**_done_schema(), "required": [FEEDBACK]}
+            return write_schema(self.flow.flow, state, strict=True)
         if kind == REVIEW_KIND:
             return cli_schema(self.flow.flow)
         events = sorted({t.event for t in self.flow.outgoing(state)})
@@ -267,7 +273,7 @@ class ReviewOps:
     def _chosen(self, state: str, raw: str) -> str:
         """Entscheidung des Menschen: ``{"event": …}`` mit einem
         Ereignis, das aus ``state`` führt."""
-        value = _json(
+        value = read_json(
             raw, self._output_schema(state), f"Antwort in {state}"
         )
         return str(value["event"])
@@ -293,59 +299,29 @@ class ReviewOps:
         return ReviewModel(None, dict(data)).full_checks()
 
 
-def _done(raw: str) -> dict:
-    """Antwort auf Schreiben oder Korrektur: ``{}`` oder
-    ``{"feedback": …}``, die Rückmeldung an die nächste Übergabe
-    (höchstens ``feedback_max_chars`` Zeichen, nie gekürzt)."""
-    value = _json(raw, _done_schema(), "Antwort (done)")
-    feedback = value.get(FEEDBACK)
-    return {} if feedback is None else {FEEDBACK: feedback}
-
-
-def _done_schema() -> dict:
-    return {
-        "type": "object",
-        "additionalProperties": False,
-        "properties": {
-            FEEDBACK: {
-                "type": ["string", "null"],
-                "pattern": r"\S",
-                "maxLength": feedback_limit(),
-            }
-        },
-    }
-
-
-def _json(raw: str, schema: dict, what: str) -> dict:
-    """JSON-Objekt nach ``schema``; Diagnose nennt Feld und Regel, nie
-    den Rohwert."""
-    try:
-        value = json.loads(raw)
-    except json.JSONDecodeError as exc:
-        raise AnswerError(f"{what}: kein JSON ({exc.msg})") from exc
-    for error in Draft202012Validator(schema).iter_errors(value):
-        path = ".".join(map(str, error.absolute_path)) or "$"
-        raise AnswerError(f"{what} ungültig: {path}: {error.validator}")
-    return cast(dict, value)
-
-
 def _checks(
     call: Call, finalize: bool, run_base: object
 ) -> dict[str, object]:
     """Vorlauf dieses Projekts mit den Optionen des Aufrufs."""
     request = call.preflight
     outcome = run_checks(
-        Path.cwd(), request.extra, request.skip, progress, run_base,
+        Path.cwd(),
+        request.extra,
+        request.skip,
+        progress,
+        run_base,
         command_runner=call.command_runner,
         config=(
             PreflightConfig((), call.checks)
-            if call.checks is not None else None
+            if call.checks is not None
+            else None
         ),
     )
     partial_run = outcome.report is not None and outcome.report.partial
     reviewed_refs = None
     if (
-        finalize and call.position is None
+        finalize
+        and call.position is None
         and call.finalizer is not None
         and outcome.event in ("checks_passed", "checks_partial")
     ):

@@ -145,7 +145,7 @@ def test_input_origin_must_be_a_local_or_global_state(change, message):
 def test_catalogs_extend_across_sources():
     raw = read_raw("implement")
     assert raw["pattern_catalog"] == [
-        "ki_dev:review", "ki_dev:finalize",
+        "ki_dev:review", "ki_dev:review_preflight", "ki_dev:finalize",
     ]
     flow = parse_flow(raw)
     (edge,) = flow.candidates("implement.review", "PASS")

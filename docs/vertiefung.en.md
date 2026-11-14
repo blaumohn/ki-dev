@@ -147,13 +147,19 @@ stateDiagram-v2
     state "implement.review" as implement__review
     state "implement.correction" as implement__correction
     state "implement.decision" as implement__decision
+    state "implement.blocked" as implement__blocked
     state "implement.preflight" as implement__preflight
     state "implement.freeze" as implement__freeze
     state "implement.finalize_history" as implement__finalize_history
     state "implement.verify" as implement__verify
     state "implement.integrate" as implement__integrate
     [*] --> implement
-    implement --> implement: hold [attempts_left] / count_attempt
+    implement__blocked --> finished: accept
+    implement__blocked --> implement: correct / count_round, count_attempt, authorize_write
+    implement --> implement__blocked: blocked
+    implement__correction --> implement__blocked: blocked
+    implement --> implement: hold [write_authorized] / clear_write_authorization
+    implement --> implement: hold [!write_authorized, attempts_left] / count_attempt
     implement__review --> implement__correction: fix [rounds_left, attempts_left] / note_verdict, count_round, count_attempt
     implement__review --> implement__decision: answer
     implement --> implement: answer / count_attempt
@@ -355,9 +361,15 @@ stateDiagram-v2
     state "map.review" as map__review
     state "map.correction" as map__correction
     state "map.decision" as map__decision
+    state "map.blocked" as map__blocked
     [*] --> map
-    map --> map: hold [!attempts_left]
-    map --> map: hold [attempts_left] / count_attempt
+    map__blocked --> finished: accept
+    map__blocked --> map: correct / count_round, count_attempt, authorize_write
+    map --> map__blocked: blocked
+    map__correction --> map__blocked: blocked
+    map --> map: hold [write_authorized] / clear_write_authorization
+    map --> map: hold [!write_authorized, !attempts_left]
+    map --> map: hold [!write_authorized, attempts_left] / count_attempt
     map__review --> map__review: fix [changes_refused] / note_verdict, note_changes_refused
     map__review --> map__review: fix [stagnation] / note_verdict, note_stagnation
     map__review --> map__review: fix [!rounds_left] / note_verdict

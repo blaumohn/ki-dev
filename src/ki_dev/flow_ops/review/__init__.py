@@ -3,7 +3,8 @@
 Der Katalog nennt dieses Modul als ``ops`` aller Abläufe auf dem
 Muster; der Ausführer holt sich hier mit :func:`package_ops`, was
 die Zustandsarten des Musters bedeuten: Schreiben und Korrektur
-enden mit ``done``, das Review mit einem geprüften Urteil,
+enden mit einem Ereignis aus dem Ablauf, das Review mit einem
+geprüften Urteil,
 die Entscheidung mit ihrem Ereignis; der Vorlauf ist die
 Katalogoperation ``checks.preflight``.
 """

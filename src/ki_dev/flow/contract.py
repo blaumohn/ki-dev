@@ -171,6 +171,11 @@ class Flow:
     """Deklarierte Phasen, auch solche ohne Übergabevorlagen."""
     bindings: Mapping[str, Binding] = field(default_factory=dict)
 
+    write_events: Mapping[str, Mapping[str, str]] = field(
+        default_factory=dict
+    )
+    """Antwortregeln der Schreibereignisse aus ``write_event``."""
+
     def outgoing(self, state: str) -> tuple[Transition, ...]:
         self.state(state)
         return tuple(t for t in self.transitions if t.source == state)

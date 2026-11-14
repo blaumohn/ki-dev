@@ -1,0 +1,4 @@
+Empfänger: Mensch
+Bead: ${bead}
+
+Der Schreibagent meldet eine fehlende Voraussetzung oder einen Widerspruch zum Auftrag. Entscheidung erforderlich.

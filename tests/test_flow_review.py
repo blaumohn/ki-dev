@@ -158,7 +158,11 @@ def _mutations():
         _drop_transition(raw, "implement.review", "source")
 
     def dead_end(raw):
-        # implement.correction kommt nur noch zu sich selbst zurück.
+        # Beide Ausgänge führen nur noch zur Korrektur zurück.
+        for edge in raw["transition"]:
+            if (edge["source"] == "implement.correction"
+                    and edge["event"] == "blocked"):
+                edge["target"] = "implement.correction"
         _drop_transition(raw, "implement.correction", "done")
         raw["transition"].append(
             {
