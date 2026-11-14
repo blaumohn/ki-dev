@@ -34,6 +34,22 @@ from ki_dev.json_reply import unwrap_json_fence
 
 CORE_FIELDS = ("event", "detail", "requirement_ref")
 
+CONTROL_CLI_SCHEMA = dict.fromkeys(
+    ("preflight_args", "preflight_skip"),
+    {
+        "type": "array",
+        "items": {
+            "type": "object",
+            "required": ["name", "value"],
+            "additionalProperties": False,
+            "properties": {
+                "name": {"type": "string"},
+                "value": {"type": "string"},
+            },
+        },
+    },
+)
+
 
 class ReviewContractError(ValueError):
     """Review-Antwort verletzt den Vertrag; nennt Feldpfad, keine
@@ -285,7 +301,8 @@ def cli_schema(flow: Flow) -> dict:
     weisen oberste ``allOf``-Regeln mit HTTP 400 ab (Claude Code
     2.1.316, codex 0.166.0, docs/cli-adapters.md). Die Regeln zwischen
     den Feldern prüft weiter :func:`parse_verdict`."""
-    schema = review_schema(flow)
+    schema = review_schema(flow, CONTROL_CLI_SCHEMA)
+    schema["required"].extend(CONTROL_CLI_SCHEMA)
     del schema["allOf"]
     return schema
 

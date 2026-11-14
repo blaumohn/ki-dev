@@ -30,8 +30,9 @@ ${questions}
 "answers": {${answers_form}} – jede Prüffrage als Schlüssel;
 "observations" (Mängel ohne Kriterium, mit Fundstelle; oder [])
 ändern das Ereignis nicht, der Mensch entscheidet.
-Optional "preflight_args"/"preflight_skip" ({NAME: ARGS bzw.
-Grund}) begrenzen nur den Prüfumfang der nächsten Runde; nie
-bei PASS, keine Programme oder Korrekturen.
+"preflight_args" und "preflight_skip" immer als Arrays angeben:
+[{"name": "NAME", "value": "ARGS bzw. Grund"}], ohne Steuerung [].
+Sie begrenzen nur den Prüfumfang der nächsten Runde; bei PASS
+müssen beide leer sein, keine Programme oder Korrekturen.
 Du hast keine automatische Autorität gegenüber dem
 Umsetzer und schließt nichts automatisch.

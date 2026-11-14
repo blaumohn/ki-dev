@@ -23,7 +23,11 @@ from ki_dev.ops.checks.preflight import (
     argv_character_problem,
     report_name,
 )
-from ki_dev.review_decision import ReviewContractError, ReviewVerdict
+from ki_dev.review_decision import (
+    CONTROL_CLI_SCHEMA,
+    ReviewContractError,
+    ReviewVerdict,
+)
 
 ARGS_OPTION = "--preflight-args"
 SKIP_OPTION = "--preflight-skip"
@@ -162,6 +166,34 @@ CONTROL_SCHEMA = {
 }
 """Optionale Felder der Review-Antwort; ihre Werte prüft
 :func:`check_control` wie die CLI-Optionen."""
+
+
+def normalize_control(value: Mapping[str, object]) -> dict:
+    """CLI-Listen in Maps übersetzen; Maps und fehlende Felder gelten
+    weiterhin für manuelle Antworten. Fehler nennen nur Feldpfade."""
+    normalized = dict(value)
+    for field, schema in CONTROL_CLI_SCHEMA.items():
+        entries = value.get(field)
+        if not isinstance(entries, list):
+            continue
+        for error in Draft202012Validator(schema).iter_errors(entries):
+            path = ".".join(map(str, (field, *error.absolute_path)))
+            raise ReviewContractError(
+                f"{path}: ungültige CLI-Steuerung ({error.validator})"
+            )
+        mapped = {}
+        for index, entry in enumerate(entries):
+            name = entry["name"]
+            if name in mapped:
+                raise ReviewContractError(
+                    f"{field}.{index}.name: Prüfung mehrfach angegeben"
+                )
+            mapped[name] = entry["value"]
+        if mapped:
+            normalized[field] = mapped
+        else:
+            normalized.pop(field)
+    return normalized
 
 
 def control_from(

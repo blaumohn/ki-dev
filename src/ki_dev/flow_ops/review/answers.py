@@ -36,6 +36,7 @@ from ki_dev.ops.checks.options import (
     CONTROL_SCHEMA,
     check_control,
     control_from,
+    normalize_control,
 )
 from ki_dev.ops.checks.preflight import (
     PreflightConfig,
@@ -47,7 +48,12 @@ from ki_dev.ops.context.bead_input import BeadInput, criteria_with_refs
 from ki_dev.ops.context.blocks import TurnInput
 from ki_dev.ops.git import catalog as git_catalog
 from ki_dev.ops.git.finalizer import StaticFinalizer
-from ki_dev.review_decision import ReviewVerdict, cli_schema
+from ki_dev.review_decision import (
+    ReviewContractError,
+    ReviewVerdict,
+    cli_schema,
+    load_json_object,
+)
 from ki_dev.runner.handoff import Handoff
 from ki_dev.runner.protocol import AwaitingAnswer
 from ki_dev.runner.review_output import (
@@ -238,7 +244,7 @@ class ReviewOps:
         refs = [ref for ref, _ in criteria_with_refs(issue)]
         try:
             return parse_planning_answer(
-                raw,
+                json.dumps(normalize_control(load_json_object(raw))),
                 self.flow.flow,
                 refs,
                 CONTROL_SCHEMA,
@@ -246,7 +252,7 @@ class ReviewOps:
                     check_control, load_config=project_preflight_config
                 ),
             )
-        except AgentProtocolError as exc:
+        except (AgentProtocolError, ReviewContractError) as exc:
             raise AnswerError(
                 f"Review-Antwort ungültig: {exc}"
             ) from exc

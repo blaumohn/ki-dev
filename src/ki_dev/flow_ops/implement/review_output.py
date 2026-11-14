@@ -7,10 +7,18 @@ from __future__ import annotations
 
 from collections.abc import Mapping
 from dataclasses import dataclass, field
+from pathlib import Path
 
 from ki_dev.adapter.contract import ReviewVocabulary, RunTask
 from ki_dev.flow.model import Verdict
 from ki_dev.flow_ops.implement.machine import IMPLEMENT
+from ki_dev.ops.checks.options import (
+    CONTROL_SCHEMA,
+    check_control,
+    control_from,
+    normalize_control,
+)
+from ki_dev.ops.checks.preflight import load_preflight_config
 from ki_dev.review_decision import (
     ReviewContractError,
     bind_requirement,
@@ -42,6 +50,8 @@ class ReviewDecision:
     requirement_ref: str | None = None
     answers: Mapping[str, str] = field(default_factory=dict)
     observations: tuple[str, ...] = ()
+    preflight_args: Mapping[str, str] = field(default_factory=dict)
+    preflight_skip: Mapping[str, str] = field(default_factory=dict)
 
 
 def review_output_schema() -> dict:
@@ -64,10 +74,14 @@ def parse_review_decision(
     """Laufhülle (run_id, round_id) prüfen, dann den gemeinsamen Kern
     aus review_decision; Vertragsfehler werden AgentProtocolError."""
     try:
-        value = load_json_object(raw)
+        value = normalize_control(load_json_object(raw))
         _check_identity(value, run_id, round_id)
         core = {k: v for k, v in value.items() if k not in _IDENTITY}
-        verdict = parse_verdict(core, IMPLEMENT)
+        verdict = parse_verdict(core, IMPLEMENT, CONTROL_SCHEMA)
+        check_control(
+            verdict, core, lambda: load_preflight_config(Path.cwd())
+        )
+        args, skip = control_from(core)
     except ReviewContractError as exc:
         raise AgentProtocolError(str(exc)) from exc
     return ReviewDecision(
@@ -78,6 +92,8 @@ def parse_review_decision(
         verdict.requirement_ref,
         verdict.answers,
         verdict.observations,
+        args,
+        skip,
     )
 
 

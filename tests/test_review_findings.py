@@ -193,6 +193,8 @@ def test_cli_schema_leaves_the_field_rules_to_ki_dev():
         "run_id": "r",
         "round_id": 1,
         **_core(event="decision", detail="x", requirement_ref="AC1"),
+        "preflight_args": [],
+        "preflight_skip": [],
     }
     assert Draft202012Validator(review_output_schema()).is_valid(answer)
     with pytest.raises(AgentProtocolError, match="requirement_ref"):

@@ -37,9 +37,10 @@ Prüffragen (auch "nichts gefunden"):
 "answers": {"invalid_input": "…", "fake_only": "…", "open_notes": "…"} – jede Prüffrage als Schlüssel;
 "observations" (Mängel ohne Kriterium, mit Fundstelle; oder [])
 ändern das Ereignis nicht, der Mensch entscheidet.
-Optional "preflight_args"/"preflight_skip" ({NAME: ARGS bzw.
-Grund}) begrenzen nur den Prüfumfang der nächsten Runde; nie
-bei PASS, keine Programme oder Korrekturen.
+"preflight_args" und "preflight_skip" immer als Arrays angeben:
+[{"name": "NAME", "value": "ARGS bzw. Grund"}], ohne Steuerung [].
+Sie begrenzen nur den Prüfumfang der nächsten Runde; bei PASS
+müssen beide leer sein, keine Programme oder Korrekturen.
 Du hast keine automatische Autorität gegenüber dem
 Umsetzer und schließt nichts automatisch.
 Befundklassen: decision = nur der Mensch kann entscheiden (NEEDS_DECISION); source = offene Frage, braucht eine neue Quelle (NEEDS_DECISION); fix = aus vorhandenen Quellen korrigierbar (CHANGES).
