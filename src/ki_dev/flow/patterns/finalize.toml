@@ -7,6 +7,8 @@ events = [
   "frozen", "history_finalized", "final_ok", "final_mismatch",
   "integrated", "integration_failed", "finalization_error",
 ]
+guards = ["run_bead_changed", "beads_accepted"]
+actions = ["clear_beads_changes"]
 operations = ["freeze", "finalize_history", "verify", "integrate"]
 escalations = ["final_verification_failed", "integration_failed"]
 
@@ -37,12 +39,31 @@ context = [
 local = "freeze"
 kind = "finalization"
 actor = "ki-dev"
-operation = [{ do = "freeze", failure = "finalization_error" }]
+# Freeze prüft nur Referenzen und darf nach einem Abbruch erneut laufen.
+operation = [
+  { do = "freeze", failure = "finalization_error", repeatable = true },
+]
 
 [[pattern.write_review_preflight_finalize.transition]]
 source = "freeze"
 event = "frozen"
+cond = ["!beads_accepted"]
 target = "finalize_history"
+
+[[pattern.write_review_preflight_finalize.transition]]
+source = "freeze"
+event = "frozen"
+cond = ["run_bead_changed"]
+actions = ["clear_beads_changes"]
+target = "preflight"
+
+[[pattern.write_review_preflight_finalize.transition]]
+source = "freeze"
+event = "frozen"
+# Ein bereits gespeichertes Artefakt kann den alten Beads-Stand tragen.
+cond = ["beads_accepted", "!run_bead_changed"]
+actions = ["clear_beads_changes"]
+target = "freeze"
 
 [[pattern.write_review_preflight_finalize.transition]]
 source = "freeze"

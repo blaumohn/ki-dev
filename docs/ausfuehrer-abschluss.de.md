@@ -147,8 +147,11 @@ deshalb ausschließlich `data_mode: "file_proposal"`:
   erzeugen.
 - **Unverändert:** Die Beads-/Dolt-Referenz muss von der Laufbasis bis über
   die Integration unverändert bleiben, außer der Mensch bestätigt den Stand
-  (`--accept-beads`). Weicht sie beim Einfrieren ab, hält der Lauf mit
-  `finalization_refused` an.
+  (`--accept-beads`). Weicht sie beim Einfrieren ab, hält der Lauf
+  mit `stopped` am Freeze. Die Meldung nennt den aktuellen Hash für
+  `resume RUN --accept-beads HASH`. Die Bestätigung setzt die
+  Finalisierung fort; bei geändertem Lauf-Bead folgen zuerst erneut
+  Vorlauf und Review.
 - **Abgewiesen:** Direkte Beads-Schreibwirkungen von Agenten oder
   `data_mode: "beads_direct"`. Sie dürfen erst unterstützt werden, wenn ein
   eigener isolierter, versionierter DB-Arbeitsstand samt geprüftem Delta und

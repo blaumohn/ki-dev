@@ -24,7 +24,7 @@ from ki_dev.adapter.executors.contract import (
 from ki_dev.adapter.mock import MockAnswers
 from ki_dev.flow.binding import OperationSpec
 from ki_dev.flow.model import parse_flow, read_raw
-from ki_dev.flow_ops.review.model import ReviewModel
+from ki_dev.flow_ops.review.model import FinalizationModel
 from ki_dev.run_store import RunStore, RunStoreError
 from ki_dev.runner.bound import BoundOperations
 from ki_dev.runner.dispatch import Dispatch, role_of
@@ -79,7 +79,7 @@ def _runner(tmp_path, executors, catalog=None):
             **finalization_catalog(), **(catalog or _catalog()),
         }),
         RunStore(tmp_path, "b"),
-        model=ReviewModel,
+        model=FinalizationModel,
         turns=turns,
     )
 

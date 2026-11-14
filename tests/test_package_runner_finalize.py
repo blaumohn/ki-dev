@@ -7,7 +7,7 @@ import pytest
 from ki_dev.flow.model import parse_flow, read_raw
 from ki_dev.flow.review_flow import ReviewFlow
 from ki_dev.flow_ops.review.answers import ReviewOps
-from ki_dev.flow_ops.review.model import ReviewModel
+from ki_dev.flow_ops.review.model import FinalizationModel
 from ki_dev.ops.context.bead_input import BeadInput
 from ki_dev.ops.git import catalog
 from ki_dev.ops.git.finalizer import StaticFinalizer
@@ -34,7 +34,7 @@ def make_runner(tmp_path, finalizer=None, *, manual=False):
     bound = BoundOperations(flow.bindings, specs)
     return PackageRunner(
         flow, bound, RunStore(tmp_path, "finalize"),
-        model=ReviewModel,
+        model=FinalizationModel,
         turns=lambda _: {
             "event": "PASS",
             "update": {"verdict": {

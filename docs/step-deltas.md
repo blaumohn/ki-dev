@@ -122,10 +122,13 @@ aber nicht über sie:
   Git bleibt unberührt und läuft weiter durch Checks und Review. Beispiel:
   Der Lauf startet bei `b1`, in der Pause entsteht ein neuer Bead (`b2`);
   nach `--accept-beads b2` gelten alle Grenzen ab `b2`.
-- Geändert während eines Turns: Der Stand weicht beim Einfrieren ab. Der Lauf
-  hält mit `finalization_refused` an statt abzubrechen. Die Antwort mit
-  `--accept-beads` übernimmt den Stand, das Einfrieren läuft erneut, ohne
-  neuen Worker und ohne neues Review.
+- Geändert während eines Turns: Der Stand weicht beim Einfrieren ab.
+  Der Lauf hält mit `stopped` am Freeze. Die Meldung nennt den Hash
+  für `resume RUN --accept-beads HASH`. Die Bestätigung übernimmt
+  den Stand und wiederholt das Einfrieren. Bei Änderungen außerhalb
+  des Lauf-Beads folgt kein neuer Worker und kein neues Review.
+  Wurde das Lauf-Bead selbst geändert, folgen Vorlauf und Review
+  erneut mit dem aktuellen Auftrag.
 
 ## Erhaltung der Pruefgeschichte
 

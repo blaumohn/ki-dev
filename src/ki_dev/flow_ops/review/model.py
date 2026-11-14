@@ -103,3 +103,22 @@ class ReviewModel(RunModel):
             "Korrekturrunden in Folge verletzt; "
             "Ursache/Lösungsansatz vor weiterem Bau klären."
         )
+
+
+class FinalizationModel(ReviewModel):
+    """Review-Muster mit Bestätigung des Beads-Stands am Freeze."""
+
+    def beads_accepted(self) -> bool:
+        return "changed_beads" in self.data
+
+    def run_bead_changed(self) -> bool:
+        return self.data.get("bead_id") in self.data.get(
+            "changed_beads", ()
+        )
+
+    def clear_beads_changes(self) -> None:
+        self.data.pop("changed_beads", None)
+
+    def note_verdict(self) -> None:
+        self.clear_beads_changes()
+        super().note_verdict()

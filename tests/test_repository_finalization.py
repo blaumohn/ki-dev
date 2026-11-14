@@ -12,6 +12,7 @@ from ki_dev.ops.git.finalizer import (
     RepositoryFinalizer,
 )
 from ki_dev.ops.git.identity import check_identity, git_identity
+from ki_dev.ops.git.support import BeadsDrift
 
 
 def _git(repo: Path, *args: str) -> str:
@@ -298,10 +299,12 @@ def test_git_integration_failure_does_not_report_success(
     assert original(target, "rev-parse", "HEAD") == base
 
 
-def test_direct_beads_writes_are_explicitly_rejected(finalization_repo):
+def test_beads_change_since_base_requires_confirmation(
+    finalization_repo,
+):
     _, source, base, reviewed, finalizer = finalization_repo
 
-    with pytest.raises(FinalizationFailure, match="Dateivorschlag"):
+    with pytest.raises(BeadsDrift, match="--accept-beads dolt-base"):
         _freeze(
             source,
             base,
@@ -321,7 +324,7 @@ def test_beads_drift_after_review_is_rejected(
         lambda _repo: VcsRef(ChangeMedium.BEADS, "foreign-dolt"),
     )
 
-    with pytest.raises(FinalizationFailure, match="gedriftet"):
+    with pytest.raises(BeadsDrift, match="--accept-beads foreign-dolt"):
         _freeze(source, base, reviewed, finalizer)
 
 

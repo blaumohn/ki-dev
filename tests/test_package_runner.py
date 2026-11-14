@@ -255,7 +255,7 @@ def review_runner(tmp_path, turns, checks="checks_passed"):
         FLOW_LIMITS,
         FLOW_LIMITS_SCHEMA,
     )
-    from ki_dev.flow_ops.review.model import ReviewModel
+    from ki_dev.flow_ops.review.model import FinalizationModel
     from tests.finalize_helpers import finalization_catalog
 
     flow = load_flow("implement")
@@ -277,7 +277,7 @@ def review_runner(tmp_path, turns, checks="checks_passed"):
             **finalization_catalog(), "checks.preflight": spec,
         }),
         RunStore(tmp_path, "review"),
-        model=ReviewModel,
+        model=FinalizationModel,
         turns=turns,
         flow_limits=FLOW_LIMITS,
         flow_limits_schema=FLOW_LIMITS_SCHEMA,

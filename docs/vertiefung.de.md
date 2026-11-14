@@ -171,7 +171,9 @@ stateDiagram-v2
     implement__preflight --> implement__correction: answer / count_attempt
     implement__preflight --> implement__correction: checks_failed [attempts_left] / count_attempt
     implement__review --> implement__freeze: PASS [full_checks] / note_verdict
-    implement__freeze --> implement__finalize_history: frozen
+    implement__freeze --> implement__finalize_history: frozen [!beads_accepted]
+    implement__freeze --> implement__preflight: frozen [run_bead_changed] / clear_beads_changes
+    implement__freeze --> implement__freeze: frozen [beads_accepted, !run_bead_changed] / clear_beads_changes
     implement__freeze --> error: finalization_error
     implement__finalize_history --> implement__verify: history_finalized
     implement__finalize_history --> error: finalization_error

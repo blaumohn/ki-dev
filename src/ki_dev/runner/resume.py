@@ -143,6 +143,7 @@ def _beads(store: RunStore, data: dict, accepted: str | None) -> None:
         "base": base["value"], "result": now.value,
         "summary": delta.summary,
     })
+    data["changed_beads"] = [item.issue_id for item in delta.issues]
     for name in ("run_base", "round_base", "reviewed_refs"):
         if data.get(name) is not None:
             data[name] = {**data[name], "beads": asdict(now)}

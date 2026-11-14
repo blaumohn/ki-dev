@@ -11,6 +11,10 @@ class FinalizationFailure(OperationFailure):
     """Eine deterministische Abschlussbedingung ist nicht erfuellt."""
 
 
+class BeadsDrift(ValueError):
+    """Ein geänderter Beads-Stand braucht eine Bestätigung."""
+
+
 def _git(
     repo: Path, *args: str, env: dict[str, str] | None = None
 ) -> str:

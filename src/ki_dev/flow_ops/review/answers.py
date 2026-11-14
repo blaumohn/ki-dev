@@ -29,6 +29,7 @@ from ki_dev.flow_ops.review.model import (
     FLOW_LIMITS,
     FLOW_LIMITS_SCHEMA,
     FULL_CHECKS,
+    FinalizationModel,
     ReviewModel,
 )
 from ki_dev.ops.checks import PREFLIGHT
@@ -92,11 +93,17 @@ class ReviewOps:
     (:class:`~ki_dev.step.package.PackageOps`)."""
 
     flow: ReviewFlow
-    model: type[ReviewModel] = ReviewModel
     flow_limits: ClassVar[Mapping[str, object]] = FLOW_LIMITS
     flow_limits_schema: ClassVar[Mapping[str, object]] = (
         FLOW_LIMITS_SCHEMA
     )
+
+    @property
+    def model(self) -> type[ReviewModel]:
+        return (
+            FinalizationModel if self.flow.binds("git.freeze")
+            else ReviewModel
+        )
 
     def catalog(self, call: Call) -> Mapping[str, OperationSpec]:
         git = git_catalog(

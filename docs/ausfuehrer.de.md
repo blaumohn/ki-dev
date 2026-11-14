@@ -312,6 +312,16 @@ bd update BEAD --acceptance "…"   # Entscheidung am Auftrag
 ki-dev -f implement resume run-42 # oder mit --answer "…"
 ```
 
+Weicht der Beads-Stand beim Freeze von der Laufbasis oder vom
+Review-Stand ab, bleibt der Lauf mit `stopped` am Freeze stehen.
+Die Meldung nennt den aktuellen Hash. Mit
+`ki-dev -f implement resume RUN --accept-beads HASH` bestätigst du
+genau diesen Stand und setzt die Finalisierung fort. Änderungen
+außerhalb des Lauf-Beads benötigen kein neues Review. Wurde das
+Lauf-Bead selbst geändert, folgen erneut Vorlauf und Review mit dem
+aktuellen Auftrag. Ohne Bestätigung oder mit einem anderen Hash
+bleibt der Lauf unverändert angehalten.
+
 Mit `resume RUN --preflight-args 'NAME=ARGS'` ergänzt du
 Prüfargumente; `--preflight-skip 'NAME=GRUND'` lässt eine Prüfung
 begründet aus. Beide Optionen sind wiederholbar und gelten für diese

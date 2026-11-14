@@ -22,7 +22,7 @@ from ki_dev.adapter.executors.contract import (
     TurnStatus,
 )
 from ki_dev.adapter.mock import MockAnswers
-from ki_dev.flow_ops.review.model import ReviewModel
+from ki_dev.flow_ops.review.model import FinalizationModel
 from ki_dev.run_store import RunStore
 from ki_dev.runner.bound import BoundOperations
 from ki_dev.runner.dispatch import Dispatch
@@ -128,7 +128,7 @@ def _booked_runner(tmp_path, executors, catalog=None):
         FLOW,
         BoundOperations(FLOW.bindings, catalog or _catalog()),
         store,
-        model=ReviewModel,
+        model=FinalizationModel,
         turns=turns,
     )
 

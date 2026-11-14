@@ -10,7 +10,7 @@ from typing import Protocol
 
 from ki_dev.deltas import capture_beads_ref, checkpoint_step_result
 from ki_dev.ops.git.identity import check_identity, git_identity
-from ki_dev.ops.git.support import FinalizationFailure, _git
+from ki_dev.ops.git.support import BeadsDrift, FinalizationFailure, _git
 
 
 class Finalizer(Protocol):
@@ -88,18 +88,13 @@ class RepositoryFinalizer:
         reviewed_git = _ref_value(reviewed_refs, "git")
         base_beads = _ref_value(base_refs, "beads")
         reviewed_beads = _ref_value(reviewed_refs, "beads")
-        if base_beads != reviewed_beads:
-            raise FinalizationFailure(
+        current_beads = _capture_beads_value(source)
+        if not base_beads == reviewed_beads == current_beads:
+            raise BeadsDrift(
                 "Beads-/Dolt-Stand weicht von der Laufbasis ab; "
-                "Agenten liefern Beads-Aenderungen als Dateivorschlag, "
-                "eine Antwort des Menschen uebernimmt den Stand "
-                "(resume --answer … --accept-beads STAND)"
+                "Fortsetzen mit: resume RUN "
+                f"--accept-beads {current_beads}"
             )
-        _require_equal(
-            _capture_beads_value(source),
-            reviewed_beads,
-            "Beads-/Dolt-Stand ist nach dem Review gedriftet",
-        )
         _require_clean(source, "gepruefter Arbeitsstand")
         _require_equal(
             _git(source, "rev-parse", "HEAD"),
