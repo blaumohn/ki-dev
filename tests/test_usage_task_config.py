@@ -23,12 +23,12 @@ from ki_dev.ops.git.finalizer import StaticFinalizer
 from ki_dev.run_store import RunStore
 from ki_dev.runner.safety import CallLedger
 from tests.executor_specs import spec_for
+from tests.runner_safety_helpers import USAGE, Executor
 from tests.test_runner_runtime import (
     FakeReviewer,
     FakeWorker,
     _context,
 )
-from tests.test_runner_safety import USAGE, Executor
 from tests.turn_helpers import REVIEW_FINDINGS
 
 """wu0.3.8: usage_task-Bindung aus der echten Loop-Konfiguration.

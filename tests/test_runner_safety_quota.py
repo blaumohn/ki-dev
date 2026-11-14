@@ -16,13 +16,13 @@ from ki_dev.runner.safety import (
     SafetyLimits,
     recorded_usage,
 )
+from tests.runner_safety_helpers import (
+    runtime,
+)
 from tests.test_runner_runtime import (
     FakeReviewer,
     FakeWorker,
     _task,
-)
-from tests.test_runner_safety import (
-    runtime,
 )
 
 

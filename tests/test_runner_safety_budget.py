@@ -30,16 +30,16 @@ from ki_dev.runner.safety import (
     stagnation_reason,
 )
 from tests.executor_specs import BOOKED, spec_for
-from tests.test_runner_runtime import (
-    FakeReviewer,
-    FakeWorker,
-    _task,
-)
-from tests.test_runner_safety import (
+from tests.runner_safety_helpers import (
     USAGE,
     Executor,
     _review_answer,
     runtime,
+)
+from tests.test_runner_runtime import (
+    FakeReviewer,
+    FakeWorker,
+    _task,
 )
 
 

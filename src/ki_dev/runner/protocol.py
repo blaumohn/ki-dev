@@ -39,6 +39,14 @@ class TurnFailed(Exception):
     """Der Executor ist gescheitert, der Verbrauch ist verbucht: der
     Lauf hält in ``stopped`` mit dieser Ursache (kein Traceback)."""
 
+    event = "turn_failed"
+
+
+class AgentFailed(TurnFailed):
+    """Agentenfehler ohne Wiederholung bis zur menschlichen Freigabe."""
+
+    event = "agent_failed"
+
 
 class RunModel:
     """Ops der Regionen ``operation`` und ``halt``: die offene

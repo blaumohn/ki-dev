@@ -88,6 +88,11 @@ event = "interrupted"
 event = "turn_failed"
 target = "idle"
 
+# Agentenfehler: erst nach menschlicher Freigabe erneut starten.
+[[statechart.states.lauf.states.operation.states.started.transitions]]
+event = "agent_failed"
+target = "prepared"
+
 # Erkannter Fehler: auch eine Wirkung darf erneut beginnen. Beim
 # letzten Versuch bleibt sie vorbereitet, bis der Mensch fortsetzt.
 [[statechart.states.lauf.states.operation.states.started.transitions]]
@@ -149,6 +154,11 @@ target = "stopped"
 on = "note_error"
 
 [[statechart.states.lauf.states.halt.states.running.transitions]]
+event = "agent_failed"
+target = "paused_interactive"
+on = "note_failure"
+
+[[statechart.states.lauf.states.halt.states.running.transitions]]
 event = "turn_failed"
 target = "stopped"
 on = "note_failure"
@@ -184,7 +194,10 @@ transitions = [
 transitions = [{ event = "reconcile", target = "running" }]
 
 [statechart.states.lauf.states.halt.states.paused_interactive]
-transitions = [{ event = "answer", target = "running" }]
+transitions = [
+  { event = "answer", target = "running" },
+  { event = "retry_authorized", target = "running" },
+]
 
 # Der Ablauf wartet auf eine Antwort von außen (welche, sagt sein
 # Zustand, z. B. `waiting_decision`).

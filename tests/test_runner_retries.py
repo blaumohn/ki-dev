@@ -2,8 +2,6 @@
 
 import pytest
 
-from ki_dev.adapter.contract import AgentTurnError
-from ki_dev.adapter.executors.contract import TurnResult, TurnStatus
 from ki_dev.adapter.mock import MockAnswers
 from ki_dev.runner.events import check_conformance
 from ki_dev.runner.protocol import RUN_DOC, RunModel
@@ -27,18 +25,11 @@ class FailingExecutor:
         return _answer("done").replace("{attempt}", request.key)
 
 
-def _process_error():
-    return AgentTurnError(TurnResult(
-        TurnStatus.NONZERO_EXIT, 1, "", "", (), 0,
-        error="exit 1",
-    ))
 
-
-@pytest.mark.parametrize("error", [_process_error(), OSError("exit 1")])
 def test_process_errors_repeat_worker_with_the_same_attempt(
-    tmp_path, error,
+    tmp_path,
 ):
-    worker = FailingExecutor(2, error)
+    worker = FailingExecutor(2, OSError("exit 1"))
     review = MockAnswers(LOCAL, [_answer("PASS")])
     run = _runner(tmp_path, {"worker": worker, "review": review})
     assert run.start({})["status"] == "finished"
@@ -52,13 +43,13 @@ def test_process_errors_repeat_worker_with_the_same_attempt(
 
 
 def test_third_process_error_stops_and_resume_resets_counts(tmp_path):
-    worker = FailingExecutor(5, _process_error())
+    worker = FailingExecutor(5, OSError("exit 1"))
     review = MockAnswers(LOCAL, [_answer("PASS")])
     run = _runner(tmp_path, {"worker": worker, "review": review})
     halt = run.start({})
     assert halt["status"] == "stopped"
     assert halt["reason"] == (
-        "Prozessfehler (3/3): AgentTurnError: exit 1"
+        "Prozessfehler (3/3): OSError: exit 1"
     )
     pending = run.store.load_record()["pending"]
     assert pending["process_retry"] == 3

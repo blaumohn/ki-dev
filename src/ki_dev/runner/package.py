@@ -204,7 +204,12 @@ class PackageRunner(PackageStore):
                 )
             if prepare is not None:
                 prepare(self)
-            self._send("answer")
+            # Eine offene Operation freigeben, ohne dem Ablauf eine
+            # fachliche Antwort zu senden.
+            event = (
+                "retry_authorized" if self.model.pending else "answer"
+            )
+            self._send(event)
             self._save()
             return self._drive()
 
@@ -318,7 +323,7 @@ class PackageRunner(PackageStore):
                 self._send(exc.event, error=exc)
                 return
             except TurnFailed as exc:
-                self._send("turn_failed", reason=str(exc))
+                self._send(exc.event, reason=str(exc))
                 return
             except OperationFailure as exc:
                 if operation.failure is None:

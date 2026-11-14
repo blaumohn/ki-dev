@@ -33,8 +33,8 @@ from ki_dev.runner.safety import CallLedger
 from ki_dev.usage import CounterScope, TokenCounts, UsageStatus
 from tests.executor_specs import spec_for
 from tests.executors.usage_fakes import write_usage_cli
+from tests.runner_safety_helpers import runtime
 from tests.test_runner_runtime import FakeReviewer, FakeWorker, _task
-from tests.test_runner_safety import runtime
 from tests.turn_helpers import REVIEW_FINDINGS
 
 

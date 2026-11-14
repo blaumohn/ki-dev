@@ -147,6 +147,16 @@ def test_timeout_books_usage_and_needs_no_reconcile(
     result = invoke(tmp_path, "start", "x-1", "--profile", str(path),
                     "--run-id", "r7")
     assert result.exit_code == 0, result.output
+    assert json.loads(result.stdout)["status"] == "paused_interactive"
+    assert calls == []
+    blocked = invoke(tmp_path, "resume", "r7")
+    assert blocked.exit_code != 0
+    assert "--answer" in blocked.output
+    assert calls == []
+    result = invoke(
+        tmp_path, "resume", "r7", "--answer", "Erneut starten"
+    )
+    assert result.exit_code == 0, result.output
     assert json.loads(result.stdout)["status"] == "finished"
     store = RunStore(tmp_path / "runs", "r7")
     results = [json.loads(p.read_text()) for p in

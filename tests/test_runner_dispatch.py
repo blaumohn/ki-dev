@@ -282,25 +282,26 @@ def test_codex_timeout_books_rollout_and_resumes(
         "review": MockAnswers(LOCAL, [_answer("PASS")]),
     })
     halt = run.start({}, "implement")
-    assert halt["status"] == "stopped"
-    assert "Verbrauch eines Agentenaufrufs unbekannt" in halt["reason"]
+    assert halt["status"] == "paused_interactive"
+    assert "AgentTurnError" in halt["reason"]
     results = [
         json.loads(p.read_text())
         for p in _calls(tmp_path).glob("*-result.json")
     ]
-    assert all(r["status"] == "timeout" for r in results)
-    assert len(calls) == (2 if rollouts == 1 else 1)
+    assert len(calls) == len(results) == 1
+    assert results[0]["status"] == "timeout"
     if rollouts == 1:
-        measured = [r for r in results if r["usage"] is not None]
-        assert len(measured) == 1
-        assert measured[0]["usage"]["input_tokens"] == 52000
+        assert results[0]["usage"]["input_tokens"] == 52000
     else:
-        assert all(r["usage"] is None for r in results)
-    halted = run.resume()
-    assert "Verbrauch eines Agentenaufrufs unbekannt" in (
-        halted["reason"]
-    )
-    assert len(calls) == len(results)
+        assert results[0]["usage"] is None
+    assert run.resume()["status"] == "paused_interactive"
+    if rollouts != 1:
+        halted = run.answer()
+        assert halted["status"] == "stopped"
+        assert "Verbrauch eines Agentenaufrufs unbekannt" in (
+            halted["reason"]
+        )
+    assert len(calls) == 1
 
 
 @pytest.mark.parametrize("corrupt_baseline", [False, True])
@@ -353,14 +354,16 @@ def test_codex_nonzero_resume_keeps_unknown_usage_block(
         "review": MockAnswers(LOCAL, [_answer("PASS")]),
     })
     halt = run.start({}, "implement")
-    assert halt["status"] == "stopped"
-    assert "Verbrauch eines Agentenaufrufs unbekannt" in halt["reason"]
+    assert halt["status"] == "paused_interactive"
+    assert "AgentTurnError" in halt["reason"]
     assert SECRET not in halt["reason"]
     result_path, = _calls(tmp_path).glob("*-result.json")
     result = json.loads(result_path.read_text())
     assert result["status"] == "nonzero_exit"
     assert result["usage"] is None
-    resumed = run.resume()
+    assert run.resume()["status"] == "paused_interactive"
+    resumed = run.answer()
+    assert resumed["status"] == "stopped"
     assert "Verbrauch eines Agentenaufrufs unbekannt" in (
         resumed["reason"]
     )

@@ -33,6 +33,7 @@ from ki_dev.run_store import RunStore, RunStoreError
 from ki_dev.runner.handoff import Handoff
 from ki_dev.runner.meter import Meter
 from ki_dev.runner.protocol import (
+    AgentFailed,
     AwaitingAnswer,
     ProcessError,
     ProtocolError,
@@ -139,7 +140,11 @@ class Dispatch:
         except AnswerPending as exc:
             self._book(handoff, executor, f"Antwort ausstehend: {exc}")
             raise AwaitingAnswer(str(exc)) from exc
-        except (AgentTurnError, OSError) as exc:
+        except AgentTurnError as exc:
+            reason = f"{type(exc).__name__}: {exc}"
+            self._book(handoff, executor, reason)
+            raise AgentFailed(reason) from exc
+        except OSError as exc:
             reason = f"{type(exc).__name__}: {exc}"
             self._book(handoff, executor, reason)
             raise ProcessError(reason) from exc

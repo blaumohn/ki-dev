@@ -30,15 +30,15 @@ from ki_dev.usage import (
     UsageStatus,
 )
 from tests.executor_specs import spec_for
+from tests.runner_safety_helpers import (
+    USAGE,
+    Executor,
+    runtime,
+)
 from tests.test_runner_runtime import (
     FakeReviewer,
     FakeWorker,
     _task,
-)
-from tests.test_runner_safety import (
-    USAGE,
-    Executor,
-    runtime,
 )
 
 
