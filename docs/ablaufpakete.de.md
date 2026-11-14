@@ -51,14 +51,93 @@ auf das Gerüst gibt es nicht, Fehlendes ist ein Ladefehler.
 | Muster | `pattern_catalog = ["./muster/meins"]` | `pattern_catalog = ["ki_dev:review"]` |
 | Vorlagen | `templates/<satz>/<name>.txt` | gemeinsame Texte `flow/templates/turns/` |
 
+Ein minimales Paket braucht kein eigenes Python. Das folgende Beispiel
+entspricht `tests/test_flow_package_external.py`: Der Test legt diese
+Dateien in einem temporären Paketordner an und prüft sowohl `step` als
+auch einen Mock-Lauf bis `finished` (mit temporärem Git-Repo und
+`StaticFinalizer`).
+
 ```text
-ablaufpakete/
-  implement.toml        ops = "./implement/commands"
-  implement/            Ops-Paket, importiert nur relativ und ki_dev
-  map.toml …            pattern_catalog = ["ki_dev:review"]
-  templates/            Rollenvorlagen
-  profiles/             Rolle → Executor
+pakete/
+  implement.toml
+  templates/external/
+    write.txt
+    review.txt
+    decision-other.txt
+    decision-changes.txt
 ```
+
+`implement.toml` verwendet die Review-Topologie des Gerüsts und dessen
+Paketbefehle; PASS führt direkt nach `finished`, ohne Git-Finalisierung:
+
+```toml
+name = "implement"
+ops = "ki_dev.runner.cli"
+templates = "external"
+pattern_catalog = ["ki_dev:review"]
+start = "implement"
+
+[[phase]]
+id = "implement"
+use = "write_review"
+next = "finished"
+
+[phase.template]
+write = "write"
+review = "review"
+again = "review"
+
+[phase.role]
+write = "worker"
+review = "review"
+correction = "worker"
+```
+
+`templates/external/write.txt`:
+
+```text
+Paketvorlage außerhalb des Gerüsts: ${bead}
+
+${answer_done}
+```
+
+`templates/external/review.txt` (auch für erneute Reviews):
+
+```text
+Paketprüfung: ${bead}
+
+${answer}
+```
+
+Das Muster benötigt außerdem `templates/external/decision-other.txt`
+und `templates/external/decision-changes.txt` für seine Übergaben:
+
+```text
+Entscheidung: ${bead}
+```
+
+```text
+Korrektur: ${bead}
+
+${answer_done}
+```
+
+Aufruf außerhalb des Paketordners:
+
+```sh
+KI_DEV_FLOW_PATH=/pfad/zu/pakete ki-dev -f implement step BEAD implement
+KI_DEV_FLOW_PATH=/pfad/zu/pakete ki-dev -f implement start BEAD \
+  --profile mock.toml
+```
+
+Für den Lauf enthält `mock.toml` ein Profil mit `worker` und `review`
+(jeweils `executor = "mock"`): Der Worker antwortet `{}`, das Review
+`{"event":"PASS","detail":"","requirement_ref":null}`.
+`workdir`, `access_profile` und `[finalization]` bleiben Pflichtfelder
+des Laufprofils; den Test-Finalizer setzt ausschließlich der Test ein.
+Die Suchreihenfolge ist lokale Ablaufdatei, `KI_DEV_FLOW_PATH`, Gerüst.
+Fehlt ein Ablauf mit einem ausschließlich im Paket vorhandenen Namen,
+meldet die CLI „Ablauf NAME nicht gefunden“.
 
 Im Agent-Container setzt Compose den Pfad (`docker/agent/README.md`).
 Die Abläufe unter `src/ki_dev/flow/` und `flow_ops/implement/` sind bis
