@@ -46,7 +46,7 @@ work() {  # Bericht des Umsetzers nach dem Worker-Vertrag
 review() {  # $1 Runde, $2 Ereignis, $3 Befund, $4 Kriterium
   answer "{\"run_id\":\"$RUN\",\"round_id\":$1,\"event\":\"$2\",
 \"detail\":\"$3\",\"requirement_ref\":$4,
-\"answers\":{\"invalid_input\":\"-\",\"fake_only\":\"-\",\"open_notes\":\"-\"},
+\"answers\":{\"invalid_input\":\"-\",\"fake_only\":\"-\",\"open_notes\":\"-\",\"out_of_scope\":\"-\"},
 \"observations\":[]}"
 }
 step() { ki-dev -f implement resume "$RUN" --adapter inbox >/dev/null; }

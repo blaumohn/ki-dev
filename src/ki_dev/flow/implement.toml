@@ -10,8 +10,7 @@ start = "implement"
 # eines der genannten Ereignisse, Tatsachen, Bericht und Befund gehen
 # in die Laufdaten. turn und ask sind Übergaben an den Executor ihrer
 # Rolle.
-# Prüffragen des Reviews: jede in answers beantworten (wörtlich aus
-# legacy_implement.toml).
+# Prüffragen des Reviews: jede in answers beantworten.
 [review_question.invalid_input]
 text = """\
 Was passiert bei ungültiger Eingabe? Gehe je neuer Eingabegrenze \
@@ -24,6 +23,12 @@ Welcher neue Code läuft in den Tests nur mit Fakes und nie mit der \
 echten Klasse?"""
 [review_question.open_notes]
 text = "Was aus den Notizen des Auftrags wurde nicht umgesetzt?"
+[review_question.out_of_scope]
+text = """\
+Welche Änderungen im Diff liegen außerhalb von description/design \
+(Produktionscode in Test-Aufgaben, Ablaufkanten in *.toml, Verträge, \
+Doku)? Nenne jede mit Datei. Ist eine nicht ausdrücklich beauftragt: \
+Befundklasse decision, nicht PASS und nicht fix."""
 
 [op.checks]
 do = "checks.preflight"

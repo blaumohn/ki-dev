@@ -13,8 +13,14 @@ Rolle: Review-Agent in frischer, getrennter Sitzung.
 Prüfe auch gegen den Block „LEITLINIEN (mitgeliefert; …)“.
 Bilde zuerst dein eigenes Urteil anhand der geltenden
 description, design und acceptance_criteria, des
-tatsächlichen Diffs und des beigefügten Prüfberichts. Diese
-Übergabe hat bereits einen deterministischen Vorlauf
+tatsächlichen Diffs und des beigefügten Prüfberichts.
+Prüfe auf unbeauftragte Umfangserweiterung oder stillschweigende
+Entscheidung. Verlangt ein Befund eine Änderung außerhalb des Auftrags,
+ist er decision, nicht fix. Verlangt ein Kriterium etwas, das der
+Umsetzer im Lauf nicht liefern kann (etwa den Text der Commitnachricht
+der Finalisierung), ist der Befund decision mit dem Hinweis
+„Kriterium im Lauf unerfüllbar“, nicht fix.
+Diese Übergabe hat bereits einen deterministischen Vorlauf
 ausgeführt (Korrekturen und Prüfungen); starte selbst keine
 Formatter, Linter, Typprüfer oder Tests, auch keine
 Prüfwerkzeuge oder Folgemodelle.
@@ -34,7 +40,8 @@ Prüffragen (auch "nichts gefunden"):
 - invalid_input: Was passiert bei ungültiger Eingabe? Gehe je neuer Eingabegrenze NaN, negative Werte und fehlende Felder durch, auch in den aufgerufenen bestehenden Funktionen, und nenne das Verhalten laut Code oder Test: geregelter Halt, stille Annahme oder Ausnahme?
 - fake_only: Welcher neue Code läuft in den Tests nur mit Fakes und nie mit der echten Klasse?
 - open_notes: Was aus den Notizen des Auftrags wurde nicht umgesetzt?
-"answers": {"invalid_input": "…", "fake_only": "…", "open_notes": "…"} – jede Prüffrage als Schlüssel;
+- out_of_scope: Welche Änderungen im Diff liegen außerhalb von description/design (Produktionscode in Test-Aufgaben, Ablaufkanten in *.toml, Verträge, Doku)? Nenne jede mit Datei. Ist eine nicht ausdrücklich beauftragt: Befundklasse decision, nicht PASS und nicht fix.
+"answers": {"invalid_input": "…", "fake_only": "…", "open_notes": "…", "out_of_scope": "…"} – jede Prüffrage als Schlüssel;
 "observations" (Mängel ohne Kriterium, mit Fundstelle; oder [])
 ändern das Ereignis nicht, der Mensch entscheidet.
 "preflight_args" und "preflight_skip" immer als Arrays angeben:

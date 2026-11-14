@@ -16,7 +16,7 @@ aus `finding_class`:
 
 ```json
 {"run_id":"run-42","round_id":2,"event":"fix","detail":"...","requirement_ref":"AC1",
- "answers":{"invalid_input":"...","fake_only":"...","open_notes":"..."},
+ "answers":{"invalid_input":"...","fake_only":"...","open_notes":"...","out_of_scope":"..."},
  "observations":["..."]}
 ```
 

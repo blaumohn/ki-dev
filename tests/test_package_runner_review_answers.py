@@ -18,6 +18,7 @@ ANSWERS = {
     "invalid_input": "nichts gefunden",
     "fake_only": "nicht geprüft: kein neuer Code",
     "open_notes": "nichts gefunden",
+    "out_of_scope": "nichts gefunden",
 }
 OBSERVATIONS = ["src/x.py:3 Docstring veraltet"]
 
@@ -39,7 +40,7 @@ def _answer(**fields) -> dict:
     }
 
 
-def test_implement_has_three_review_questions():
+def test_implement_has_four_review_questions():
     assert list(load_flow("implement").review_questions) == list(
         ANSWERS
     )

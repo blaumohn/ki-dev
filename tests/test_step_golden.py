@@ -42,7 +42,7 @@ PREFLIGHT = {
 }
 
 
-QUESTIONS = ("invalid_input", "fake_only", "open_notes")
+QUESTIONS = ("invalid_input", "fake_only", "open_notes", "out_of_scope")
 """Prüffragen von flow/implement.toml."""
 
 
