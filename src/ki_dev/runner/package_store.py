@@ -196,19 +196,26 @@ class PackageStore:
             handoff_id = f"rev{self.revision:06d}-{self.status}"
             path = self.store.run_dir / "handoffs"
             if not (path / f"{handoff_id}.json").exists():
+                note = build_handoff(
+                    self.store,
+                    flow=self.flow.name,
+                    state=self.state,
+                    status=self.status,
+                    reason=self._halt_reason(),
+                    pending=None if pending is None else pending["id"],
+                    data=self.data,
+                )
+                schema = getattr(self.turns, "output_schemas", {}).get(
+                    self.state
+                )
+                if (
+                    self.status == "awaiting_input"
+                    and schema is not None
+                ):
+                    note["output_schema"] = schema
                 self.store.write_handoff(
                     handoff_id,
-                    build_handoff(
-                        self.store,
-                        flow=self.flow.name,
-                        state=self.state,
-                        status=self.status,
-                        reason=self._halt_reason(),
-                        pending=(
-                            None if pending is None else pending["id"]
-                        ),
-                        data=self.data,
-                    ),
+                    note,
                     directory="handoffs",
                 )
 

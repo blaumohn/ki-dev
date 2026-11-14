@@ -23,14 +23,16 @@ def build_handoff(
         "stopped": "resume",
         "awaiting_input": "resume",
         "uncertain": "reconcile",
-        "paused_interactive": "answer",
-        "waiting": "answer",
+        "paused_interactive": "resume",
+        "waiting": "resume",
     }[status]
     next_command = shlex.join(
         ["ki-dev", "-f", flow, command, store.run_id]
     )
     if status == "uncertain":
         next_command += " --reconcile-result DATEI"
+    if status in {"paused_interactive", "waiting", "awaiting_input"}:
+        next_command += " --answer ANTWORT_JSON"
     handoff = {
         "run_id": store.run_id,
         "flow": flow,

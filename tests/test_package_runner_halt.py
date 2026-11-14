@@ -187,7 +187,7 @@ def test_flow_halt_writes_note(tmp_path, event, status, reason):
         status,
         reason=reason,
         pending=None,
-        command="answer flow-halt",
+        command="resume flow-halt --answer ANTWORT_JSON",
     )
 
 
@@ -218,7 +218,7 @@ def test_manual_awaiting_input_writes_halt_note(tmp_path):
         "awaiting_input",
         reason=None,
         pending="op-00000001",
-        command="resume manual",
+        command="resume manual --answer ANTWORT_JSON",
     )
 
 

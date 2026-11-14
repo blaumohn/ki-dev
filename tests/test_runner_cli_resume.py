@@ -284,8 +284,8 @@ def test_human_answer_resumes_through_package_runner(
     assert rejected.exit_code == 2
     answer = '{"event":"correct"}'
     _, document = continued(tmp_path, "--answer", answer)
-    # Die bestätigte Korrektur läuft trotz Rundengrenze. Das nächste
-    # Review hält mit seinem erneuten fix wieder für den Menschen.
+    assert document["status"] == "awaiting_input"
+    _, document = continued(tmp_path, "--answer", answer)
     assert document["status"] == "paused_interactive"
     record = store(tmp_path).load_record()
     assert record["data"]["attempts"] == 2

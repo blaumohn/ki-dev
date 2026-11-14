@@ -23,6 +23,7 @@ from ki_dev.deltas import (
     build_beads_delta,
     capture_beads_ref,
 )
+from ki_dev.flow.binding import validate
 from ki_dev.run_store import RunStore, RunStoreError
 from ki_dev.runner.dispatch import role_of
 from ki_dev.runner.history import status_document
@@ -241,16 +242,19 @@ def resume_run(
                 answer, runner.turns.executors, role
             )
 
-        if status in {"paused_interactive", "waiting"}:
-            runner.turns.executors[None] = _Answer(
-                answer, runner.turns.executors, None
-            )
-
         def prepare(current):
             if (current.status != status
                     or current.data.get("profile")
                     != record["data"].get("profile")):
                 raise RunStoreError("Laufdaten inzwischen verändert")
+            if (
+                status == "awaiting_input"
+                and answer is not None
+                and role_of(flow, current.state) is None
+            ):
+                schema = runner.turns.output_schemas.get(current.state)
+                if schema is not None:
+                    _validate_answer(answer, schema, current.state)
             # Unter derselben Schreibsperre wie die Fortsetzung.
             if current.status not in {"finished", "uncertain"}:
                 _beads(store, current.data, accept_beads)
@@ -302,3 +306,14 @@ def resume_run(
         else:
             runner.resume(prepare=prepare)
     return status_document(store)
+
+
+def _validate_answer(raw: str, schema: dict, state: str) -> None:
+    """Antwort vor schreibenden Wirkungen am Paketvertrag prüfen."""
+    try:
+        value = json.loads(raw, parse_constant=_invalid_constant)
+    except ValueError as exc:
+        raise ValueError(
+            f"Antwort in {state}.$: ungültiges JSON"
+        ) from exc
+    validate(value, schema, f"Antwort in {state}")
