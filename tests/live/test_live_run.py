@@ -18,6 +18,7 @@ pytestmark = pytest.mark.live
 def test_live_run(
     tmp_path, live_project, live_profile, live_paths, live_env
 ):
+    """docs/ausfuehrer-luecken.de.md: Finalisierung bis integrate."""
     runs = tmp_path / "runs"
     result = subprocess.run(
         [sys.executable, "-c", "from ki_dev.cli import main; main()",

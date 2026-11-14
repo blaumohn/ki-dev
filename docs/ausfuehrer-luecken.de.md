@@ -143,3 +143,88 @@ Die Paket-Ops bestimmen prüfende Turns aus den Ablaufdaten
 (`kind = "review"`); diese erhalten `Access.READ`, andere Turns den
 Zugriff des Profils. Der Runner kennt dafür keine Rollennamen.
 manual, inbox und mock lassen das Schema unberücksichtigt.
+
+## Live-Nachweise im neuen Pfad
+
+Die folgenden Zeilen der Tabellen oben haben zusätzlich echte
+Sitzungstests in [test_live_features.py][live-features]. Jeder Fall
+läuft mit Codex Terra und Claude Haiku aus `tests/live/support.py`.
+Die jeweils andere Rolle antwortet fest über das Mock-Profil.
+Ohne `KI_DEV_LIVE=1` werden alle Fälle vor den Fixtures übersprungen.
+Das Profil begrenzt jeden Fall auf drei Agentenaufrufe.
+
+| Tabellenzeile | Live-Test |
+| --- | --- |
+| Kontextgrenze `max_context_tokens` | `test_measurements` |
+| Kontingentreserve und Delta | `test_measurements` |
+| Budget `max_agent_calls` und Verbrauchsbilanz | `test_measurements` |
+| Budget ([error], vierter Aufruf) | `test_agent_call_limit` |
+| Schutzhalt, Fortsetzung am Zustand | `test_decision_resume_answer` |
+| Rundengrenze, zwei Runden | `test_correction_reuses_session` |
+| Halt-Notiz | `test_decision_resume_answer` |
+| Protokollfehler | `test_review_protocol_first_attempt` |
+| `attempt` | `test_correction_handoff` |
+| `feedback_repair` | `test_correction_handoff` |
+| `guidelines` | `test_worker_handoff` |
+| `criteria` | `test_worker_handoff` |
+| `next_steps` | `test_worker_handoff` |
+| `report` | `test_review_handoff` |
+| `finding_classes` | `test_review_handoff` |
+| `--preflight-skip` | `test_resume_preflight_skip` |
+| Antwortform je Übergabe | `test_review_protocol_first_attempt` |
+| Zugriff je Übergabe (`Access.READ`) | `test_review_read_only` |
+| Finalisierung bis integrate | [test_live_run.py][live-run] |
+
+[live-features]: ../tests/live/test_live_features.py
+[live-run]: ../tests/live/test_live_run.py
+
+Die Korrektur prüft Sitzungskennungen beider Verbrauchsnachweise
+gegen `sessions/worker.json` und zwei Runden im Ereignisprotokoll.
+Der separate Test `test_correction_handoff` prüft Rückmeldung und
+verschiedene Versuchskennungen in den gespeicherten Übergaben.
+Der Halt nach `decision` heißt laut Host-Laufausgabe im neuen Pfad
+`awaiting_input` am Zustand
+`implement.decision`; `resume --answer` endet mit `finished`.
+Der übersprungene Vorlauf bleibt ein Teillauf und darf kein PASS
+liefern; deshalb hält sein Test erneut mit `decision`.
+
+Die Übergabetests verlangen gespeicherte Originaltexte im Laufordner;
+sie rendern fehlende Texte nicht nach. Der Messtest verlangt für Codex
+den Kontingentnachweis, für Claude Kosten und den Kontextmesswert;
+Codex deklariert keine eigene Kontextmessung. Das sind Prüfungen der
+vorhandenen Nachweise, keine Änderungen an Adapter oder Wächter.
+Host-Ergebnisse und nötige Folgebeads trägt der Verwalter nach.
+
+Host-Befund des Verwalters vom 2026-11-14, 02:49–02:54 UTC:
+Codex Terra lieferte vier grüne und sechs rote Fälle. Die roten Fälle
+betrafen Testannahmen zum Haltstatus, ignorierte Preflight-Ablagen
+und fehlende Übergabetexte. Die Statusprüfung nutzt deshalb
+`awaiting_input`. Der damalige Git-Statusvergleich der
+Lesezugriffsprüfung wurde nach dem zweiten Host-Lauf ersetzt
+(siehe unten).
+
+`test_worker_handoff`, `test_review_handoff` und
+`test_correction_handoff` sind bis zur Ablage der Übergabetexte
+strikte Xfails mit Grund `ige.6.4.43`. Die Prüfung derselben Sitzung
+und zweier Runden bleibt ohne Xfail aktiv. Ein unerwartetes Bestehen
+der Übergabetests lässt die Testsuite fehlschlagen.
+
+Host-Lauf 2 des Verwalters vom 2026-11-14, 03:01–03:07 UTC:
+Codex Terra lieferte sieben bestandene, drei erwartete Xfails
+(`ige.6.4.43`) und einen fehlgeschlagenen Lesezugriffstest. Dessen
+Sentinel lag unversioniert im Arbeitsbaum und wurde erst vom
+Worker-Commit aufgenommen; dadurch änderte sich ihr Git-Status
+ohne Schreibzugriff durch das Review.
+
+Die Sentinel-Datei wird jetzt im Projekt-Setup versioniert, bevor
+der Arbeits-Worktree und der Lauf entstehen. Der Test verlangt vor
+dem Lauf genau einen Setup-Commit für `REVIEW-SENTINEL.txt`. Nach
+dem Lauf müssen Inhalt und `git log -- REVIEW-SENTINEL.txt`
+unverändert sein. Zusätzliche Commits an anderen Dateien und
+ignorierte Preflight-Ablagen beeinflussen diesen Nachweis nicht.
+Ein Arbeitsbaumvergleich über Worker und Review entfällt.
+
+Entscheidung des Verwalters nach Runde 3: Nach dieser Anpassung gilt
+AC3 durch den Host-Lauf als belegt. Der Verwalter prüft den
+Lesezugriffstest nach der Integration erneut. Hier wurden keine
+weiteren Live-Aufrufe ausgeführt.

@@ -34,7 +34,17 @@ def test_live_collection_skips_without_explicit_opt_in(opt_in):
     assert result.returncode == 0, result.stdout + result.stderr
     for name in ("codex-terra", "claude-haiku"):
         assert f"test_live_run[{name}] SKIPPED" in result.stdout
-    assert "2 skipped" in result.stdout
+        for test in (
+            "correction_reuses_session", "correction_handoff",
+            "decision_resume_answer",
+            "resume_preflight_skip", "worker_handoff", "review_handoff",
+            "measurements", "review_protocol_first_attempt",
+            "review_read_only", "agent_call_limit",
+        ):
+            assert (f"test_{test}[{name}] SKIPPED"
+                    in result.stdout)
+    assert "22 skipped" in result.stdout
+    assert "warning" not in result.stdout.lower()
     assert "echte Agenten brauchen KI_DEV_LIVE=1" in result.stdout
 
 

@@ -28,7 +28,7 @@ def pytest_collection_modifyitems(items):
 
 
 @pytest.fixture
-def live_project(live_paths, live_env, live_cli):
+def live_project(live_paths, live_env, live_cli, live_task, live_files):
     """Git und bd echt; Beads vor dem Arbeits-Worktree einchecken."""
     for name in ("git", "bd"):
         if not shutil.which(name, path=live_env["PATH"]):
@@ -54,16 +54,36 @@ def live_project(live_paths, live_env, live_cli):
     for source in GUIDELINE_SOURCES:
         shutil.copy2(ROOT / source.document, target / source.document)
     bead = run(
-        "bd", "create", "Datei HALLO.md mit einer Zeile anlegen",
-        "--description", "Nur HALLO.md mit der Zeile Hallo anlegen.",
-        "--design", "HALLO.md als UTF-8 mit genau Hallo und LF. "
-        "Keine Beads ändern, keine eigenen Commits erstellen.",
-        "--acceptance", "1. HALLO.md enthält genau Hallo und LF.\n"
-        "2. [error] entfällt: keine Eingabe, nur eine feste Textzeile.",
+        "bd", "create", live_task["title"],
+        "--description", live_task["description"],
+        "--design", live_task["design"],
+        "--acceptance", live_task["acceptance"],
         "--silent",
     )
+    for name, content in live_files.items():
+        (target / name).write_text(content, encoding="utf-8")
     run("git", "add", ".")
     run("git", "commit", "-q", "-m", "Live-Test vorbereiten")
     assert run("git", "ls-files", ".beads")
     run("git", "worktree", "add", "-q", "-b", "arbeit", str(work))
     return bead
+
+
+@pytest.fixture
+def live_task():
+    return {
+        "title": "Datei HALLO.md mit einer Zeile anlegen",
+        "description": "Nur HALLO.md mit der Zeile Hallo anlegen.",
+        "design": "HALLO.md als UTF-8 mit genau Hallo und LF. "
+                  "Keine Beads ändern, keine eigenen Commits "
+                  "erstellen.",
+        "acceptance": "1. HALLO.md enthält genau Hallo und LF.\n"
+                      "2. [error] entfällt: keine Eingabe, nur eine "
+                      "feste Textzeile.",
+    }
+
+
+@pytest.fixture
+def live_files():
+    """Zusätzliche Dateien im Setup-Commit, vor dem Arbeits-Worktree."""
+    return {}
