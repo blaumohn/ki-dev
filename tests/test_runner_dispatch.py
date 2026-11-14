@@ -71,7 +71,7 @@ def _runner(tmp_path, executors, catalog=None):
         executors,
         render=lambda h: f"Übergabe {h.state} {h.attempt}",
         read=_read,
-        workdir=tmp_path,
+        workdir=tmp_path, store=RunStore(tmp_path, "b"),
     )
     return PackageRunner(
         FLOW,

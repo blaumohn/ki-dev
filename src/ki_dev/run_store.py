@@ -93,6 +93,29 @@ class RunStore:
             return None
         return self._load_json(path)
 
+    def write_turn_handoff(
+        self, operation_id: str, role: str | None, text: str
+    ) -> None:
+        """Originaltext unverändert ablegen; Änderungen zählen hoch."""
+        role_name = role if role is not None else "none"
+        for name in (operation_id, role_name):
+            if (not name or Path(name).name != name
+                    or name in {".", ".."}):
+                raise RunStoreError("ungültiger Übergabebezug")
+        directory = self.run_dir / "handoffs" / "turns"
+        stem = f"{operation_id}-{role_name}"
+        encoded = text.encode("utf-8")
+        number = 1
+        while True:
+            suffix = "" if number == 1 else f"-{number}"
+            path = directory / f"{stem}{suffix}.md"
+            if not path.exists():
+                self._write_bytes_once(path, encoded)
+                return
+            if path.read_bytes() == encoded:
+                return
+            number += 1
+
     def artifact_ids(self) -> list[str]:
         """Operations-IDs aller Artefakte, sortiert."""
         return sorted(
@@ -238,7 +261,9 @@ class RunStore:
         )]
 
     def _write_once(self, path: Path, value: object) -> None:
-        encoded = _canonical_json(value)
+        self._write_bytes_once(path, _canonical_json(value))
+
+    def _write_bytes_once(self, path: Path, encoded: bytes) -> None:
         if path.exists():
             if path.read_bytes() != encoded:
                 raise RunStoreError(

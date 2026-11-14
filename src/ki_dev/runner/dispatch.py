@@ -24,7 +24,7 @@ from ki_dev.adapter.contract import (
 )
 from ki_dev.adapter.executors.contract import Access, Measure
 from ki_dev.flow.model import Flow
-from ki_dev.run_store import RunStoreError
+from ki_dev.run_store import RunStore, RunStoreError
 from ki_dev.runner.handoff import Handoff
 from ki_dev.runner.meter import Meter
 from ki_dev.runner.protocol import (
@@ -55,6 +55,7 @@ class Dispatch:
     render: Render
     read: Read
     workdir: Path
+    store: RunStore
     env: Mapping[str, str] = field(default_factory=dict)
     output_schemas: Mapping[str, Mapping[str, object]] = field(
         default_factory=dict
@@ -105,6 +106,11 @@ class Dispatch:
     def __call__(self, handoff: Handoff) -> dict[str, object]:
         executor = self._executor(handoff)
         prompt = self.render(handoff)
+        if handoff.operation is None:
+            raise RunStoreError("Übergabe ohne Operationskennung")
+        self.store.write_turn_handoff(
+            handoff.operation, role_of(self.flow, handoff.state), prompt
+        )
         request = TurnPrompt(
             handoff.attempt, prompt, self.workdir, self.env,
             output_schema=self.output_schemas.get(handoff.state),

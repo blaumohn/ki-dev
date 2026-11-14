@@ -245,17 +245,16 @@ class Package:
                 request.position, event, {**data, **update}
             )
         with TemporaryDirectory(prefix="ki-dev-step-") as root:
+            store = RunStore(Path(root), request.bead_id)
             runner = PackageRunner(
-                self.flow,
-                self.bound,
-                RunStore(Path(root), request.bead_id),
+                self.flow, self.bound, store,
                 model=self.ops.model,
                 input_errors=(
                     PreflightConfigError,
                     PreflightOptionError,
                     AnswerError,
                 ),
-                turns=self.dispatch(rendering, messenger),
+                turns=self.dispatch(rendering, messenger, store),
                 flow_limits=self.ops.flow_limits,
                 flow_limits_schema=self.ops.flow_limits_schema,
             )
@@ -303,7 +302,8 @@ class Package:
             ) from exc
 
     def dispatch(
-        self, rendering: Rendering, messenger: Messenger
+        self, rendering: Rendering, messenger: Messenger,
+        store: RunStore,
     ) -> Dispatch:
         """Jede Rolle über den Boten; die Ops deuten die Antwort, der
         Ablauf muss die Kante ihres Ereignisses nehmen können."""
@@ -313,9 +313,9 @@ class Package:
             # auf die sie antwortet, gab ein früherer Aufruf aus.
             if messenger.answer is not None:
                 return ""
-            path = handoff.path
-            text = rendering.text(handoff.state, handoff.data, path)
-            return text or ""
+            return rendering.text(
+                handoff.state, handoff.data, handoff.path
+            ) or ""
 
         def read(handoff: Handoff, raw: str) -> tuple[dict, str]:
             update, event = self.ops.read(self.call, handoff, raw)
@@ -326,11 +326,11 @@ class Package:
 
         roles = {role_of(self.flow, s) for s in self.flow.states}
         return Dispatch(
-            self.flow,
-            dict.fromkeys(roles, messenger),
+            self.flow, dict.fromkeys(roles, messenger),
             render=render,
             read=read,
-            workdir=Path.cwd(), output_schemas=self.ops.output_schemas,
+            workdir=Path.cwd(), store=store,
+            output_schemas=self.ops.output_schemas,
         )
 
     def check_edge(

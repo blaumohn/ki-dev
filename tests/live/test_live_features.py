@@ -82,7 +82,6 @@ def test_correction_reuses_session(correction_run, executor):
     assert events.count("done") == 2
 
 
-@pytest.mark.xfail(strict=True, reason="ige.6.4.43")
 def test_correction_handoff(correction_run):
     """docs/ausfuehrer-luecken.de.md: `attempt`, `feedback_repair`."""
     run = correction_run
@@ -129,23 +128,22 @@ def test_resume_preflight_skip(feature_run):
     assert "ausgelassen per --preflight-skip" in item["bounded_detail"]
 
 
-@pytest.mark.xfail(strict=True, reason="ige.6.4.43")
 def test_worker_handoff(feature_run):
     """docs/ausfuehrer-luecken.de.md:
-    Zeilen guidelines, criteria und next_steps.
+    Zeilen guidelines und next_steps.
     """
     run = feature_run
     run.finished(run.start())
     text, = run.handoffs("worker")
     assert "LEITLINIEN (mitgeliefert;" in text
-    assert "HALLO.md enthält genau Hallo" in text
     assert "Folgeschritte laut implement.toml" in text
 
 
 @pytest.mark.mock_worker
-@pytest.mark.xfail(strict=True, reason="ige.6.4.43")
 def test_review_handoff(feature_run):
-    """docs/ausfuehrer-luecken.de.md: report, finding_classes."""
+    """docs/ausfuehrer-luecken.de.md:
+    Zeilen report, finding_classes und criteria.
+    """
     run = feature_run
     run.finished(run.start())
     text, = run.handoffs("review")
@@ -153,6 +151,7 @@ def test_review_handoff(feature_run):
     assert "smoke" in text
     assert "Befundklassen:" in text
     assert "decision > source > fix" in text
+    assert "requirement_ref: AC1" in text
 
 
 def test_measurements(feature_run, executor):

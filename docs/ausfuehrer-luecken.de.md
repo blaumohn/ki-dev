@@ -74,6 +74,7 @@ Alt: `flow_ops/implement/runtime.py` (~1300 Z.), `machine/`,
 | Schutzhalt, Fortsetzung am Zustand | run.toml (`failed` → `stopped`, `resume`) |
 | Prozessfehler `process_retries=3`, Protokollfehler `protocol_attempts=3` | run.toml (ablaufneutral) |
 | Halt-Notiz (`handoffs/r0003-rev000042`) | Gerüst, bei jedem Halt |
+| `handoffs/turns/<operation_id>-<rolle>.md` | Dispatch → RunStore |
 | Rundengrenze `changes_rounds=5`, `worker_attempts=12` | Ablauf-Kante + Paket-Wächter |
 | `changes_refused` (`max_failed_corrections=2`), `stagnation` (`max_stagnant_changes=3`, gleiche `requirement_ref`) | Ablauf-Kante + Paket-Wächter |
 | leeres Ergebnis `delta_effective` | Ablauf; **offen:** Vorlauf-Ereignis (`checks_empty`) oder eigener Wächter |
@@ -166,7 +167,7 @@ Das Profil begrenzt jeden Fall auf drei Agentenaufrufe.
 | `attempt` | `test_correction_handoff` |
 | `feedback_repair` | `test_correction_handoff` |
 | `guidelines` | `test_worker_handoff` |
-| `criteria` | `test_worker_handoff` |
+| `criteria` | `test_review_handoff` |
 | `next_steps` | `test_worker_handoff` |
 | `report` | `test_review_handoff` |
 | `finding_classes` | `test_review_handoff` |
@@ -219,10 +220,15 @@ Lesezugriffsprüfung wurde nach dem zweiten Host-Lauf ersetzt
 (siehe unten).
 
 `test_worker_handoff`, `test_review_handoff` und
-`test_correction_handoff` sind bis zur Ablage der Übergabetexte
-strikte Xfails mit Grund `ige.6.4.43`. Die Prüfung derselben Sitzung
-und zweier Runden bleibt ohne Xfail aktiv. Ein unerwartetes Bestehen
-der Übergabetests lässt die Testsuite fehlschlagen.
+`test_correction_handoff` prüfen die vor dem Executor-Aufruf
+gespeicherten UTF-8-Originaltexte unter `handoffs/turns/`.
+Eine Wiederholung derselben Operation mit gleichem Text verwendet
+dieselbe Datei; geänderter Text erhält den Zähler `-2`, `-3` usw.
+vor `.md`, ohne ältere Texte zu überschreiben. Übergaben ohne Rolle
+tragen `none` im Dateinamen. Nicht schreibbare Ablage hält den Lauf
+vor dem Executor-Aufruf an. Die Kriterienprüfung im Review verlangt
+die von `criterion_line` gelieferten Referenzen wie `AC1`; den
+Kriterientext liest der Reviewer im Bead.
 
 Host-Lauf 2 des Verwalters vom 2026-11-14, 03:01–03:07 UTC:
 Codex Terra lieferte sieben bestandene, drei erwartete Xfails

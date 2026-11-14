@@ -265,7 +265,7 @@ def _runner(
         )
         or "",
         read=lambda h, raw: ops.read(call, h, raw),
-        workdir=Path.cwd(), meter=Meter(store, agents),
+        workdir=Path.cwd(), store=store, meter=Meter(store, agents),
         ledger=CallLedger(store),
         output_schemas=ops.output_schemas,
         read_only=frozenset(s for s in flow.states if ops.review(s)),

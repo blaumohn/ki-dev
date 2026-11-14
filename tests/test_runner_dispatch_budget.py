@@ -120,7 +120,7 @@ def _booked_runner(tmp_path, executors, catalog=None):
         executors,
         render=lambda h: f"Übergabe {h.state} {h.attempt}",
         read=_read,
-        workdir=tmp_path,
+        workdir=tmp_path, store=store,
         meter=Meter(store, executors),
         ledger=CallLedger(store),
     )

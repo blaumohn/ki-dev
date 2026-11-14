@@ -203,7 +203,7 @@ def test_manual_awaiting_input_writes_halt_note(tmp_path):
         {None: relay},
         render=lambda _: "Bitte antworten",
         read=lambda _h, _a: ({}, "done"),
-        workdir=tmp_path,
+        workdir=tmp_path, store=RunStore(tmp_path, "manual"),
     )
     run = PackageRunner(
         flow,

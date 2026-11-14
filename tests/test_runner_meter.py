@@ -93,7 +93,7 @@ def _runner(tmp_path, executors, *, measure=True):
         executors,
         render=lambda h: f"Übergabe {h.state} {h.attempt}",
         read=_read,
-        workdir=tmp_path,
+        workdir=tmp_path, store=store,
         meter=Meter(store, executors) if measure else None,
         ledger=CallLedger(store),
     )
