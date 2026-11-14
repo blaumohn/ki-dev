@@ -22,6 +22,8 @@ def verdict(event):
             load_flow("implement").review_questions, "geprüft"
         ),
         "observations": [],
+        "preflight_args": [],
+        "preflight_skip": [],
     }, ensure_ascii=False)
 
 

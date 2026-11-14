@@ -38,8 +38,11 @@ def test_mixed_profiles_validate(live_profile, executor, role, events):
     state = "implement.review" if role == "worker" else "implement"
     if role == "worker":
         for answer in mock["answers"]:
-            validate(json.loads(answer), ops.output_schemas[state])
-            assert set(json.loads(answer)["answers"]) == set(
+            verdict = json.loads(answer)
+            validate(verdict, ops.output_schemas[state])
+            assert verdict["preflight_args"] == []
+            assert verdict["preflight_skip"] == []
+            assert set(verdict["answers"]) == set(
                 ops.flow.flow.review_questions
             )
     else:
