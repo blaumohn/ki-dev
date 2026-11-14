@@ -167,6 +167,31 @@ def test_started_call_without_result_is_not_free_after_restart(
         )
 
 
+@pytest.mark.parametrize(
+    "result,calls,has_gap",
+    [
+        ({"started": False}, 0, False),
+        ({"started": True}, 1, True),
+        ({}, 1, True),
+        (None, 1, True),
+    ],
+    ids=["nicht-gestartet", "gestartet", "altbeleg", "offen"],
+)
+def test_call_count_requires_evidence_of_no_start(
+    tmp_path, result, calls, has_gap
+):
+    store = RunStore(tmp_path, "count")
+    ledger = CallLedger(store)
+    ledger.reserve("call-1", "worker", True)
+    if result is not None:
+        store._write_once(
+            store.run_dir / "calls/call-1-result.json", result
+        )
+    totals = ledger.totals()
+    assert totals["calls"] == calls
+    assert bool(totals["gaps"]) is has_gap
+
+
 
 def test_concurrent_reservations_cannot_bypass_limit(tmp_path):
     store = RunStore(tmp_path, "guard")

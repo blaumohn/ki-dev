@@ -7,13 +7,16 @@ import pytest
 
 from ki_dev.adapter.agent import AgentSession
 from ki_dev.adapter.executors import Effort
+from ki_dev.adapter.mock import MockAnswers
 from ki_dev.flow.model import load_flow
 from ki_dev.run_store import RunStore, RunStoreError
 from ki_dev.runner import cli
+from ki_dev.runner.safety import CallLedger
 from tests.executor_specs import LOCAL
 from tests.test_runner_cli_package import invoke, profile
 from tests.test_runner_cli_package import project as project
-from tests.test_runner_dispatch import Inbox, _runner
+from tests.test_runner_dispatch import Inbox, _answer, _runner
+from tests.test_runner_dispatch_budget import Booked, _booked_runner
 from tests.test_runner_output_schema import RecordingExecutor
 
 
@@ -83,12 +86,17 @@ def test_resume_preserves_changed_text(tmp_path):
     assert inbox.prompts == [original, changed, changed]
 
 
-@pytest.mark.parametrize("failure", ["permission", "directory"])
+@pytest.mark.parametrize(
+    "failure", ["permission", "directory", "encoding"]
+)
+@pytest.mark.parametrize("call_limit", [1, 6])
 def test_storage_error_halts_before_executor(
-    tmp_path, monkeypatch, failure
+    tmp_path, monkeypatch, failure, call_limit
 ):
-    inbox = Inbox()
-    run = _runner(tmp_path, {"worker": inbox})
+    worker = Booked(["done"])
+    review = MockAnswers(LOCAL, [_answer("PASS")])
+    executors = {"worker": worker, "review": review}
+    run = _booked_runner(tmp_path, executors)
     if failure == "permission":
         write = RunStore._write_bytes_once
 
@@ -99,15 +107,42 @@ def test_storage_error_halts_before_executor(
 
         monkeypatch.setattr(RunStore, "_write_bytes_once", deny)
         expected = "PermissionError: Übergabetext nicht schreibbar"
-    else:
+    elif failure == "directory":
         directory = run.store.run_dir / "handoffs/turns"
         directory.parent.mkdir(parents=True)
         directory.write_text("Keine Ablage")
         expected = "FileExistsError:"
-    halt = run.start({})
+    else:
+        run.turns = replace(run.turns, render=lambda _: "\ud800")
+        run.effects.turns = run.turns
+        expected = "UnicodeEncodeError:"
+    halt = run.start(
+        {}, limits={"run": {"max_agent_calls": call_limit}}
+    )
     assert halt["status"] == "stopped"
     assert expected in halt["reason"]
-    assert inbox.prompts == []
+    assert worker.prompts == []
+    ledger = CallLedger(run.store)
+    assert ledger.totals() == {
+        "calls": 0, "tokens": 0, "cost_usd": 0.0, "gaps": [],
+    }
+    result_path, = (run.store.run_dir / "calls").glob(
+        "*-result.json"
+    )
+    result = json.loads(result_path.read_text())
+    assert result["started"] is False
+    assert result["error"] == "Ablage gescheitert, kein Aufruf"
+
+    if failure == "permission":
+        monkeypatch.setattr(RunStore, "_write_bytes_once", write)
+    elif failure == "directory":
+        directory.unlink()
+    resumed = _booked_runner(tmp_path, executors).resume()
+    assert resumed["status"] == "finished", resumed.get("reason")
+    assert len(worker.prompts) == 1
+    assert ledger.totals() == {
+        "calls": 1, "tokens": 30, "cost_usd": 0.0, "gaps": [],
+    }
 
 
 def test_changed_texts_remain_immutable(tmp_path):

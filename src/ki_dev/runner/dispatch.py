@@ -22,7 +22,12 @@ from ki_dev.adapter.contract import (
     TurnExecutor,
     TurnPrompt,
 )
-from ki_dev.adapter.executors.contract import Access, Measure
+from ki_dev.adapter.executors.contract import (
+    Access,
+    Measure,
+    TurnResult,
+    TurnStatus,
+)
 from ki_dev.flow.model import Flow
 from ki_dev.run_store import RunStore, RunStoreError
 from ki_dev.runner.handoff import Handoff
@@ -108,9 +113,21 @@ class Dispatch:
         prompt = self.render(handoff)
         if handoff.operation is None:
             raise RunStoreError("Übergabe ohne Operationskennung")
-        self.store.write_turn_handoff(
-            handoff.operation, role_of(self.flow, handoff.state), prompt
-        )
+        try:
+            self.store.write_turn_handoff(
+                handoff.operation,
+                role_of(self.flow, handoff.state), prompt,
+            )
+        except (OSError, RunStoreError, UnicodeEncodeError):
+            if self.ledger is not None and handoff.call_id is not None:
+                self.ledger.finish(
+                    handoff.call_id,
+                    TurnResult(
+                        TurnStatus.START_ERROR, None, "", "", (), 0.0,
+                    ),
+                    "Ablage gescheitert, kein Aufruf",
+                )
+            raise
         request = TurnPrompt(
             handoff.attempt, prompt, self.workdir, self.env,
             output_schema=self.output_schemas.get(handoff.state),

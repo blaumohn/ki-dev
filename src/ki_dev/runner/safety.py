@@ -160,17 +160,21 @@ class CallLedger:
         )
         gaps: list[str] = []
         cost = 0.0
+        calls = 0
         for path in starts:
             start = self.store._load_json(path)
             result_path = path.with_name(
                 path.name.replace("-start.json", "-result.json")
             )
             if not result_path.exists():
+                calls += 1
                 gaps.append(
                     "Verbrauch eines begonnenen Aufrufs ist ungeklaert"
                 )
                 continue
             result = self.store._load_json(result_path)
+            if started(result):
+                calls += 1
             usage = result.get("usage")
             if start["metered"] and usage is None and started(result):
                 gaps.append(
@@ -205,7 +209,7 @@ class CallLedger:
                     + ", ".join(sorted(blocking))
                 )
         return {
-            "calls": len(starts),
+            "calls": calls,
             "tokens": report.fresh,
             "cost_usd": cost,
             "gaps": list(dict.fromkeys(gaps)),
