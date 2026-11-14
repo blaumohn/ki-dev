@@ -19,7 +19,8 @@ from typing import ClassVar, cast
 
 from jsonschema import Draft202012Validator
 
-from ki_dev.flow.binding import OperationSpec
+from ki_dev.deltas import DeltaCommandError
+from ki_dev.flow.binding import OperationFailure, OperationSpec
 from ki_dev.flow.model import Transition
 from ki_dev.flow.review_flow import ReviewFlow
 from ki_dev.flow_ops.review.baseline import initial_run_base
@@ -335,7 +336,10 @@ def _checks(
         and call.finalizer is not None
         and outcome.event in ("checks_passed", "checks_partial")
     ):
-        reviewed_refs = call.finalizer.prepare_review(Path.cwd())
+        try:
+            reviewed_refs = call.finalizer.prepare_review(Path.cwd())
+        except DeltaCommandError as exc:
+            raise OperationFailure(str(exc)) from exc
     return {
         "event": outcome.event,
         "run_base": outcome.run_base,
