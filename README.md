@@ -188,6 +188,13 @@ Die sieben Schritte laufen nacheinander im selben Terminal. Du brauchst:
 <!-- readme-script: readme-scripts/1-setup.sh -->
 Der erste Lauf braucht Netz und wegen des Beads-Baus einige Minuten.
 
+Die gespeicherten Echtläufe wurden im Agent-Container ausgeführt.
+Für diesen Weg brauchst du Docker: nach dem Klonen in `ki-dev`
+zuerst `./scripts/agent-container build`, dann
+`./scripts/agent-container shell` aufrufen. Dort in `/workspace`
+mit `make setup` fortfahren. Die
+[Container-Anleitung](docker/agent/README.md) beschreibt auch die Anmeldung.
+
 ```bash
 git clone https://github.com/blaumohn/ki-dev.git ki-dev
 cd ki-dev
@@ -263,7 +270,18 @@ echo "$BEAD"
 <!-- readme-script: readme-scripts/4-rollen.sh -->
 Jeder Lauf liest das Profil beim Start, ohne `--profile` das Profil
 `default`; ki-dev legt je Rolle beim ersten Aufruf eine eigene Sitzung
-an. Weiter in `app-work`:
+an.
+
+Das Profil startet die CLIs in der aktuellen Umgebung. Im Agent-Container
+gelten dessen Zugriffsregeln; auf dem Host gelten die lokalen
+CLI-Berechtigungen. `write` allein gibt dort nicht alle Shell-Befehle frei.
+
+Optional verlagert eine leere Tabelle `[container]` im Profil Agenten und
+Tests in den Container; ki-dev, Git und Beads laufen weiterhin auf dem Host
+([Details](docs/ausfuehrer.de.md#agenten-im-container)). Innerhalb der
+Container-Shell ist diese Tabelle nicht nötig.
+
+Weiter in `app-work`:
 
 ```bash
 mkdir -p .ki-dev/profiles       # ki-dev sucht Profile im Startordner
@@ -617,6 +635,11 @@ make readme-check  # Docker-Prüfung; aktualisiert README und Vertiefung
 ```
 
 <p align="right"><sub>○ Ungeprüft: Entwicklerbefehle; make readme-check ist dieser Lauf selbst · <a href="tests/readme/test_7_entwickeln.sh">Test</a></sub></p>
+`make readme-live` startet selbst keinen Container. Für einen Echtlauf
+im vorbereiteten Agent-Container vom Host aus
+`./scripts/agent-container run make readme-live` aufrufen; in dessen Shell
+genügt `make readme-live`. Der Lauf benötigt angemeldete Agenten-CLIs und
+verbraucht Tokens.
 <!-- /readme-script -->
 
 **Dokumentation ändern:** Befehle und Erklärungen liegen in
