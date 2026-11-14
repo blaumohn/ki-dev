@@ -314,6 +314,40 @@ def test_awaiting_input_consumes_answer_without_agent(
                for row in store(tmp_path).load_events())
 
 
+def test_source_halt_rejects_resume_without_changing_run(
+    tmp_path, project, monkeypatch,
+):
+    calls = writing_mock(monkeypatch)
+    verdict = {"event": "source", "detail": "Quelle fehlt",
+        "requirement_ref": None, "observations": [],
+        "answers": dict.fromkeys(
+            load_flow("implement").review_questions, "geprüft"
+        )}
+    document = start(
+        tmp_path, profile(tmp_path, project, review=[verdict]))
+    assert document["status"] == "awaiting_input"
+    assert document["state"] == "source"
+    root = store(tmp_path).run_dir
+    before = {p: p.read_bytes() for p in root.rglob("*") if p.is_file()}
+    messages = []
+    for options in (("--answer", "Freitext"), (),
+                    ("--answer", '{"event":"fix"}'),
+                    ("--answer", '{"event":"imported"}')):
+        result = invoke(tmp_path, "resume", "r7", *options)
+        assert result.exit_code == 2, result.output
+        assert result.stdout == ""
+        error = json.loads(result.stderr)
+        assert set(error) == {"error"}
+        assert isinstance(error["error"], str)
+        assert all(word in error["error"] for word in
+                   ("source", "imported", "neuen Lauf"))
+        messages.append(error)
+        assert len(calls) == 2
+        assert before == {p: p.read_bytes() for p in root.rglob("*")
+                          if p.is_file()}
+    assert all(message == messages[0] for message in messages)
+
+
 def test_refreshed_limits_remain_effective_on_next_resume(
     tmp_path, project, monkeypatch,
 ):

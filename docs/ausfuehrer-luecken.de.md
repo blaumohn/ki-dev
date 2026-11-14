@@ -135,6 +135,11 @@ Folgebead-IDs trägt der Verwalter nach.
 
 ## Antwortform und Zugriff je Übergabe
 
+Ein Halt im Zustand `source` beendet den Lauf ohne Integration.
+`resume` nimmt dort keine Antwort entgegen. Die angezeigte Kante
+`imported` beschreibt den manuellen Folgeschritt; nach Ergänzung des
+Beads beginnt die Umsetzung mit einem neuen Lauf.
+
 Geschlossen (ige.6.4.37): Das Paket liefert `output_schemas` aus
 seinem Antwortvertrag. Beim Laden fehlt ein Schema für eine
 JSON-Übergabe: Ladefehler vor dem Executor-Aufruf. Dispatch reicht

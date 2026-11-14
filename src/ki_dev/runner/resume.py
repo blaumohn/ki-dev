@@ -36,6 +36,10 @@ from ki_dev.runner.profile import (
 from ki_dev.runner.safety import SafetyStop
 
 
+class SourceHaltError(ValueError):
+    """Der Quellhalt kann nicht über resume fortgesetzt werden."""
+
+
 def profile_path(name: str) -> Path:
     """Datei oder Profilname relativ zum Aufruf auflösen."""
     path = (
@@ -168,7 +172,7 @@ def resume_run(
     flow, store: RunStore, profile_name: str | None,
     answer: str | None, accept_beads: str | None,
     reconcile_result: Path | None,
-    *, build, read_issue,
+    *, build, read_issue, next_step_lines,
     extra: Mapping[str, tuple[str, ...]],
     skip: Mapping[str, str],
 ) -> dict:
@@ -177,6 +181,15 @@ def resume_run(
     if not isinstance(record, dict):
         raise RunStoreError(f"Lauf {store.run_id}: Datensatz fehlt")
     status = record["status"]
+    if (status == "awaiting_input"
+            and flow.state(record["state"]).kind == "source"):
+        lines = next_step_lines(
+            flow, record["state"], record["data"]["bead_id"]
+        )
+        raise SourceHaltError(
+            "Quellhalt: Bead ergänzen und einen neuen Lauf starten; "
+            "dieser Lauf endet ohne Integration.\n" + "\n".join(lines)
+        )
     if reconcile_result is not None and status != "uncertain":
         raise RunStoreError("Lauf wartet nicht auf einen Abgleich")
     if reconcile_result is not None and (

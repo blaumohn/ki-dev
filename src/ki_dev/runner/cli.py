@@ -45,6 +45,7 @@ from ki_dev.ops.checks.preflight_config import CommandResult
 from ki_dev.ops.checks.preflight_output import _exit_detail
 from ki_dev.ops.context.bead_input import BeadInputInvalidError
 from ki_dev.ops.context.beads_reader import BeadsReadError, read_issue
+from ki_dev.ops.context.blocks import next_step_lines
 from ki_dev.ops.context.limit_config import load_base_max_chars
 from ki_dev.ops.git.finalizer import RepositoryFinalizer
 from ki_dev.ops.git.identity import git_identity
@@ -64,6 +65,7 @@ from ki_dev.runner.profile import (
     load_profile,
 )
 from ki_dev.runner.resume import (
+    SourceHaltError,
     profile_path,
     resume_run,
     snapshot,
@@ -148,6 +150,7 @@ def commands(flow: Flow, path: Path) -> typer.Typer:
                     (runs_dir or default_runs_dir()).resolve(), run_id
                 ), profile, answer, accept_beads, reconcile_result,
                 build=_runner, read_issue=read_issue,
+                next_step_lines=next_step_lines,
                 extra=preflight.extra, skip=preflight.skip,
             )
 
@@ -309,6 +312,9 @@ def _finalizer(values: dict) -> RepositoryFinalizer:
 def _execute(action) -> None:
     try:
         document = action()
+    except SourceHaltError as exc:
+        Console(stderr=True).print_json(data={"error": str(exc)})
+        raise typer.Exit(code=2) from exc
     except PreflightOptionError as exc:
         _abort(f"Aufruf ungültig: {exc}")
     except PreflightConfigError as exc:
