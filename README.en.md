@@ -189,6 +189,13 @@ The seven steps run one after another in the same terminal. You need:
 The first run needs network access and takes a few minutes to
 build Beads.
 
+The recorded live runs were executed in the agent container.
+This route needs Docker: after cloning, run
+`./scripts/agent-container build`, then `./scripts/agent-container shell`
+in `ki-dev`. Inside the container, continue with `make setup` in
+`/workspace`. The [container guide](docker/agent/README.md) also covers
+authentication.
+
 ```bash
 git clone https://github.com/blaumohn/ki-dev.git ki-dev
 cd ki-dev
@@ -265,7 +272,18 @@ echo "$BEAD"
 <!-- readme-script: readme-scripts/en/4-rollen.sh -->
 Every run reads the profile at start, without `--profile` the profile
 `default`; ki-dev creates a separate session for each role on its
-first call. Continue in `app-work`:
+first call.
+
+The profile starts the CLIs in the current environment. The agent container
+applies its access policy; on the host, local CLI permissions apply.
+`write` alone does not approve all shell commands there.
+
+Optionally, an empty `[container]` table in the profile moves agents and
+tests into the container; ki-dev, Git and Beads still run on the host
+([details, German](docs/ausfuehrer.de.md#agenten-im-container)). This table
+is unnecessary inside the container shell.
+
+Continue in `app-work`:
 
 ```bash
 mkdir -p .ki-dev/profiles       # profiles in the starting directory
@@ -625,6 +643,10 @@ make readme-check  # Docker check; updates README and deep dive
 ```
 
 <p align="right"><sub>○ Not checked: developer commands; make readme-check is this run itself · <a href="tests/readme/test_7_entwickeln.sh">test</a></sub></p>
+`make readme-live` does not start a container itself. To run it in the
+prepared agent container, call `./scripts/agent-container run make readme-live`
+from the host; inside its shell, use `make readme-live` directly. The run
+needs authenticated agent CLIs and uses tokens.
 <!-- /readme-script -->
 
 **Edit documentation:** Commands and explanations live in

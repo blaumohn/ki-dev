@@ -1,6 +1,17 @@
 # Every run reads the profile at start, without `--profile` the profile
 # `default`; ki-dev creates a separate session for each role on its
-# first call. Continue in `app-work`:
+# first call.
+#
+# The profile starts the CLIs in the current environment. The agent container
+# applies its access policy; on the host, local CLI permissions apply.
+# `write` alone does not approve all shell commands there.
+#
+# Optionally, an empty `[container]` table in the profile moves agents and
+# tests into the container; ki-dev, Git and Beads still run on the host
+# ([details, German](docs/ausfuehrer.de.md#agenten-im-container)). This table
+# is unnecessary inside the container shell.
+#
+# Continue in `app-work`:
 #
 # ```bash
 mkdir -p .ki-dev/profiles       # profiles in the starting directory
