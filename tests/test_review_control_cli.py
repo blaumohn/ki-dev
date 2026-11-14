@@ -23,11 +23,18 @@ from ki_dev.review_decision import (
 )
 from ki_dev.runner.review_output import AgentProtocolError
 from ki_dev.step.package import AnswerError
-from tests.turn_helpers import REVIEW_FINDINGS
+from tests.turn_helpers import REVIEW_FINDINGS as LEGACY_REVIEW_FINDINGS
 
 FLOW = load_review_flow("implement")
 ISSUE = BeadInput(acceptance_criteria="1. Kriterium")
 FIELDS = ("preflight_args", "preflight_skip")
+REVIEW_FINDINGS = {
+    **LEGACY_REVIEW_FINDINGS,
+    "answers": {
+        **LEGACY_REVIEW_FINDINGS["answers"],
+        "out_of_scope": "nichts gefunden",
+    },
+}
 
 
 def _answer(event="decision", **fields):
@@ -46,6 +53,7 @@ def _parse(path, answer):
             json.dumps(answer), ISSUE
         )
         return update["control"]
+    answer = {**answer, "answers": LEGACY_REVIEW_FINDINGS["answers"]}
     decision = parse_review_decision(
         json.dumps({"run_id": "r", "round_id": 1, **answer}),
         run_id="r", round_id=1,

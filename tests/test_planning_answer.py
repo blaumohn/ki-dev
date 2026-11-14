@@ -21,10 +21,17 @@ from ki_dev.runner.review_output import (
     AgentProtocolError,
     parse_planning_answer,
 )
-from tests.turn_helpers import REVIEW_FINDINGS
+from tests.turn_helpers import REVIEW_FINDINGS as LEGACY_REVIEW_FINDINGS
 
 FLOW = load_review_flow("implement").flow
 REFS = ["AC1", "AC2"]
+REVIEW_FINDINGS = {
+    **LEGACY_REVIEW_FINDINGS,
+    "answers": {
+        **LEGACY_REVIEW_FINDINGS["answers"],
+        "out_of_scope": "nichts gefunden",
+    },
+}
 
 
 def _raw(**fields) -> str:
@@ -135,7 +142,7 @@ def test_both_wrappers_check_through_the_same_core_functions(
             "event": "fix",
             "detail": "d",
             "requirement_ref": "AC1",
-            **REVIEW_FINDINGS,
+            **LEGACY_REVIEW_FINDINGS,
         }
     )
     task = RunTask(
