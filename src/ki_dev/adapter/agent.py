@@ -97,7 +97,8 @@ class AgentSession:
 
     def ask(self, request: TurnPrompt) -> str:
         return _send(
-            self, request.prompt, request.workdir, request.env, None
+            self, request.prompt, request.workdir, request.env,
+            request.access, request.output_schema,
         )
 
     def measure_context(self) -> ContextMeasurement | None:

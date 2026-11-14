@@ -17,6 +17,9 @@ from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from typing import Protocol
 
+from jsonschema import Draft202012Validator
+from jsonschema.exceptions import SchemaError
+
 from ki_dev.flow.binding import OperationSpec
 from ki_dev.flow.model import Flow, FlowError, Transition
 from ki_dev.flow.package import import_ops
@@ -64,6 +67,13 @@ class PackageOps(Protocol):
     """JSON Schema der Ablaufgrenzen; ohne eigene Grenzen
     :data:`~ki_dev.runner.limits.EMPTY_FLOW_SCHEMA`."""
 
+    @property
+    def output_schemas(self) -> Mapping[str, Mapping[str, object]]:
+        """CLI-Antwortschema je JSON-Übergabe; dieselbe Quelle wie
+        die Prüfung in ``read``. Fehlende Einträge sind Ladefehler.
+        """
+        ...
+
     def catalog(self, call: Call) -> Mapping[str, OperationSpec]:
         """Katalogoperationen, die der Ablauf binden kann."""
         ...
@@ -104,4 +114,31 @@ def load_package_ops(flow: Flow) -> PackageOps:
             f"{flow.name}.toml: ops-Modul {flow.ops} ohne "
             "package_ops(flow)"
         )
-    return factory(flow)
+    ops = factory(flow)
+    try:
+        schemas = getattr(ops, "output_schemas", {})
+    except ValueError as exc:
+        raise FlowError(
+            f"{flow.name}.toml: Antwortschemata: {exc}"
+        ) from exc
+    if not isinstance(schemas, Mapping):
+        raise FlowError(f"{flow.name}.toml: Antwortschemata fehlen")
+    for state in flow.states.values():
+        if not any(
+            op.turn is not None and op.do not in flow.bindings
+            for op in state.operations
+        ):
+            continue
+        schema = schemas.get(state.id)
+        if not isinstance(schema, Mapping) or not schema:
+            raise FlowError(
+                f"{flow.name}.toml: {state.id}: Antwortschema fehlt"
+            )
+        try:
+            Draft202012Validator.check_schema(schema)
+        except SchemaError as exc:
+            raise FlowError(
+                f"{flow.name}.toml: {state.id}: "
+                "Antwortschema ungültig"
+            ) from exc
+    return ops

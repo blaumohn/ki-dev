@@ -330,7 +330,7 @@ class Package:
             dict.fromkeys(roles, messenger),
             render=render,
             read=read,
-            workdir=Path.cwd(),
+            workdir=Path.cwd(), output_schemas=self.ops.output_schemas,
         )
 
     def check_edge(

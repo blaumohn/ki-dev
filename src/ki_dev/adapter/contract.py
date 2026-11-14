@@ -16,6 +16,7 @@ from pathlib import Path
 from typing import Literal, Protocol
 
 from ki_dev.adapter.executors.contract import (
+    Access,
     ContextMeasurement,
     ExecutorSpec,
     QuotaMeasurement,
@@ -283,6 +284,8 @@ class TurnPrompt:
     prompt: str
     workdir: Path
     env: Mapping[str, str] = field(default_factory=dict)
+    output_schema: Mapping[str, object] | None = None
+    access: Access | None = None
 
 
 class Measurable(Protocol):

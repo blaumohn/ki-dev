@@ -19,7 +19,7 @@ from rich.console import Console
 from rich.text import Text
 
 from ki_dev.adapter import manual
-from ki_dev.adapter.executors import TurnStatus
+from ki_dev.adapter.executors import Access, TurnStatus
 from ki_dev.adapter.registry import executor_specs
 from ki_dev.deltas import capture_media_refs
 from ki_dev.flow.binding import BindingError
@@ -266,6 +266,9 @@ def _runner(
         read=lambda h, raw: ops.read(call, h, raw),
         workdir=Path.cwd(), meter=Meter(store, agents),
         ledger=CallLedger(store),
+        output_schemas=ops.output_schemas,
+        read_only=frozenset(s for s in flow.states if ops.review(s)),
+        access=Access(profile.access_profile),
     )
     return PackageRunner(
         flow, package.bound, store, model=ops.model,

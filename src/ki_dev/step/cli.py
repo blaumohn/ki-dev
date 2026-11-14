@@ -26,7 +26,7 @@ from ki_dev.ops.context.limit_config import (
     LimitConfigInvalidError,
     LimitConfigReadError,
 )
-from ki_dev.step.boundary import CONSOLE, guideline_choice
+from ki_dev.step.boundary import CONSOLE, base_limit, guideline_choice
 from ki_dev.step.exits import fail
 from ki_dev.step.feedback import FeedbackConfigError
 from ki_dev.step.forms import LOCAL_WORD, MAP_WORD, local_form, map_form
@@ -121,6 +121,7 @@ def run_step(
 ) -> None:
     """Aufruf prüfen (Exit 2 vor jedem Lesen), Antworten lesen, den
     Turn fahren und die Übergabe ausgeben."""
+    base_limit()
     ops = _bound(flow, path)
     _check_position(flow, bead_id, position)
     sources = _answer_sources(flow, answers)

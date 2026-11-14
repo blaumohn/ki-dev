@@ -89,6 +89,10 @@ class DraftOps:
     flow_limits: ClassVar[dict] = {}
     flow_limits_schema: ClassVar[dict] = EMPTY_FLOW_SCHEMA
 
+    output_schemas: ClassVar[dict] = dict.fromkeys(
+        ("work", "summary", "check"), {"type": "object"}
+    )
+
     def catalog(self, _call):
         return {}
 

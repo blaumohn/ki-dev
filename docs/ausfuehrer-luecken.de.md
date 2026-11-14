@@ -131,3 +131,15 @@ Folgebead-IDs trägt der Verwalter nach.
 | Rückmeldung `feedback_max_chars` | `step/feedback.py:load_feedback_max_chars`, `review/answers.py:_done` | vorhanden: dieselbe `ReviewOps.read` | – |
 | Sitzungsimport (`map`-Form) | `step/forms.py:map_form`, `step/map.py:map_handoff`, `step/source.py:store_source` | fehlt; gewollt: Handübergabe einer Mensch-Sitzung, kein Executor-Schritt; Betrieb hält am `manual`-Halt | – |
 | Positionsprüfung, Exitcodes | `step/cli.py:_check_position`, `step/cli.py:_output` | anders: `runner/cli.py:_abort` (Fehlermeldung, Halt); gewollt, Betrieb hat Laufzustand statt Position | – |
+
+## Antwortform und Zugriff je Übergabe
+
+Geschlossen (ige.6.4.37): Das Paket liefert `output_schemas` aus
+seinem Antwortvertrag. Beim Laden fehlt ein Schema für eine
+JSON-Übergabe: Ladefehler vor dem Executor-Aufruf. Dispatch reicht
+das Schema über `TurnPrompt` und `AgentSession` an `TurnRequest`
+weiter; Codex nutzt `--output-schema`, Claude `--json-schema`.
+Die Paket-Ops bestimmen prüfende Turns aus den Ablaufdaten
+(`kind = "review"`); diese erhalten `Access.READ`, andere Turns den
+Zugriff des Profils. Der Runner kennt dafür keine Rollennamen.
+manual, inbox und mock lassen das Schema unberücksichtigt.

@@ -22,7 +22,7 @@ from ki_dev.adapter.contract import (
     TurnExecutor,
     TurnPrompt,
 )
-from ki_dev.adapter.executors.contract import Measure
+from ki_dev.adapter.executors.contract import Access, Measure
 from ki_dev.flow.model import Flow
 from ki_dev.run_store import RunStoreError
 from ki_dev.runner.handoff import Handoff
@@ -56,6 +56,11 @@ class Dispatch:
     read: Read
     workdir: Path
     env: Mapping[str, str] = field(default_factory=dict)
+    output_schemas: Mapping[str, Mapping[str, object]] = field(
+        default_factory=dict
+    )
+    read_only: frozenset[str] = frozenset()
+    access: Access | None = None
     meter: Meter | None = None
     ledger: CallLedger | None = None
     """Budgetbilanz der Aufrufe (Wirkung): bucht, was ein Executor mit
@@ -101,7 +106,10 @@ class Dispatch:
         executor = self._executor(handoff)
         prompt = self.render(handoff)
         request = TurnPrompt(
-            handoff.attempt, prompt, self.workdir, self.env
+            handoff.attempt, prompt, self.workdir, self.env,
+            output_schema=self.output_schemas.get(handoff.state),
+            access=(Access.READ if handoff.state in self.read_only
+                    else self.access),
         )
         try:
             answer = executor.ask(request)

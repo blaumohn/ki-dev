@@ -46,7 +46,7 @@ from ki_dev.ops.context.bead_input import BeadInput, criteria_with_refs
 from ki_dev.ops.context.blocks import TurnInput
 from ki_dev.ops.git import catalog as git_catalog
 from ki_dev.ops.git.finalizer import StaticFinalizer
-from ki_dev.review_decision import ReviewVerdict
+from ki_dev.review_decision import ReviewVerdict, cli_schema
 from ki_dev.runner.handoff import Handoff
 from ki_dev.runner.protocol import AwaitingAnswer
 from ki_dev.runner.review_output import (
@@ -140,6 +140,28 @@ class ReviewOps:
             return self._verdict(raw, call.issue)
         return {}, self._chosen(handoff.state, raw)
 
+    @property
+    def output_schemas(self) -> Mapping[str, Mapping[str, object]]:
+        return {
+            state.id: self._output_schema(state.id)
+            for state in self.flow.flow.states.values()
+            if any(op.turn is not None for op in state.operations)
+        }
+
+    def _output_schema(self, state: str) -> dict:
+        kind = self._kind(state)
+        if kind in WRITE_KINDS:
+            return _done_schema()
+        if kind == REVIEW_KIND:
+            return cli_schema(self.flow.flow)
+        events = sorted({t.event for t in self.flow.outgoing(state)})
+        return {
+            "type": "object",
+            "required": ["event"],
+            "additionalProperties": False,
+            "properties": {"event": {"enum": events}},
+        }
+
     def subject(
         self,
         base: TurnInput,
@@ -231,14 +253,9 @@ class ReviewOps:
     def _chosen(self, state: str, raw: str) -> str:
         """Entscheidung des Menschen: ``{"event": …}`` mit einem
         Ereignis, das aus ``state`` führt."""
-        events = sorted({t.event for t in self.flow.outgoing(state)})
-        schema = {
-            "type": "object",
-            "required": ["event"],
-            "additionalProperties": False,
-            "properties": {"event": {"enum": events}},
-        }
-        value = _json(raw, schema, f"Antwort in {state}")
+        value = _json(
+            raw, self._output_schema(state), f"Antwort in {state}"
+        )
         return str(value["event"])
 
     def _answered(
@@ -266,20 +283,22 @@ def _done(raw: str) -> dict:
     """Antwort auf Schreiben oder Korrektur: ``{}`` oder
     ``{"feedback": …}``, die Rückmeldung an die nächste Übergabe
     (höchstens ``feedback_max_chars`` Zeichen, nie gekürzt)."""
-    limit = feedback_limit()
-    schema = {
+    value = _json(raw, _done_schema(), "Antwort (done)")
+    return {FEEDBACK: value[FEEDBACK]} if FEEDBACK in value else {}
+
+
+def _done_schema() -> dict:
+    return {
         "type": "object",
         "additionalProperties": False,
         "properties": {
             FEEDBACK: {
                 "type": "string",
                 "pattern": r"\S",
-                "maxLength": limit,
+                "maxLength": feedback_limit(),
             }
         },
     }
-    value = _json(raw, schema, "Antwort (done)")
-    return {FEEDBACK: value[FEEDBACK]} if FEEDBACK in value else {}
 
 
 def _json(raw: str, schema: dict, what: str) -> dict:
