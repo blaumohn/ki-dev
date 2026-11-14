@@ -68,6 +68,29 @@ def verify_bd_version(bd: str = "bd") -> None:
         )
 
 
+def beads_store_exists(repo: Path) -> bool:
+    """bd entscheidet über den Speicher, auch außerhalb des Worktrees.
+
+    Nur die ausdrückliche Nicht-gefunden-Antwort bedeutet Abwesenheit.
+    Andere Fehler (etwa Zugriff oder defekte Konfiguration) bleiben
+    Fehler; eine unerreichbare Datenbank ist kein fehlender Speicher.
+    """
+    result = run_command(["bd", "-C", str(repo), "where", "--json"])
+    missing = (
+        f'Error: cannot use -C directory "{repo}": '
+        'no beads project found'
+    )
+    if (result.exit_code == 1 and not result.stdout.strip()
+            and result.stderr.strip() == missing):
+        return False
+    raw = result.require_success()
+    payload = _load_json(raw, "bd where --json")
+    if (not isinstance(payload, dict)
+            or not _filled_text(payload.get("path"))):
+        raise DeltaCommandError("bd where --json ohne Speicherpfad")
+    return True
+
+
 def capture_beads_ref(repo: Path) -> VcsRef:
     """Erfasse den aktuellen Dolt-Commit der Beads-Datenbank."""
     out = _bd(repo, "vc", "status", "--json")

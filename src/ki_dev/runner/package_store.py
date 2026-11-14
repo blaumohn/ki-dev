@@ -315,7 +315,10 @@ _ARTIFACT = {
             "type": "object",
             "required": ["failure"],
             "additionalProperties": False,
-            "properties": {"failure": {"type": "string"}},
+            "properties": {
+                "failure": {"type": "string"},
+                "detail": {"type": "string"},
+            },
         },
     },
     "oneOf": [{"required": ["result"]}, {"required": ["failed"]}],

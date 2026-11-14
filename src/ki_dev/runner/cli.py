@@ -21,12 +21,16 @@ from rich.text import Text
 from ki_dev.adapter import manual
 from ki_dev.adapter.executors import Access, TurnStatus
 from ki_dev.adapter.registry import executor_specs
-from ki_dev.deltas import capture_media_refs
+from ki_dev.deltas import (
+    DeltaCommandError,
+    capture_git_ref,
+    capture_media_refs,
+)
+from ki_dev.deltas.beads_changes import beads_store_exists
 from ki_dev.flow.binding import BindingError
 from ki_dev.flow.model import Flow, FlowError
 from ki_dev.flow_ops.review import package_ops as package_ops
 from ki_dev.ops.checks import PREFLIGHT
-from ki_dev.ops.checks.empty import resolve_run_base
 from ki_dev.ops.checks.options import (
     PreflightOptionError,
     apply_preflight_options,
@@ -76,7 +80,8 @@ from ki_dev.step.projection import Package, Rendering
 
 RUNS = Annotated[Path | None, typer.Option("--runs-dir")]
 _ERRORS = (ValueError, OSError, BeadsReadError, BeadInputInvalidError,
-           FlowError, RunStoreError, BindingError, FinalizationFailure)
+           FlowError, RunStoreError, BindingError, FinalizationFailure,
+           DeltaCommandError)
 
 
 def commands(flow: Flow, path: Path) -> typer.Typer:
@@ -196,18 +201,14 @@ def start_run(
             "bead_id": issue.id or bead_id,
             "run_base": (
                 asdict(capture_media_refs(Path.cwd()))
-                if (Path.cwd() / ".beads").exists()
-                else resolve_run_base(Path.cwd(), None)
+                if beads_store_exists(Path.cwd())
+                else capture_git_ref(Path.cwd()).value
             ),
             "task": {
                 "run_id": store.run_id, "workdir": str(Path.cwd()),
                 "access_profile": profile.access_profile,
             },
         }
-        if data["run_base"] is None:
-            raise ValueError(
-                "workdir: git rev-parse HEAD fehlgeschlagen"
-            )
         if profile.usage_task is not None:
             data["usage_task"] = profile.usage_task
         runner.start(

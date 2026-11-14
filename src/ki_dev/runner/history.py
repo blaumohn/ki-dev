@@ -25,6 +25,10 @@ def status_document(store: RunStore) -> dict:
     }, "record")
     status, state = record["status"], record["state"]
     reason = record.get("halt_reason")
+    artifacts = store.artifact_ids()
+    if reason is None and status == "finished" and artifacts:
+        last = store.load_artifact(artifacts[-1]) or {}
+        reason = last.get("failed", {}).get("detail")
     note = store.run_dir / "handoffs" / (
         f"rev{record['revision']:06d}-{status}.json"
     )

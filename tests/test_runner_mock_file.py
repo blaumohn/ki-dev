@@ -71,6 +71,7 @@ def test_mock_file_integrates_reviewed_tree(tmp_path, monkeypatch):
     exclude.write_text(".beads/\n")
     def beads_ref(_):
         return VcsRef(ChangeMedium.BEADS, "base")
+    monkeypatch.setattr(cli, "beads_store_exists", lambda _: True)
     monkeypatch.setattr(step_delta, "capture_beads_ref", beads_ref)
     monkeypatch.setattr(finalizer, "capture_beads_ref", beads_ref)
     monkeypatch.chdir(tmp_path)

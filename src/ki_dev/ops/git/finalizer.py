@@ -287,7 +287,9 @@ class StaticFinalizer:
         if self.failure:
             raise FinalizationFailure(self.failure)
 
-def _ref_value(refs: dict[str, object], medium: str) -> str:
+def _ref_value(refs: object, medium: str) -> str:
+    if not isinstance(refs, dict):
+        raise FinalizationFailure(f"{medium}-Referenz fehlt")
     item = refs.get(medium)
     if not isinstance(item, dict):
         raise FinalizationFailure(f"{medium}-Referenz fehlt")

@@ -324,7 +324,10 @@ class PackageRunner(PackageStore):
                 if operation.failure is None:
                     self._send("failed", error=exc)
                     return
-                artifact = {"failure": operation.failure}
+                artifact = {
+                    "failure": operation.failure,
+                    "detail": f"{type(exc).__name__}: {exc}",
+                }
                 self.store.write_artifact(
                     pending["id"], {"failed": artifact}
                 )
