@@ -6,6 +6,7 @@
 #   make setup-runtime  eigenes Betriebs-venv und ~/.local/bin/ki-dev
 #   make demo           Mock-Lauf ohne Anbieterzugang
 #   make test           Tests und Lint
+#   make live-test      Einzelne pytest-Live-Tests (KI_DEV_LIVE=1)
 #   make spec-test      Anforderungstests mit Ergebnismatrix (dürfen rot sein)
 #   make readme-check   README-Befehle im Wegwerf-Container, setzt Statuszeilen (braucht Docker)
 #   make readme-live    README-Beispiel mit echten Agenten (verbraucht Tokens; codex und claude angemeldet)
@@ -27,6 +28,7 @@ help:
 	@echo "  make setup-runtime  Betriebs-venv und ~/.local/bin/ki-dev einrichten"
 	@echo "  make demo           Starten Sie einen Mock-Lauf ohne Anbieterzugang"
 	@echo "  make test           Führen Sie Tests und Lint aus"
+	@echo "  make live-test      pytest-Live-Tests mit KI_DEV_LIVE=1"
 	@echo "  make spec-test      Anforderungstests mit Ergebnismatrix (dürfen rot sein)"
 	@echo "  make readme-check   README-Befehle im Wegwerf-Container, setzt Statuszeilen (braucht Docker)"
 	@echo "  make readme-live    README-Beispiel mit echten Agenten (verbraucht Tokens; codex und claude angemeldet)"
@@ -66,6 +68,14 @@ demo: setup
 test: setup
 	PATH=$(BIN):$$PATH $(BIN)/pytest -q
 	$(BIN)/ruff check .
+
+# Checkout statt installierter Runtime; keine Agenten ohne Opt-in.
+.PHONY: live-test
+live-test:
+	@test "$$KI_DEV_LIVE" = 1 || \
+	  { echo 'live-test braucht KI_DEV_LIVE=1'; exit 2; }
+	@bash scripts/live-env.sh "$(BIN)" \
+	  "$(BIN)/python" -m pytest -m live tests/live
 
 # Soll-/Istprüfung über die öffentliche CLI; rote Anforderungen sind ein
 # zulässiges Ergebnis und deshalb weder Teil von test noch readme-check.
@@ -113,18 +123,10 @@ readme-check:
 readme-live: export README_LIVE := 1
 readme-live: export README_RESULTS_DIR := $(CURDIR)/docs/beispiele/echtlauf
 readme-live: .venv/bin/ki-dev setup-agents
-	@set -eu; \
-	unset KI_DEV_FLOW_PATH; \
-	for name in $$(env | sed -nE 's/^(CLAUDECODE|CLAUDE_CODE_[A-Z_]*|CLAUDE_EFFORT|CLAUDE_PID)=.*/\1/p'); do \
-	  unset "$$name"; \
-	done; \
-	case ":$$PATH:" in \
-	  *":$(BIN):"*) ;; \
-	  *) export PATH="$(BIN):$$PATH" ;; \
-	esac; \
-	bash -c 'source tests/readme/lib.sh; \
-	  run_readme_test tests/readme/test_9_ergebnis.sh'; \
-	$(BIN)/python scripts/render-readme.py
+	@bash scripts/live-env.sh "$(BIN)" bash -ec \
+	  'source tests/readme/lib.sh; \
+	  run_readme_test tests/readme/test_9_ergebnis.sh; \
+	  "$(BIN)/python" scripts/render-readme.py'
 
 # Exit 1 bei Kommentaren in bd, von Hand geänderten Dateien im
 # Kommentar-Journal oder offenen Einträgen; schreibt nichts.

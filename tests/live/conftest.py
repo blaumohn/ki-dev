@@ -1,0 +1,69 @@
+"""Opt-in und echtes Wegwerfprojekt für die Live-Tests."""
+
+import os
+import shutil
+import subprocess
+
+import pytest
+
+from ki_dev.ops.context.guidelines import GUIDELINE_SOURCES
+from tests.live import support
+
+ROOT = support.ROOT
+executor = support.executor
+live_cli = support.live_cli
+live_env = support.live_env
+live_paths = support.live_paths
+live_profile = support.live_profile
+
+
+def pytest_collection_modifyitems(items):
+    if os.environ.get("KI_DEV_LIVE") == "1":
+        return
+    for item in items:
+        if item.get_closest_marker("live"):
+            item.add_marker(pytest.mark.skip(
+                reason="echte Agenten brauchen KI_DEV_LIVE=1"
+            ))
+
+
+@pytest.fixture
+def live_project(live_paths, live_env, live_cli):
+    """Git und bd echt; Beads vor dem Arbeits-Worktree einchecken."""
+    for name in ("git", "bd"):
+        if not shutil.which(name, path=live_env["PATH"]):
+            pytest.skip(f"Live-Projekt braucht {name} im PATH")
+    target, work = live_paths.target, live_paths.work
+    target.mkdir()
+
+    def run(*args):
+        result = subprocess.run(
+            args, cwd=target, env=live_env, capture_output=True,
+            text=True, timeout=60,
+        )
+        assert result.returncode == 0, result.stdout + result.stderr
+        return result.stdout.strip()
+
+    run("git", "init", "-q", "-b", "main")
+    (target / ".gitignore").write_text(".beads.gate.lock\n")
+    run("git", "add", ".gitignore")
+    run("git", "commit", "-q", "-m", "Start")
+    run("bd", "init", "--quiet", "--prefix", "live",
+        "--skip-agents", "--skip-hooks", "--non-interactive")
+    shutil.copytree(ROOT / "docs/policies", target / "docs/policies")
+    for source in GUIDELINE_SOURCES:
+        shutil.copy2(ROOT / source.document, target / source.document)
+    bead = run(
+        "bd", "create", "Datei HALLO.md mit einer Zeile anlegen",
+        "--description", "Nur HALLO.md mit der Zeile Hallo anlegen.",
+        "--design", "HALLO.md als UTF-8 mit genau Hallo und LF. "
+        "Keine Beads ändern, keine eigenen Commits erstellen.",
+        "--acceptance", "1. HALLO.md enthält genau Hallo und LF.\n"
+        "2. [error] entfällt: keine Eingabe, nur eine feste Textzeile.",
+        "--silent",
+    )
+    run("git", "add", ".")
+    run("git", "commit", "-q", "-m", "Live-Test vorbereiten")
+    assert run("git", "ls-files", ".beads")
+    run("git", "worktree", "add", "-q", "-b", "arbeit", str(work))
+    return bead

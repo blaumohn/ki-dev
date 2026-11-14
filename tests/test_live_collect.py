@@ -1,0 +1,117 @@
+"""Offline-Vertrag der Live-Tests: Opt-in, Profile, Anmeldung."""
+
+import os
+import subprocess
+import sys
+from types import SimpleNamespace
+
+import pytest
+
+from ki_dev.runner.profile import load_profile
+from tests.live import support
+
+EFFORT = support.EFFORT
+MODELS = support.MODELS
+ROOT = support.ROOT
+executor = support.executor
+live_env = support.live_env
+live_paths = support.live_paths
+live_profile = support.live_profile
+require_login = support.require_login
+
+
+@pytest.mark.parametrize("opt_in", [None, "0", "true"])
+def test_live_collection_skips_without_explicit_opt_in(opt_in):
+    env = dict(os.environ)
+    env.pop("KI_DEV_LIVE", None)
+    if opt_in is not None:
+        env["KI_DEV_LIVE"] = opt_in
+    result = subprocess.run(
+        [sys.executable, "-m", "pytest", "-m", "live", "tests/live",
+         "-v", "-rs"],
+        cwd=ROOT, env=env, capture_output=True, text=True, timeout=60,
+    )
+    assert result.returncode == 0, result.stdout + result.stderr
+    for name in ("codex-terra", "claude-haiku"):
+        assert f"test_live_run[{name}] SKIPPED" in result.stdout
+    assert "2 skipped" in result.stdout
+    assert "echte Agenten brauchen KI_DEV_LIVE=1" in result.stdout
+
+
+def test_live_profile_is_valid(live_profile, live_paths, executor):
+    profile = load_profile(live_profile)
+    assert profile.workdir == live_paths.work
+    assert profile.access_profile == "write"
+    assert profile.finalization["target_workdir"] == str(
+        live_paths.target
+    )
+    assert profile.finalization["target_ref"] == "refs/heads/main"
+    for role in ("worker", "review"):
+        assert profile.roles[role]["executor"] == executor
+        assert profile.roles[role]["model"] == MODELS[executor]
+        assert profile.roles[role]["effort"] == EFFORT
+    assert profile.limits["run"]["max_agent_calls"] == 6
+    assert profile.limits["run"]["max_claude_cost_usd"] == 0.5
+    assert profile.limits["run"]["min_remaining_percent"] == 25
+    assert len(profile.tests) == 1
+
+
+def test_live_environment_uses_shared_cleanup(monkeypatch, live_env):
+    monkeypatch.setenv("KI_DEV_FLOW_PATH", "/wrong/flow")
+    for name in ("CLAUDECODE", "CLAUDE_CODE_SESSION_ID",
+                 "CLAUDE_EFFORT", "CLAUDE_PID"):
+        monkeypatch.setenv(name, "outer-session")
+    # Hilfe direkt aufrufen: Fixture oben entstand vor monkeypatch.
+    result = subprocess.run(
+        ["bash", str(ROOT / "scripts/live-env.sh"), "/test/venv/bin",
+         sys.executable, "-c",
+         "import os; print('\\n'.join(os.environ))"],
+        capture_output=True, text=True, check=True,
+    )
+    names = result.stdout.splitlines()
+    assert "KI_DEV_FLOW_PATH" not in names
+    assert "CLAUDECODE" not in names
+    assert not any(name.startswith("CLAUDE_CODE_") for name in names)
+    assert "CLAUDE_EFFORT" not in names
+    assert "CLAUDE_PID" not in names
+    assert live_env["PYTHONPATH"] == str(ROOT / "src")
+
+
+def test_missing_cli_skips_with_reason(monkeypatch, executor):
+    monkeypatch.setattr("shutil.which", lambda *_args, **_kwargs: None)
+    with pytest.raises(pytest.skip.Exception, match="CLI fehlt"):
+        require_login(executor, {"PATH": "/missing"})
+
+
+@pytest.mark.parametrize("code", [0, 1])
+def test_missing_login_skips_with_reason(monkeypatch, executor, code):
+    monkeypatch.setattr(
+        "shutil.which", lambda *_args, **_kwargs: "/cli"
+    )
+    monkeypatch.setattr(
+        subprocess, "run", lambda *_args, **_kwargs: SimpleNamespace(
+            returncode=code, stdout='{"loggedIn": false}'
+        ),
+    )
+    if executor == "codex" and code == 0:
+        require_login(executor, {"PATH": "/cli"})
+    else:
+        with pytest.raises(
+            pytest.skip.Exception, match="Anmeldung fehlt"
+        ):
+            require_login(executor, {"PATH": "/cli"})
+
+
+def test_auth_command_errors_are_not_missing_login(
+    monkeypatch, executor
+):
+    monkeypatch.setattr(
+        "shutil.which", lambda *_args, **_kwargs: "/cli"
+    )
+    monkeypatch.setattr(
+        subprocess, "run", lambda *_args, **_kwargs: SimpleNamespace(
+            returncode=2
+        ),
+    )
+    with pytest.raises(AssertionError, match="nicht prüfbar"):
+        require_login(executor, {"PATH": "/cli"})
