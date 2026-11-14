@@ -129,3 +129,32 @@ def test_auth_command_errors_are_not_missing_login(
     )
     with pytest.raises(AssertionError, match="nicht prüfbar"):
         require_login(executor, {"PATH": "/cli"})
+
+
+@pytest.mark.parametrize("configured", [False, True])
+def test_container_workspace_location_and_cleanup(
+    tmp_path, monkeypatch, configured
+):
+    monkeypatch.setattr(support, "ROOT", tmp_path)
+    if configured:
+        root = tmp_path / "shared"
+        monkeypatch.setenv("KI_DEV_LIVE_TMP", str(root))
+    else:
+        monkeypatch.delenv("KI_DEV_LIVE_TMP", raising=False)
+        root = tmp_path / ".local/var/live-tmp"
+    with support.container_workspace() as first:
+        assert first.parent == root
+        assert first.is_dir()
+        with support.container_workspace() as second:
+            assert second.parent == root
+            assert second != first
+        assert not second.exists()
+    assert not first.exists()
+
+
+def test_container_workspace_cleanup_on_error(tmp_path, monkeypatch):
+    monkeypatch.setenv("KI_DEV_LIVE_TMP", str(tmp_path))
+    with pytest.raises(RuntimeError, match="Abbruch"), \
+            support.container_workspace() as directory:
+        raise RuntimeError("Abbruch")
+    assert not directory.exists()

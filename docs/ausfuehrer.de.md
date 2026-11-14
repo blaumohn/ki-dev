@@ -167,6 +167,20 @@ auf stderr zeigt, welche greift; sonst `env -u PYTHONPATH ki-dev …`.
 Kopie aus `make setup-runtime`
 ([Eigenentwicklung](self-development.de.md#agenten-und-prüfbefehle-im-container)).
 
+Der Arbeitsordner muss in den Docker-Dateifreigaben liegen
+(Docker Desktop: Einstellungen → Resources → File sharing).
+Vor dem ersten Prozessaufruf je Pfad prüft ki-dev mit einer
+temporären Markerdatei die Sichtbarkeit im Container. Fehlt sie,
+endet der Aufruf mit `START_ERROR` und „Arbeitsordner <pfad> ist
+im Container nicht sichtbar (Docker-Dateifreigaben prüfen)“;
+Versionsprobe und Agent starten dann nicht.
+
+Container-Live-Tests legen ihre Wegwerfprojekte unter
+`KI_DEV_LIVE_TMP` ab, sonst unter `<repo>/.local/var/live-tmp`.
+Dieser Ordner muss ebenfalls für Docker freigegeben sein. Jeder
+Test erhält einen eigenen Unterordner und räumt ihn danach auf.
+Die übrigen Live-Tests verwenden weiterhin das pytest-Tempverzeichnis.
+
 ## Adapter je Rolle
 
 | `executor` | Felder | Halt |

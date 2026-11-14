@@ -12,8 +12,16 @@ import sys
 import pytest
 
 from tests.live.feature_support import FeatureRun
+from tests.live.support import container_workspace
 
 pytestmark = [pytest.mark.live, pytest.mark.docker]
+
+
+@pytest.fixture
+def tmp_path():
+    """Nur Container-Fälle brauchen einen freigegebenen Testordner."""
+    with container_workspace() as directory:
+        yield directory
 
 
 @pytest.fixture(params=["codex"], ids=["codex-terra"])

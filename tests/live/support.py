@@ -5,8 +5,10 @@ import os
 import shutil
 import subprocess
 import sys
+from contextlib import contextmanager
 from dataclasses import dataclass
 from pathlib import Path
+from tempfile import TemporaryDirectory
 
 import pytest
 
@@ -15,6 +17,19 @@ ROOT = Path(__file__).resolve().parents[2]
 # Terra ist die ausdrückliche Vorgabe für Codex.
 MODELS = {"codex": "gpt-6.1-terra", "claude": "claude-haiku-5-5"}
 EFFORT = "low"
+
+
+@contextmanager
+def container_workspace():
+    """Wegwerfprojekt unter einer Docker-freigegebenen Wurzel."""
+    configured = os.environ.get("KI_DEV_LIVE_TMP")
+    root = (
+        Path(configured) if configured else ROOT / ".local/var/live-tmp"
+    )
+    root = root.resolve()
+    root.mkdir(parents=True, exist_ok=True)
+    with TemporaryDirectory(prefix="container-", dir=root) as directory:
+        yield Path(directory)
 
 
 @dataclass(frozen=True)

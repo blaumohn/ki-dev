@@ -53,21 +53,23 @@ def calls(monkeypatch):
     return seen
 
 
-def test_cli_call_gets_launcher_workdir_and_only_call_env(calls):
+def test_cli_call_gets_launcher_workdir_and_only_call_env(
+    calls, tmp_path
+):
     process = ContainerProcess(LAUNCHER)
     process(
         ["claude", "-p"],
         stdin="auftrag",
         timeout_s=5,
-        cwd=Path("/repo/bau"),
+        cwd=tmp_path,
         env={"B": "2", "A": "1"},
     )
-    argv, kwargs = calls[0]
+    argv, kwargs = calls[1]
     name = argv[argv.index("--name") + 1]
     assert argv == [
         str(LAUNCHER),
         "--workdir",
-        "/repo/bau",
+        str(tmp_path),
         "--name",
         name,
         "--env",
@@ -83,21 +85,23 @@ def test_cli_call_gets_launcher_workdir_and_only_call_env(calls):
     assert "cwd" not in kwargs
 
 
-def test_adapter_call_and_version_probe_run_in_container(calls):
+def test_adapter_call_and_version_probe_run_in_container(
+    calls, tmp_path
+):
     adapter = ClaudeCliAdapter(runner=ContainerProcess(LAUNCHER))
     request = TurnRequest(
         session_id="s",
         message="m",
         model="sonnet",
         effort=Effort.MEDIUM,
-        workdir=Path("/repo/bau"),
+        workdir=tmp_path,
         env={},
     )
     adapter.probe_executed_version(request, 1.0)
     adapter.send_turn(request)
     assert all(argv[0] == str(LAUNCHER) for argv, _ in calls)
-    assert calls[0][0][-2:] == ["claude", "--version"]
-    assert "--workdir" in calls[1][0]
+    assert calls[1][0][-2:] == ["claude", "--version"]
+    assert "--workdir" in calls[2][0]
 
 
 def test_missing_workdir_is_refused(calls):
@@ -106,55 +110,57 @@ def test_missing_workdir_is_refused(calls):
     assert calls == []
 
 
-def test_ok_needs_no_stop(calls):
-    ContainerProcess(LAUNCHER)(["claude"], stdin="", cwd=Path("/w"))
-    assert len(calls) == 1
+def test_ok_needs_no_stop(calls, tmp_path):
+    ContainerProcess(LAUNCHER)(["claude"], stdin="", cwd=tmp_path)
+    assert len(calls) == 2
 
 
-def test_timeout_stops_the_named_container(monkeypatch):
+def test_timeout_stops_the_named_container(monkeypatch, tmp_path):
     seen = []
 
     def run(argv, **_kwargs):
         seen.append(argv)
-        if argv[1] == "stop":
+        if argv[1] == "stop" or "test" in argv:
             return _result()
         return _result(TurnStatus.TIMEOUT, error="Zeit")
 
     monkeypatch.setattr(container_module, "run_cli_turn", run)
     result = ContainerProcess(LAUNCHER)(
-        ["claude"], stdin="", cwd=Path("/w")
+        ["claude"], stdin="", cwd=tmp_path
     )
     assert result.status is TurnStatus.TIMEOUT
-    name = seen[0][seen[0].index("--name") + 1]
-    assert seen[1] == [str(LAUNCHER), "stop", name]
+    name = seen[1][seen[1].index("--name") + 1]
+    assert seen[2] == [str(LAUNCHER), "stop", name]
 
 
 def test_interrupt_stops_the_container_and_stays_an_interrupt(
-    monkeypatch,
+    monkeypatch, tmp_path,
 ):
     seen = []
 
     def run(argv, **_kwargs):
         seen.append(argv)
-        if argv[1] == "stop":
+        if argv[1] == "stop" or "test" in argv:
             return _result()
         raise KeyboardInterrupt
 
     monkeypatch.setattr(container_module, "run_cli_turn", run)
     with pytest.raises(KeyboardInterrupt):
-        ContainerProcess(LAUNCHER)(["claude"], stdin="", cwd=Path("/w"))
+        ContainerProcess(LAUNCHER)(["claude"], stdin="", cwd=tmp_path)
     assert seen[-1][1] == "stop"
 
 
-def test_failed_stop_is_named_in_the_error(monkeypatch):
+def test_failed_stop_is_named_in_the_error(monkeypatch, tmp_path):
     def run(argv, **_kwargs):
+        if "test" in argv:
+            return _result()
         if argv[1] == "stop":
             return _result(TurnStatus.NONZERO_EXIT, error="docker weg")
         return _result(TurnStatus.TIMEOUT, error="Zeit")
 
     monkeypatch.setattr(container_module, "run_cli_turn", run)
     result = ContainerProcess(LAUNCHER)(
-        ["claude"], stdin="", cwd=Path("/w")
+        ["claude"], stdin="", cwd=tmp_path
     )
     assert "nicht entfernt: docker weg" in result.error
     assert result.error.startswith("Zeit")

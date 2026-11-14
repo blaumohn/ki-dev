@@ -13,6 +13,7 @@ import re
 import time
 from abc import ABC, abstractmethod
 from collections.abc import Callable
+from dataclasses import replace
 from pathlib import Path
 from typing import cast
 
@@ -125,6 +126,8 @@ class CliAdapter(ABC):
         cli_version = self.probe_executed_version(
             request, min(VERSION_PROBE_TIMEOUT_S, total)
         )
+        if isinstance(cli_version, TurnResult):
+            return None, cli_version, False
         if cli_version != self.cli_version_pin:
             refused = self._unverified_version(cli_version)
             return cli_version, refused, False
@@ -198,7 +201,7 @@ class CliAdapter(ABC):
 
     def probe_executed_version(
         self, request: TurnRequest, timeout_s: float
-    ) -> str | None:
+    ) -> str | TurnResult | None:
         """Tatsaechlich ausgefuehrte CLI-Version per ``--version``
         nachweisen (R2, ki-dev-ablauf-wu0.3): ``cli_version_pin``
         ist nur ein gepinnter Bezugsstand, kein Laufzeitnachweis.
@@ -211,10 +214,9 @@ class CliAdapter(ABC):
         ``timeout_s`` ist eine eigene, vom Aufrufer begrenzte Frist
         (siehe ``send_metered_turn``), kein Rollen-Budget.
 
-        Ein fehlgeschlagener oder nicht auswertbarer Probe-Aufruf
-        liefert ``None`` statt eines Rueckfalls auf den Pin; wie jede
-        andere Version als der Pin startet dann kein Turn
-        (``send_metered_turn``).
+        Ein fehlgeschlagener Probe-Aufruf liefert sein Fehlerergebnis;
+        eine nicht auswertbare Ausgabe liefert ``None``. Beide Fälle
+        verhindern den Turn (``send_metered_turn``).
         """
         probe = self._runner(
             [self.executable, "--version"],
@@ -224,7 +226,19 @@ class CliAdapter(ABC):
             env=request.env or None,
         )
         if probe.status is not TurnStatus.OK:
-            return None
+            first_line = probe.stderr.splitlines()[:1]
+            detail = "".join(
+                char for char in first_line[0] if char.isprintable()
+            )[:240] if first_line else ""
+            error = f"Versionsprobe fehlgeschlagen ({probe.status}"
+            if probe.exit_code is not None:
+                error += f", Exitcode {probe.exit_code}"
+            error += f"): {probe.error or ''}"
+            if detail:
+                error += f"; {detail}"
+            return replace(
+                probe, status=TurnStatus.START_ERROR, error=error
+            )
         return self.parse_version(probe.stdout)
 
     def parse_version(self, raw: str) -> str | None:

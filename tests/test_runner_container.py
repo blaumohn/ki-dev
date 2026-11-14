@@ -65,7 +65,7 @@ def test_executor_uses_profile_process(
         message="Auftrag", model="model", effort=actor.effort,
         workdir=tmp_path, env={},
     ))
-    argv, kwargs = seen[0]
+    argv, kwargs = seen[-1]
     if container:
         assert argv[:3] == [str(launcher), "--workdir", str(tmp_path)]
         assert argv[argv.index("run") + 1:][:2] == ["codex", "exec"]
@@ -103,11 +103,11 @@ def test_profile_checks_use_same_launcher(
     assert json.loads(result.stdout)["status"] == "finished"
     if container:
         assert local == []
-        argv, kwargs = seen[0]
+        argv, kwargs = seen[-1]
         assert argv[:3] == [str(launcher), "--workdir", str(project)]
         assert argv[argv.index("run") + 2:] == ["-c", "print(2)"]
-        assert kwargs["timeout_s"] == 360
-        assert len(seen) == 1
+        assert 0 < kwargs["timeout_s"] <= 360
+        assert len(seen) == 2
     else:
         assert seen == []
         assert local[0][0] == project

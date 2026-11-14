@@ -8,7 +8,9 @@ bindet genau den Worktree ``cwd`` ein (docker/agent/README.md).
 from __future__ import annotations
 
 import os
-from dataclasses import dataclass, replace
+import sys
+import time
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 from uuid import uuid4
 
@@ -43,6 +45,9 @@ class ContainerProcess:
     """
 
     launcher: Path
+    _visibility: dict[Path, TurnResult | None] = field(
+        default_factory=dict, init=False, compare=False, repr=False
+    )
 
     def __call__(
         self,
@@ -55,8 +60,73 @@ class ContainerProcess:
     ) -> TurnResult:
         if cwd is None:
             raise ValueError("Lauf im Container braucht ein workdir")
+        cwd = cwd.resolve()
+        start = time.monotonic()
+        if cwd not in self._visibility:
+            problem = self._check_workdir(cwd, timeout_s, env or {})
+            if problem is not None:
+                return problem
+        problem = self._visibility[cwd]
+        if problem is not None:
+            return problem
+        remaining = timeout_s - (time.monotonic() - start)
+        if remaining <= 0:
+            return TurnResult(
+                TurnStatus.TIMEOUT, None, "", "", (), timeout_s,
+                "Sichtbarkeitsprüfung hat die Zeitgrenze verbraucht",
+            )
+        return self._run(argv, stdin, remaining, cwd, env or {})
+
+    def _check_workdir(
+        self, cwd: Path, timeout_s: float, env: dict[str, str]
+    ) -> TurnResult | None:
+        marker = cwd / f".ki-dev-visible-{uuid4().hex}"
+        try:
+            with marker.open("x", encoding="utf-8"):
+                pass
+        except OSError as exc:
+            return TurnResult(
+                TurnStatus.START_ERROR, None, "", "", (), 0.0,
+                f"Sichtbarkeitsprüfung für {cwd} fehlgeschlagen: {exc}",
+            )
+        try:
+            result = self._run(
+                ["test", "-f", str(marker)], "", timeout_s, cwd, env
+            )
+        finally:
+            original = sys.exception()
+            try:
+                marker.unlink()
+            except OSError as exc:
+                if original is None:
+                    raise
+                original.add_note(f"Marker nicht entfernt: {exc}")
+        if result.status is TurnStatus.OK:
+            self._visibility[cwd] = None
+            return None
+        if result.status is TurnStatus.NONZERO_EXIT and (
+            (result.exit_code == 1 and not result.stderr.strip()) or (
+                result.exit_code == 125
+                and "ist im Container nicht nutzbar" in result.stderr
+            )
+        ):
+            result = replace(
+                result, status=TurnStatus.START_ERROR,
+                error=(
+                    f"Arbeitsordner {cwd} ist im Container nicht "
+                    "sichtbar (Docker-Dateifreigaben prüfen)"
+                    + (f"; {result.error}" if result.error else "")
+                ),
+            )
+            self._visibility[cwd] = result
+        return result
+
+    def _run(
+        self, argv: list[str], stdin: str, timeout_s: float,
+        cwd: Path, env: dict[str, str],
+    ) -> TurnResult:
         name = f"ki-dev-{uuid4().hex[:12]}"
-        command = self._command(argv, cwd, name, env or {})
+        command = self._command(argv, cwd, name, env)
         try:
             result = run_cli_turn(
                 command, stdin=stdin, timeout_s=timeout_s, env=env
