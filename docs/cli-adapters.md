@@ -136,8 +136,11 @@ Beobachtet mit Claude Code 2.1.316 und codex 0.166.0 (Fixtures:
 `tests/golden/executors/`):
 
 * Oberstes `allOf`/`anyOf`/`oneOf`/`enum`/`not` lehnen beide mit HTTP 400
-  ab. Codex verlangt zudem jedes Feld in `required`. `cli_schema` entfernt
-  deshalb die `if`/`then`-Regeln; `pattern` und `minLength` nehmen beide an.
+  ab. Codex verlangt zudem jedes Feld in `required` und für jedes
+  Objekt `additionalProperties: false`. Optionale Felder sind in der
+  CLI-Form Pflicht mit nullablem Typ; `null` bedeutet „nicht angegeben“.
+  `cli_schema` entfernt die `if`/`then`-Regeln; `pattern` und
+  `minLength` nehmen beide an.
 * Claude liefert die Antwort über ein eigenes Werkzeug
   (`StructuredOutput`) und legt sie in `structured_output` des
   `result`-Ereignisses ab; `claude_result` bevorzugt dieses Feld. Es läuft

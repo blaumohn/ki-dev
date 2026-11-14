@@ -151,7 +151,7 @@ class ReviewOps:
     def _output_schema(self, state: str) -> dict:
         kind = self._kind(state)
         if kind in WRITE_KINDS:
-            return _done_schema()
+            return {**_done_schema(), "required": [FEEDBACK]}
         if kind == REVIEW_KIND:
             return cli_schema(self.flow.flow)
         events = sorted({t.event for t in self.flow.outgoing(state)})
@@ -284,7 +284,8 @@ def _done(raw: str) -> dict:
     ``{"feedback": …}``, die Rückmeldung an die nächste Übergabe
     (höchstens ``feedback_max_chars`` Zeichen, nie gekürzt)."""
     value = _json(raw, _done_schema(), "Antwort (done)")
-    return {FEEDBACK: value[FEEDBACK]} if FEEDBACK in value else {}
+    feedback = value.get(FEEDBACK)
+    return {} if feedback is None else {FEEDBACK: feedback}
 
 
 def _done_schema() -> dict:
@@ -293,7 +294,7 @@ def _done_schema() -> dict:
         "additionalProperties": False,
         "properties": {
             FEEDBACK: {
-                "type": "string",
+                "type": ["string", "null"],
                 "pattern": r"\S",
                 "maxLength": feedback_limit(),
             }
