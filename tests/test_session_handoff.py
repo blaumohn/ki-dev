@@ -122,10 +122,10 @@ def test_handoff_contains_no_raw_transcripts(tmp_path):
     ("status", "command"),
     [
         ("stopped", "resume run-1"),
-        ("awaiting_input", "resume run-1"),
+        ("awaiting_input", "resume run-1 --answer ANTWORT_JSON"),
         ("uncertain", "reconcile run-1 --reconcile-result DATEI"),
-        ("paused_interactive", "answer run-1"),
-        ("waiting", "answer run-1"),
+        ("paused_interactive", "resume run-1 --answer ANTWORT_JSON"),
+        ("waiting", "resume run-1 --answer ANTWORT_JSON"),
     ],
 )
 @pytest.mark.parametrize("bead_id", [None, "", "x-1"])
