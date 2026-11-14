@@ -195,6 +195,21 @@ Codex deklariert keine eigene Kontextmessung. Das sind Prüfungen der
 vorhandenen Nachweise, keine Änderungen an Adapter oder Wächter.
 Host-Ergebnisse und nötige Folgebeads trägt der Verwalter nach.
 
+Die drei Fälle in `tests/live/test_live_container.py` ergänzen den
+Nachweis mit Codex Terra und den Markern `live` und `docker`:
+leeres `[container]` bis `finished`, Worker-Zeitgrenze mit Halt-Notiz
+und `resume --answer`, sowie Kontingentreserve vor Aufrufbuchung.
+Der Vorlauf nutzt `python` aus dem Container-PATH und prüft die
+Container-Kennung. Fehlende Docker-CLI oder ein unerreichbarer Daemon
+führen vor Projektaufbau und Agentenaufruf zum Skip mit Grund.
+Die Kontingentprüfung erwartet einen echten aktuellen Kontowert mit
+weniger als 99 Prozent Rest; fehlende oder zu niedrige Nutzung wird
+nicht durch erfundene Messwerte ersetzt. Ein unbekannter Verbrauch
+nach Timeout kann die Fortsetzung sperren; der Live-Test verlangt
+trotzdem den erfolgreichen Abschluss und macht diese Lücke sichtbar.
+Diese Tests wurden hier ohne Live-Opt-in geprüft; den Host-Nachweis
+und nötige Folgebeads liefert der Verwalter.
+
 Host-Befund des Verwalters vom 2026-11-14, 02:49–02:54 UTC:
 Codex Terra lieferte vier grüne und sechs rote Fälle. Die roten Fälle
 betrafen Testannahmen zum Haltstatus, ignorierte Preflight-Ablagen
