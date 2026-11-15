@@ -5,6 +5,12 @@ templates = "review"
 pattern_catalog = ["ki_dev:review"]
 start = "investigate"
 
+[roles.worker]
+beads = "read"
+
+[roles.review]
+beads = "read"
+
 [[phase]]
 id = "investigate"
 use = "write_review"
@@ -37,11 +43,6 @@ review = [
   { use = "criteria" }, { use = "next_steps" },
   { use = "guidelines" }, { use = "attempt" },
 ]
-
-[phase.beads]
-write = "read"
-review = "read"
-correction = "read"
 
 [phase.role]
 write = "worker"

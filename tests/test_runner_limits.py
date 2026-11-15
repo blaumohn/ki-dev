@@ -188,6 +188,7 @@ def test_unknown_limit_fails_before_the_run(tmp_path):
 
 def test_roles_of_the_flow_get_role_limits(tmp_path):
     raw = raw_flow()
+    raw["roles"] = {"writer": {"beads": "none"}}
     steps = raw["pattern"]["produce_check"]["state"]
     steps[0]["operation"][0]["role"] = "writer"
     run = runner(tmp_path, parse_flow(raw))

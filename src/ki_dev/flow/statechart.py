@@ -66,6 +66,7 @@ def table_of(raw: Mapping, history: str) -> dict:
     table = {
         key: raw[key]
         for key in (
+            "roles",
             "name",
             "ops",
             "op",

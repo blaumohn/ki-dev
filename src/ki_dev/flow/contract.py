@@ -79,8 +79,6 @@ class Operation:
     turn_key: str | None = None
     """Qualifizierter Turn-Schlüssel aus den Ablaufdaten."""
 
-    beads: str = "none"
-
     @property
     def turn(self) -> Turn | None:
         """Die Übergabe dieser Operation (``None`` ohne Vorlage)."""
@@ -180,6 +178,8 @@ class Flow:
         default_factory=dict
     )
     """Antwortregeln der Schreibereignisse aus ``write_event``."""
+
+    roles: Mapping[str, Mapping[str, str]] = field(default_factory=dict)
 
     def outgoing(self, state: str) -> tuple[Transition, ...]:
         self.state(state)

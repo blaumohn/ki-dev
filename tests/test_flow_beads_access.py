@@ -41,9 +41,10 @@ def _assert_templates_can_read_beads(flow):
             )
             template = template.replace("${common}", common)
             if "bd show" in template:
-                assert op.beads in ("read", "write"), (
+                access = flow.roles[op.role]["beads"]
+                assert access in ("read", "write"), (
                     f"{flow.name}: Phase {state.id} verlangt bd show, "
-                    f"beads={op.beads}"
+                    f"beads={flow.roles[op.role]['beads']}"
                 )
 
 
@@ -55,7 +56,7 @@ def test_all_role_templates_can_read_beads():
 
 def test_missing_read_access_names_flow_and_phase():
     raw = read_raw("implement")
-    raw["phase"][0]["beads"]["write"] = "none"
+    raw["roles"]["worker"]["beads"] = "none"
     with pytest.raises(
         AssertionError, match="implement: Phase implement.*beads=none"
     ):
@@ -65,8 +66,12 @@ def test_missing_read_access_names_flow_and_phase():
 @pytest.mark.parametrize("name", ["map", "graph", "materialize"])
 @pytest.mark.parametrize("suffix", ["", ".correction"])
 def test_bead_authoring_roles_can_write(name, suffix):
-    state = load_flow(name).states[name + suffix]
-    assert any(op.beads == "write" for op in state.operations)
+    flow = load_flow(name)
+    state = flow.states[name + suffix]
+    assert any(
+        flow.roles[op.role]["beads"] == "write"
+        for op in state.operations
+    )
 
 
 def test_investigate_write_gets_disposable_copy(tmp_path):
@@ -116,7 +121,7 @@ def test_read_copy_is_removed_on_error(tmp_path):
 def test_write_binds_original(tmp_path):
     main, worktree = _worktree(tmp_path)
     raw = read_raw("investigate")
-    raw["phase"][0]["beads"]["write"] = "write"
+    raw["roles"]["worker"]["beads"] = "write"
     flow = parse_flow(raw)
     mounts = BeadsMount(worktree, tmp_path / "run")
     with mounts.scope():
@@ -131,29 +136,24 @@ def test_write_binds_original(tmp_path):
     assert not mounts.run_dir.exists()
 
 
-def test_unknown_beads_access_names_flow_phase_and_value():
+def test_unknown_beads_access_names_flow_and_role():
     raw = read_raw("investigate")
-    raw["phase"][0]["beads"]["write"] = "rw"
+    raw["roles"]["worker"]["beads"] = "rw"
     with pytest.raises(FlowError) as error:
         parse_flow(raw)
     for text in (
         "investigate.toml",
-        "Phase investigate",
-        "beads.write",
-        "rw",
+        "roles.worker.beads",
+        "enum",
     ):
         assert text in str(error.value)
 
 
-def test_omitted_beads_access_is_none():
+def test_omitted_role_access_is_rejected():
     raw = read_raw("investigate")
-    del raw["phase"][0]["beads"]
-    flow = parse_flow(raw)
-    assert all(
-        op.beads == "none"
-        for state in flow.states.values()
-        for op in state.operations
-    )
+    del raw["roles"]["worker"]["beads"]
+    with pytest.raises(FlowError, match="roles.worker: required"):
+        parse_flow(raw)
 
 
 def test_requested_beads_store_must_exist(tmp_path):

@@ -66,6 +66,12 @@ input = ["frozen", "final"]
 output = "integration"
 events = ["integrated", "integration_failed"]
 
+[roles.worker]
+beads = "read"
+
+[roles.review]
+beads = "read"
+
 [[phase]]
 id = "implement"
 use = "write_review_preflight_finalize"
@@ -100,11 +106,6 @@ review = ["design", "acceptance_criteria"]
 # wenn sie fehlen).
 [phase.input]
 review = { facts = "preflight", report = "preflight" }
-
-[phase.beads]
-write = "read"
-review = "read"
-correction = "read"
 
 # Rollen der Sitzungen; welcher Executor (Agent, manual, mock) eine
 # Rolle bearbeitet, sagt das Profil.

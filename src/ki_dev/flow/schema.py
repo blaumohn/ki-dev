@@ -5,10 +5,9 @@ from jsonschema import Draft202012Validator
 from ki_dev.flow.binding import BINDINGS_SCHEMA
 from ki_dev.flow.contract import HISTORY, FlowError, Verdict
 from ki_dev.flow.feedback import FEEDBACK_SCHEMA
+from ki_dev.flow.roles import ROLES_SCHEMA
 
 _LOCAL = r"\./(?!.*\.\.)[A-Za-z0-9_][A-Za-z0-9_./-]*"
-
-_BEADS = {"enum": ["none", "read", "write"]}
 
 _TEXT = {"type": "string", "minLength": 1, "pattern": r"\S"}
 # ``./PFAD`` relativ zur Ablaufdatei (Datei oder Paketverzeichnis)
@@ -57,6 +56,7 @@ _SCHEMA = {
         "review_question": ["finding_class"],
     },
     "properties": {
+        "roles": ROLES_SCHEMA,
         "name": _ID,
         "templates": _ID,
         "ops": {"type": "string", "pattern": _OPS},
@@ -164,7 +164,6 @@ _SCHEMA = {
                                 "require": _NAMES,
                                 "input": _INPUTS,
                                 "role": _NAME,
-                                "beads": _BEADS,
                                 "repeatable": {"type": "boolean"},
                                 "failure": _NAME,
                             },
@@ -250,6 +249,7 @@ _PATTERN_TRANSITION = {
 _PATTERN_SCHEMA = {
     "type": "object",
     "properties": {
+        "roles": ROLES_SCHEMA,
         "pattern": {
             "type": "object",
             "minProperties": 1,
@@ -302,10 +302,6 @@ _PATTERN_SCHEMA = {
                         "type": "object",
                         "additionalProperties": _LOCAL_INPUTS,
                     },
-                    "beads": {
-                        "type": "object",
-                        "additionalProperties": _BEADS,
-                    },
                     "role": {
                         "type": "object",
                         "additionalProperties": _NAME,
@@ -336,6 +332,7 @@ _CHART_SCHEMA = {
         **{
             key: _SCHEMA["properties"][key]
             for key in (
+                "roles",
                 "name",
                 "ops",
                 "op",
@@ -389,11 +386,6 @@ def _check_schema(
         ):
             phase = raw["phase"][error.absolute_path[1]]
             detail += f"; Phase {phase.get('id', '?')}"
-        if "beads" in error.absolute_path and error.validator == "enum":
-            detail += f" (Beads-Zugriff {error.instance!r})"
-            if "phase" in error.absolute_path:
-                phase = raw["phase"][error.absolute_path[1]]
-                detail += f"; Phase {phase['id']}"
         raise FlowError(f"{where}: {path}: {detail}")
 
 

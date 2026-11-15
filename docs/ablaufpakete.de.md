@@ -79,6 +79,12 @@ templates = "external"
 pattern_catalog = ["ki_dev:review"]
 start = "implement"
 
+[roles.worker]
+beads = "none"
+
+[roles.review]
+beads = "none"
+
 [[phase]]
 id = "implement"
 use = "write_review"

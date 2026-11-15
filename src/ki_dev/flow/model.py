@@ -30,6 +30,7 @@ from ki_dev.flow.contract import (
 )
 from ki_dev.flow.feedback import load_phase_feedback
 from ki_dev.flow.pattern import PatternError, expand
+from ki_dev.flow.roles import resolve_role
 from ki_dev.flow.schema import (
     _CHART_VALIDATOR,
     _PATTERN_VALIDATOR,
@@ -246,7 +247,8 @@ def _flow(
         vocabulary=_vocabulary(
             table["vocabulary"], table.get("required", {})
         ),
-        states=_states(table["state"], where),
+        states=_states(table["state"], table.get("roles", {}), where),
+        roles=table.get("roles", {}),
         transitions=tuple(
             transition
             for item in table["transition"]
@@ -299,7 +301,9 @@ def _vocabulary(item: dict, required: dict) -> Vocabulary:
     )
 
 
-def _states(items: list[dict], where: str) -> dict[str, State]:
+def _states(
+    items: list[dict], roles: dict, where: str
+) -> dict[str, State]:
     states: dict[str, State] = {}
     for index, item in enumerate(items):
         if item["id"] in states:
@@ -311,13 +315,14 @@ def _states(items: list[dict], where: str) -> dict[str, State]:
             kind=item["kind"],
             actor=item.get("actor"),
             operations=tuple(
-                _operation(op) for op in item.get("operation", ())
+                _operation(op, roles, f"{where}: Phase {item['id']}")
+                for op in item.get("operation", ())
             ),
         )
     return states
 
 
-def _operation(item: dict) -> Operation:
+def _operation(item: dict, roles: dict, where: str) -> Operation:
     return Operation(
         item["do"],
         tuple(item.get("cond", ())),
@@ -326,10 +331,9 @@ def _operation(item: dict) -> Operation:
         item.get("repeatable", False),
         item.get("failure"),
         tuple(item.get("require", ())),
-        item.get("role"),
+        resolve_role(item.get("role"), roles, where),
         tuple(item.get("input", {}).items()),
         item.get("turn_key"),
-        item.get("beads", "none"),
     )
 
 

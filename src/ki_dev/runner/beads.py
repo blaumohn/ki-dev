@@ -53,7 +53,8 @@ class BeadsMount:
     ) -> ContainerProcess:
         access = next(
             (
-                operation.beads
+                flow.roles[operation.role]["beads"]
+                if operation.role is not None else "none"
                 for operation in flow.state(state).operations
                 if operation.turn is not None
             ),

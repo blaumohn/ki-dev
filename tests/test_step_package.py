@@ -34,6 +34,15 @@ final = ["finished"]
 templates = "review"
 ops = "tests.test_step_package"
 
+[roles.worker]
+beads = "none"
+
+[roles.writer]
+beads = "none"
+
+[roles.checker]
+beads = "none"
+
 [vocabulary]
 kinds = ["work", "final"]
 events = ["ready"]

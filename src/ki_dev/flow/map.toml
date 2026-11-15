@@ -12,6 +12,12 @@ templates = "review"
 pattern_catalog = ["ki_dev:review"]
 start = "map"
 
+[roles.worker]
+beads = "write"
+
+[roles.review]
+beads = "read"
+
 [[phase]]
 id = "map"
 use = "write_review"
@@ -40,11 +46,6 @@ review = [
 [phase.require]
 write = ["source_refs"]
 review = ["source_refs"]
-
-[phase.beads]
-write = "write"
-review = "read"
-correction = "write"
 
 # Rollen der Sitzungen; welcher Executor (Agent, manual, mock) eine
 # Rolle bearbeitet, sagt das Profil.

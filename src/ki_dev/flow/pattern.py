@@ -42,6 +42,8 @@ from __future__ import annotations
 from collections.abc import Mapping
 from typing import cast
 
+from ki_dev.flow.roles import resolve_role
+
 NEXT = "@next"
 REFERENCE = "@"
 WRITE = "write"
@@ -65,7 +67,7 @@ def expand(raw: Mapping[str, object], where: str) -> dict[str, object]:
         label = f"{where}: phase.{index} ({phase['id']})"
         pattern = _resolve(patterns, phase["use"], label)
         new_states, new_transitions = _instantiate(
-            pattern, phase, label
+            pattern, phase, table.get("roles", {}), label
         )
         states += new_states
         transitions += new_transitions
@@ -120,7 +122,8 @@ def _resolve(
 
 
 def _instantiate(
-    pattern: Mapping[str, list], phase: Mapping[str, object], label: str
+    pattern: Mapping[str, list], phase: Mapping[str, object],
+    roles: Mapping[str, Mapping[str, str]], label: str
 ) -> tuple[list[dict], list[dict]]:
     phase_id = str(phase["id"])
     locals_ = [str(state["local"]) for state in pattern["state"]]
@@ -129,7 +132,7 @@ def _instantiate(
         local: dict(events)
         for local, events in phase.get("hint", {}).items()
     }
-    turns = _turns(phase, locals_, pattern["globals"], label)
+    turns = _turns(phase, locals_, pattern["globals"], roles, label)
     _check_overrides(locals_, actors, hints, pattern, label)
     referenced = {
         str(item["template"]).removeprefix(REFERENCE)
@@ -184,13 +187,18 @@ def _turns(
     phase: Mapping[str, object],
     locals_: list[str],
     globals_: list[str],
+    roles: Mapping[str, Mapping[str, str]],
     label: str,
 ) -> dict[str, dict[str, object]]:
     """Übergabe-Parameter je lokalem Zustand (template, context,
     require, input, role); die Herkunft der Eingaben aufgelöst."""
     turns: dict[str, dict[str, object]] = {}
-    for key in ("template", "context", "require", "role", "beads"):
+    for key in ("template", "context", "require", "role"):
         for local, value in dict(phase.get(key, {})).items():
+            if key == "role":
+                resolve_role(
+                    value, roles, f"{label}: Phase {phase['id']}"
+                )
             turns.setdefault(local, {})[key] = value
     for local, value in dict(phase.get("input", {})).items():
         turns.setdefault(local, {})["input"] = _origins(
