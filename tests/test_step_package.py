@@ -36,12 +36,15 @@ ops = "tests.test_step_package"
 
 [roles.worker]
 beads = "none"
+worktree = "write"
 
 [roles.writer]
 beads = "none"
+worktree = "write"
 
 [roles.checker]
 beads = "none"
+worktree = "write"
 
 [vocabulary]
 kinds = ["work", "final"]

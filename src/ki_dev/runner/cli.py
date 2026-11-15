@@ -289,7 +289,6 @@ def _runner(
         workdir=Path.cwd(), store=store, meter=Meter(store, agents),
         ledger=CallLedger(store),
         output_schemas=ops.output_schemas,
-        read_only=frozenset(s for s in flow.states if ops.review(s)),
         access=Access(profile.access_profile),
         process=process, beads=beads,
     )

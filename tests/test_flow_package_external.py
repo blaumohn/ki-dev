@@ -23,9 +23,11 @@ start = "implement"
 
 [roles.worker]
 beads = "none"
+worktree = "write"
 
 [roles.review]
 beads = "none"
+worktree = "read"
 
 [[phase]]
 id = "implement"

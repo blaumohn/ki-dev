@@ -14,9 +14,11 @@ start = "materialize"
 
 [roles.worker]
 beads = "write"
+worktree = "write"
 
 [roles.review]
 beads = "read"
+worktree = "read"
 
 [[phase]]
 id = "materialize"

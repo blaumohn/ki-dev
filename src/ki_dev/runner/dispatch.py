@@ -68,7 +68,6 @@ class Dispatch:
     output_schemas: Mapping[str, Mapping[str, object]] = field(
         default_factory=dict
     )
-    read_only: frozenset[str] = frozenset()
     access: Access | None = None
     process: ContainerProcess | None = None
     beads: BeadsMount | None = None
@@ -134,8 +133,7 @@ class Dispatch:
                         and self.process is not None)
                     else self.process
                 ),
-                access=(Access.READ if handoff.state in self.read_only
-                        else self.access),
+                access=self._access(handoff),
             )
         except Exception:
             if self.ledger is not None and handoff.call_id is not None:
@@ -177,6 +175,14 @@ class Dispatch:
             "update": update,
             "adapter": executor.spec.name,
         }
+
+    def _access(self, handoff: Handoff) -> Access | None:
+        role = role_of(self.flow, handoff.state)
+        if role is None:
+            return self.access
+        if self.access == Access.READ:
+            return Access.READ
+        return Access(self.flow.roles[role]["worktree"])
 
     def _executor(self, handoff: Handoff) -> TurnExecutor:
         role = role_of(self.flow, handoff.state)

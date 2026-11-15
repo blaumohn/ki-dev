@@ -99,7 +99,7 @@ def _halt_flow(event=None):
     return parse_flow(
         {
             "name": "halt_test",
-            "roles": {"test": {"beads": "none"}},
+            "roles": {"test": {"beads": "none", "worktree": "write"}},
             "vocabulary": {
                 "kinds": ["agent", "wait", "final"],
             },

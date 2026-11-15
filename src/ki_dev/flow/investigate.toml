@@ -7,9 +7,11 @@ start = "investigate"
 
 [roles.worker]
 beads = "read"
+worktree = "read"
 
 [roles.review]
 beads = "read"
+worktree = "read"
 
 [[phase]]
 id = "investigate"

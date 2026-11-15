@@ -68,9 +68,11 @@ events = ["integrated", "integration_failed"]
 
 [roles.worker]
 beads = "read"
+worktree = "write"
 
 [roles.review]
 beads = "read"
+worktree = "read"
 
 [[phase]]
 id = "implement"

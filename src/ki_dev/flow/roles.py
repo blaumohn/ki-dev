@@ -9,9 +9,12 @@ ROLES_SCHEMA = {
     "propertyNames": {"pattern": r"^[A-Za-z_]+$"},
     "additionalProperties": {
         "type": "object",
-        "required": ["beads"],
+        "required": ["beads", "worktree"],
         "additionalProperties": False,
-        "properties": {"beads": {"enum": ["none", "read", "write"]}},
+        "properties": {
+            "beads": {"enum": ["none", "read", "write"]},
+            "worktree": {"enum": ["read", "write"]},
+        },
     },
 }
 

@@ -17,8 +17,8 @@ def raw_flow(tmp_path):
     return {
         "name": "collaboration",
         "roles": {
-            "author": {"beads": "write"},
-            "researcher": {"beads": "read"},
+            "author": {"beads": "write", "worktree": "write"},
+            "researcher": {"beads": "read", "worktree": "read"},
         },
         "vocabulary": {"kinds": ["task", "final"]},
         "state": {
@@ -113,7 +113,10 @@ def test_unknown_phase_role_names_flow_phase_and_role():
 
 
 @pytest.mark.parametrize(
-    "role", [{}, {"beads": None}, {"beads": "rw"}, {"beads": 7}]
+    "role", [{}, {"beads": None}, {"beads": "rw"}, {"beads": 7},
+             {"beads": "read"},
+             {"beads": "read", "worktree": None},
+             {"beads": "read", "worktree": "none"}]
 )
 def test_invalid_role_access_is_rejected(raw_flow, role, tmp_path):
     raw_flow["roles"]["author"] = role

@@ -14,9 +14,11 @@ start = "graph"
 
 [roles.worker]
 beads = "write"
+worktree = "write"
 
 [roles.review]
 beads = "read"
+worktree = "read"
 
 [[phase]]
 id = "graph"
