@@ -264,3 +264,9 @@ Maschineneskalation `execution_guard` und zum Halt `paused_interactive`
 (Lauf; der Ablauf bleibt stehen) mit Übergabe. Es folgt kein automatischer Agenten-Retry.
 Das gilt auch für unbekannte CLI-Fehler; sie gelten nicht ohne Nachweis
 als vorübergehend. Fachliche Review-Nachrichten bleiben davon getrennt.
+
+Bei `agent_failed` bleibt die begonnene Operation für einen erneuten
+Aufruf vorbereitet und der Lauf hält in `paused_interactive`. Der
+Agentenfehler wird nicht automatisch wiederholt. Erst die Freigabe durch
+den Menschen löst `retry_authorized` aus und lässt den Lauf mit der
+vorbereiteten Operation weiterlaufen.

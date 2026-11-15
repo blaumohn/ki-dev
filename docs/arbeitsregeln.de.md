@@ -75,9 +75,12 @@ die Übergabe oder der Mensch das ausdrücklich zuweist.
 
 Aufträge und Projektdokumentation enthalten den aktuellen Stand, keine
 Änderungschronik; Historie liegt in Git und `bd history`. Planer ersetzen
-überholte Inhalte. Umsetzer ändern weder Auftrag noch Beads-Status: Ergebnis
-und Prüfnachweise gehören in Commit/Diff und Commitnachricht; ein fehlender
-Commit bleibt ausdrücklich uncommitteter Stand. Einzige Beads-Schreibausnahme
+überholte Inhalte. Umsetzer ändern weder Auftrag noch Beads-Status. Im
+ki-dev-Lauf schreibt die Finalisierung die Commitnachricht; Ergebnis und
+Prüfnachweise stehen im Diff und, soweit daraus nicht ersichtlich, in der
+Antwort (`feedback`). Außerhalb von ki-dev gehören Ergebnis und Prüfnachweise
+in Commit/Diff und Commitnachricht; ein fehlender Commit bleibt ausdrücklich
+uncommitteter Stand. Einzige Beads-Schreibausnahme
 ist `notes` als temporäre Kurzmitteilung (höchstens 600 Zeichen, ersetzen statt
 anhängen). Der nächste Handoff-Schritt ersetzt oder leert sie nach Verarbeitung;
 Reviewer bilden davor ihr eigenes Urteil. Keine Fortschrittskommentare.
