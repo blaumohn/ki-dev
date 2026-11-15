@@ -19,8 +19,8 @@ from ki_dev.run_store import RunStore
 from ki_dev.runner import cli
 from tests.executor_specs import BOOKED
 from tests.guideline_fixtures import write_guidelines
+from tests.step_cli_fixtures import _command, _preflight_project
 from tests.test_runner_dispatch_budget import USAGE, _event
-from tests.test_step_cli import _command, _preflight_project
 
 runner = CliRunner()
 

@@ -11,6 +11,7 @@ from typing import Annotated, NoReturn
 import typer
 
 from ki_dev.adapter.manual import TransportReadError, send
+from ki_dev.deltas.command import DeltaCommandError
 from ki_dev.flow.model import Flow, FlowError
 from ki_dev.ops.checks import PREFLIGHT
 from ki_dev.ops.checks.options import PreflightOptionError
@@ -168,6 +169,13 @@ def _output(
         fail(f"Aufruf ungültig: {exc}", code=2)
     except PreflightConfigError as exc:
         fail(f"Vorlauf-Konfiguration ungültig: {exc}", code=2)
+    except DeltaCommandError:
+        fail(
+            "Git-/Beads-Referenzen konnten nicht erfasst werden. "
+            "Git- und Beads-Zugriff prüfen; eine fehlende "
+            "Beads-Datenbank mit bd init anlegen.",
+            code=1,
+        )
     except (TransportReadError, LimitConfigReadError) as exc:
         fail(str(exc), code=1)
 

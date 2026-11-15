@@ -10,7 +10,7 @@ from ki_dev.run_paths import default_runs_dir
 from ki_dev.step.package import Call
 from tests.checks_empty_fixtures import git, project
 from tests.fake_bd_command import BdScript
-from tests.test_step_cli import FULL
+from tests.step_cli_fixtures import FULL
 from tests.turn_helpers import flow_step
 
 

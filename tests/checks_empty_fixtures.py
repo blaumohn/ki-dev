@@ -4,7 +4,7 @@ import subprocess
 from pathlib import Path
 
 from tests.guideline_fixtures import write_guidelines
-from tests.test_step_cli import _command, _preflight_project
+from tests.step_cli_fixtures import _command, _preflight_project
 
 
 def git(repo: Path, *args: str) -> str:

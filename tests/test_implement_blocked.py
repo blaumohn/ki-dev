@@ -29,8 +29,8 @@ from ki_dev.step.package import AnswerError
 from ki_dev.step.projection import Rendering
 from tests.executor_specs import LOCAL
 from tests.finalize_helpers import finalization_catalog
+from tests.step_cli_fixtures import bd as bd
 from tests.test_runner_dispatch import Inbox
-from tests.test_step_cli import bd as bd
 from tests.turn_helpers import flow_step
 
 SRC = Path(__file__).resolve().parents[1] / "src/ki_dev"

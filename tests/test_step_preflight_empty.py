@@ -18,7 +18,7 @@ from ki_dev.ops.checks.preflight import PreflightConfigError
 from ki_dev.ops.checks.run import run_checks
 from tests.checks_empty_fixtures import git, project
 from tests.fake_bd_command import BdScript
-from tests.test_step_cli import FULL, _command
+from tests.step_cli_fixtures import FULL, _command
 from tests.turn_helpers import flow_step
 
 

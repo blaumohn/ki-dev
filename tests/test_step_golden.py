@@ -25,7 +25,7 @@ from tests.checks_empty_fixtures import commit_project
 from tests.fake_bd import FakeBd
 from tests.fake_bd_command import BdScript
 from tests.guideline_fixtures import write_guidelines
-from tests.test_step_cli import FULL, _command, _preflight_project
+from tests.step_cli_fixtures import FULL, _command, _preflight_project
 from tests.turn_helpers import flow_step
 
 GOLDEN = Path(__file__).parent / "golden" / "step"

@@ -21,7 +21,7 @@ from ki_dev.adapter.registry import executor_specs
 from ki_dev.step import cli as step_cli
 from tests.fake_bd_command import BdScript
 from tests.guideline_fixtures import write_guidelines
-from tests.test_step_cli import FULL
+from tests.step_cli_fixtures import FULL
 from tests.turn_helpers import flow_step
 
 SPECS = executor_specs()
