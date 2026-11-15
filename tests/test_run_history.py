@@ -11,7 +11,7 @@ from ki_dev.flow_ops.implement.history import (
 from ki_dev.flow_ops.implement.runtime import StaticEvidenceCollector
 from ki_dev.ops.git.finalizer import StaticFinalizer
 from ki_dev.run_store import RunStore
-from tests.test_runner_runtime import _context
+from tests.runtime_fakes import _context
 
 
 def _without_findings(lines: list[str]) -> list[str]:

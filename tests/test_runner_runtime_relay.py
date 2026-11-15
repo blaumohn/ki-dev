@@ -18,7 +18,7 @@ from ki_dev.flow_ops.implement.runtime import (
 from ki_dev.ops.git.finalizer import StaticFinalizer
 from ki_dev.run_store import RunStore
 from ki_dev.runner.review_output import AgentProtocolError
-from tests.test_runner_runtime import (
+from tests.runtime_fakes import (
     SPECS,
     BrokenIntegrationFinalizer,
     CrashAfterIntegrationFinalizer,

@@ -17,7 +17,7 @@ from ki_dev.runner.events import (
     validate_record,
 )
 from tests.legacy_flow import legacy_flow
-from tests.test_runner_runtime import (
+from tests.runtime_fakes import (
     FakeReviewer,
     FakeWorker,
     _context,

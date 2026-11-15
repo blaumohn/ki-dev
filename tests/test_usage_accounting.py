@@ -354,7 +354,7 @@ def test_runtime_purpose_mapping_matches_round_and_role(tmp_path):
     from types import SimpleNamespace
 
     from tests.runner_safety_helpers import runtime
-    from tests.test_runner_runtime import FakeReviewer, FakeWorker
+    from tests.runtime_fakes import FakeReviewer, FakeWorker
 
     with runtime(tmp_path, FakeWorker(), FakeReviewer([])) as run:
         # ``usage_task`` wird hier nur fuer diesen Test direkt ins

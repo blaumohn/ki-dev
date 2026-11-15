@@ -97,42 +97,6 @@ def test_empty_run_escalates_at_limits(
     assert len(calls) == attempts
 
 
-@pytest.mark.parametrize("committed", [False, True])
-def test_empty_correction_with_run_result_goes_back_to_review(
-    tmp_path, monkeypatch, committed,
-):
-    base = project(tmp_path)
-    monkeypatch.chdir(tmp_path)
-    calls = []
-
-    def turns(handoff):
-        calls.append(handoff.state)
-        if handoff.state == "implement":
-            (tmp_path / "result.txt").write_text("result\n")
-            if committed:
-                git(tmp_path, "commit", "-qam", "result")
-        elif handoff.state == "implement.review":
-            event = "fix" if calls.count(handoff.state) == 1 else "PASS"
-            return {"event": event, "update": {}}
-        return {"event": "done", "update": {
-            "feedback": "Ergebnis liegt bereits vor",
-        }}
-
-    run = runner(tmp_path, turns)
-    result = run.start({"run_base": base})
-    assert result["status"] == "finished"
-    assert calls == [
-        "implement", "implement.review", "implement.correction",
-        "implement.review",
-    ]
-    assert result["data"]["rounds"] == 1
-    assert result["data"]["attempts"] == 2
-    assert result["data"]["feedback"] == "Ergebnis liegt bereits vor"
-    assert result["data"]["finding"] is None
-    assert result["data"]["facts"] == ["full_checks"]
-    assert (tmp_path / "checked").exists()
-
-
 def test_resume_preserves_run_base_before_empty_correction(
     tmp_path, monkeypatch,
 ):

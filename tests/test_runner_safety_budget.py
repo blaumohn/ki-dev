@@ -36,7 +36,7 @@ from tests.runner_safety_helpers import (
     _review_answer,
     runtime,
 )
-from tests.test_runner_runtime import (
+from tests.runtime_fakes import (
     FakeReviewer,
     FakeWorker,
     _task,

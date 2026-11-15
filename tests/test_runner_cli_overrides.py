@@ -14,13 +14,13 @@ from ki_dev.flow_ops.implement.runtime import (
 )
 from ki_dev.ops.git.finalizer import StaticFinalizer
 from ki_dev.run_store import RunStore
-from tests.test_runner_cli import (
-    _task,
-)
-from tests.test_runner_runtime import (
+from tests.runtime_fakes import (
     FakeReviewer,
     FakeWorker,
     _context,
+)
+from tests.test_runner_cli import (
+    _task,
 )
 
 

@@ -19,7 +19,7 @@ from ki_dev.runner.safety import (
 from tests.runner_safety_helpers import (
     runtime,
 )
-from tests.test_runner_runtime import (
+from tests.runtime_fakes import (
     FakeReviewer,
     FakeWorker,
     _task,
