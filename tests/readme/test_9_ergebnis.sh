@@ -87,25 +87,24 @@ log, work, scripts, start_file, halt_file, result_file = sys.argv[1:]
 app = os.path.join(os.path.dirname(work), "app")
 lines = open(log, encoding="utf-8").read().splitlines()
 first = lines.index("{")
-state = json.loads("\n".join(lines[first:lines.index("}", first) + 1]))
-detail = state["detail"] or ""
+state, _ = json.JSONDecoder().raw_decode("\n".join(lines[first:]))
+reason = state["reason"] or ""
 decision_halts = (
-    "checks_failed",
-    "empty_result_unresolved",
-    "changes_rounds_exhausted",
-    "execution_guard: Korrekturen wiederholt abgelehnt",
-    "execution_guard: Stillstand",
+    "escalation.changes_rounds_exhausted",
+    "escalation.worker_attempts_exhausted",
+    "escalation.changes_refused",
+    "escalation.stagnation",
 )
 if not (
-    state["status"] == "waiting_decision"
+    state["status"] == "awaiting_input"
     or (
         state["status"] == "paused_interactive"
-        and detail.startswith(decision_halts)
+        and reason in decision_halts
     )
 ):
     sys.exit(
         "kein Halt für die Entscheidung nach 5-starten.sh: "
-        f"{state['status']}: {state['detail']}"
+        f"{state['status']}: {state['reason']}"
     )
 starts = [i for i, line in enumerate(lines)
           if line.startswith("Lauf version-fix: ")]
@@ -157,9 +156,9 @@ def shortened(block):
 
 
 # Endzustand des Starts: die Felder, die den Halt erklären.
-fields = {key: state.get(key) for key in ("run_id", "status", "phase")}
-reason = " ".join(detail.split())
-fields["detail"] = reason if len(reason) <= 50 else reason[:49] + "…"
+fields = {key: state.get(key) for key in ("run_id", "status", "state")}
+reason = " ".join(reason.split())
+fields["reason"] = reason if len(reason) <= 50 else reason[:49] + "…"
 start = [
     f"$ {commands('5-starten.sh')[0]}",
     *json.dumps(fields, ensure_ascii=False, indent=2).splitlines(),

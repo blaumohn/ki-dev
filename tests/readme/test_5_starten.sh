@@ -20,21 +20,8 @@ main() {
 # Zeile "{" aus; erwartet: Halt im Worker-Schritt am Fehler des
 # Platzhalters, also nach dem Start des ersten Agentenaufrufs.
 stops_at_first_agent_call() {
-  python3 - "$1" <<'PY'
-import json
-import re
-import sys
-
-text = open(sys.argv[1], encoding="utf-8").read()
-start = re.search(r"^\{$", text, re.MULTILINE)
-if start is None:
-    sys.exit("Endzustand des Starts fehlt in der Ausgabe")
-result, _ = json.JSONDecoder().raw_decode(text, start.start())
-state = (result.get("run_id"), result.get("status"), result.get("phase"))
-stub = "codex: in dieser Prüfung nicht verfügbar" in str(result.get("detail"))
-if state != ("version-fix", "paused_interactive", "worker_step") or not stub:
-    sys.exit(f"Start endet mit {result!r}, nicht am ersten Agentenaufruf")
-PY
+  python3 "$README_REPO_DIR/tests/readme/end_state.py" \
+    "$1" version-fix
 }
 
 main "$@"
