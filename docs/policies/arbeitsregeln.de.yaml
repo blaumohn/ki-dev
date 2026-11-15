@@ -124,8 +124,10 @@ sections:
       Prüfnachweise stehen im Diff und, soweit daraus nicht ersichtlich, in der
       Antwort (`feedback`). Außerhalb von ki-dev gehören Ergebnis und Prüfnachweise
       in Commit/Diff und Commitnachricht; ein fehlender Commit bleibt ausdrücklich
-      uncommitteter Stand. Einzige Beads-Schreibausnahme
-      ist `notes` als temporäre Kurzmitteilung (höchstens 600 Zeichen, ersetzen statt
+      uncommitteter Stand. Im ki-dev-Lauf dürfen Agenten Beads ausschließlich lesen,
+      auch `notes` dürfen sie nicht schreiben; Rückmeldungen gehören in die Antwort
+      (`feedback`). Außerhalb des ki-dev-Laufs ist die einzige Beads-Schreibausnahme
+      `notes` als temporäre Kurzmitteilung (höchstens 600 Zeichen, ersetzen statt
       anhängen). Der nächste Handoff-Schritt ersetzt oder leert sie nach Verarbeitung;
       Reviewer bilden davor ihr eigenes Urteil. Keine Fortschrittskommentare.
       Vorhandene Kommentare lagert `comments export` ins Beads-Journal aus;

@@ -256,6 +256,7 @@ run_agent() {
   done
   if [[ -n "$container_name" ]]; then run_args+=(--name "$container_name"); fi
   if [[ ! -t 0 || ! -t 1 ]]; then run_args+=(-T); fi
+  validate_beads_mounts
   exec docker compose ${progress[@]+"${progress[@]}"} "${compose_files[@]}" -p "ki-dev-agent-$volume_key" \
     run --rm --no-deps ${run_args[@]+"${run_args[@]}"} agent ${guard[@]+"${guard[@]}"} "$@"
 }

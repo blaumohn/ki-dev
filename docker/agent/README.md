@@ -154,11 +154,17 @@ und der Host misst Kontext und Kontingent wie sonst.
 
 | Pfad | Im Container |
 | --- | --- |
-| Worktree, `.git` des Repos, `.beads` | schreibbar |
+| Worktree, `.git` des Repos | schreibbar |
 | `.git/config`, `.git/hooks`, `bau/.git`, `commondir`, `gitdir` | schreibgeschützt |
-| `.beads/hooks`, `.beads/config.yaml`, `/beads`, `/opt/agent-settings/model` | schreibgeschützt |
+| `.beads`, `/beads`, `/opt/agent-settings/model` | schreibgeschützt |
 | Hauptcheckout, Runner, Laufdaten | nicht eingebunden |
 | `/workspace` | tmpfs, darin nur `.venv` und die Richtlinie |
+
+Im ki-dev-Lauf dürfen Agenten Beads ausschließlich lesen, auch `notes`
+nicht schreiben. Rückmeldungen gehören in die Antwort (`feedback`). Der
+Launcher lehnt schreibbare `.beads`-Mountargumente vor dem Containerstart ab.
+Außerhalb des Worktree-Modus (`agent-container shell`) bleibt die
+Beads-Einbindung schreibbar.
 
 Der Schreibschutz richtet sich gegen Code, den der Host später ausführen
 würde: Git-Konfiguration und Hooks gelten auch für Git auf dem Host, und
