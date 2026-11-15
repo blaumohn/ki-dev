@@ -109,7 +109,9 @@ fi
 # Bash 3.2 kann source nicht aus einer Prozesssubstitution lesen.
 inbox "$SCRIPTS/5-starten.sh" >"$TMPDIR/5-starten-inbox.sh"
 source "$TMPDIR/5-starten-inbox.sh" >/dev/null
-for _ in $(seq "$EMPTY"); do work; done  # ohne Änderung
+for ((round = 0; round < EMPTY; round++)); do
+  work  # ohne Änderung
+done
 fix_version() {
   printf 'def is_newer(a, b):\n    return %s > %s\n' \
     'tuple(map(int, a.split(".")))' 'tuple(map(int, b.split(".")))' \
