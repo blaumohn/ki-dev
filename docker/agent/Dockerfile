@@ -110,6 +110,9 @@ COPY docker/agent/profile-path.sh /etc/profile.d/ki-dev-agent-path.sh
 RUN chmod +x /usr/local/bin/agent-entrypoint /opt/agent-bin/agent_cli.py \
     && ln -s agent_cli.py /opt/agent-bin/codex \
     && ln -s agent_cli.py /opt/agent-bin/claude
+# Nach jedem Build entfernt scripts/agent-container namenlose Vorgänger mit
+# diesem Label; erst hier, damit es den Layer-Cache davor nicht berührt.
+LABEL ki-dev.image=agent
 ENV HOME=/home/agent \
     VIRTUAL_ENV=/workspace/.venv \
     PATH=/opt/agent-bin:/workspace/.venv/bin:/usr/local/cargo/bin:/usr/local/go/bin:/home/agent/go/bin:/usr/local/bin:/usr/bin:/bin \

@@ -18,6 +18,8 @@
 version     = $(shell sed -n 's/.*"$(1)": "\(.*\)".*/\1/p' src/ki_dev/tool-versions.json)
 BIN        := $(CURDIR)/.venv/bin
 CHECK      := docker compose -f compose.readme-check.yaml
+# Namenlose Vorgänger des Prüfimages nach erfolgreichem Build (Label im Dockerfile).
+IMAGE_PRUNE := docker image prune -f --filter label=ki-dev.image=readme-check
 
 .PHONY: help
 help:
@@ -105,6 +107,8 @@ readme-check:
 	trap 'rm -rf -- "$$READMECHECK_TMP_DIR"' EXIT; \
 	mkdir "$$READMECHECK_TMP_DIR/readme-ergebnisse"; \
 	check=0; $(CHECK) build check || check=$$?; \
+	if [ "$$check" -eq 0 ]; then $(IMAGE_PRUNE) >/dev/null \
+		|| echo "readme-check: alte Prüfimages nicht entfernt" >&2; fi; \
 	if [ "$$check" -eq 0 ]; then $(CHECK) run --rm check || check=$$?; fi; \
 	render=0; $(BIN)/python scripts/render-readme.py \
 		--write "$$READMECHECK_TMP_DIR/readme-ergebnisse" || render=$$?; \
