@@ -40,30 +40,8 @@ def write_schema(
         if event in events and rule["feedback"] == "required"
     ]
     if strict:
-        # Vollständige Objekte je Ereignis halten die CLI-Form strict;
-        # der Leser erlaubt weiterhin fehlendes event und feedback.
-        return {
-            **schema,
-            "required": list(properties),
-            "anyOf": [
-                {
-                    **schema,
-                    "required": list(properties),
-                    "properties": {
-                        "event": {"const": event},
-                        "feedback": {
-                            **feedback,
-                            "type": (
-                                "string"
-                                if event in required_events
-                                else ["string", "null"]
-                            ),
-                        },
-                    },
-                }
-                for event in events
-            ],
-        }
+        # Ereignisabhängige Pflichten prüft das Leseschema.
+        return {**schema, "required": list(properties)}
     if not required_events:
         return schema
     return {

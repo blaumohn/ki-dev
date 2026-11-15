@@ -193,7 +193,9 @@ def test_write_rules_and_outgoing_events_come_from_flow_data():
     )
     schema = Draft202012Validator(ops.output_schemas["graph"])
     assert schema.is_valid({"event": "waiting", "feedback": "x"})
-    assert not schema.is_valid({"event": "waiting", "feedback": None})
+    assert schema.is_valid({"event": "waiting", "feedback": None})
+    with pytest.raises(AnswerError, match="feedback"):
+        ops.read(None, handoff, '{"event":"waiting","feedback":null}')
     assert not schema.is_valid(BLOCKED)
 
 
