@@ -9,6 +9,7 @@ import pytest
 from ki_dev.flow.model import load_flow
 from ki_dev.flow.review_flow import ReviewFlow
 from ki_dev.flow_ops.review.answers import ReviewOps
+from ki_dev.ops.checks.preflight_config import CommandSpec
 from ki_dev.ops.context.bead_input import BeadInput
 from ki_dev.step.package import AnswerError
 from tests.test_package_runner import review_runner
@@ -23,11 +24,11 @@ ANSWERS = {
 OBSERVATIONS = ["src/x.py:3 Docstring veraltet"]
 
 
-def _read(raw: dict) -> tuple[dict, str]:
+def _read(raw: dict, checks=None) -> tuple[dict, str]:
     ops = ReviewOps(ReviewFlow(load_flow("implement")))
     call = SimpleNamespace(issue=BeadInput(
         id="x-1", acceptance_criteria="- AC1: Test",
-    ))
+    ), checks=checks)
     return ops.read(
         call, SimpleNamespace(state=REVIEW), json.dumps(raw)
     )
@@ -78,3 +79,31 @@ def test_answers_and_observations_kept_and_pass_finalizes(tmp_path):
     ]
     assert result["data"]["answers"] == ANSWERS
     assert result["data"]["observations"] == OBSERVATIONS
+
+
+PROFILE_CHECKS = (CommandSpec("betroffene Tests", ("pytest",), 60.0),)
+
+
+def _fix(**control) -> dict:
+    return _answer(
+        event="fix", detail="AC1 fehlt", requirement_ref="AC1",
+        answers=ANSWERS, observations=[], **control,
+    )
+
+
+def test_control_names_the_profile_checks_of_the_run():
+    """Lauf ige-6144n-1: das Profil bestimmt die Prüfungen des
+    Vorlaufs, also auch die Namen in preflight_args."""
+    update, event = _read(
+        _fix(preflight_args={"betroffene Tests": "-k neu"}),
+        PROFILE_CHECKS,
+    )
+    assert event == "fix"
+    assert update["control"]["args"] == {
+        "betroffene Tests": "-k neu",
+    }
+
+
+def test_control_with_project_check_name_refused_under_profile():
+    with pytest.raises(AnswerError, match="betroffene Tests"):
+        _read(_fix(preflight_args={"tests": "-k neu"}), PROFILE_CHECKS)

@@ -1,6 +1,7 @@
 """CLI-Steuerfelder: geschlossenes Schema und gemeinsame Deutung."""
 
 import json
+from types import SimpleNamespace
 
 import pytest
 from jsonschema import Draft202012Validator
@@ -50,7 +51,8 @@ def _answer(event="decision", **fields):
 def _parse(path, answer):
     if path == "new":
         update, _ = ReviewOps(FLOW)._verdict(
-            json.dumps(answer), ISSUE
+            json.dumps(answer),
+            SimpleNamespace(issue=ISSUE, checks=None),
         )
         return update["control"]
     answer = {**answer, "answers": LEGACY_REVIEW_FINDINGS["answers"]}

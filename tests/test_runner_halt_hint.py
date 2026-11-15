@@ -148,12 +148,12 @@ def test_invalid_decision_leaves_run_unchanged(
         ),
         (
             "fix",
-            {"preflight_args": {"unit": "-v"}},
+            {"preflight_args": {"profile-unit": "-v"}},
             "paused_interactive",
         ),
         (
             "fix",
-            {"preflight_skip": {"unit": "gezielt ausgelassen"}},
+            {"preflight_skip": {"profile-unit": "gezielt ausgelassen"}},
             "paused_interactive",
         ),
     ],

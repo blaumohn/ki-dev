@@ -48,7 +48,7 @@ from ki_dev.ops.checks.preflight import (
     report_of,
 )
 from ki_dev.ops.checks.run import run_checks
-from ki_dev.ops.context.bead_input import BeadInput, criteria_with_refs
+from ki_dev.ops.context.bead_input import criteria_with_refs
 from ki_dev.ops.context.blocks import TurnInput
 from ki_dev.ops.git import catalog as git_catalog
 from ki_dev.ops.git.finalizer import StaticFinalizer
@@ -157,7 +157,7 @@ class ReviewOps:
                 raw, write_schema(self.flow.flow, handoff.state)
             )
         if kind == REVIEW_KIND:
-            return self._verdict(raw, call.issue)
+            return self._verdict(raw, call)
         return {}, self._chosen(handoff.state, raw)
 
     @property
@@ -225,10 +225,10 @@ class ReviewOps:
     def _kind(self, state: str) -> str:
         return self.flow.flow.state(state).kind
 
-    def _verdict(self, raw: str, issue: BeadInput) -> tuple[dict, str]:
+    def _verdict(self, raw: str, call: Call) -> tuple[dict, str]:
         """Urteil, vorgeschlagene Prüfsteuerung und, wenn der Ablauf
         Prüffragen hat, Antworten und Beobachtungen."""
-        answer = self._parse(raw, issue)
+        answer = self._parse(raw, call)
         verdict = answer.verdict
         update = {
             VERDICT: {
@@ -251,10 +251,11 @@ class ReviewOps:
         }
         return update, verdict.event
 
-    def _parse(self, raw: str, issue: BeadInput) -> PlanningAnswer:
+    def _parse(self, raw: str, call: Call) -> PlanningAnswer:
         """Antwort prüfen und an die Abnahmekriterien binden; die
-        Steuerfelder prüft die Operation ``checks``."""
-        refs = [ref for ref, _ in criteria_with_refs(issue)]
+        Steuerfelder gegen die Prüfungen, die der Vorlauf dieses
+        Aufrufs ausführt (Profil, sonst Projekt)."""
+        refs = [ref for ref, _ in criteria_with_refs(call.issue)]
         try:
             return parse_planning_answer(
                 json.dumps(normalize_control(load_json_object(raw))),
@@ -262,7 +263,8 @@ class ReviewOps:
                 refs,
                 CONTROL_SCHEMA,
                 partial(
-                    check_control, load_config=project_preflight_config
+                    check_control,
+                    load_config=partial(_run_config, call),
                 ),
             )
         except (AgentProtocolError, ReviewContractError) as exc:
@@ -297,6 +299,14 @@ class ReviewOps:
         if not self.flow.binds(PREFLIGHT):
             return True
         return ReviewModel(None, dict(data)).full_checks()
+
+
+def _run_config(call: Call) -> PreflightConfig:
+    """Prüfungen des Vorlaufs: die des Profils, sonst die des
+    Projekts."""
+    if call.checks is not None:
+        return PreflightConfig((), call.checks)
+    return project_preflight_config()
 
 
 def _checks(
