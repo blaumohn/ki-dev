@@ -93,6 +93,7 @@ class State:
     kind: str
     actor: str | None = None
     operations: tuple[Operation, ...] = ()
+    purpose: str | None = None
 
 
 @dataclass(frozen=True)

@@ -142,6 +142,7 @@ operation = [{ do = "turn" }]
 [[pattern.review_core.state]]
 local = "correction"
 kind = "correction"
+purpose = "repair"
 operation = [
   { do = "turn", template = "decision-changes", context = [
     { use = "next_steps" }, { use = "control" }, { use = "attempt" },

@@ -14,6 +14,7 @@ ROLES_SCHEMA = {
         "properties": {
             "beads": {"enum": ["none", "read", "write"]},
             "worktree": {"enum": ["read", "write"]},
+            "purpose": {"enum": ["implementation", "review"]},
         },
     },
 }

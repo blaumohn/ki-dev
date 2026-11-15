@@ -225,12 +225,14 @@ class Dispatch:
         binding = handoff.data.get("usage_task")
         if not isinstance(binding, Mapping):
             binding = {}
-        if role == "review":
-            purpose = UsagePurpose.REVIEW
-        elif self.flow.state(handoff.state).kind == "correction":
+        if self.flow.state(handoff.state).purpose == "repair":
             purpose = UsagePurpose.REPAIR
         else:
-            purpose = UsagePurpose.IMPLEMENTATION
+            purpose = UsagePurpose(
+                self.flow.roles.get(role, {}).get(
+                    "purpose", "implementation"
+                )
+            )
         return UsageAttribution(
             bead_id=binding.get("bead_id"),
             task_revision=binding.get("task_revision"),

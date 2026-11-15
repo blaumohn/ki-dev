@@ -313,6 +313,7 @@ def _states(
         states[item["id"]] = State(
             id=item["id"],
             kind=item["kind"],
+            purpose=item.get("purpose"),
             actor=item.get("actor"),
             operations=tuple(
                 _operation(op, roles, f"{where}: Phase {item['id']}")

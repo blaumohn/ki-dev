@@ -17,6 +17,7 @@ beads = "write"
 worktree = "write"
 
 [roles.review]
+purpose = "review"
 beads = "read"
 worktree = "read"
 

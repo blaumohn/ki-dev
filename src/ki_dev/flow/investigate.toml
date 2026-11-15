@@ -10,6 +10,7 @@ beads = "read"
 worktree = "read"
 
 [roles.review]
+purpose = "review"
 beads = "read"
 worktree = "read"
 

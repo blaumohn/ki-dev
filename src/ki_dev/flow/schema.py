@@ -147,6 +147,7 @@ _SCHEMA = {
                 "properties": {
                     "id": _ID,
                     "kind": _NAME,
+                    "purpose": {"enum": ["repair"]},
                     "actor": _TEXT,
                     "operation": {
                         "type": "array",
