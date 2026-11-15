@@ -129,7 +129,7 @@ executor = "claude"
 name = "test_version"
 argv = ["python3", "test_version.py"]
 
-[limits]
+[flow_limits]
 changes_rounds = 2      # höchstens zwei Korrekturrunden
 ```
 
@@ -303,10 +303,10 @@ effort = "low"
 name = "test_version"
 argv = ["python3", "test_version.py"]
 
-[limits]
+[flow_limits]
 changes_rounds = 2              # höchstens zwei Korrekturrunden
 
-[safety_limits]
+[limits]
 max_agent_calls = 10            # Agentenaufrufe im ganzen Lauf
 
 [finalization]                  # wohin ein akzeptiertes Ergebnis geht

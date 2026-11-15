@@ -33,10 +33,10 @@ effort = "low"
 name = "test_version"
 argv = ["python3", "test_version.py"]
 
-[limits]
+[flow_limits]
 changes_rounds = 2              # at most two correction rounds
 
-[safety_limits]
+[limits]
 max_agent_calls = 10            # agent calls in the whole run
 
 [finalization]                  # where an accepted result goes

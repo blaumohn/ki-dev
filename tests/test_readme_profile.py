@@ -13,7 +13,7 @@ import re
 import tomllib
 from pathlib import Path
 
-from ki_dev.flow_ops.implement.cli import load_profile
+from ki_dev.runner.profile import load_profile
 from ki_dev.tool_versions import load_tool_versions
 
 ROOT = Path(__file__).resolve().parents[1]
