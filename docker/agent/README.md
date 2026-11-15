@@ -52,6 +52,14 @@ laufenden Container. Anzeigen und begrenzen:
 `docker buildx du --filter type=exec.cachemount`,
 `docker buildx prune --filter type=exec.cachemount --keep-storage 5GB`.
 
+Jeder Build lässt das vorige Image namenlos (`<none>`) zurück, je mehrere
+GB. Nach einem erfolgreichen Build entfernt das Skript deshalb namenlose
+Images mit dem Label `ki-dev.image=agent` (`docker image prune`); eines,
+das ein Container noch benutzt, auch ein beendeter, bleibt bis zu dessen
+Entfernen. Scheitert das Aufräumen, gilt der Build trotzdem.
+`make readme-check` hält es mit seinem Prüfimage ebenso
+(`ki-dev.image=readme-check`).
+
 ## beads-Entwicklung unter `/beads`
 
 Die Go-Version ist mit der `toolchain` aus `beads/go.mod` abzustimmen,
@@ -299,6 +307,21 @@ dem geteilten Cache.
 go-build bleiben. Anlass: Drift im Home (etwa `pip --user`-Pakete) oder eine
 veraltete venv nach einem Image-Neubau. Fehlende Volumes werden übersprungen;
 läuft noch ein Container, bricht `reset` mit Hinweis ab.
+
+**prune** entfernt Home- und venv-Volumes anderer Checkouts, deren Pfad es
+nicht mehr gibt, etwa nach Umbenennen des Repos oder Löschen eines
+Worktrees. Aus `<key>` lässt sich der Pfad nicht zurückrechnen; jeder Start
+im Dev-Modus hält ihn deshalb in
+`${XDG_STATE_HOME:-~/.local/state}/ki-dev/agent-container/checkouts/<key>`
+fest. `prune` listet die Kandidaten mit Pfad und fragt nach; `--yes`
+entfernt ohne Rückfrage und ist ohne Terminal nötig. Nur aufgeführt, nicht
+angefasst werden Volumes, an denen noch ein Container hängt, und Volumes
+ohne Eintrag (vor dieser Aufzeichnung oder ohne Skript angelegt). Die
+Volumes des eigenen Checkouts sind nie Kandidaten.
+
+```bash
+./scripts/agent-container prune
+```
 
 `~/.claude.json` kopiert der Entrypoint nur, wenn sie im Home fehlt; mit
 `--fresh` also bei jedem Start frisch vom Host.

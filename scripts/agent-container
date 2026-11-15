@@ -15,6 +15,7 @@ main() {
   volume_key="$(printf '%s' "$repo_dir" | cksum | cut -d ' ' -f 1)"
   mount_dir="${XDG_CONFIG_HOME:-$HOME/.config}/ki-dev/agent-container/mounts"
   cache_dir="${XDG_CACHE_HOME:-$HOME/.cache}/agent-container"
+  checkouts_dir="${XDG_STATE_HOME:-$HOME/.local/state}/ki-dev/agent-container/checkouts"
   compose_files=(-f "$repo_dir/compose.yaml")
   mount_files=()
   ro_sources=()
@@ -83,6 +84,10 @@ main() {
     build) build_image ;;
     mounts) list_mounts ;;
     reset) reset_volumes ;;
+    prune)
+      shift
+      prune_volumes "$@"
+      ;;
     stop)
       shift
       stop_container "$@"
@@ -105,12 +110,16 @@ print_help() {
 Usage: scripts/agent-container [OPTION]... [shell [ARGS...]]
        scripts/agent-container [OPTION]... run COMMAND [ARGS...]
        scripts/agent-container [OPTION]... reset
+       scripts/agent-container prune [--yes]
        scripts/agent-container build | mounts | stop NAME
 
 Build the agent image or start the agent sandbox from the host.
 Without a command, shell starts bash in the sandbox; mounts lists the
 names usable with --mount; stop removes a named container. reset removes the home and venv volumes of
 this checkout and the dependency volumes of the repos chosen with --mount.
+prune entfernt Home- und venv-Volumes anderer Checkouts, deren Pfad es
+nicht mehr gibt, nach Rückfrage (--yes: ohne). build entfernt danach
+namenlose Vorgänger des Agent-Images.
 
 Options:
   -m, --mount NAME[,NAME...]  also apply the mount file NAME.yaml;
@@ -171,6 +180,16 @@ build_image() {
   # its cache only, and shell/run would start the previous image.
   docker buildx build --load "${build_args[@]}" --build-arg "AGENT_UID=$(id -u)" --build-arg "AGENT_GID=$(id -g)" \
     -t "$image_name" -f "$build_context/docker/agent/Dockerfile" "$build_context"
+  prune_previous_images
+}
+
+# Each build leaves the previous image untagged (<none>, several GB each).
+# Only images with the Dockerfile's label go; prune keeps those a container
+# still uses.
+prune_previous_images() {
+  if ! docker image prune -f --filter label=ki-dev.image=agent >/dev/null; then
+    echo "agent-container: alte Agent-Images nicht entfernt (docker image prune)" >&2
+  fi
 }
 
 # The Dockerfile needs BuildKit (cache mounts); plain docker build may
@@ -215,6 +234,7 @@ run_agent() {
   add_dependency_volumes
   require_cli_logins "$auth_root"
   export_compose_env "$auth_root"
+  if [[ $mode == dev ]]; then record_checkout; fi
   prepare_caches
   if [[ $mode == test ]]; then
     compose_files+=(-f "$repo_dir/compose.fresh.yaml")
@@ -288,6 +308,14 @@ export_compose_env() {
   if [[ -f "$auth_root/.claude.json" ]]; then
     export KI_DEV_CLAUDE_STATE="$auth_root/.claude.json"
   fi
+}
+
+# Which path owns ki-dev-agent-<key>-home/-venv. The key is a checksum and
+# cannot be reversed; prune needs the path to spot volumes of a renamed
+# repo or a deleted worktree.
+record_checkout() {
+  mkdir -p "$checkouts_dir"
+  printf '%s\n' "$repo_dir" > "$checkouts_dir/$volume_key"
 }
 
 # Host folders of the caches bound in compose.yaml; created here, otherwise
@@ -367,6 +395,87 @@ reset_volumes() {
     echo "Stop running agent containers of this checkout and retry." >&2
     exit 1
   fi
+}
+
+# Dev volumes of other checkouts whose recorded path is gone. Volumes without
+# a record (created before record_checkout, or by plain docker compose) are
+# only listed; this checkout's own volumes are never candidates.
+prune_volumes() {
+  local assume_yes=0
+  case "$#:${1:-}" in
+    0:) ;;
+    1:-y | 1:--yes) assume_yes=1 ;;
+    *) usage_error "prune kennt nur --yes" ;;
+  esac
+  local existing volume key owner users answer index
+  local orphans=() owners=() busy=() unknown=()
+  existing="$(docker volume ls -q)"
+  while IFS= read -r volume; do
+    if [[ $volume == ki-dev-agent-home || $volume == ki-dev-agent-venv ]]; then
+      unknown+=("$volume (Name ohne Prüfsumme)")
+      continue
+    fi
+    if [[ ! $volume =~ ^ki-dev-agent-([0-9]+)-(home|venv)$ ]]; then continue; fi
+    key="${BASH_REMATCH[1]}"
+    if [[ $key == "$volume_key" ]]; then continue; fi
+    if [[ ! -f "$checkouts_dir/$key" ]]; then
+      unknown+=("$volume")
+      continue
+    fi
+    owner="$(<"$checkouts_dir/$key")"
+    if [[ -d "$owner" ]]; then continue; fi
+    users="$(docker ps -a --filter "volume=$volume" --format '{{.Names}}')"
+    if [[ -n "$users" ]]; then
+      busy+=("$volume $owner (Container: ${users//$'\n'/, })")
+      continue
+    fi
+    orphans+=("$volume")
+    owners+=("$owner")
+  done <<< "$existing"
+  if [[ ${#busy[@]} -gt 0 ]]; then
+    echo "In Benutzung, übersprungen (erst den Container stoppen):"
+    printf '  %s\n' "${busy[@]}"
+  fi
+  if [[ ${#unknown[@]} -gt 0 ]]; then
+    echo "Ohne Eintrag, nicht angefasst (Checkout einmal starten oder von Hand entfernen):"
+    printf '  %s\n' "${unknown[@]}"
+  fi
+  if [[ ${#orphans[@]} == 0 ]]; then
+    echo "Keine verwaisten Agent-Volumes."
+    forget_checkouts "$existing"
+    return
+  fi
+  echo "Verwaist, Checkout fehlt:"
+  for index in "${!orphans[@]}"; do
+    printf '  %s %s\n' "${orphans[$index]}" "${owners[$index]}"
+  done
+  if [[ $assume_yes == 0 ]]; then
+    if [[ ! -t 0 ]]; then
+      echo "Nichts entfernt; ohne Terminal: scripts/agent-container prune --yes" >&2
+      exit 1
+    fi
+    read -r -p "Entfernen? [j/N] " answer || answer=""
+    if [[ $answer != [jJ] ]]; then
+      echo "Nichts entfernt."
+      return
+    fi
+  fi
+  if ! docker volume rm "${orphans[@]}"; then
+    echo "agent-container: Volumes nicht entfernt; siehe Docker-Meldung." >&2
+    exit 1
+  fi
+  existing="$(grep -vxF -f <(printf '%s\n' "${orphans[@]}") <<< "$existing" || true)"
+  forget_checkouts "$existing"
+}
+
+# Records whose path is gone and whose volumes no longer exist.
+forget_checkouts() {
+  local existing="$1" record
+  for record in "$checkouts_dir"/*; do
+    if [[ ! -f "$record" || -d "$(<"$record")" ]]; then continue; fi
+    if grep -q -- "^ki-dev-agent-${record##*/}-" <<< "$existing"; then continue; fi
+    rm -f -- "$record"
+  done
 }
 
 # exit: bash reads scripts while running; an edit during a long build must not

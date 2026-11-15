@@ -23,6 +23,18 @@ ROOT = Path(__file__).resolve().parents[1]
 
 FAKE_DOCKER = """#!/bin/sh
 if [ "$1 $2" = "buildx version" ]; then exit 0; fi
+if [ "$1" = image ]; then
+  echo "$*" >> "$FAKE_LOG/image-calls"
+  exit "$(cat "$FAKE_LOG/image-exit" 2>/dev/null || echo 0)"
+fi
+if [ "$1" = ps ]; then
+  for arg; do
+    case "$arg" in
+      volume=*) cat "$FAKE_LOG/ps-${arg#volume=}" 2>/dev/null ;;
+    esac
+  done
+  exit 0
+fi
 if [ "$1" = volume ]; then
   echo "$*" >> "$FAKE_LOG/volume-calls"
   case "$2 $5" in
@@ -64,6 +76,7 @@ class Sandbox:
     log: Path
     config: Path
     cache: Path
+    state: Path
 
     @property
     def mounts(self):
@@ -85,6 +98,7 @@ class Sandbox:
             "FAKE_LOG": str(self.log),
             "XDG_CONFIG_HOME": str(self.config),
             "XDG_CACHE_HOME": str(self.cache),
+            "XDG_STATE_HOME": str(self.state),
             **(env or {}),
         }
         assignments = [
@@ -134,6 +148,7 @@ def sandbox(tmp_path):
         log,
         tmp_path / "config",
         tmp_path / "cache",
+        tmp_path / "state",
     )
     for name in (
         "devkit",
@@ -491,6 +506,24 @@ def test_build_stops_when_versions_fail(sandbox):
     sandbox.add_executable(sandbox.bin / "python3", "exit 1")
     sandbox.run("build", retcode=1)
     assert not (sandbox.log / "args").exists()
+    assert not (sandbox.log / "image-calls").exists()
+
+
+def test_build_removes_untagged_agent_images(sandbox):
+    """Jeder Build ließ den Vorgänger als <none> liegen (mehrere GB)."""
+    fake_python(sandbox, sandbox.repo / ".venv/bin/python", "FROM=venv")
+    sandbox.run("build")
+    assert sandbox.logged("args")[:2] == ["buildx", "build"]
+    assert sandbox.logged("image-calls") == [
+        "image prune -f --filter label=ki-dev.image=agent"
+    ]
+
+
+def test_build_succeeds_when_image_prune_fails(sandbox):
+    fake_python(sandbox, sandbox.repo / ".venv/bin/python", "FROM=venv")
+    (sandbox.log / "image-exit").write_text("1")
+    _, _, stderr = sandbox.run("build")
+    assert "alte Agent-Images nicht entfernt" in stderr
 
 
 def contract_document(name, deps):
@@ -661,6 +694,96 @@ def test_reset_removes_dev_volumes_of_checkout(sandbox):
         "ki-dev-repo-mdman-node_modules"
     )
     assert not (sandbox.log / "args").exists()
+
+
+def checkouts(sandbox):
+    return sandbox.state / "ki-dev/agent-container/checkouts"
+
+
+def test_dev_run_records_checkout(sandbox):
+    sandbox.run("run", "true")
+    record = checkouts(sandbox) / volume_key(sandbox)
+    assert record.read_text() == f"{sandbox.repo}\n"
+
+
+def test_fresh_run_records_nothing(sandbox):
+    sandbox.run("--fresh", "run", "true")
+    assert not checkouts(sandbox).exists()
+
+
+def record(sandbox, key, path):
+    checkouts(sandbox).mkdir(parents=True, exist_ok=True)
+    (checkouts(sandbox) / key).write_text(f"{path}\n")
+
+
+def test_prune_removes_volumes_of_missing_checkouts(sandbox, tmp_path):
+    own = volume_key(sandbox)
+    gone = tmp_path / "umbenannt"
+    record(sandbox, "111", gone)
+    record(sandbox, "222", sandbox.repo)
+    record(sandbox, "444", gone)
+    record(sandbox, own, gone)
+    (sandbox.log / "volumes").write_text(
+        f"ki-dev-agent-{own}-home\n"
+        "ki-dev-agent-111-home\nki-dev-agent-111-venv\n"
+        "ki-dev-agent-222-home\n"
+        "ki-dev-agent-333-venv\n"
+        "ki-dev-agent-444-home\n"
+        "ki-dev-agent-home\n"
+        "ki-dev-repo-mdman-node_modules\n"
+    )
+    users = sandbox.log / "ps-ki-dev-agent-444-home"
+    users.write_text("lauf-1\nlauf-2\n")
+    _, stdout, _ = sandbox.run("prune", "--yes")
+    assert sandbox.logged("volume-calls")[-1] == (
+        "volume rm ki-dev-agent-111-home ki-dev-agent-111-venv"
+    )
+    assert f"ki-dev-agent-111-home {gone}" in stdout
+    assert (
+        f"ki-dev-agent-444-home {gone} (Container: lauf-1, lauf-2)"
+        in stdout
+    )
+    assert "  ki-dev-agent-333-venv\n" in stdout
+    assert "ki-dev-agent-home (Name ohne Prüfsumme)" in stdout
+    assert {path.name for path in checkouts(sandbox).iterdir()} == {
+        "222",
+        "444",
+        own,
+    }
+
+
+def test_prune_without_terminal_needs_yes(sandbox, tmp_path):
+    record(sandbox, "111", tmp_path / "weg")
+    (sandbox.log / "volumes").write_text("ki-dev-agent-111-home\n")
+    _, stdout, stderr = sandbox.run("prune", retcode=1)
+    assert "ki-dev-agent-111-home" in stdout
+    assert "prune --yes" in stderr
+    assert sandbox.logged("volume-calls") == ["volume ls -q"]
+    assert (checkouts(sandbox) / "111").exists()
+
+
+def test_prune_reports_failed_removal(sandbox, tmp_path):
+    record(sandbox, "111", tmp_path / "weg")
+    (sandbox.log / "volumes").write_text("ki-dev-agent-111-home\n")
+    (sandbox.log / "rm-exit").write_text("1")
+    _, _, stderr = sandbox.run("prune", "-y", retcode=1)
+    assert "Volumes nicht entfernt" in stderr
+    assert (checkouts(sandbox) / "111").exists()
+
+
+def test_prune_forgets_records_without_volumes(sandbox, tmp_path):
+    record(sandbox, "111", tmp_path / "weg")
+    record(sandbox, "222", sandbox.repo)
+    _, stdout, _ = sandbox.run("prune")
+    assert stdout == "Keine verwaisten Agent-Volumes.\n"
+    names = [path.name for path in checkouts(sandbox).iterdir()]
+    assert names == ["222"]
+
+
+@pytest.mark.parametrize("args", [["--all"], ["--yes", "x"]])
+def test_prune_accepts_only_yes(sandbox, args):
+    _, _, stderr = sandbox.run("prune", *args, retcode=2)
+    assert "prune kennt nur --yes" in stderr
 
 
 def test_reset_skips_missing_volumes(sandbox):

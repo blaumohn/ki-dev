@@ -26,3 +26,5 @@ ENV PATH=/usr/local/go/bin:$PATH
 # Docker übernimmt diese Rechte beim Anlegen des anonymen Tool-Temp-Volumes.
 RUN mkdir -p /tool-tmp && chmod 1777 /tool-tmp
 # Nutzer setzt compose.readme-check.yaml (UID des Host-Nutzers, liest /repo).
+# make readme-check entfernt nach jedem Build namenlose Vorgänger mit diesem Label.
+LABEL ki-dev.image=readme-check

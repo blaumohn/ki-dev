@@ -59,6 +59,7 @@ def test_failed_build_sets_all_not_run(repo, tmp_path):
     assert code != 0
     assert "Error 3" in err
     assert (tmp_path / "calls").read_text() == "build check\n"
+    assert not (tmp_path / "prunes").exists()
     de = f"{STATUS}Im letzten Prüflauf nicht ausgeführt"
     en = f"{STATUS}Not run in the last check"
     for name, not_run in (
@@ -92,6 +93,8 @@ def test_run_results_set_status_lines(repo, tmp_path):
         "build check",
         "run --rm check",
     ]
+    # Namenlose Vorgänger des Prüfimages, erst nach erfolgreichem Build.
+    assert (tmp_path / "prunes").read_text() == "prune\n"
     lines = {
         **_status_lines(repo / "README.md"),
         **_status_lines(repo / "docs/vertiefung.de.md"),
@@ -110,9 +113,15 @@ def _make(repo, tmp_path, **env):
     check = tmp_path / "fake-check"
     check.write_text(FAKE_CHECK)
     check.chmod(0o755)
+    prune = tmp_path / "fake-prune"
+    prune.write_text(f"#!/bin/sh\necho prune >>{tmp_path / 'prunes'}\n")
+    prune.chmod(0o755)
     with local.env(FAKE_CHECK_CALLS=str(tmp_path / "calls"), **env):
         return local["make"].run(
-            args=["-s", "-C", repo, "readme-check", f"CHECK={check}"],
+            args=[
+                "-s", "-C", repo, "readme-check",
+                f"CHECK={check}", f"IMAGE_PRUNE={prune}",
+            ],
             retcode=None,
             timeout=60,
         )
