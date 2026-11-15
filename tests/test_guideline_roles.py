@@ -123,8 +123,8 @@ IMPLEMENT_IDS = (
     ),
 )
 BLOCK_SHA256 = (
-    "e0e554adac1a37fa7c84db5326366c86"
-    "12cc412b3e12599f2f539a61b62cd0ac"
+    "83edf19796f9b78f9a3a1ddd585ac6f6"
+    "387b18f41096d8173fd34f09f5489ed3"
 )
 
 
@@ -343,10 +343,10 @@ def _flow_with_edge_guidelines(name):
     [
         ("map", "dc09aeb45c798018e48d6a07fe7b660c"
          "380298cd22804edc76cac8c6b71dde4c"),
-        ("graph", "2d8344b460e3817152be6bbcb6f7cdcc"
-         "92c39b75d85a3f276ea71058df1566a0"),
-        ("materialize", "2d8344b460e3817152be6bbcb6f7cdcc"
-         "92c39b75d85a3f276ea71058df1566a0"),
+        ("graph", "25c0b75c77ccd0037caabe3d8b42b378"
+         "64bc0ca8ee87d22f48f7bf2fe19e2742"),
+        ("materialize", "25c0b75c77ccd0037caabe3d8b42b378"
+         "64bc0ca8ee87d22f48f7bf2fe19e2742"),
         ("implement", BLOCK_SHA256),
     ],
 )
