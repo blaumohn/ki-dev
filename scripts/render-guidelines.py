@@ -16,6 +16,9 @@ from pathlib import Path
 # (ki-dev-ablauf-fxvk).
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 
+from ki_dev.ops.context.guideline_config import (  # noqa: E402
+    GuidelineConfigError,
+)
 from ki_dev.ops.context.guidelines import (  # noqa: E402
     GuidelineContractError,
 )
@@ -43,6 +46,9 @@ def main() -> int:
     args = parser.parse_args()
     try:
         drift = sync_guideline_documents(args.root, check=args.check)
+    except GuidelineConfigError as exc:
+        print(str(exc), file=sys.stderr)
+        return 1
     except GuidelineSourceError as exc:
         print(f"Leitlinienquelle nicht lesbar: {exc}", file=sys.stderr)
         return 1

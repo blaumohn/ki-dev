@@ -12,7 +12,6 @@ from ki_dev.ops.checks.preflight import (
 )
 from ki_dev.ops.context.bead_input import BeadInput
 from ki_dev.ops.context.guidelines import (
-    GUIDELINE_SOURCES,
     GuidelineContractError,
     GuidelineSection,
     parse_guideline_document,
@@ -26,7 +25,11 @@ from ki_dev.ops.context.guidelines_source import (
     sync_guideline_documents,
 )
 from ki_dev.ops.context.limit import DEFAULT_BASE_MAX_CHARS
-from tests.guideline_fixtures import guideline_data, write_guidelines
+from tests.guideline_fixtures import (
+    SOURCES,
+    guideline_data,
+    write_guidelines,
+)
 from tests.turn_helpers import (
     WRITE_STATES,
     render_base_handoff,
@@ -36,12 +39,12 @@ from tests.turn_helpers import (
 )
 
 REPO = Path(__file__).resolve().parents[1]
-SOURCE = GUIDELINE_SOURCES[0]
+SOURCE = SOURCES[0]
 
 def _documents():
     return tuple(
         parse_guideline_document(source, guideline_data(f"Q{index}"))
-        for index, source in enumerate(GUIDELINE_SOURCES)
+        for index, source in enumerate(SOURCES)
     )
 
 def _ids(sections, source=SOURCE):
@@ -72,11 +75,11 @@ def test_repository_map_gets_only_neutral_work_rules():
 
 def test_common_selection_has_no_role_sections_and_keeps_order():
     selected = select_common_guidelines(_documents())
-    for source in GUIDELINE_SOURCES:
+    for source in SOURCES:
         assert _ids(selected, source) == ["common", "shared"]
     sources = [s.source for s in selected]
     assert sources == sorted(sources, key=sources.index)
-    assert sources[0] == str(GUIDELINE_SOURCES[0].path)
+    assert sources[0] == str(SOURCES[0].path)
 
 def test_repository_common_sections_cover_former_entry_texts():
     selected = select_common_guidelines(load_guidelines(REPO))
@@ -95,7 +98,7 @@ def test_sources_keep_fixed_order_and_markdown():
     sources = [s.source for s in selected]
     assert sources == sorted(sources, key=sources.index)
     assert sources[0] == "docs/policies/programmierleitlinie.de.yaml"
-    assert [str(source.path) for source in GUIDELINE_SOURCES] == [
+    assert [str(source.path) for source in SOURCES] == [
         "docs/policies/programmierleitlinie.de.yaml",
         "docs/policies/technikleitlinie.de.yaml",
         "docs/policies/arbeitsregeln.de.yaml",
@@ -301,7 +304,7 @@ def test_load_reads_all_sources_in_order(tmp_path):
 
 def test_missing_source_is_read_error(tmp_path):
     write_guidelines(tmp_path)
-    (tmp_path / GUIDELINE_SOURCES[1].path).unlink()
+    (tmp_path / SOURCES[1].path).unlink()
     with pytest.raises(GuidelineSourceError, match="technikleitlinie"):
         load_guidelines(tmp_path)
 
@@ -355,7 +358,7 @@ def test_rendered_document_keeps_front_matter_and_marks_generation():
 def test_sync_writes_then_check_detects_drift_without_writing(tmp_path):
     write_guidelines(tmp_path)
     assert len(sync_guideline_documents(tmp_path, check=False)) == len(
-        GUIDELINE_SOURCES
+        SOURCES
     )
     assert sync_guideline_documents(tmp_path, check=True) == ()
     target = tmp_path / SOURCE.document

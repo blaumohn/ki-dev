@@ -1,6 +1,6 @@
 """Leitlinienquellen lesen (UTF-8/YAML) und Markdown-Seiten abgleichen.
 
-Ein-/Ausgabegrenze zu ``guidelines``: liest die festen YAML-
+Ein-/Ausgabegrenze zu ``guidelines``: liest die konfigurierten YAML-
 Dateien relativ zur Projektwurzel, ohne Ersatzquelle, und übersetzt
 Lese- und Parsefehler in bereinigte Diagnosen ohne Rohinhalte.
 """
@@ -11,8 +11,8 @@ from pathlib import Path, PurePosixPath
 
 import yaml
 
+from ki_dev.ops.context.guideline_config import load_guideline_sources
 from ki_dev.ops.context.guidelines import (
-    GUIDELINE_SOURCES,
     GuidelineContractError,
     GuidelineDocument,
     GuidelineSource,
@@ -28,7 +28,7 @@ class GuidelineSourceError(RuntimeError):
 def load_guidelines(
     project_root: Path,
 ) -> tuple[GuidelineDocument, ...]:
-    """Beide Quellen in fester Reihenfolge laden und prüfen.
+    """Konfigurierte Quellen in deklarierter Reihenfolge laden.
 
     Fehlend/unlesbar: ``GuidelineSourceError``; kein UTF-8, ungültiges
     YAML oder Vertragsverletzung: ``GuidelineContractError``.
@@ -37,7 +37,7 @@ def load_guidelines(
         parse_guideline_document(
             source, _read_yaml(project_root, source)
         )
-        for source in GUIDELINE_SOURCES
+        for source in load_guideline_sources(project_root)
     )
 
 

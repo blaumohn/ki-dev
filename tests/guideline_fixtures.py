@@ -9,9 +9,17 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
-from ki_dev.ops.context.guidelines import GUIDELINE_SOURCES
+from ki_dev.ops.context.guideline_config import load_guideline_sources
 
+REPO = Path(__file__).resolve().parents[1]
+SOURCES = load_guideline_sources(REPO)
 PHASES = ("map", "graph", "materialize", "implement")
+
+
+def write_guideline_config(root: Path) -> None:
+    target = root / ".ki-dev/config.toml"
+    target.parent.mkdir(parents=True, exist_ok=True)
+    target.write_bytes((REPO / ".ki-dev/config.toml").read_bytes())
 
 
 def guideline_data(prefix: str) -> dict:
@@ -48,7 +56,8 @@ def guideline_data(prefix: str) -> dict:
 def write_guidelines(root: Path) -> None:
     """Gültige Fixture-Quellen relativ zu ``root`` ablegen (JSON ist
     gültiges YAML)."""
-    for index, source in enumerate(GUIDELINE_SOURCES):
+    write_guideline_config(root)
+    for index, source in enumerate(SOURCES):
         target = root / source.path
         target.parent.mkdir(parents=True, exist_ok=True)
         target.write_text(

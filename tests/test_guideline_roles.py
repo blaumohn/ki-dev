@@ -10,7 +10,6 @@ import pytest
 from ki_dev.flow.model import load_flow, parse_flow, read_raw
 from ki_dev.ops.context.blocks import state_turn
 from ki_dev.ops.context.guidelines import (
-    GUIDELINE_SOURCES,
     GuidelineContractError,
     parse_guideline_document,
     render_guideline_block,
@@ -21,17 +20,22 @@ from ki_dev.ops.context.guidelines import (
 from ki_dev.ops.context.guidelines_source import load_guidelines
 from ki_dev.runner.turns import declared_turns
 from ki_dev.step.boundary import guideline_choice
-from tests.guideline_fixtures import guideline_data, write_guidelines
+from tests.guideline_fixtures import (
+    SOURCES,
+    guideline_data,
+    write_guideline_config,
+    write_guidelines,
+)
 from tests.turn_helpers import WRITE_STATES, flow_step, select_for
 
 REPO = Path(__file__).resolve().parents[1]
-SOURCE = GUIDELINE_SOURCES[0]
+SOURCE = SOURCES[0]
 
 
 def _documents():
     return tuple(
         parse_guideline_document(source, guideline_data(f"Q{index}"))
-        for index, source in enumerate(GUIDELINE_SOURCES)
+        for index, source in enumerate(SOURCES)
     )
 
 
@@ -42,7 +46,7 @@ def _ids(sections, source=SOURCE):
 @pytest.mark.parametrize("step", WRITE_STATES)
 def test_productive_step_selects_common_and_task(step):
     selected = select_for(_documents(), step)
-    for source in GUIDELINE_SOURCES:
+    for source in SOURCES:
         assert _ids(selected, source) == [
             "common",
             "shared",
@@ -52,7 +56,7 @@ def test_productive_step_selects_common_and_task(step):
 @pytest.mark.parametrize("target", WRITE_STATES)
 def test_review_selects_common_task_and_review_of_target(target):
     selected = select_for(_documents(), f"{target}.review")
-    for source in GUIDELINE_SOURCES:
+    for source in SOURCES:
         assert _ids(selected, source) == [
             "common",
             "shared",
@@ -139,7 +143,7 @@ def test_implement_roles_preserve_former_block(
     selected = guideline_choice(flow)(state_turn(flow, state))
     assert selected == select_guidelines(load_guidelines(REPO), role)
     assert tuple(
-        tuple(_ids(selected, source)) for source in GUIDELINE_SOURCES
+        tuple(_ids(selected, source)) for source in SOURCES
     ) == IMPLEMENT_IDS
     block = render_guideline_block(selected).encode("utf-8")
     assert hashlib.sha256(block).hexdigest() == BLOCK_SHA256
@@ -213,7 +217,7 @@ def test_roles_follow_each_phase_and_template_key(
         == "alpha.review"
     )
     write_guidelines(tmp_path)
-    for index, source in enumerate(GUIDELINE_SOURCES):
+    for index, source in enumerate(SOURCES):
         data = guideline_data(f"Q{index}")
         data["roles"] = {
             "alpha.write": {"sections": ["graph-task"]},
@@ -241,7 +245,8 @@ def test_step_cli_preserves_former_block(tmp_path, monkeypatch, review):
     from tests.fake_bd_command import BdScript
     from tests.turn_helpers import handoff_of, write_done
 
-    for source in GUIDELINE_SOURCES:
+    write_guideline_config(tmp_path)
+    for source in SOURCES:
         target = tmp_path / source.path
         target.parent.mkdir(parents=True, exist_ok=True)
         copyfile(REPO / source.path, target)
@@ -298,7 +303,7 @@ def test_edge_turn_selects_its_own_role(tmp_path, monkeypatch):
     edge = flow.candidates("graph.correction", "done")[0]
     assert edge.turn.key == "graph.again"
     write_guidelines(tmp_path)
-    for index, source in enumerate(GUIDELINE_SOURCES):
+    for index, source in enumerate(SOURCES):
         data = guideline_data(f"Q{index}")
         data["roles"]["graph.again"] = {
             "common": [], "sections": ["graph-task"],

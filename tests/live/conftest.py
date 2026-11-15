@@ -6,7 +6,7 @@ import subprocess
 
 import pytest
 
-from ki_dev.ops.context.guidelines import GUIDELINE_SOURCES
+from tests.guideline_fixtures import SOURCES, write_guideline_config
 from tests.live import support
 
 ROOT = support.ROOT
@@ -50,8 +50,9 @@ def live_project(live_paths, live_env, live_cli, live_task, live_files):
     run("git", "commit", "-q", "-m", "Start")
     run("bd", "init", "--quiet", "--prefix", "live",
         "--skip-agents", "--skip-hooks", "--non-interactive")
+    write_guideline_config(target)
     shutil.copytree(ROOT / "docs/policies", target / "docs/policies")
-    for source in GUIDELINE_SOURCES:
+    for source in SOURCES:
         shutil.copy2(ROOT / source.document, target / source.document)
     bead = run(
         "bd", "create", live_task["title"],

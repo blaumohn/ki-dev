@@ -30,22 +30,6 @@ class GuidelineSource:
     document: PurePosixPath
 
 
-# Feste Reihenfolge: Architektur/Programmierung, Technik, Arbeitsregeln.
-GUIDELINE_SOURCES = (
-    GuidelineSource(
-        PurePosixPath("docs/policies/programmierleitlinie.de.yaml"),
-        PurePosixPath("docs/programmierleitlinie.de.md"),
-    ),
-    GuidelineSource(
-        PurePosixPath("docs/policies/technikleitlinie.de.yaml"),
-        PurePosixPath("docs/technikleitlinie.de.md"),
-    ),
-    GuidelineSource(
-        PurePosixPath("docs/policies/arbeitsregeln.de.yaml"),
-        PurePosixPath("docs/arbeitsregeln.de.md"),
-    ),
-)
-
 GENERATOR = "scripts/render-guidelines.py"
 
 
@@ -56,6 +40,10 @@ class GuidelineSection:
     source: str
     id: str
     text: str
+
+
+class NoGuidelineSources(tuple):
+    """Explizit leere Quellenliste des Repos, keine leere Auswahl."""
 
 
 @dataclass(frozen=True)
@@ -237,6 +225,8 @@ def select_guidelines(
     erscheint je Quelle einmal; eine Quelle ohne Rolle trägt nichts
     bei. Welche Turns ein Ablauf deklariert, prüft die Ladegrenze.
     """
+    if not documents:
+        return NoGuidelineSources()
     selected = []
     for document in documents:
         if role not in document.roles:
@@ -270,6 +260,8 @@ def select_common_guidelines(
 ) -> tuple[GuidelineSection, ...]:
     """Nur ``common`` je Quelle, für Sitzungen ohne Schritt (lokal).
     Reihenfolge und Einmaligkeit wie ``select_guidelines``."""
+    if not documents:
+        return NoGuidelineSources()
     selected = []
     for document in documents:
         selected += _sections_of(document, set(document.common))
@@ -316,6 +308,11 @@ def guideline_lines(
     """Zeilen des gesonderten Kontextblocks nach allen Basisteilen;
     leer ohne Abschnitte. Regeltexte bleiben unverändert (Markdown,
     Zeilenumbrüche) und werden weder gekürzt noch zur Basis gezählt."""
+    if isinstance(guidelines, NoGuidelineSources):
+        return [
+            "",
+            "LEITLINIEN: keine (Repo deklariert keine Quellen)",
+        ]
     if not guidelines:
         return []
     lines = ["", *lines_of(TEXTS, "guideline-intro")]

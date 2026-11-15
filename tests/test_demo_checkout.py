@@ -2,6 +2,7 @@
 
 import json
 import shutil
+import sys
 from pathlib import Path
 
 import pytest
@@ -22,6 +23,8 @@ def test_demo_uses_checkout_for_run_and_history(tmp_path):
     demo = tmp_path / "demo"
     with local.cwd(ROOT), local.env(
         PYTHONPATH=str(old), KI_DEV_FLOW_PATH=str(old),
+        KI_DEV=str(Path(sys.executable).with_name("ki-dev")),
+        KI_DEV_PYTHON=sys.executable,
     ):
         code, output, error = local["bash"].run(
             args=[str(ROOT / "scripts/demo-mock-lauf.sh"), str(demo)],

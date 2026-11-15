@@ -12,11 +12,11 @@ import pytest
 
 from ki_dev.cli import main
 from ki_dev.ops.context.guidelines import (
-    GUIDELINE_SOURCES,
     render_guideline_block,
     select_guidelines,
 )
 from ki_dev.ops.context.guidelines_source import load_guidelines
+from tests.guideline_fixtures import SOURCES
 from tests.test_runner_cli_package import (
     profile,
     writing_mock,
@@ -64,7 +64,7 @@ def test_role_handoffs_match_goldens(
         actual = _normalized(request.prompt, tmp_path)
         block = _block(actual)
         assert len(block) < FIXTURE_BLOCK_MAX_CHARS[role]
-        for index, source in enumerate(GUIDELINE_SOURCES):
+        for index, source in enumerate(SOURCES):
             ids = ["common", "shared", "implement-task"]
             if role == "review":
                 ids.append("implement-review")
@@ -84,7 +84,7 @@ def test_repository_blocks_match_step_selection_within_limits(
     tmp_path, project, monkeypatch, capsys,
 ):
     repo = Path(__file__).resolve().parents[1]
-    for source in GUIDELINE_SOURCES:
+    for source in SOURCES:
         (project / source.path).write_bytes(
             (repo / source.path).read_bytes()
         )
@@ -113,7 +113,7 @@ def test_repository_blocks_match_step_selection_within_limits(
 def test_empty_declared_guidelines_fail_before_agent(
     tmp_path, project, monkeypatch, missing, role, capsys,
 ):
-    for source in GUIDELINE_SOURCES:
+    for source in SOURCES:
         path = project / source.path
         data = json.loads(path.read_text())
         data["common"] = []

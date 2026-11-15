@@ -6,6 +6,15 @@ POLICIES="$PWD/docs/policies"  # ki-dev's guidelines, for the handoffs
 cd "$(mktemp -d)" && git init -q  # throwaway repo with a Beads project
 bd init --quiet --prefix calc --stealth --non-interactive
 mkdir docs && cp -r "$POLICIES" docs/
+mkdir -p .ki-dev
+cat >.ki-dev/config.toml <<'EOF'
+[guidelines]
+sources = [
+  { yaml = "docs/policies/programmierleitlinie.de.yaml", document = "docs/programmierleitlinie.de.md" },
+  { yaml = "docs/policies/technikleitlinie.de.yaml", document = "docs/technikleitlinie.de.md" },
+  { yaml = "docs/policies/arbeitsregeln.de.yaml", document = "docs/arbeitsregeln.de.md" },
+]
+EOF
 cat >notes.md <<'EOF'
 1. add(2, 3) should return 5.
 2. add(-1, 1) should return 0.

@@ -314,6 +314,10 @@ target_workdir = "../app"       # Ziel-Repo mit Branch main
 target_ref = "refs/heads/main"
 commit_message = "Tests green, review PASS"  # für jeden Auftrag
 EOF
+cat >.ki-dev/config.toml <<'EOF'  # keine Leitlinien im App-Repo
+[guidelines]
+sources = []
+EOF
 ```
 
 <p align="right"><sub>✓ Im leeren Container ausgeführt · <a href="tests/readme/test_4_rollen.sh">Test</a></sub></p>

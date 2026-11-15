@@ -46,14 +46,16 @@ eine nicht lesbare Datei ist Exit 1. Es gibt keinen stillen Ersatz.
 
 ## Mitgelieferte Leitlinien
 
-Alle Formen hängen die geltenden Regeltexte der Architektur-/Programmier-
-und der Technikleitlinie sowie der Arbeitsregeln direkt an:
+Die Formen hängen die geltenden Regeltexte aus den im Repo
+deklarierten Quellen direkt an:
 `ki-dev -f ABLAUF step` und `map --agent … --session …` die Regeln des Schritts,
 `local` nur die allgemeinen Abschnitte (`common`). Der Agent muss Leitlinien weder suchen noch ihre
 Phasenzuordnung selbst entscheiden; er wendet die mitgelieferten Texte an,
 ohne ihre Quelldokumente erneut vollständig zu lesen.
 
-**Quelle und Auswahl.** Die Regeln stehen in
+**Quelle und Auswahl.** `.ki-dev/config.toml` deklariert unter
+`[guidelines]` die geordnete Liste `sources` mit `yaml` und `document`.
+Pfade gelten relativ zur Projektwurzel. ki-dev selbst deklariert
 `docs/policies/programmierleitlinie.de.yaml`,
 `docs/policies/technikleitlinie.de.yaml` und
 `docs/policies/arbeitsregeln.de.yaml` (in dieser Reihenfolge). Die
@@ -97,7 +99,11 @@ sie bereits erhalten.
 
 **Fehler.** Die Quellen werden relativ zum aktuellen Verzeichnis geladen,
 ohne Ersatzquelle, und vor Vorlauf, Quellenablage und Beads-Anlage geprüft.
-Fehlende oder unlesbare Datei: Exit 1. Kein UTF-8, ungültiges YAML oder
+Fehlende oder ungültige Repo-Konfiguration: Exit 1 mit Dateipfad,
+Feldpfad und Beispielzeilen. `sources = []` liefert den ausdrücklichen
+Hinweis „LEITLINIEN: keine (Repo deklariert keine Quellen)“. Ohne
+Baustein `guidelines` wird die Konfiguration nicht gelesen.
+Fehlende oder unlesbare Quelldatei: Exit 1. Kein UTF-8, ungültiges YAML oder
 Vertragsverletzung (Typ, leerer Text, fehlendes oder unbekanntes Feld,
 doppelte oder unbekannte Abschnitts-ID): Exit 2. Diagnosen nennen Datei,
 Feldpfad und ggf. Zeile, nie Regeltexte.

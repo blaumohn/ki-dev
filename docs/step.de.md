@@ -180,6 +180,23 @@ soll, sagt das in der Sitzung selbst.
 
 ### Mitgelieferte Leitlinien
 
+Der Baustein `guidelines` liest die Quellen des Repos aus
+`.ki-dev/config.toml` in deklarierter Reihenfolge:
+
+```toml
+[guidelines]
+sources = [
+  { yaml = "regeln.yaml", document = "docs/regeln.md" },
+]
+```
+
+Fehlen Datei oder Tabelle, endet der Aufruf vor dem Agentenaufruf mit
+Exit 1 und einer Meldung mit Pfad und Beispielzeilen. Es gibt keinen
+Paket-Rückfall. `sources = []` deklariert ausdrücklich keine Quellen;
+die Übergabe enthält dann „LEITLINIEN: keine (Repo deklariert keine
+Quellen)“. Ohne Baustein `guidelines` liest der Ablauf den Repo-Parameter
+nicht.
+
 [Weiterlesen](step-kontext.de.md#mitgelieferte-leitlinien)
 
 ### `AGENTS.md`/`CLAUDE.md` leer und lokal geschützt

@@ -9,8 +9,11 @@ from typer.testing import CliRunner
 from ki_dev.cli import app
 from ki_dev.ops.context import beads_reader
 from ki_dev.ops.context.bead_input import BeadInput
-from ki_dev.ops.context.guidelines import GUIDELINE_SOURCES
-from tests.guideline_fixtures import write_guidelines
+from tests.guideline_fixtures import (
+    SOURCES,
+    write_guideline_config,
+    write_guidelines,
+)
 from tests.turn_helpers import (
     render_base_handoff,
 )
@@ -39,6 +42,7 @@ def offline(tmp_path, monkeypatch):
 
 
 def real_sources(work):
+    write_guideline_config(work)
     shutil.copytree(REPO / "docs/policies", work / "docs/policies")
 
 
@@ -54,7 +58,7 @@ def test_local_runs_without_bead_db_or_bd_on_path(offline):
 def test_local_gives_only_common_sections_once_per_source(offline):
     write_guidelines(offline)
     out = runner.invoke(app, LOCAL).stdout
-    for index, source in enumerate(GUIDELINE_SOURCES):
+    for index, source in enumerate(SOURCES):
         assert f"--- {source.path}#common ---" in out
         assert out.count(f"- Q{index}:shared") == 1
         assert f"- Q{index}:implement-task" not in out
@@ -113,7 +117,7 @@ def test_former_options_are_gone(offline, option):
 
 def test_missing_source_is_exit_1(offline):
     write_guidelines(offline)
-    (offline / GUIDELINE_SOURCES[2].path).unlink()
+    (offline / SOURCES[2].path).unlink()
     result = runner.invoke(app, LOCAL)
     assert result.exit_code == 1
     assert result.stdout == ""
@@ -122,7 +126,7 @@ def test_missing_source_is_exit_1(offline):
 
 def test_invalid_source_is_exit_2(offline):
     write_guidelines(offline)
-    (offline / GUIDELINE_SOURCES[2].path).write_text("[1, 2")
+    (offline / SOURCES[2].path).write_text("[1, 2")
     result = runner.invoke(app, LOCAL)
     assert result.exit_code == 2
     assert result.stdout == ""

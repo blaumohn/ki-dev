@@ -14,6 +14,7 @@ ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 # CLI und Ablauf gehören zum Checkout, auch bei älterem installiertem Paket.
 export PYTHONPATH="$ROOT/src"
 KI_DEV="${KI_DEV:-$ROOT/.venv/bin/ki-dev}"
+KI_DEV_PYTHON="${KI_DEV_PYTHON:-$ROOT/.venv/bin/python}"
 DEMO="${1:-$(mktemp -d)/ki-dev-demo}"
 export GIT_AUTHOR_NAME=demo GIT_AUTHOR_EMAIL=demo@example.invalid
 export GIT_COMMITTER_NAME=demo GIT_COMMITTER_EMAIL=demo@example.invalid
@@ -27,7 +28,9 @@ cp -R "$ROOT/src/ki_dev/flow/templates" "$DEMO/ablauf/templates"
 FLOW="$DEMO/ablauf/implement.toml"
 git init -q -b main "$DEMO/ziel"
 printf '.beads.gate.lock\n' >"$DEMO/ziel/.gitignore"
-git -C "$DEMO/ziel" add .gitignore
+mkdir -p "$DEMO/ziel/.ki-dev"
+printf '[guidelines]\nsources = []\n' >"$DEMO/ziel/.ki-dev/config.toml"
+git -C "$DEMO/ziel" add .gitignore .ki-dev/config.toml
 git -C "$DEMO/ziel" commit -q -m start
 git -C "$DEMO/ziel" worktree add -q -b arbeit "$DEMO/arbeit"
 echo "[demo] Beads initialisieren: $DEMO/arbeit" >&2
@@ -70,7 +73,7 @@ else
   cat "$DEMO/result.json" >&2
   exit "$demo_status"
 fi
-"$ROOT/.venv/bin/python" - "$DEMO/result.json" <<'PY'
+"$KI_DEV_PYTHON" - "$DEMO/result.json" <<'PY'
 import json
 import sys
 

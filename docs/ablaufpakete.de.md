@@ -168,8 +168,13 @@ Die Abläufe unter `src/ki_dev/flow/` und `flow_ops/implement/` sind bis
 Eine Übergabe an eine Sitzung (Agent oder Mensch als Bote) entsteht aus
 ihrer Deklaration am Zustand oder an der Kante: Vorlage und
 Kontextbausteine in ihrer Reihenfolge. So baut ki-dev einen wichtigen
-Teil der Anfangsbedingungen einer Sitzung deterministisch aus Ablauf,
-Rolle und Bead (Ort im Bead-Graph), für jeden Executor gleich.
+Teil der Anfangsbedingungen einer Sitzung deterministisch aus vier
+Parametern: Rolle aus dem Ablauf, Ort im Bead-Graph, Repo und
+Ablaufzustand (etwa Rückmeldungen früherer Agenten). Das gilt für jeden
+Executor, jedes Repo und jeden Ablauf gleich. Leitlinien sind ein
+Sonderfall dieser parametrisierten Übergaben: Der Ablauf deklariert den
+Baustein `guidelines`, das Repo seine Quellen in `.ki-dev/config.toml`.
+Es gibt keinen Rückfall auf Leitlinien aus dem Paket.
 
 ```toml
 [vocabulary]

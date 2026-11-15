@@ -44,6 +44,10 @@ target_workdir = "../app"       # target repo with branch main
 target_ref = "refs/heads/main"
 commit_message = "Tests green, review PASS"  # for every task
 EOF
+cat >.ki-dev/config.toml <<'EOF'  # no guidelines in the app repo
+[guidelines]
+sources = []
+EOF
 # ```
 #
 # - `executor` can be swapped per role; available are `codex`,

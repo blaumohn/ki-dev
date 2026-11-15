@@ -17,6 +17,9 @@ from ki_dev.ops.checks.preflight import (
     PreflightConfig,
     load_preflight_config,
 )
+from ki_dev.ops.context.guideline_config import (
+    GuidelineConfigError,
+)
 from ki_dev.ops.context.guidelines import (
     GuidelineContractError,
     GuidelineDocument,
@@ -101,6 +104,8 @@ def guideline_documents() -> tuple[GuidelineDocument, ...]:
     """
     try:
         return load_guidelines(Path.cwd())
+    except GuidelineConfigError as exc:
+        fail(str(exc), code=1)
     except GuidelineSourceError as exc:
         fail(f"Leitlinienquelle nicht lesbar: {exc}", code=1)
     except GuidelineContractError as exc:
