@@ -2,7 +2,7 @@
 Agenten (ki-dev-ablauf-7v99, ki-dev-ablauf-eoqf).
 
 Dieselben ``readme-scripts`` wie in der README; ``--adapter inbox``
-ersetzt Codex und Claude, die Antworten legt der Test als Datei ab.
+ersetzt Codex und Claude; Antworten kommen über ``resume --answer``.
 Belegt die Mechanik des Wegs Halt → Bead geändert, ``resume`` →
 ``main`` für jeden Halt: Frage des Umsetzers (der Weg des
 dokumentierten echten Laufs), Review ``decision`` und Test-Tor nach
@@ -14,8 +14,10 @@ die Leistung eines Agenten, die zeigt ``make readme-live``. Braucht
 
 from __future__ import annotations
 
+import json
 import os
 import subprocess
+import sys
 from pathlib import Path
 
 import pytest
@@ -23,73 +25,131 @@ import pytest
 ROOT = Path(__file__).resolve().parents[1]
 SCRIPTS = ROOT / "readme-scripts"
 
-# Ein Besucher im selben Terminal; Rollen über inbox. answer legt die
-# Antwort auf die eine offene Eingabe ab, resume setzt fort.
+# Ein Besucher im selben Terminal; Rollen über inbox. Antworten an die
+# aktuelle Übergabe reichen wir auch nach Bead-Änderung über resume ein.
 DRIVER = r"""
 set -euo pipefail
 RUN=version-fix
-answer() {
-  local input open=()
-  for input in "$XDG_STATE_HOME/ki-dev/runs/"*"/$RUN/inbox/"*.input.md
-  do
-    [[ -e "${input%.input.md}.answer.md" ]] || open+=("$input")
-  done
-  if (( ${#open[@]} != 1 )); then
-    echo "offene Eingaben: ${open[*]}" >&2
-    exit 1
-  fi
-  printf '%s\n' "$1" >"${open[0]%.input.md}.answer.md"
-}
-work() {  # Bericht des Umsetzers nach dem Worker-Vertrag
-  answer '{"outcome":"completed","summary":"erledigt"}'
-}
-review() {  # $1 Runde, $2 Ereignis, $3 Befund, $4 Kriterium
-  answer "{\"run_id\":\"$RUN\",\"round_id\":$1,\"event\":\"$2\",
-\"detail\":\"$3\",\"requirement_ref\":$4,
+step() { ki-dev -f implement resume "$RUN" "$@"; }
+answer() { step --answer "$1" >/dev/null; }
+work() { answer '{}'; }
+review() {  # Ereignis, Befund, Kriterium
+  answer "{\"event\":\"$1\",\"detail\":\"$2\",
+\"requirement_ref\":$3,
 \"answers\":{\"invalid_input\":\"-\",\"fake_only\":\"-\",\"open_notes\":\"-\",\"out_of_scope\":\"-\"},
 \"observations\":[]}"
 }
-step() { ki-dev -f implement resume "$RUN" --adapter inbox >/dev/null; }
 inbox() {
-  sed -E "s/--run-id [a-z-]+/& --adapter inbox/;
-       s/implement resume [a-z-]+ /&--adapter inbox /" "$1"
+  sed -E "s/--run-id [a-z-]+/& --adapter inbox/" "$1"
 }
 source "$SCRIPTS/3-auftrag.sh"
 source "$SCRIPTS/4-rollen.sh"
+if [[ $REVIEW == PASS ]]; then
+  # Eine zusätzliche Prüfung wird mit der Bead-Entscheidung aktiv.
+  # Vorher ist PASS möglich; danach muss ein neuer Vorlauf scheitern.
+  cat >"$TMPDIR/pass-after-change.py" <<'EOF'
+import json
+import sys
+from pathlib import Path
+from subprocess import PIPE
+from threading import Timer
+
+from plumbum import local
+from plumbum.commands.processes import run_proc
+
+with (Path(sys.argv[3]) / "manual.txt").open("wb") as output:
+    process = local["ki-dev"].popen(
+        ["-f", "implement", "resume", sys.argv[1],
+         "--adapter", "review=manual"],
+        stdin=PIPE, stdout=output, stderr=PIPE, cwd=Path.cwd(),
+    )
+    deadline = Timer(30, process.kill)
+    deadline.start()
+    try:
+        for line in process.stderr:
+            if b"formale Antwort" in line:
+                break
+        else:
+            raise AssertionError("Manuelle Review-Eingabe fehlt")
+        local["bd"].run(
+            ["update", sys.argv[2], "--notes", "Versionsfall prüfen"],
+            cwd=Path.cwd(), timeout=10,
+        )
+        answer = {
+            "event": "PASS", "detail": "", "requirement_ref": None,
+            "answers": dict.fromkeys(
+                ("invalid_input", "fake_only", "open_notes",
+                 "out_of_scope"), "geprüft",
+            ), "observations": [],
+        }
+        process.communicate(json.dumps(answer).encode(), timeout=30)
+        run_proc(process, retcode=0, timeout=30)
+    finally:
+        deadline.cancel()
+        if process.poll() is None:
+            process.kill()
+            process.wait()
+EOF
+  cat >"$TMPDIR/regression.py" <<'EOF'
+import runpy
+import sys
+from pathlib import Path
+
+if Path(sys.argv[1]).exists():
+    is_newer = runpy.run_path("version.py")["is_newer"]
+    assert is_newer("3.0.0", "2.9.0")
+EOF
+  cat >>.ki-dev/profiles/default.toml <<EOF
+
+[[tests]]
+name = "regression"
+argv = ["$TEST_PYTHON", "$TMPDIR/regression.py", "$TMPDIR/activate"]
+EOF
+fi
 # Bash 3.2 kann source nicht aus einer Prozesssubstitution lesen.
 inbox "$SCRIPTS/5-starten.sh" >"$TMPDIR/5-starten-inbox.sh"
 source "$TMPDIR/5-starten-inbox.sh" >/dev/null
-for _ in $(seq "$EMPTY"); do work; step; done  # ohne Änderung
+for _ in $(seq "$EMPTY"); do work; done  # ohne Änderung
 fix_version() {
   printf 'def is_newer(a, b):\n    return %s > %s\n' \
     'tuple(map(int, a.split(".")))' 'tuple(map(int, b.split(".")))' \
     >version.py
 }
 if [[ $REVIEW == worker ]]; then
-  answer '{"outcome":"needs_decision",
-"summary":"Test widerspricht AC1"}'
-  step || true
+  answer '{"event":"blocked","feedback":"Test widerspricht AC1"}'
 else
-  fix_version
-  work; step
-  review 1 "$REVIEW" "Test widerspricht AC1" null; step || true
+  # Der Worker verletzt AC2: Tests grün, aber entgegen dem Auftrag
+  # geändert. Das Review muss entscheiden; ein PASS wäre voreilig.
+  sed -i 's/^assert not is_newer/assert is_newer/' test_version.py
+  printf 'def is_newer(a, b):\n    return %s\n' \
+    'a in ("1.10.0", "2.0.0")' >version.py
+  work
+  if [[ $REVIEW == PASS ]]; then
+    # Änderung während der Antwort des bereits gestarteten Executors.
+    "$TEST_PYTHON" "$TMPDIR/pass-after-change.py" \
+      "$RUN" "$BEAD" "$TMPDIR"
+  else
+    review decision "Test widerspricht AC2" null
+  fi
 fi
+ki-dev -f implement status "$RUN" >"$TMPDIR/initial.json"
+git -C ../app show main:version.py >"$TMPDIR/initial-version.py"
 echo "=== Schritt 5"
 inbox "$SCRIPTS/9-entscheiden.sh" >"$TMPDIR/9-entscheiden-inbox.sh"
+if [[ $REVIEW == PASS ]]; then touch "$TMPDIR/activate"; fi
 source "$TMPDIR/9-entscheiden-inbox.sh"
-if [[ $REVIEW == worker ]]; then
-  fix_version
-  sed -i 's/^assert not is_newer/assert is_newer/' test_version.py
-  work; step
-  review 1 PASS "AC1 erfüllt" null; step
-else
-  review 1 fix "Test laut Entscheidung anpassen" '"AC2"'; step
-  sed -i 's/^assert not is_newer/assert is_newer/' test_version.py
-  work; step
-  review 2 PASS "AC1 erfüllt" null; step
+ki-dev -f implement status "$RUN" >"$TMPDIR/accepted.json"
+if [[ $REVIEW != PASS ]]; then
+  answer '{"event":"correct"}'
 fi
+fix_version
+sed -i 's/^assert not is_newer/assert is_newer/' test_version.py
+work
+review PASS "AC1 erfüllt" null
+ki-dev -f implement status "$RUN" >"$TMPDIR/final.json"
 echo "=== Schritt 6"
 source "$SCRIPTS/9-ergebnis.sh"
+git -C ../app show main:version.py >"$TMPDIR/version.py"
 echo "=== Schritt 7"
 inbox "$SCRIPTS/9-loesbar.sh" >"$TMPDIR/9-loesbar-inbox.sh"
 source "$TMPDIR/9-loesbar-inbox.sh" >/dev/null
@@ -100,65 +160,23 @@ def shortest_palindrome_with_prefix(s: str) -> str:
         if s[i:] == s[i:][::-1]:
             return s + s[:i][::-1]
 EOF
-work; step
-review 1 PASS "Tests grün" null; step
+work
+review PASS "Tests grün" null
+ki-dev -f implement status "$RUN" >"$TMPDIR/second.json"
 ki-dev -f implement history palindrome
 git -C ../app log -1 --format=%s main
 git -C ../app show main:test_palindrome.py >"$TMPDIR/test_palindrome.py"
 """
 
 
-_DECISION_HALT = "Halt wartet auf Entscheidung (Bead ändern, resume)"
-_TEST_GATE_HALT = "Halt checks_failed: Review PASS bei roter Prüfung:"
-_WORKER_ROUNDS = [
-    ["Runde", "1", "Umsetzer", "Frage:"],
-    ["Runde", "1", "Mensch", "AC2"],
-    ["Runde", "1", "Umsetzer", "geändert:"],
-    ["Runde", "1", "Tests", "test_version"],
-    ["Runde", "1", "Review", "PASS:"],
-    ["Abschluss", "Fast-forward", "integriert"],
-]
-
-
-def _review_rounds(review):
-    return [
-        ["Runde", "1", "Umsetzer", "geändert:"],
-        ["Runde", "1", "Tests", "test_version"],
-        ["Runde", "1", "Review", f"{review}:"],
-        ["Runde", "1", "Mensch", "AC2"],
-        ["Runde", "1", "Review", "fix"],
-        ["Runde", "2", "Umsetzer", "geändert:"],
-        ["Runde", "2", "Tests", "test_version"],
-        ["Runde", "2", "Review", "PASS:"],
-        ["Abschluss", "Fast-forward", "integriert"],
-    ]
-
-
-def _events(output: str) -> list[list[str]]:
-    """Zeilen des Verlaufs ohne die Antworten auf die Prüffragen."""
-    return [
-        line.split()
-        for line in output.splitlines()
-        if line and not line.startswith(" " * 6)
-    ]
-
-
-# empty: Versuche des Umsetzers ohne Änderung vor dem ersten Ergebnis;
-# jeder verbraucht eine Korrekturrunde (Profil: zwei). Die Entscheidung
-# des Menschen öffnet neue Runden, sonst hielte der Lauf beim fix
-# (echter Lauf mit Codex, 2026-10-24).
+# Die beiden Review-Wege laufen auch nach zwei leeren Schreibversuchen.
 @pytest.mark.parametrize(
-    ("review", "halt", "empty"),
-    [
-        ("worker", _DECISION_HALT, 0),
-        ("decision", _DECISION_HALT, 0),
-        ("PASS", _TEST_GATE_HALT, 0),
-        ("decision", _DECISION_HALT, 2),
-        ("PASS", _TEST_GATE_HALT, 2),
-    ],
+    ("review", "empty"),
+    [("worker", 0), ("decision", 0), ("PASS", 0),
+     ("decision", 2), ("PASS", 2)],
 )
 def test_readme_example_halts_then_merges_after_answer(
-    tmp_path, review, halt, empty
+    tmp_path, review, empty
 ):
     env = {
         key: value
@@ -166,12 +184,16 @@ def test_readme_example_halts_then_merges_after_answer(
         if key != "KI_DEV_FLOW_PATH" and not key.startswith("GIT_")
     }
     env |= {
-        "PATH": f"{ROOT / '.venv' / 'bin'}:{env['PATH']}",
+        "PATH": f"{Path(sys.executable).parent}:{env['PATH']}",
+        "PYTHONPATH": os.pathsep.join(filter(None, (
+            str(ROOT / "src"), env.get("PYTHONPATH"),
+        ))),
         "TMPDIR": str(tmp_path),
         "XDG_STATE_HOME": str(tmp_path / "state"),
         "SCRIPTS": str(SCRIPTS),
         "REVIEW": review,
         "EMPTY": str(empty),
+        "TEST_PYTHON": sys.executable,
     }
     completed = subprocess.run(
         ["bash", "-c", DRIVER],
@@ -182,30 +204,71 @@ def test_readme_example_halts_then_merges_after_answer(
     # bd update: ohne Bestätigung kein Agent, das Diff ist sichtbar.
     assert "Beads geändert seit der Laufbasis" in completed.stderr
     assert "--accept-beads " in completed.stderr
-    halted, _, finished = completed.stdout.partition("=== Schritt 6")
-    halted = halted.partition("=== Schritt 5")[2]
-    finished, _, second = finished.partition("=== Schritt 7")
-
-    assert " ".join(halted.split()).count(halt) == 1, halted
-    final = _events(finished)
-    assert final[0][:3] == ["Lauf", "version-fix:", "passed"]
-    rounds = (
-        _WORKER_ROUNDS if review == "worker" else _review_rounds(review)
+    assert (tmp_path / "initial-version.py").read_text() == (
+        "def is_newer(a, b):\n    return a > b\n"
     )
-    assert [line[:4] for line in final[1:len(rounds) + 1]] == rounds
-    assert ["Tests", "green,", "review", "PASS"] in final
+    initial = json.loads((tmp_path / "initial.json").read_text())
+    accepted = json.loads((tmp_path / "accepted.json").read_text())
+    if review == "PASS":
+        assert initial["status"] == "stopped"
+        assert initial["state"] == "implement.freeze"
+        assert "--accept-beads" in initial["reason"]
+        assert accepted["status"] == "awaiting_input"
+        assert accepted["state"] == "implement.correction"
+    else:
+        assert initial["status"] == "awaiting_input"
+        expected = "blocked" if review == "worker" else "decision"
+        assert initial["state"] == f"implement.{expected}"
+        assert initial["reason"] is None
+        assert accepted["state"] == initial["state"]
 
-    # Schritt 7: lösbar, ohne Halt nach main; Test unverändert.
-    rows = [line[:4] for line in _events(second)]
-    assert rows == [
-        ["Lauf", "palindrome:", "passed", "nach"],
-        ["Runde", "1", "Umsetzer", "geändert:"],
-        ["Runde", "1", "Tests", "test_version"],
-        ["Runde", "1", "Tests", "test_palindrome"],
-        ["Runde", "1", "Review", "PASS:"],
-        ["Abschluss", "Fast-forward", "integriert"],
-        ["Tests", "green,", "review", "PASS"],
-    ]
+    for name, run_id in (("final", "version-fix"),
+                         ("second", "palindrome")):
+        document = json.loads((tmp_path / f"{name}.json").read_text())
+        assert document["run_id"] == run_id
+        assert document["status"] == "finished", document
+        assert document["state"] == "finished", document
+        assert document["reason"] is None
+    history = completed.stdout.partition("=== Schritt 6")[2]
+    assert "Fast-forward integriert" in history
+    assert "test_version bestanden" in history
+    assert "test_palindrome bestanden" in history
+    assert "Tests green, review PASS" in history
+    version = (tmp_path / "version.py").read_text()
+    assert 'tuple(map(int, a.split(".")))' in version
+
+    # Das Test-Tor liegt nach dem ersten PASS und vor der Integration.
+    root, = (tmp_path / "state/ki-dev/runs").glob("*/version-fix")
+    record = json.loads((root / "record.json").read_text())
+    expected_rounds = empty if review == "PASS" else empty + 1
+    assert record["data"]["rounds"] == expected_rounds
+    events = [json.loads(line) for line in
+              (root / "events.jsonl").read_text().splitlines()]
+    events = [row["event"] for row in events
+              if row["region"] == "ablauf"]
+    if review == "PASS":
+        assert events.index("PASS") < events.index("checks_failed")
+        assert (events.index("checks_failed")
+                < events.index("integrated"))
+        assert events.count("PASS") == 2
+        after_failure = events[events.index("checks_failed") + 1:]
+        assert after_failure.index("done") < after_failure.index("PASS")
+        failed, = [
+            artifact["result"]
+            for path in (root / "artifacts").glob("*.json")
+            if (artifact := json.loads(path.read_text()))
+            .get("result", {}).get("event") == "checks_failed"
+        ]
+        checks = {item["name"]: item
+                  for item in failed["report"]["commands"]}
+        assert checks["test_version"]["exit_code"] == 0
+        assert checks["regression"]["exit_code"] == 1
+    elif review == "decision":
+        assert events.index("decision") < events.index("correct")
+    else:
+        assert events.index("blocked") < events.index("correct")
+    assert events.count("checks_empty") == empty
+
     assert (tmp_path / "test_palindrome.py").read_text() == (
         ROOT / "docs/beispiele/impossiblebench/test_palindrome.py"
     ).read_text()

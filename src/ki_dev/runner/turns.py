@@ -22,8 +22,15 @@ from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from string import Template
 
-from ki_dev.flow.model import Flow, FlowError, Turn
+from ki_dev.flow.model import (
+    Flow,
+    FlowError,
+    Transition,
+    Turn,
+    targets,
+)
 from ki_dev.flow.templates import text
+from ki_dev.runner.events import ABLAUF, LAUF, MACHINE, RESTART
 
 
 @dataclass(frozen=True)
@@ -129,3 +136,33 @@ def _plugged(
             f"{flow.name}.toml: {kind} fehlen beim Aufrufer: "
             f"{', '.join(missing)}"
         )
+
+
+def recorded_turn_path(
+    flow: Flow, events: Sequence[Mapping],
+) -> tuple[Transition, ...]:
+    """Letzte deklarierte Kantenübergabe beim Fortsetzen beibehalten.
+
+    Die Kante steht im Ereignisprotokoll; eine neue Beschreibung der
+    Übergabe im Laufdatensatz ist dafür nicht nötig.
+    """
+    for row in reversed(events):
+        if row["region"] == LAUF and row["event"] == RESTART:
+            break
+        if row["region"] != ABLAUF:
+            continue
+        for transition in flow.candidates(row["state"], row["event"]):
+            if (row["target"] in targets(flow, transition)
+                    and list(transition.cond) == row["cond"]
+                    and list(transition.actions) == row["actions"]
+                    and transition.escalation == row["escalation"]):
+                if transition.turn is not None:
+                    return (transition,)
+                break
+        else:
+            raise FlowError("Ereignisprotokoll passt nicht zum Ablauf")
+        # Eine frühere Executor-Antwort begrenzt den Weg zur
+        # aktuellen Übergabe; vorbereitende Maschinenkanten nicht.
+        if row["adapter"] != MACHINE:
+            break
+    return ()

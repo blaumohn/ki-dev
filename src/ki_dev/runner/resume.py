@@ -25,6 +25,8 @@ from ki_dev.deltas import (
 )
 from ki_dev.flow.binding import validate
 from ki_dev.run_store import RunStore, RunStoreError
+from ki_dev.runner.adapter_option import apply
+from ki_dev.runner.adapter_option import resolve as resolve_adapter
 from ki_dev.runner.dispatch import role_of
 from ki_dev.runner.history import status_document
 from ki_dev.runner.limits import ROLE_DEFAULTS, resolve
@@ -177,11 +179,16 @@ def resume_run(
     *, build, read_issue, next_step_lines,
     extra: Mapping[str, tuple[str, ...]],
     skip: Mapping[str, str],
+    adapter: list[str] | None = None,
 ) -> dict:
     """CLI-Verbindung zum selben PackageRunner wie beim Start."""
     record = store.load_record()
     if not isinstance(record, dict):
         raise RunStoreError(f"Lauf {store.run_id}: Datensatz fehlt")
+    old = _stored(store, record) if adapter else None
+    overrides = (
+        resolve_adapter(adapter, old.roles) if old is not None else {}
+    )
     status = record["status"]
     if (status == "awaiting_input"
             and flow.state(record["state"]).kind == "source"):
@@ -197,7 +204,7 @@ def resume_run(
     if reconcile_result is not None and (
         any(value is not None
             for value in (answer, profile_name, accept_beads))
-        or extra or skip
+        or extra or skip or adapter
     ):
         raise ValueError(
             "Abgleich nicht mit Antwort, Profil, Beads oder "
@@ -226,7 +233,8 @@ def resume_run(
             )
         except (OSError, UnicodeError, ValueError) as exc:
             raise ValueError(f"{reconcile_result}: {exc}") from exc
-    old = _stored(store, record)
+    if old is None:
+        old = _stored(store, record)
     profile = (
         old if profile_name is None
         else refresh(old, load_profile(profile_path(profile_name)))
@@ -234,7 +242,10 @@ def resume_run(
     with chdir(profile.workdir):
         issue = read_issue(record["data"]["bead_id"], Path.cwd())
         runner = build(
-            flow, profile, store, issue, extra=extra, skip=skip,
+            flow, apply(profile, {
+                **record["data"].get("adapter_overrides", {}),
+                **overrides,
+            }), store, issue, extra=extra, skip=skip,
         )
         if status == "awaiting_input" and answer is not None:
             role = role_of(flow, record["state"])

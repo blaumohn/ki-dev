@@ -52,6 +52,11 @@ from ki_dev.ops.git.identity import git_identity
 from ki_dev.ops.git.support import FinalizationFailure
 from ki_dev.run_paths import default_runs_dir
 from ki_dev.run_store import RunStore, RunStoreError
+from ki_dev.runner.adapter_option import (
+    ADAPTER,
+    apply,
+    resolve,
+)
 from ki_dev.runner.container import container_process
 from ki_dev.runner.dispatch import Dispatch
 from ki_dev.runner.history import run_history, status_document
@@ -71,6 +76,7 @@ from ki_dev.runner.resume import (
     snapshot,
 )
 from ki_dev.runner.safety import CallLedger
+from ki_dev.runner.turns import recorded_turn_path
 from ki_dev.step.boundary import guideline_choice
 from ki_dev.step.options import (
     PreflightRequest,
@@ -100,12 +106,13 @@ def commands(flow: Flow, path: Path) -> typer.Typer:
         run_id: Annotated[
             str | None, typer.Option("--run-id")
         ] = None,
+        adapter: ADAPTER = None,
         runs_dir: RUNS = None,
     ) -> None:
         """Neuen Lauf für BEAD starten."""
         _execute(lambda: start_run(
             flow, bead_id, profile, run_id,
-            runs_dir or default_runs_dir(),
+            runs_dir or default_runs_dir(), adapter=adapter,
         ))
 
     @app.command()
@@ -135,6 +142,7 @@ def commands(flow: Flow, path: Path) -> typer.Typer:
                 help="Prüfung auslassen (wiederholbar; Teillauf).",
             ),
         ] = None,
+        adapter: ADAPTER = None,
         runs_dir: RUNS = None,
     ) -> None:
         """Angehaltenen Lauf mit seinen wirksamen Grenzen fortsetzen."""
@@ -145,11 +153,14 @@ def commands(flow: Flow, path: Path) -> typer.Typer:
                 ),
                 any(b.do == PREFLIGHT for b in flow.bindings.values()),
             )
+            if adapter and reconcile_result is not None:
+                raise ValueError("Abgleich nicht mit --adapter mischen")
             return resume_run(
                 flow, RunStore(
                     (runs_dir or default_runs_dir()).resolve(), run_id
                 ), profile, answer, accept_beads, reconcile_result,
-                build=_runner, read_issue=read_issue,
+                build=_runner, adapter=adapter,
+                read_issue=read_issue,
                 next_step_lines=next_step_lines,
                 extra=preflight.extra, skip=preflight.skip,
             )
@@ -181,9 +192,11 @@ def commands(flow: Flow, path: Path) -> typer.Typer:
 def start_run(
     flow: Flow, bead_id: str, profile_name: str,
     run_id: str | None, runs_dir: Path,
+    *, adapter: list[str] | None = None,
 ) -> dict:
     """Profil prüfen und den Paket-Ausführer vollständig verbinden."""
     profile = load_profile(profile_path(profile_name))
+    overrides = resolve(adapter or [], profile.roles)
     container_process(profile.container)
     roles = {
         operation.role
@@ -198,9 +211,10 @@ def start_run(
     saved_profile = snapshot(profile)
     with chdir(profile.workdir.resolve()):
         issue = read_issue(bead_id, Path.cwd())
-        runner = _runner(flow, profile, store, issue)
+        runner = _runner(flow, apply(profile, overrides), store, issue)
         data = {
             "profile": saved_profile,
+            "adapter_overrides": overrides,
             "bead_id": issue.id or bead_id,
             "run_base": (
                 asdict(capture_media_refs(Path.cwd()))
@@ -264,7 +278,9 @@ def _runner(
     dispatch = Dispatch(
         flow, agents,
         render=lambda h: rendering.text(
-            h.state, h.data, h.path, h.attempt
+            h.state, h.data,
+            h.path or recorded_turn_path(flow, store.load_events()),
+            h.attempt,
         )
         or "",
         read=lambda h, raw: ops.read(call, h, raw),
