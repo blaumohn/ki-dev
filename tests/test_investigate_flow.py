@@ -1,13 +1,16 @@
 """Untersuchung auf dem Review-Muster, ohne Schreibartefakt."""
 
 import json
+from pathlib import Path
 
 import pytest
+import typer
 from typer.testing import CliRunner
 
 from ki_dev.adapter.executors import Access
 from ki_dev.adapter.mock import MockAnswers
 from ki_dev.flow.model import load_flow
+from ki_dev.flow_ops import load_ops
 from ki_dev.ops.context.bead_input import BeadInput
 from ki_dev.ops.git.finalizer import StaticFinalizer
 from ki_dev.run_store import RunStore
@@ -126,7 +129,7 @@ def test_mock_investigation_returns_result_to_review_and_finishes(
     assert result.exit_code == 0, result.output
     assert json.loads(result.stdout)["status"] == "finished"
     assert json.loads(result.stdout)["state"] == "finished"
-    assert flow.ops == "ki_dev.flow_ops.review"
+    assert flow.ops == "ki_dev.runner.cli"
     assert not flow.bindings
     assert all(request.access is Access.READ for request in requests)
     assert RESULT in requests[1].prompt
@@ -183,3 +186,11 @@ def test_step_review_requires_investigation_answer(
     result = flow_step("investigate", "x-1", "investigate.review")
     assert result.exit_code == 2
     assert "braucht feedback (aus investigate;" in result.stderr
+
+
+def test_cli_offers_start_and_resume_like_implement():
+    """``ki-dev -f investigate start`` (docs/ablauf-investigate.de.md):
+    das Paket führt Läufe wie implement, nicht nur ``step``."""
+    flow = load_flow("investigate")
+    command = typer.main.get_command(load_ops(flow, Path("flow.toml")))
+    assert {"start", "resume"} <= set(command.commands)

@@ -1,5 +1,6 @@
 # Untersuchung mit schreibgeschützten Belegen und Ergebnis in der Antwort.
 name = "investigate"
+ops = "ki_dev.runner.cli"
 templates = "review"
 pattern_catalog = ["ki_dev:review"]
 start = "investigate"
