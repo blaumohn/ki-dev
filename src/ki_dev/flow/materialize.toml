@@ -40,6 +40,11 @@ review = [
 write = ["source_refs"]
 review = ["source_refs", "design", "acceptance_criteria"]
 
+[phase.beads]
+write = "write"
+review = "read"
+correction = "write"
+
 # Rollen der Sitzungen; welcher Executor (Agent, manual, mock) eine
 # Rolle bearbeitet, sagt das Profil.
 [phase.role]

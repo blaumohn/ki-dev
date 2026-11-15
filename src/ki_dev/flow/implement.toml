@@ -102,9 +102,9 @@ review = ["design", "acceptance_criteria"]
 review = { facts = "preflight", report = "preflight" }
 
 [phase.beads]
-write = "none"
-review = "none"
-correction = "none"
+write = "read"
+review = "read"
+correction = "read"
 
 # Rollen der Sitzungen; welcher Executor (Agent, manual, mock) eine
 # Rolle bearbeitet, sagt das Profil.

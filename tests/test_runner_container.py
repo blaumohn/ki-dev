@@ -82,6 +82,7 @@ def test_profile_checks_use_same_launcher(
     path = profile(tmp_path, project)
     if container:
         _container(path, launcher)
+        (project / ".beads").mkdir()
     seen = []
     local = []
 

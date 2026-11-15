@@ -6,6 +6,7 @@ from pathlib import Path
 import pytest
 
 from ki_dev.adapter.executors.container import ContainerProcess
+from ki_dev.flow import templates
 from ki_dev.flow.model import FlowError, load_flow, parse_flow, read_raw
 from ki_dev.runner.beads import BeadsMount
 from tests.test_agent_container import _worktree
@@ -14,15 +15,58 @@ from tests.test_agent_container import _worktree
 @pytest.mark.parametrize(
     "state", ["implement", "implement.review", "implement.correction"]
 )
-def test_implement_roles_have_no_beads_binding(tmp_path, state):
+def test_implement_roles_get_disposable_beads_copy(tmp_path, state):
+    main, worktree = _worktree(tmp_path)
     flow = load_flow("implement")
-    mounts = BeadsMount(tmp_path, tmp_path / "runs/r")
+    mounts = BeadsMount(worktree, tmp_path / "runs/r")
     process = ContainerProcess(tmp_path / "launcher")
     with mounts.scope():
         selected = mounts.process(process, flow, state)
-        args = selected._command(["true"], tmp_path, "probe", {})
-        assert "--beads-source" not in args
-    assert not mounts.run_dir.exists()
+        source = selected.beads_source
+        assert source.is_relative_to(mounts.run_dir)
+        assert source != main / ".beads"
+        args = selected._command(["true"], worktree, "probe", {})
+        assert args[args.index("--beads-source") + 1] == str(source)
+    assert not source.exists()
+
+
+def _assert_templates_can_read_beads(flow):
+    common = templates.text("turns", "common")
+    for state in flow.states.values():
+        for op in state.operations:
+            if op.do != "turn" or op.template is None:
+                continue
+            template = templates.text(
+                flow.templates, op.template, flow.root
+            )
+            template = template.replace("${common}", common)
+            if "bd show" in template:
+                assert op.beads in ("read", "write"), (
+                    f"{flow.name}: Phase {state.id} verlangt bd show, "
+                    f"beads={op.beads}"
+                )
+
+
+def test_all_role_templates_can_read_beads():
+    for path in templates.SHIPPED.iterdir():
+        if path.name.endswith(".toml"):
+            _assert_templates_can_read_beads(load_flow(path.name[:-5]))
+
+
+def test_missing_read_access_names_flow_and_phase():
+    raw = read_raw("implement")
+    raw["phase"][0]["beads"]["write"] = "none"
+    with pytest.raises(
+        AssertionError, match="implement: Phase implement.*beads=none"
+    ):
+        _assert_templates_can_read_beads(parse_flow(raw))
+
+
+@pytest.mark.parametrize("name", ["map", "graph", "materialize"])
+@pytest.mark.parametrize("suffix", ["", ".correction"])
+def test_bead_authoring_roles_can_write(name, suffix):
+    state = load_flow(name).states[name + suffix]
+    assert any(op.beads == "write" for op in state.operations)
 
 
 def test_investigate_write_gets_disposable_copy(tmp_path):

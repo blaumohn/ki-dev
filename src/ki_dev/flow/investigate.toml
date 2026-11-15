@@ -36,6 +36,8 @@ review = [
 
 [phase.beads]
 write = "read"
+review = "read"
+correction = "read"
 
 [phase.role]
 write = "worker"
