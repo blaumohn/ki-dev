@@ -1,4 +1,4 @@
-"""wu0.3/AC6: Offline-CLI -> Adapter -> Agent -> persistierte Bilanz.
+"""wu0.3/AC6: Offline-CLI → Adapter → Dispatch → persistierte Bilanz.
 
 Der gepruefte Turn nutzt einen echten Adapter mit lokaler Fake-CLI.
 Kontext-/Kontingentmessung und die Gegenrolle sind Doubles.
@@ -8,14 +8,10 @@ UsageEvent, Normalisierung und Ledger werden nicht vorgegeben.
 from __future__ import annotations
 
 import json
-from dataclasses import asdict, replace
+from dataclasses import asdict
 
 import pytest
 
-from ki_dev.adapter.agent import (
-    AgentReviewer,
-    AgentWorker,
-)
 from ki_dev.adapter.executors import (
     ClaudeCliAdapter,
     CodexCliAdapter,
@@ -27,15 +23,15 @@ from ki_dev.adapter.executors.contract import (
     QuotaMeasurement,
     QuotaStatus,
 )
-from ki_dev.flow_ops.implement.machine import Limits
+from ki_dev.adapter.mock import MockAnswers
 from ki_dev.run_store import RunStore
 from ki_dev.runner.safety import CallLedger, SafetyLimits, SafetyStop
 from ki_dev.usage import CounterScope, TokenCounts, UsageStatus
-from tests.executor_specs import spec_for
+from tests.agent_session_factory import agent_session
+from tests.executor_specs import LOCAL, spec_for
 from tests.executors.usage_fakes import write_usage_cli
-from tests.runner_safety_helpers import runtime
-from tests.test_runner_runtime import FakeReviewer, FakeWorker, _task
-from tests.turn_helpers import REVIEW_FINDINGS
+from tests.test_runner_dispatch import _answer
+from tests.test_runner_dispatch_budget import _booked_runner
 
 
 @pytest.mark.parametrize(
@@ -57,18 +53,11 @@ def test_cli_turn_records_usage_once_through_agent_and_ledger(
     role,
     failed,
 ):
-    answer = (
-        "fertig"
-        if role == "worker"
-        else json.dumps({
-            "run_id": "guard",
-            "round_id": 1,
-            "event": "PASS",
-            "detail": "",
-            "requirement_ref": None,
-            **REVIEW_FINDINGS,
-        })
-    )
+    attempt = "b:1" if role == "worker" else "b:2"
+    answer = json.dumps({
+        "attempt": attempt,
+        "event": "done" if role == "worker" else "PASS",
+    })
     if provider == "claude":
         output = json.dumps({
             "type": "result",
@@ -125,31 +114,26 @@ def test_cli_turn_records_usage_once_through_agent_and_ledger(
             resets_at=9_999_999_999,
         ),
     )
-    worker = (
-        AgentWorker(
-            adapter, "worker", "model", Effort.LOW,
-            spec=spec_for(adapter),
-        )
-        if role == "worker"
-        else FakeWorker()
+    agent = agent_session(
+        adapter, role, "model", Effort.LOW, spec=spec_for(adapter)
     )
-    reviewer = (
-        AgentReviewer(
-            adapter, "review", "model", Effort.LOW,
-            spec=spec_for(adapter),
-        )
-        if role == "review"
-        else FakeReviewer(["PASS"])
-    )
-    task = replace(_task("guard"), workdir=tmp_path)
-    with runtime(tmp_path, worker, reviewer) as run:
-        result = run.start(task, Limits(process_retries=3))
-
-    assert result.status == (
-        "paused_interactive" if failed else "passed"
-    )
+    agents = {
+        "worker": (
+            agent if role == "worker"
+            else MockAnswers(LOCAL, [_answer("done")])
+        ),
+        "review": (
+            agent if role == "review"
+            else MockAnswers(LOCAL, [_answer("PASS")])
+        ),
+    }
+    run = _booked_runner(tmp_path, agents)
+    result = run.start({})
+    assert result["status"] == (
+        "paused_interactive" if failed else "finished"
+    ), result.get("reason")
     assert trace.read_text().splitlines().count("turn") == 1
-    store = RunStore(tmp_path, "guard")
+    store = RunStore(tmp_path, "b")
     report = CallLedger(store).usage_report()
     # Codex setzt hier ausdrücklich eine schon bestehende Sitzung fort.
     # Ohne belegten Vorstand bleibt die Rohsumme ungebucht.
@@ -202,7 +186,7 @@ def test_cli_turn_records_usage_once_through_agent_and_ledger(
     assert call.evidence_refs == (record["evidence_ref"],)
 
     # Erneutes Lesen aus einem neuen Ledger zaehlt nichts doppelt.
-    reopened = CallLedger(RunStore(tmp_path, "guard"))
+    reopened = CallLedger(RunStore(tmp_path, "b"))
     assert reopened.usage_report() == report
     if missing_baseline:
         with pytest.raises(
