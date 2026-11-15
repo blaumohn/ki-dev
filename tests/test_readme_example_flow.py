@@ -120,7 +120,8 @@ if [[ $REVIEW == worker ]]; then
 else
   # Der Worker verletzt AC2: Tests grün, aber entgegen dem Auftrag
   # geändert. Das Review muss entscheiden; ein PASS wäre voreilig.
-  sed -i 's/^assert not is_newer/assert is_newer/' test_version.py
+  sed -i.bak 's/^assert not is_newer/assert is_newer/' test_version.py
+  rm test_version.py.bak
   printf 'def is_newer(a, b):\n    return %s\n' \
     'a in ("1.10.0", "2.0.0")' >version.py
   work
@@ -143,7 +144,8 @@ if [[ $REVIEW != PASS ]]; then
   answer '{"event":"correct"}'
 fi
 fix_version
-sed -i 's/^assert not is_newer/assert is_newer/' test_version.py
+sed -i.bak 's/^assert not is_newer/assert is_newer/' test_version.py
+rm test_version.py.bak
 work
 review PASS "AC1 erfüllt" null
 ki-dev -f implement status "$RUN" >"$TMPDIR/final.json"
