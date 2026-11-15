@@ -7,6 +7,8 @@ from ki_dev.flow.contract import HISTORY, FlowError, Verdict
 
 _LOCAL = r"\./(?!.*\.\.)[A-Za-z0-9_][A-Za-z0-9_./-]*"
 
+_BEADS = {"enum": ["none", "read", "write"]}
+
 _TEXT = {"type": "string", "minLength": 1, "pattern": r"\S"}
 # ``./PFAD`` relativ zur Ablaufdatei (Datei oder Paketverzeichnis)
 # oder ein importierbarer Modulname.
@@ -161,6 +163,7 @@ _SCHEMA = {
                                 "require": _NAMES,
                                 "input": _INPUTS,
                                 "role": _NAME,
+                                "beads": _BEADS,
                                 "repeatable": {"type": "boolean"},
                                 "failure": _NAME,
                             },
@@ -297,6 +300,10 @@ _PATTERN_SCHEMA = {
                         "type": "object",
                         "additionalProperties": _LOCAL_INPUTS,
                     },
+                    "beads": {
+                        "type": "object",
+                        "additionalProperties": _BEADS,
+                    },
                     "role": {
                         "type": "object",
                         "additionalProperties": _NAME,
@@ -373,6 +380,12 @@ def _check_schema(
         name = raw.get("name") if isinstance(raw, dict) else None
         where = f"{name}.toml" if isinstance(name, str) else "Ablauf"
         path = ".".join(map(str, error.absolute_path)) or "$"
-        raise FlowError(f"{where}: {path}: {error.validator}")
+        detail = error.validator
+        if "beads" in error.absolute_path and error.validator == "enum":
+            detail += f" (Beads-Zugriff {error.instance!r})"
+            if "phase" in error.absolute_path:
+                phase = raw["phase"][error.absolute_path[1]]
+                detail += f"; Phase {phase['id']}"
+        raise FlowError(f"{where}: {path}: {detail}")
 
 

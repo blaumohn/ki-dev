@@ -186,7 +186,7 @@ def _turns(
     """Übergabe-Parameter je lokalem Zustand (template, context,
     require, input, role); die Herkunft der Eingaben aufgelöst."""
     turns: dict[str, dict[str, object]] = {}
-    for key in ("template", "context", "require", "role"):
+    for key in ("template", "context", "require", "role", "beads"):
         for local, value in dict(phase.get(key, {})).items():
             turns.setdefault(local, {})[key] = value
     for local, value in dict(phase.get("input", {})).items():

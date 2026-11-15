@@ -2,6 +2,29 @@
 
 [Zur Übersicht](ausfuehrer.de.md)
 
+## Beads-Zugriff im Container
+
+Die Ablaufdefinition wählt je Phasenart `[phase.beads]` mit `none`, `read`
+oder `write`; fehlende Angaben bedeuten `none`. Unbekannte Werte scheitern
+beim Laden mit Ablauf, Phase, Feldpfad und Wert. Das Gerüst setzt die
+Auswahl unabhängig von den Paket-Ops und vom Dateizugriff des Agenten um.
+
+- `none`: keine `.beads`-Einbindung; im Hauptcheckout verdeckt ein tmpfs die
+  Daten unter dem Worktree-Mount.
+- `read`: eine Kopie im Laufordner wird schreibbar am ursprünglichen
+  Repo-Pfad eingebunden. Embedded-Dolt benötigt Schreibzugriff für LOCK
+  und Journal auch beim Lesen. Änderungen erreichen das Original nicht;
+  die Kopie wird bei Ende, Halt und Fehler entfernt. Ein fortgesetzter
+  Lauf erhält eine neue Kopie.
+- `write`: das Original wird schreibbar eingebunden.
+
+Hooks und Konfiguration bleiben schreibgeschützt. Der Launcher erhält nur
+den ausgewählten Quellordner (`--beads-source DIR`), keine Rollen- oder
+Phasennamen. Ohne diese Option ist der Worktree-Modus ohne Beads-Zugriff.
+`implement` deklariert überall `none`, `investigate` für `write` den Wert
+`read`. Die Prüfung der echten Container-Einbindung erfolgt getrennt von
+den Tests der Aufrufargumente.
+
 ## Verbrauchsschutz
 
 Ein CLI-Aufruf kann viele interne Modellanfragen enthalten.

@@ -156,15 +156,27 @@ und der Host misst Kontext und Kontingent wie sonst.
 | --- | --- |
 | Worktree, `.git` des Repos | schreibbar |
 | `.git/config`, `.git/hooks`, `bau/.git`, `commondir`, `gitdir` | schreibgeschützt |
-| `.beads`, `/beads`, `/opt/agent-settings/model` | schreibgeschützt |
+| `/beads`, `/opt/agent-settings/model` | schreibgeschützt |
+| `.beads` | gemäß `phase.beads`: nicht eingebunden, flüchtige Kopie oder schreibbar |
 | Hauptcheckout, Runner, Laufdaten | nicht eingebunden |
 | `/workspace` | tmpfs, darin nur `.venv` und die Richtlinie |
 
-Im ki-dev-Lauf dürfen Agenten Beads ausschließlich lesen, auch `notes`
-nicht schreiben. Rückmeldungen gehören in die Antwort (`feedback`). Der
-Launcher lehnt schreibbare `.beads`-Mountargumente vor dem Containerstart ab.
-Außerhalb des Worktree-Modus (`agent-container shell`) bleibt die
-Beads-Einbindung schreibbar.
+Der Ablauf legt den Beads-Zugriff je Phasenart unter `[phase.beads]`
+(neben `[phase.role]`) fest: `none` ist die Vorgabe und bindet keine
+Beads-Daten ein. Im Hauptcheckout verdeckt ein schreibgeschütztes tmpfs
+zusätzlich die dort vorhandene `.beads`. `read` erzeugt im Laufordner eine
+Kopie, die der Launcher schreibbar am ursprünglichen Repo-Pfad einbindet;
+Embedded-Dolt kann so LOCK und Journal öffnen. Änderungen bleiben in der
+Kopie; beim Laufende oder Halt, auch bei Fehlern, entfernt das Gerüst sie.
+Beim Fortsetzen entsteht eine neue Kopie. `write` bindet das Original
+schreibbar ein. Hooks und Konfiguration bleiben schreibgeschützt.
+
+Der Runner übergibt die ausgewählte Quelle mit `--beads-source DIR` an den
+Launcher. `implement` verwendet durchgehend `none`; sein Bead-Text steht in
+der Übergabe. `investigate` verwendet für `write` den Zugriff `read`.
+Rückmeldungen gehören in die Antwort (`feedback`). Außerhalb des
+Worktree-Modus (`agent-container shell`) bleibt die Beads-Einbindung
+schreibbar.
 
 Der Schreibschutz richtet sich gegen Code, den der Host später ausführen
 würde: Git-Konfiguration und Hooks gelten auch für Git auf dem Host, und

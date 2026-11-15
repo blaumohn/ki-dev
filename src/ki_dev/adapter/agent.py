@@ -102,7 +102,7 @@ class AgentSession:
     def ask(self, request: TurnPrompt) -> str:
         return _send(
             self, request.prompt, request.workdir, request.env,
-            request.access, request.output_schema,
+            request.access, request.output_schema, request.process,
         )
 
     def measure_context(self) -> ContextMeasurement | None:
@@ -123,6 +123,7 @@ def _send(
     env: Mapping[str, str],
     access: Access | None,
     output_schema: Mapping[str, object] | None = None,
+    process: Callable[..., TurnResult] | None = None,
 ) -> str:
     """Ein Aufruf der Sitzung; das Ergebnis bleibt für Messung und
     Verbrauch am Adapter (``last_result``)."""
@@ -138,6 +139,7 @@ def _send(
             budget=agent.budget,
             access=access,
             output_schema=output_schema,
+            process=process,
         )
     )
     agent.last_result = result

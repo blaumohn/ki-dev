@@ -1,0 +1,264 @@
+"""Ablaufdaten bestimmen die Beads-Einbindung des Containers."""
+
+from dataclasses import replace
+from pathlib import Path
+
+import pytest
+
+from ki_dev.adapter.executors.container import ContainerProcess
+from ki_dev.flow.model import FlowError, load_flow, parse_flow, read_raw
+from ki_dev.runner.beads import BeadsMount
+from tests.test_agent_container import _worktree
+
+
+@pytest.mark.parametrize(
+    "state", ["implement", "implement.review", "implement.correction"]
+)
+def test_implement_roles_have_no_beads_binding(tmp_path, state):
+    flow = load_flow("implement")
+    mounts = BeadsMount(tmp_path, tmp_path / "runs/r")
+    process = ContainerProcess(tmp_path / "launcher")
+    with mounts.scope():
+        selected = mounts.process(process, flow, state)
+        args = selected._command(["true"], tmp_path, "probe", {})
+        assert "--beads-source" not in args
+    assert not mounts.run_dir.exists()
+
+
+def test_investigate_write_gets_disposable_copy(tmp_path):
+    main, worktree = _worktree(tmp_path)
+    original = main / ".beads/state"
+    original.write_text("Original")
+    mounts = BeadsMount(worktree, tmp_path / "runs/r")
+    process = ContainerProcess(tmp_path / "launcher")
+    with mounts.scope():
+        selected = mounts.process(
+            process, load_flow("investigate"), "investigate"
+        )
+        source = selected.beads_source
+        assert source.is_relative_to(mounts.run_dir)
+        assert (source / "state").read_text() == "Original"
+        (source / "state").write_text("Änderung")
+        args = selected._command(
+            ["bd", "show", "x-1"], worktree, "probe", {}
+        )
+        assert args[args.index("--beads-source") + 1] == str(source)
+        assert args[-4:] == ["run", "bd", "show", "x-1"]
+        again = mounts.process(
+            process, load_flow("investigate"), "investigate"
+        )
+        assert again.beads_source == source
+        assert original.read_text() == "Original"
+    assert not source.exists()
+    assert list(mounts.run_dir.iterdir()) == []
+
+
+def test_read_copy_is_removed_on_error(tmp_path):
+    _, worktree = _worktree(tmp_path)
+    mounts = BeadsMount(worktree, tmp_path / "run")
+    with (
+        pytest.raises(RuntimeError, match="Abbruch"), mounts.scope(),
+    ):
+        process = mounts.process(
+            ContainerProcess(tmp_path / "launcher"),
+            load_flow("investigate"),
+            "investigate",
+        )
+        source = process.beads_source
+        raise RuntimeError("Abbruch")
+    assert not source.exists()
+
+
+def test_write_binds_original(tmp_path):
+    main, worktree = _worktree(tmp_path)
+    raw = read_raw("investigate")
+    raw["phase"][0]["beads"]["write"] = "write"
+    flow = parse_flow(raw)
+    mounts = BeadsMount(worktree, tmp_path / "run")
+    with mounts.scope():
+        process = mounts.process(
+            ContainerProcess(Path("launcher")), flow, "investigate"
+        )
+        assert process.beads_source == main / ".beads"
+        args = process._command(["true"], worktree, "probe", {})
+        assert args[args.index("--beads-source") + 1] == str(
+            main / ".beads"
+        )
+    assert not mounts.run_dir.exists()
+
+
+def test_unknown_beads_access_names_flow_phase_and_value():
+    raw = read_raw("investigate")
+    raw["phase"][0]["beads"]["write"] = "rw"
+    with pytest.raises(FlowError) as error:
+        parse_flow(raw)
+    for text in (
+        "investigate.toml",
+        "Phase investigate",
+        "beads.write",
+        "rw",
+    ):
+        assert text in str(error.value)
+
+
+def test_omitted_beads_access_is_none():
+    raw = read_raw("investigate")
+    del raw["phase"][0]["beads"]
+    flow = parse_flow(raw)
+    assert all(
+        op.beads == "none"
+        for state in flow.states.values()
+        for op in state.operations
+    )
+
+
+def test_requested_beads_store_must_exist(tmp_path):
+    main, worktree = _worktree(tmp_path)
+    (main / ".beads").rename(main / "saved-beads")
+    mounts = BeadsMount(worktree, tmp_path / "run")
+    with (
+        mounts.scope(),
+        pytest.raises(ValueError, match=".beads fehlt"),
+    ):
+        mounts.process(
+            ContainerProcess(Path("launcher")),
+            load_flow("investigate"),
+            "investigate",
+        )
+
+
+@pytest.mark.parametrize("transport", ["codex-cli", "claude-cli"])
+@pytest.mark.parametrize("schema", [None, {"type": "object"}])
+def test_dispatch_passes_mount_to_actual_container_command(
+    tmp_path,
+    monkeypatch,
+    transport,
+    schema,
+):
+    from ki_dev.adapter.agent import AgentSession
+    from ki_dev.adapter.executors import Effort, build_executor
+    from ki_dev.adapter.executors import container as container_module
+    from ki_dev.adapter.executors.contract import TurnBudget
+    from ki_dev.run_store import RunStore
+    from ki_dev.runner.dispatch import Dispatch
+    from ki_dev.runner.handoff import Handoff
+    from tests.executor_specs import LOCAL
+    from tests.test_container_process import _result
+
+    _, worktree = _worktree(tmp_path)
+    flow = load_flow("investigate")
+    store = RunStore(tmp_path / "runs", "r")
+    mounts = BeadsMount(worktree, store.run_dir)
+    seen = []
+
+    def run(argv, **kwargs):
+        seen.append(argv)
+        return _result(stdout="Antwort")
+
+    def local_forbidden(*args, **kwargs):
+        pytest.fail(
+            "Containerwahl darf nicht auf lokale CLI zurückfallen"
+        )
+
+    class UnmeteredExecutor:
+        def send_turn(self, request):
+            return build_executor(
+                transport,
+                runner=local_forbidden,
+            ).send_turn(replace(request, budget=None))
+
+    monkeypatch.setattr(container_module, "run_cli_turn", run)
+    agent = AgentSession(
+        UnmeteredExecutor(),
+        "12345678-1234-1234-1234-123456789abc",
+        "model",
+        Effort.LOW,
+        TurnBudget(),
+        spec=LOCAL,
+    )
+    dispatch = Dispatch(
+        flow,
+        {"worker": agent},
+        lambda _h: "Auftrag",
+        lambda _h, _answer: ({}, "done"),
+        worktree,
+        store,
+        process=ContainerProcess(tmp_path / "launcher"),
+        beads=mounts,
+        output_schemas={"investigate": schema} if schema else {},
+    )
+    with mounts.scope():
+        result = dispatch(
+            Handoff(
+                "investigate",
+                "r:1",
+                {},
+                operation="op-1",
+            )
+        )
+        assert result["event"] == "done"
+        assert len(seen) == 2  # Sichtbarkeitsprobe und Agentenaufruf.
+        command = seen[-1]
+        source = Path(command[command.index("--beads-source") + 1])
+        assert source.is_relative_to(store.run_dir)
+        assert source.is_dir()
+        assert command[command.index("run") + 1] in ("codex", "claude")
+    assert not source.exists()
+
+
+@pytest.mark.parametrize("waiting", [False, True])
+def test_runner_removes_copy_after_drive(tmp_path, waiting):
+    from ki_dev.adapter.contract import AnswerPending
+    from ki_dev.flow_ops.review.model import ReviewModel
+    from ki_dev.run_store import RunStore
+    from ki_dev.runner.bound import BoundOperations
+    from ki_dev.runner.dispatch import Dispatch
+    from ki_dev.runner.package import PackageRunner
+    from tests.executor_specs import LOCAL
+
+    _, worktree = _worktree(tmp_path)
+    flow = load_flow("investigate")
+    store = RunStore(tmp_path / "runs", "r")
+    mounts = BeadsMount(worktree, store.run_dir)
+    sources = []
+
+    class Inbox:
+        spec = LOCAL
+
+        def ask(self, request):
+            source = request.process.beads_source
+            if source is not None:
+                sources.append(source)
+                assert source.is_dir()
+            if waiting:
+                raise AnswerPending("Antwort fehlt")
+            return "Antwort"
+
+    dispatch = Dispatch(
+        flow,
+        {"worker": Inbox(), "review": Inbox()},
+        lambda _h: "Auftrag",
+        lambda h, _answer: (
+            {}, "done" if h.state == "investigate" else "PASS"
+        ),
+        worktree,
+        store,
+        process=ContainerProcess(tmp_path / "launcher"),
+        beads=mounts,
+    )
+    runner = PackageRunner(
+        flow,
+        BoundOperations({}, {}),
+        store,
+        model=ReviewModel,
+        turns=dispatch,
+        resources=mounts.scope,
+    )
+    expected = "awaiting_input" if waiting else "finished"
+    assert runner.start({})["status"] == expected
+    assert not sources[0].exists()
+    if waiting:
+        assert runner.resume()["status"] == expected
+        assert len(sources) == 2
+        assert sources[0] != sources[1]
+        assert not sources[1].exists()

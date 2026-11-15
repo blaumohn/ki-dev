@@ -22,6 +22,7 @@ from ki_dev.adapter.contract import (
     TurnExecutor,
     TurnPrompt,
 )
+from ki_dev.adapter.executors.container import ContainerProcess
 from ki_dev.adapter.executors.contract import (
     Access,
     Measure,
@@ -30,6 +31,7 @@ from ki_dev.adapter.executors.contract import (
 )
 from ki_dev.flow.model import Flow
 from ki_dev.run_store import RunStore, RunStoreError
+from ki_dev.runner.beads import BeadsMount
 from ki_dev.runner.handoff import Handoff
 from ki_dev.runner.meter import Meter
 from ki_dev.runner.protocol import (
@@ -68,6 +70,8 @@ class Dispatch:
     )
     read_only: frozenset[str] = frozenset()
     access: Access | None = None
+    process: ContainerProcess | None = None
+    beads: BeadsMount | None = None
     meter: Meter | None = None
     ledger: CallLedger | None = None
     """Budgetbilanz der Aufrufe (Wirkung): bucht, was ein Executor mit
@@ -119,6 +123,20 @@ class Dispatch:
                 handoff.operation,
                 role_of(self.flow, handoff.state), prompt,
             )
+            request = TurnPrompt(
+                handoff.attempt, prompt, self.workdir, self.env,
+                output_schema=self.output_schemas.get(handoff.state),
+                process=(
+                    self.beads.process(
+                        self.process, self.flow, handoff.state
+                    )
+                    if (self.beads is not None
+                        and self.process is not None)
+                    else self.process
+                ),
+                access=(Access.READ if handoff.state in self.read_only
+                        else self.access),
+            )
         except Exception:
             if self.ledger is not None and handoff.call_id is not None:
                 self.ledger.finish(
@@ -129,12 +147,6 @@ class Dispatch:
                     "Ablage gescheitert, kein Aufruf",
                 )
             raise
-        request = TurnPrompt(
-            handoff.attempt, prompt, self.workdir, self.env,
-            output_schema=self.output_schemas.get(handoff.state),
-            access=(Access.READ if handoff.state in self.read_only
-                    else self.access),
-        )
         try:
             answer = executor.ask(request)
         except AnswerPending as exc:

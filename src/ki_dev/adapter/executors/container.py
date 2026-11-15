@@ -46,6 +46,7 @@ class ContainerProcess:
 
     launcher: Path
     references: tuple[Path, ...] = ()
+    beads_source: Path | None = None
     _visibility: dict[Path, TurnResult | None] = field(
         default_factory=dict, init=False, compare=False, repr=False
     )
@@ -191,6 +192,8 @@ class ContainerProcess:
             name,
             *[argument for path in self.references
               for argument in ("--mount-ro", str(path))],
+            *(["--beads-source", str(self.beads_source)]
+              if self.beads_source is not None else []),
             *forwarded,
             "run",
             *argv,

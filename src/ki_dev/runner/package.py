@@ -14,6 +14,7 @@ Wächter und Aktionen setzt das RunModel des Pakets um.
 from __future__ import annotations
 
 from collections.abc import Callable, Mapping
+from contextlib import AbstractContextManager, nullcontext
 
 from ki_dev.flow.binding import BindingError, OperationFailure, validate
 from ki_dev.flow.model import Flow, Transition
@@ -50,6 +51,7 @@ class PackageRunner(PackageStore):
         store: RunStore,
         *,
         max_steps: int = 1000,
+        resources: Callable[[], AbstractContextManager] = nullcontext,
         model: type[RunModel] = RunModel,
         turns: TurnRun | None = None,
         flow_limits: Mapping[str, object] | None = None,
@@ -80,6 +82,7 @@ class PackageRunner(PackageStore):
                 + ", ".join(sorted(used - bound))
             )
         self.flow, self.operations, self.store = flow, operations, store
+        self.resources = resources
         self.turns = turns
         self.effects = Effects(operations, turns)
         self.max_steps = max_steps
@@ -247,6 +250,10 @@ class PackageRunner(PackageStore):
         )
 
     def _drive(self) -> dict:
+        with self.resources():
+            return self._drive_scoped()
+
+    def _drive_scoped(self) -> dict:
         while self.status == "running":
             if self.revision >= self.max_steps:
                 raise RunStoreError("Technische Schrittgrenze erreicht")

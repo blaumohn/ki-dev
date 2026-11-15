@@ -35,35 +35,13 @@ add_workdir_args() {
     bind_ro "$git_dir/commondir"
     bind_ro "$git_dir/gitdir"
   fi
-  if [[ -d "$target_repo/.beads" ]]; then
-    bind_ro "$target_repo/.beads"
+  if [[ -n "$beads_source" ]]; then
+    run_args+=(-v "$beads_source:$target_repo/.beads")
     bind_ro "$target_repo/.beads/hooks"
     bind_ro "$target_repo/.beads/config.yaml"
-  fi
-}
-
-validate_beads_mounts() {
-  if [[ -z "$workdir" || ! -d "$target_repo/.beads" ]]; then return; fi
-  local index mount source target options remainder
-  local beads="$target_repo/.beads" found=0
-  for ((index=0; index<${#run_args[@]}; index++)); do
-    if [[ "${run_args[$index]}" != -v ]]; then continue; fi
-    index=$((index + 1))
-    mount="${run_args[$index]}"
-    source="${mount%%:*}"
-    remainder="${mount#*:}"
-    target="${remainder%%:*}"
-    options="${remainder#*:}"
-    if [[ "$source" == "$beads" || "$source" == "$beads/"* ||
-          "$target" == "$beads" || "$target" == "$beads/"* ]]; then
-      if [[ "$options" != ro ]]; then
-        usage_error ".beads muss im ki-dev-Lauf schreibgeschützt eingebunden sein"
-      fi
-      if [[ "$source" == "$beads" && "$target" == "$beads" ]]; then found=1; fi
-    fi
-  done
-  if [[ "$found" != 1 ]]; then
-    usage_error "schreibgeschützte .beads-Einbindung fehlt im ki-dev-Lauf"
+  elif [[ "$workdir" == "$target_repo" && -d "$target_repo/.beads" ]]; then
+    # Im Hauptcheckout verdeckt das Worktree-Mount sonst die Daten nicht.
+    run_args+=(--tmpfs "$target_repo/.beads:ro")
   fi
 }
 

@@ -326,6 +326,7 @@ def _operation(item: dict) -> Operation:
         item.get("role"),
         tuple(item.get("input", {}).items()),
         item.get("turn_key"),
+        item.get("beads", "none"),
     )
 
 

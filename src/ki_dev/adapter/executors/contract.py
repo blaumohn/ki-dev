@@ -8,7 +8,7 @@ ein synchroner Prozessaufruf; sein Ende ist die Schrittgrenze.
 from __future__ import annotations
 
 import math
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field
 from enum import StrEnum
 from pathlib import Path
@@ -148,6 +148,7 @@ class TurnRequest:
     budget: TurnBudget | None = None
     access: Access | None = None
     output_schema: Mapping[str, object] | None = None
+    process: Callable[..., TurnResult] | None = None
 
     def __post_init__(self) -> None:
         if self.session_id is not None and not self.session_id:

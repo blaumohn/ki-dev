@@ -960,9 +960,6 @@ def test_workdir_binds_only_the_worktree_and_guards_git(
         f"{main}/.git/hooks:{main}/.git/hooks:ro",
         f"{git_dir}/commondir:{git_dir}/commondir:ro",
         f"{git_dir}/gitdir:{git_dir}/gitdir:ro",
-        f"{main}/.beads:{main}/.beads:ro",
-        f"{main}/.beads/hooks:{main}/.beads/hooks:ro",
-        f"{main}/.beads/config.yaml:{main}/.beads/config.yaml:ro",
     } <= mounts
     assert not any(item.startswith(f"{main}:") for item in mounts)
     assert args[args.index("-e") + 1] == "FOO"

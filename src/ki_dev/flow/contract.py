@@ -79,6 +79,8 @@ class Operation:
     turn_key: str | None = None
     """Qualifizierter Turn-Schlüssel aus den Ablaufdaten."""
 
+    beads: str = "none"
+
     @property
     def turn(self) -> Turn | None:
         """Die Übergabe dieser Operation (``None`` ohne Vorlage)."""

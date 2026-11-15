@@ -96,7 +96,7 @@ class CliAdapter(ABC):
         self, request: TurnRequest, timeout_s: float
     ) -> TurnResult:
         argv = [self.executable, *self.build_argv(request)]
-        return self._runner(
+        return (request.process or self._runner)(
             argv,
             stdin=self.message_stdin(request),
             timeout_s=timeout_s,
@@ -218,7 +218,7 @@ class CliAdapter(ABC):
         eine nicht auswertbare Ausgabe liefert ``None``. Beide Fälle
         verhindern den Turn (``send_metered_turn``).
         """
-        probe = self._runner(
+        probe = (request.process or self._runner)(
             [self.executable, "--version"],
             stdin="",
             timeout_s=timeout_s,

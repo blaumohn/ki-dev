@@ -22,6 +22,7 @@ main() {
   env_names=()
   run_args=()
   workdir=""
+  beads_source=""
   container_name=""
   mode=dev
   while [[ $# -gt 0 ]]; do
@@ -57,6 +58,12 @@ main() {
         set_workdir "$2"
         shift 2
         ;;
+      --beads-source)
+        if [[ $# -lt 2 ]]; then usage_error "$1 benötigt DIR"; fi
+        beads_source="$(cd -- "$2" 2>/dev/null && pwd -P)" || usage_error "kein Beads-Verzeichnis: '$2'"
+        if [[ "$beads_source" == *:* ]]; then usage_error "nicht unterstützter Beads-Pfad"; fi
+        shift 2
+        ;;
       --name)
         if [[ $# -lt 2 ]]; then usage_error "$1 benötigt NAME"; fi
         container_name="$2"
@@ -79,6 +86,9 @@ main() {
   fi
   if [[ -n "$workdir$container_name${env_names[*]:-}" && "${1:-shell}" != shell && "$1" != run ]]; then
     usage_error "--workdir, --name und --env gelten nur für shell und run"
+  fi
+  if [[ -n "$beads_source" && -z "$workdir" ]]; then
+    usage_error "--beads-source benötigt --workdir"
   fi
   case "${1:-shell}" in
     build) build_image ;;
@@ -130,6 +140,8 @@ Options:
                               directories and Go build cache
       --workdir DIR           nur diesen Git-Worktree unter gleichem Pfad
                               einbinden, Hauptcheckout nicht
+      --beads-source DIR      Beads-Daten schreibbar am Repo-Pfad einbinden;
+                              ohne Angabe kein Beads-Zugriff im Worktree-Modus
       --name NAME             Containername, für stop NAME
       --env NAME              Variable NAME der aufrufenden Umgebung
                               weitergeben; wiederholbar
@@ -256,7 +268,6 @@ run_agent() {
   done
   if [[ -n "$container_name" ]]; then run_args+=(--name "$container_name"); fi
   if [[ ! -t 0 || ! -t 1 ]]; then run_args+=(-T); fi
-  validate_beads_mounts
   exec docker compose ${progress[@]+"${progress[@]}"} "${compose_files[@]}" -p "ki-dev-agent-$volume_key" \
     run --rm --no-deps ${run_args[@]+"${run_args[@]}"} agent ${guard[@]+"${guard[@]}"} "$@"
 }

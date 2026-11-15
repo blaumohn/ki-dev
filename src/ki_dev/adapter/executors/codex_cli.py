@@ -182,7 +182,9 @@ class CodexCliAdapter(CliAdapter):
         der gestartete Prozess sie sieht (``call_file_parent``)."""
         if request.output_schema is None:
             return super()._run_process(request, timeout_s)
-        parent = call_file_parent(self._runner, request.workdir)
+        parent = call_file_parent(
+            request.process or self._runner, request.workdir
+        )
         with TemporaryDirectory(
             prefix="ki-dev-schema-", dir=parent
         ) as folder:
@@ -194,7 +196,7 @@ class CodexCliAdapter(CliAdapter):
                 self.executable,
                 *self.build_argv(request, schema_file),
             ]
-            return self._runner(
+            return (request.process or self._runner)(
                 argv,
                 stdin=self.message_stdin(request),
                 timeout_s=timeout_s,

@@ -57,6 +57,7 @@ from ki_dev.runner.adapter_option import (
     apply,
     resolve,
 )
+from ki_dev.runner.beads import BeadsMount
 from ki_dev.runner.container import container_process
 from ki_dev.runner.dispatch import Dispatch
 from ki_dev.runner.history import run_history, status_document
@@ -275,6 +276,7 @@ def _runner(
         manual.Inbox(store.run_dir / "inbox"),
         "human", executor_specs()["inbox"],
     )
+    beads = BeadsMount(Path.cwd(), store.run_dir)
     dispatch = Dispatch(
         flow, agents,
         render=lambda h: rendering.text(
@@ -289,10 +291,12 @@ def _runner(
         output_schemas=ops.output_schemas,
         read_only=frozenset(s for s in flow.states if ops.review(s)),
         access=Access(profile.access_profile),
+        process=process, beads=beads,
     )
     return PackageRunner(
         flow, package.bound, store, model=ops.model,
-        turns=dispatch, flow_limits=ops.flow_limits,
+        turns=dispatch, resources=beads.scope,
+        flow_limits=ops.flow_limits,
         flow_limits_schema=ops.flow_limits_schema,
     )
 

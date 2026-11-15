@@ -10,7 +10,7 @@ er nicht.
 from __future__ import annotations
 
 import json
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Literal, Protocol
@@ -286,6 +286,7 @@ class TurnPrompt:
     env: Mapping[str, str] = field(default_factory=dict)
     output_schema: Mapping[str, object] | None = None
     access: Access | None = None
+    process: Callable[..., TurnResult] | None = None
 
 
 class Measurable(Protocol):
