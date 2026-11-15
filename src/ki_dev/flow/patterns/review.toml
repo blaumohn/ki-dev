@@ -125,6 +125,7 @@ bestehende Karte ergänzen, keine zweite"""
 # Varianten unterscheiden sich darin (Muster statt Schalter).
 
 [pattern.review_core]
+entry = "write"
 globals = ["source", "finished"]
 
 [[pattern.review_core.state]]

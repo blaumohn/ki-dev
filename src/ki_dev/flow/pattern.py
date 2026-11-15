@@ -8,7 +8,7 @@ Zuständen und Kanten; alles Weitere prüft und führt den flachen Ablauf.
 
 Namensregeln, ohne Ausdrücke in Strings:
 
-- Der lokale Zustand ``write`` heißt wie die Phase, jeder andere lokale
+- Der deklarierte Einstieg heißt wie die Phase, jeder andere lokale
   Zustand ``PHASE.LOKAL`` (``map.review``).
 - Ein Kantenziel ist ein lokaler Zustand, ``@next`` (der Parameter
   ``next`` der Phase) oder ein Name aus ``globals`` des Musters.
@@ -46,7 +46,6 @@ from ki_dev.flow.roles import resolve_role
 
 NEXT = "@next"
 REFERENCE = "@"
-WRITE = "write"
 
 
 class PatternError(ValueError):
@@ -101,6 +100,8 @@ def _resolve(
         "transition": [],
     }
     for pattern in reversed(chain):
+        if "entry" in pattern:
+            resolved["entry"] = pattern["entry"]
         resolved["globals"] += pattern.get("globals", [])
         resolved["state"] += pattern.get("state", [])
         inherited = resolved["transition"]
@@ -109,7 +110,8 @@ def _resolve(
         for edge in pattern.get("transition", []):
             key = (edge["source"], edge["event"], edge.get("cond", []))
             matches = [
-                i for i, old in enumerate(previous)
+                i
+                for i, old in enumerate(previous)
                 if (old["source"], old["event"], old.get("cond", []))
                 == key
             ]
@@ -118,21 +120,34 @@ def _resolve(
                 replaced.add(matches[0])
             else:
                 inherited.append(edge)
+    entry = resolved.get("entry")
+    if entry is None or entry not in [
+        state["local"] for state in resolved["state"]
+    ]:
+        raise PatternError(
+            f"{label}: Muster {name}: entry {entry!r} ist kein "
+            "lokaler Zustand"
+        )
     return resolved
 
 
 def _instantiate(
-    pattern: Mapping[str, list], phase: Mapping[str, object],
-    roles: Mapping[str, Mapping[str, str]], label: str
+    pattern: Mapping[str, object],
+    phase: Mapping[str, object],
+    roles: Mapping[str, Mapping[str, str]],
+    label: str,
 ) -> tuple[list[dict], list[dict]]:
     phase_id = str(phase["id"])
+    entry = str(pattern["entry"])
     locals_ = [str(state["local"]) for state in pattern["state"]]
     actors = dict(phase.get("actor", {}))
     hints = {
         local: dict(events)
         for local, events in phase.get("hint", {}).items()
     }
-    turns = _turns(phase, locals_, pattern["globals"], roles, label)
+    turns = _turns(
+        phase, locals_, pattern["globals"], roles, label, entry
+    )
     _check_overrides(locals_, actors, hints, pattern, label)
     referenced = {
         str(item["template"]).removeprefix(REFERENCE)
@@ -154,9 +169,10 @@ def _instantiate(
     states = [
         _state(
             _with_origins(
-                state, phase, locals_, pattern["globals"], label
+                state, phase, locals_, pattern["globals"], label, entry
             ),
             phase_id,
+            entry,
             actors.get(state["local"]),
             {
                 **turns.get(str(state["local"]), {}),
@@ -172,15 +188,21 @@ def _instantiate(
     ]
     transitions = [
         _transition(
-            item, phase, locals_, pattern["globals"], hints, label
+            item,
+            phase,
+            locals_,
+            pattern["globals"],
+            hints,
+            label,
+            entry,
         )
         for item in pattern["transition"]
     ]
     return states, transitions
 
 
-def _state_id(phase_id: str, local: str) -> str:
-    return phase_id if local == WRITE else f"{phase_id}.{local}"
+def _state_id(phase_id: str, local: str, entry: str) -> str:
+    return phase_id if local == entry else f"{phase_id}.{local}"
 
 
 def _turns(
@@ -189,6 +211,7 @@ def _turns(
     globals_: list[str],
     roles: Mapping[str, Mapping[str, str]],
     label: str,
+    entry: str,
 ) -> dict[str, dict[str, object]]:
     """Übergabe-Parameter je lokalem Zustand (template, context,
     require, input, role); die Herkunft der Eingaben aufgelöst."""
@@ -202,7 +225,12 @@ def _turns(
             turns.setdefault(local, {})[key] = value
     for local, value in dict(phase.get("input", {})).items():
         turns.setdefault(local, {})["input"] = _origins(
-            phase, value, locals_, globals_, f"{label}: input.{local}"
+            phase,
+            value,
+            locals_,
+            globals_,
+            f"{label}: input.{local}",
+            entry,
         )
     for local in phase.get("template", {}):
         turns[local]["turn_key"] = f"{phase['id']}.{local}"
@@ -212,6 +240,7 @@ def _turns(
 def _state(
     item: Mapping,
     phase_id: str,
+    entry: str,
     actor: object,
     turn: Mapping[str, object],
     label: str,
@@ -219,7 +248,7 @@ def _state(
     state = {
         key: value for key, value in item.items() if key != "local"
     }
-    state["id"] = _state_id(phase_id, str(item["local"]))
+    state["id"] = _state_id(phase_id, str(item["local"]), entry)
     if actor is not None:
         state["actor"] = actor
     if turn:
@@ -240,6 +269,7 @@ def _transition(
     globals_: list[str],
     hints: Mapping[str, Mapping[str, str]],
     label: str,
+    entry: str,
 ) -> dict:
     phase_id = str(phase["id"])
     source, target = str(item["source"]), str(item["target"])
@@ -248,16 +278,21 @@ def _transition(
             f"{label}: unbekannte lokale Quelle {source}"
         )
     transition = dict(item)
-    transition["source"] = _state_id(phase_id, source)
+    transition["source"] = _state_id(phase_id, source, entry)
     transition["target"] = _target(
-        phase, target, locals_, globals_, label
+        phase, target, locals_, globals_, label, entry
     )
     hint = hints.get(source, {}).get(str(item["event"]))
     if hint is not None and "hint" not in item:
         transition["hint"] = hint
     if "input" in item:
         transition["input"] = _origins(
-            phase, item["input"], locals_, globals_, f"{label}: input"
+            phase,
+            item["input"],
+            locals_,
+            globals_,
+            f"{label}: input",
+            entry,
         )
     template = str(item.get("template", ""))
     if template.startswith(REFERENCE):
@@ -276,6 +311,7 @@ def _with_origins(
     locals_: list[str],
     globals_: list[str],
     label: str,
+    entry: str,
 ) -> Mapping:
     """Musterzustand mit aufgelöster Herkunft seiner Eingaben."""
     if "operation" not in item:
@@ -289,6 +325,7 @@ def _with_origins(
                 locals_,
                 globals_,
                 f"{label}: {item['local']}.input",
+                entry,
             ),
         }
         if "input" in op
@@ -304,6 +341,7 @@ def _origins(
     locals_: list[str],
     globals_: list[str],
     label: str,
+    entry: str,
 ) -> dict[str, str]:
     """Herkunft deklarierter Eingaben: lokaler oder globaler Zustand
     (kein ``@next``: eine Eingabe stammt von weiter vorn)."""
@@ -311,7 +349,9 @@ def _origins(
     for name, origin in dict(cast(Mapping, inputs)).items():
         if origin not in locals_ and origin not in globals_:
             raise PatternError(f"{label}.{name}: unbekannt {origin}")
-        found[name] = _target(phase, origin, locals_, globals_, label)
+        found[name] = _target(
+            phase, origin, locals_, globals_, label, entry
+        )
     return found
 
 
@@ -321,13 +361,14 @@ def _target(
     locals_: list[str],
     globals_: list[str],
     label: str,
+    entry: str,
 ) -> str:
     if target == NEXT:
         if "next" not in phase:
             raise PatternError(f"{label}: {NEXT} ohne next")
         return str(phase["next"])
     if target in locals_:
-        return _state_id(str(phase["id"]), target)
+        return _state_id(str(phase["id"]), target, entry)
     if target in globals_:
         return target
     raise PatternError(f"{label}: unbekanntes Ziel {target}")

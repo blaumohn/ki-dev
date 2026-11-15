@@ -259,6 +259,7 @@ _PATTERN_SCHEMA = {
                 "additionalProperties": False,
                 "properties": {
                     "extends": _NAME,
+                    "entry": _NAME,
                     "globals": _NAMES,
                     "state": {"type": "array", "items": _PATTERN_STATE},
                     "transition": {

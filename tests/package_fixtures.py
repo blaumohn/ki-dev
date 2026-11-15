@@ -32,6 +32,7 @@ output = "decision"
 events = ["PASS", "empty"]
 
 [pattern.produce_check]
+entry = "write"
 globals = ["rejected"]
 
 [[pattern.produce_check.state]]
