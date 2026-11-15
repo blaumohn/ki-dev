@@ -111,15 +111,15 @@ class Dispatch:
 
     def __call__(self, handoff: Handoff) -> dict[str, object]:
         executor = self._executor(handoff)
-        prompt = self.render(handoff)
-        if handoff.operation is None:
-            raise RunStoreError("Übergabe ohne Operationskennung")
         try:
+            if handoff.operation is None:
+                raise RunStoreError("Übergabe ohne Operationskennung")
+            prompt = self.render(handoff)
             self.store.write_turn_handoff(
                 handoff.operation,
                 role_of(self.flow, handoff.state), prompt,
             )
-        except (OSError, RunStoreError, UnicodeEncodeError):
+        except Exception:
             if self.ledger is not None and handoff.call_id is not None:
                 self.ledger.finish(
                     handoff.call_id,
