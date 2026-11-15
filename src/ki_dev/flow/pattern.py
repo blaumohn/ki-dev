@@ -137,6 +137,9 @@ def _instantiate(
         if str(item.get("template", "")).startswith(REFERENCE)
     }
     operations = dict(phase.get("operation", {}))
+    for local in phase.get("feedback", {}):
+        if local not in locals_:
+            raise PatternError(f"{label}: feedback.{local}: unbekannt")
     for local in operations:
         if local not in locals_:
             raise PatternError(f"{label}: operation.{local}: unbekannt")

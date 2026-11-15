@@ -11,11 +11,11 @@ from ki_dev.adapter.executors.session_transcript import (
     TranscriptRequestError,
 )
 from ki_dev.adapter.executors.transcript import validate_session_request
+from ki_dev.handoff_limit import HandoffBaseTooLongError
 from ki_dev.ops.context.bead_input import BeadInputInvalidError
 from ki_dev.ops.context.beads_reader import BeadsReadError
 from ki_dev.ops.context.blocks import state_turn
 from ki_dev.ops.context.guidelines import select_common_guidelines
-from ki_dev.ops.context.limit import HandoffBaseTooLongError
 from ki_dev.session_snapshot import SnapshotTitleError, validate_title
 from ki_dev.step.beads_source import BeadsSourceError
 from ki_dev.step.boundary import (

@@ -5,6 +5,7 @@ und prüft die Basisgrenze."""
 from __future__ import annotations
 
 from ki_dev.flow.model import Flow, FlowError, Operation, Turn
+from ki_dev.handoff_limit import check_base_length
 from ki_dev.ops.context.bead_input import (
     BeadInput,
     BeadInputInvalidError,
@@ -17,7 +18,6 @@ from ki_dev.ops.context.blocks import (
     TurnInput,
     base_fields,
 )
-from ki_dev.ops.context.limit import check_base_length
 from ki_dev.runner.turns import Plug, bind_turns, render_turn
 
 PLUG = Plug(FIELDS, BLOCKS)

@@ -27,11 +27,11 @@ from tests.turn_helpers import flow_step
 RESULT = (
     "Belegt: evidence.txt:1. Vermutung: Ursache offen. "
     "Folge-Bead: Ursache prüfen."
-)
+).ljust(2000, "ä")
 CORRECTED = (
     "Korrektur: evidence.txt:1 belegt nur den Zeitpunkt. "
     "Folge-Bead: Ursache prüfen."
-)
+).ljust(2000, "ä")
 PASS = {"event": "PASS", "detail": "", "requirement_ref": None}
 
 

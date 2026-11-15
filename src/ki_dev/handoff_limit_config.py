@@ -18,7 +18,7 @@ from jsonschema import Draft202012Validator
 from jsonschema.exceptions import ValidationError
 
 from ki_dev.config_sources import ConfigSource
-from ki_dev.ops.context.limit import (
+from ki_dev.handoff_limit import (
     CONFIG_KEY,
     CONFIG_TABLE,
     DEFAULT_BASE_MAX_CHARS,

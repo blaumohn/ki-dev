@@ -18,13 +18,13 @@ from ki_dev.adapter.registry import executor_specs
 from ki_dev.flow.binding import BindingError
 from ki_dev.flow.model import Flow, Operation, Transition, Turn
 from ki_dev.fsm import TransitionNotAllowed
+from ki_dev.handoff_limit_config import load_base_max_chars
 from ki_dev.ops.checks.options import PreflightOptionError
 from ki_dev.ops.checks.preflight import PreflightConfigError
 from ki_dev.ops.context.bead_input import BeadInput
 from ki_dev.ops.context.beads_reader import read_issue
 from ki_dev.ops.context.blocks import MissingTurnData, TurnInput
 from ki_dev.ops.context.guidelines import GuidelineSection
-from ki_dev.ops.context.limit_config import load_base_max_chars
 from ki_dev.run_store import RunStore
 from ki_dev.runner.bound import BoundOperations
 from ki_dev.runner.dispatch import Dispatch, role_of

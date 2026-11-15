@@ -43,8 +43,10 @@ ki-dev -f investigate step BEAD investigate.review investigate=ANTWORT.json
 
 Die Schreibantwort enthält den vollständigen Befund samt Vorschlägen im
 Feld `feedback`, auch nach Korrekturen. Dieses Feld wird dem Review
-übergeben; bei `step` muss die Antwortdatei angegeben werden. Es gelten die
-Längengrenzen des bestehenden Schreibantwortvertrags. Im Lauf bleiben die
-Antwort und das Ergebnis in den Laufdaten erhalten. Das Review antwortet
+übergeben; bei `step` muss die Antwortdatei angegeben werden. Es gilt die
+Phasengrenze von 2000 Zeichen, auch nach Korrekturen. Sie muss kleiner als
+die Übergabegrenze `base_max_chars` sein; andernfalls wird der Ablauf beim
+Laden abgelehnt. Im Lauf bleiben die Antwort und das Ergebnis in den
+Laufdaten erhalten. Das Review antwortet
 im gemeinsamen Review-Format mit `PASS` oder einer Befundklasse. Der Mensch
 wertet das Ergebnis aus und entscheidet über vorgeschlagene Folge-Beads.

@@ -3,6 +3,7 @@ from pathlib import Path
 from typer.testing import CliRunner
 
 from ki_dev import (
+    handoff_limit_config,
     tool_versions,
 )
 from ki_dev.adapter.executors import session_config
@@ -11,7 +12,6 @@ from ki_dev.config_cli import SOURCES
 from ki_dev.flow import package
 from ki_dev.flow_ops.implement import cli as runner_cli
 from ki_dev.ops.checks import preflight
-from ki_dev.ops.context import limit_config
 from ki_dev.step import feedback
 
 runner = CliRunner()
@@ -50,7 +50,7 @@ def test_config_lists_every_source_from_module_constants(
     lines = _lines(tmp_path, monkeypatch)
     assert SOURCES == (
         preflight.CONFIG_SOURCE,
-        limit_config.CONFIG_SOURCE,
+        handoff_limit_config.CONFIG_SOURCE,
         feedback.CONFIG_SOURCE,
         package.CONFIG_SOURCE,
         runner_cli.CONFIG_SOURCE,

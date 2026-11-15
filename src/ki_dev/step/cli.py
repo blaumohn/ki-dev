@@ -13,6 +13,11 @@ import typer
 from ki_dev.adapter.manual import TransportReadError, send
 from ki_dev.deltas.command import DeltaCommandError
 from ki_dev.flow.model import Flow, FlowError
+from ki_dev.handoff_limit import HandoffBaseTooLongError
+from ki_dev.handoff_limit_config import (
+    LimitConfigInvalidError,
+    LimitConfigReadError,
+)
 from ki_dev.ops.checks import PREFLIGHT
 from ki_dev.ops.checks.options import PreflightOptionError
 from ki_dev.ops.checks.preflight import PreflightConfigError
@@ -21,11 +26,6 @@ from ki_dev.ops.context.beads_reader import (
     BeadsReadError,
     InvalidBeadIdError,
     check_bead_id,
-)
-from ki_dev.ops.context.limit import HandoffBaseTooLongError
-from ki_dev.ops.context.limit_config import (
-    LimitConfigInvalidError,
-    LimitConfigReadError,
 )
 from ki_dev.step.boundary import CONSOLE, base_limit, guideline_choice
 from ki_dev.step.exits import fail

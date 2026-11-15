@@ -13,6 +13,11 @@ import typer
 from ki_dev.adapter.manual import Console
 from ki_dev.flow.model import Flow, FlowError, Turn
 from ki_dev.flow.review_flow import load_review_flow
+from ki_dev.handoff_limit_config import (
+    LimitConfigInvalidError,
+    LimitConfigReadError,
+    load_base_max_chars,
+)
 from ki_dev.ops.checks.preflight import (
     PreflightConfig,
     load_preflight_config,
@@ -30,11 +35,6 @@ from ki_dev.ops.context.guidelines import (
 from ki_dev.ops.context.guidelines_source import (
     GuidelineSourceError,
     load_guidelines,
-)
-from ki_dev.ops.context.limit_config import (
-    LimitConfigInvalidError,
-    LimitConfigReadError,
-    load_base_max_chars,
 )
 from ki_dev.runner.turns import declared_turns
 from ki_dev.step.exits import fail

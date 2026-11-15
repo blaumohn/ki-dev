@@ -9,11 +9,11 @@ import pytest
 from typer.testing import CliRunner
 
 from ki_dev.cli import app
+from ki_dev.handoff_limit import MAX_DIAGNOSIS_CHARS
 from ki_dev.ops.context.guidelines import (
     render_guideline_block,
 )
 from ki_dev.ops.context.guidelines_source import load_guidelines
-from ki_dev.ops.context.limit import MAX_DIAGNOSIS_CHARS
 from ki_dev.step.help import HELP
 from tests.codex_session_fixtures import (
     SECRET,

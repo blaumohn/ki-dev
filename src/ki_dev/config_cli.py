@@ -9,19 +9,18 @@ from rich.console import Console
 from rich.table import Table
 from rich.text import Text
 
-from ki_dev import tool_versions
+from ki_dev import handoff_limit_config, tool_versions
 from ki_dev.adapter.executors import session_config
 from ki_dev.config_sources import ConfigSource
 from ki_dev.flow import package
 from ki_dev.flow_ops.implement import cli as runner_cli
 from ki_dev.ops.checks import preflight
-from ki_dev.ops.context import limit_config
 from ki_dev.step import feedback
 
 # Reihenfolge der Ausgabe; die Orte selbst definieren die Module.
 SOURCES = (
     preflight.CONFIG_SOURCE,
-    limit_config.CONFIG_SOURCE,
+    handoff_limit_config.CONFIG_SOURCE,
     feedback.CONFIG_SOURCE,
     package.CONFIG_SOURCE,
     runner_cli.CONFIG_SOURCE,

@@ -7,6 +7,7 @@ from pathlib import Path
 
 import pytest
 
+from ki_dev.handoff_limit import DEFAULT_BASE_MAX_CHARS
 from ki_dev.ops.checks.preflight import (
     PreflightReport,
 )
@@ -24,7 +25,6 @@ from ki_dev.ops.context.guidelines_source import (
     load_guidelines,
     sync_guideline_documents,
 )
-from ki_dev.ops.context.limit import DEFAULT_BASE_MAX_CHARS
 from tests.guideline_fixtures import (
     SOURCES,
     guideline_data,

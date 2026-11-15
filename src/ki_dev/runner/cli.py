@@ -30,6 +30,7 @@ from ki_dev.deltas.beads_changes import beads_store_exists
 from ki_dev.flow.binding import BindingError
 from ki_dev.flow.model import Flow, FlowError
 from ki_dev.flow_ops.review import package_ops as package_ops
+from ki_dev.handoff_limit_config import load_base_max_chars
 from ki_dev.ops.checks import PREFLIGHT
 from ki_dev.ops.checks.options import (
     PreflightOptionError,
@@ -46,7 +47,6 @@ from ki_dev.ops.checks.preflight_output import _exit_detail
 from ki_dev.ops.context.bead_input import BeadInputInvalidError
 from ki_dev.ops.context.beads_reader import BeadsReadError, read_issue
 from ki_dev.ops.context.blocks import next_step_lines
-from ki_dev.ops.context.limit_config import load_base_max_chars
 from ki_dev.ops.git.finalizer import RepositoryFinalizer
 from ki_dev.ops.git.identity import git_identity
 from ki_dev.ops.git.support import FinalizationFailure

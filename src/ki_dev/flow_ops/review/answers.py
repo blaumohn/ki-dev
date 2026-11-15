@@ -31,8 +31,10 @@ from ki_dev.flow_ops.review.model import (
     ReviewModel,
 )
 from ki_dev.flow_ops.review.write_answer import (
+    phase_feedback_limit,
     read_json,
     read_write,
+    reject_null_characters,
     write_schema,
 )
 from ki_dev.ops.checks import PREFLIGHT
@@ -66,7 +68,6 @@ from ki_dev.runner.review_output import (
     parse_planning_answer,
 )
 from ki_dev.step.boundary import (
-    feedback_limit,
     progress,
     project_preflight_config,
 )
@@ -152,6 +153,8 @@ class ReviewOps:
         das Review endet mit einem geprüften Urteil,
         Entscheidung und Quelle mit einem ihrer Ereignisse."""
         kind = self._kind(handoff.state)
+        if "\x00" in raw:
+            raise AnswerError("Antwort abgeschnitten")
         if kind in WRITE_KINDS:
             return read_write(
                 raw, write_schema(self.flow.flow, handoff.state)
@@ -201,7 +204,9 @@ class ReviewOps:
             finding=finding,
             feedback=cast(str | None, data.get(FEEDBACK)),
             feedback_limit=(
-                None if finding is None else feedback_limit()
+                None
+                if finding is None
+                else phase_feedback_limit(self.flow.flow, base.state)
             ),
             pass_allowed=self._pass_allowed(data),
             verdict=(
@@ -257,8 +262,10 @@ class ReviewOps:
         Aufrufs ausführt (Profil, sonst Projekt)."""
         refs = [ref for ref, _ in criteria_with_refs(call.issue)]
         try:
+            value = load_json_object(raw)
+            reject_null_characters(value)
             return parse_planning_answer(
-                json.dumps(normalize_control(load_json_object(raw))),
+                json.dumps(normalize_control(value)),
                 self.flow.flow,
                 refs,
                 CONTROL_SCHEMA,

@@ -10,6 +10,9 @@ id = "investigate"
 use = "write_review"
 next = "finished"
 
+[phase.feedback]
+write = 2000
+
 [phase.template]
 write = "role-investigate"
 review = "review-investigate"

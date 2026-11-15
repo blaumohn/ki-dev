@@ -10,6 +10,12 @@ from ki_dev.step.boundary import feedback_limit
 from ki_dev.step.package import AnswerError
 
 
+def phase_feedback_limit(flow: Flow, state: str) -> int:
+    limits = flow.phase_feedback.get(state.partition(".")[0], {})
+    limit = limits.get(flow.state(state).kind, limits.get("write"))
+    return feedback_limit() if limit is None else limit
+
+
 def read_write(raw: str, schema: dict) -> tuple[dict, str]:
     value = read_json(raw, schema, "Schreibantwort")
     feedback = value.get("feedback")
@@ -26,7 +32,7 @@ def write_schema(
     feedback = {
         "type": ["string", "null"],
         "pattern": r"\S",
-        "maxLength": feedback_limit(),
+        "maxLength": phase_feedback_limit(flow, state),
     }
     properties = {"feedback": feedback, "event": {"enum": events}}
     schema = {
@@ -67,11 +73,27 @@ def write_schema(
 def read_json(raw: str, schema: dict, what: str) -> dict:
     """JSON-Objekt nach ``schema``; Diagnose nennt Feld und Regel, nie
     den Rohwert."""
+    if "\x00" in raw:
+        raise AnswerError("Antwort abgeschnitten")
     try:
         value = json.loads(raw)
     except json.JSONDecodeError as exc:
         raise AnswerError(f"{what}: kein JSON ({exc.msg})") from exc
+    reject_null_characters(value)
     for error in Draft202012Validator(schema).iter_errors(value):
         path = ".".join(map(str, error.absolute_path)) or "$"
         raise AnswerError(f"{what} ungültig: {path}: {error.validator}")
     return cast(dict, value)
+
+
+def reject_null_characters(value: object) -> None:
+    """Auch JSON-escapierte Nullzeichen sind ein Protokollfehler."""
+    if isinstance(value, str) and "\x00" in value:
+        raise AnswerError("Antwort abgeschnitten")
+    if isinstance(value, dict):
+        for key, item in value.items():
+            reject_null_characters(key)
+            reject_null_characters(item)
+    if isinstance(value, list):
+        for item in value:
+            reject_null_characters(item)

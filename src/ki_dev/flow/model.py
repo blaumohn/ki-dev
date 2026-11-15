@@ -28,6 +28,7 @@ from ki_dev.flow.contract import (
     Verdict,
     Vocabulary,
 )
+from ki_dev.flow.feedback import load_phase_feedback
 from ki_dev.flow.pattern import PatternError, expand
 from ki_dev.flow.schema import (
     _CHART_VALIDATOR,
@@ -107,6 +108,7 @@ def parse_flow(raw: object, root: Traversable = SHIPPED) -> Flow:
         return _parse_statechart(raw, root)
     raw = with_pattern_catalog(raw, root)
     _check_schema(raw, _PATTERN_VALIDATOR)
+    feedback = load_phase_feedback(cast(dict, raw), Path.cwd())
     where = f"{cast(dict, raw).get('name')}.toml"
     try:
         table = expand(cast(dict, raw), where)
@@ -115,6 +117,7 @@ def parse_flow(raw: object, root: Traversable = SHIPPED) -> Flow:
     return replace(
         _flow(table, where, root),
         phases=tuple(phase["id"] for phase in raw.get("phase", ())),
+        phase_feedback=feedback,
     )
 
 

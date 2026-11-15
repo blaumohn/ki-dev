@@ -4,6 +4,7 @@ from jsonschema import Draft202012Validator
 
 from ki_dev.flow.binding import BINDINGS_SCHEMA
 from ki_dev.flow.contract import HISTORY, FlowError, Verdict
+from ki_dev.flow.feedback import FEEDBACK_SCHEMA
 
 _LOCAL = r"\./(?!.*\.\.)[A-Za-z0-9_][A-Za-z0-9_./-]*"
 
@@ -276,6 +277,7 @@ _PATTERN_SCHEMA = {
                     "id": _NAME,
                     "use": _NAME,
                     "next": _ID,
+                    "feedback": FEEDBACK_SCHEMA,
                     "operation": {
                         "type": "object",
                         "additionalProperties": _NAME,
@@ -381,6 +383,12 @@ def _check_schema(
         where = f"{name}.toml" if isinstance(name, str) else "Ablauf"
         path = ".".join(map(str, error.absolute_path)) or "$"
         detail = error.validator
+        if (
+            "phase" in error.absolute_path
+            and "feedback" in error.absolute_path
+        ):
+            phase = raw["phase"][error.absolute_path[1]]
+            detail += f"; Phase {phase.get('id', '?')}"
         if "beads" in error.absolute_path and error.validator == "enum":
             detail += f" (Beads-Zugriff {error.instance!r})"
             if "phase" in error.absolute_path:

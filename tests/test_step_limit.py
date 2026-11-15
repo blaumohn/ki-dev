@@ -4,20 +4,20 @@ from pathlib import Path
 
 import pytest
 
-from ki_dev.ops.context.bead_input import BeadInput
-from ki_dev.ops.context.guidelines import GuidelineSection
-from ki_dev.ops.context.limit import (
+from ki_dev.handoff_limit import (
     DEFAULT_BASE_MAX_CHARS,
     MAX_DIAGNOSIS_CHARS,
     HandoffBaseTooLongError,
     check_base_length,
 )
-from ki_dev.ops.context.limit_config import (
+from ki_dev.handoff_limit_config import (
     LimitConfigInvalidError,
     LimitConfigReadError,
     base_max_chars_from,
     load_base_max_chars,
 )
+from ki_dev.ops.context.bead_input import BeadInput
+from ki_dev.ops.context.guidelines import GuidelineSection
 from tests.turn_helpers import (
     HANDOFF_STATES,
     render_base_handoff,

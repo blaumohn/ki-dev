@@ -4,7 +4,7 @@ import json
 from dataclasses import replace
 
 from ki_dev.adapter.mock import MockAnswers
-from ki_dev.ops.context.limit import check_base_length
+from ki_dev.handoff_limit import check_base_length
 from ki_dev.run_store import RunStore
 from ki_dev.runner.safety import CallLedger
 from tests.executor_specs import LOCAL

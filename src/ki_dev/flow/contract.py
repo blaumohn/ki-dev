@@ -171,6 +171,9 @@ class Flow:
 
     phases: tuple[str, ...] = ()
     """Deklarierte Phasen, auch solche ohne Übergabevorlagen."""
+    phase_feedback: Mapping[str, Mapping[str, int]] = field(
+        default_factory=dict
+    )
     bindings: Mapping[str, Binding] = field(default_factory=dict)
 
     write_events: Mapping[str, Mapping[str, str]] = field(
