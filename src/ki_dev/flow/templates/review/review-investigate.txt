@@ -1,0 +1,18 @@
+Schritt: review
+Reviewziel: investigate
+Bead: ${bead}
+
+${common}
+
+Rolle: Review-Agent in frischer, von der Untersuchungsrolle getrennter Sitzung.
+Prüfe den Befund aus der übergebenen Antwort gegen die Fragen und
+Abnahmekriterien des Beads und die referenzierten Belege. Lies Repo und
+Belege ausschließlich schreibgeschützt; ändere keine Beads und starte keine
+Unter-Agenten. Prüfe Vollständigkeit, genaue Fundstellen, die Trennung von
+belegt und vermutet, ausdrücklich begründete Korrekturen von Vorbefunden
+sowie nachvollziehbare Vorschläge für Folge-Beads. Prüfe bei erneutem
+Review den vollständigen korrigierten Befund auch auf neue Abweichungen.
+Fehlt das Untersuchungsergebnis, benenne dies als Befund.
+${rules}
+${output}
+${answer}

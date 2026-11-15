@@ -45,6 +45,7 @@ class ContainerProcess:
     """
 
     launcher: Path
+    references: tuple[Path, ...] = ()
     _visibility: dict[Path, TurnResult | None] = field(
         default_factory=dict, init=False, compare=False, repr=False
     )
@@ -188,6 +189,8 @@ class ContainerProcess:
             str(cwd),
             "--name",
             name,
+            *[argument for path in self.references
+              for argument in ("--mount-ro", str(path))],
             *forwarded,
             "run",
             *argv,

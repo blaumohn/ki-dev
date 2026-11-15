@@ -1,0 +1,59 @@
+# Untersuchung mit schreibgeschützten Belegen und Ergebnis in der Antwort.
+name = "investigate"
+templates = "review"
+pattern_catalog = ["ki_dev:review"]
+start = "investigate"
+
+[[phase]]
+id = "investigate"
+use = "write_review"
+next = "finished"
+
+[phase.template]
+write = "role-investigate"
+review = "review-investigate"
+again = "review-investigate"
+
+[phase.input]
+review = { feedback = "write" }
+
+[phase.require]
+write = ["source_refs"]
+review = ["source_refs"]
+
+[phase.context]
+write = [
+  { use = "epic_sections" }, { use = "source_refs" },
+  { use = "criteria" }, { use = "next_steps" },
+  { use = "guidelines" }, { use = "attempt" },
+]
+review = [
+  { use = "finding_classes" }, { use = "feedback_review" },
+  { use = "epic_sections" }, { use = "source_refs" },
+  { use = "criteria" }, { use = "next_steps" },
+  { use = "guidelines" }, { use = "attempt" },
+]
+
+[phase.role]
+write = "worker"
+review = "review"
+correction = "worker"
+
+[phase.actor]
+write = "Untersuchungsrolle"
+review = "Review-Agent (Untersuchungsprüfung)"
+correction = "Untersuchungsrolle (bisherige Sitzung)"
+
+[phase.hint.write]
+done = "`ki-dev -f investigate step {bead} investigate.review investigate=ANTWORT.json`"
+
+[phase.hint.review]
+PASS = "Befund und Vorschläge aus der Antwort auswerten; Folge-Beads legt der Mensch an"
+fix = "Befunde an die Untersuchungsrolle (bisherige Sitzung); vollständigen Befund in feedback zurückgeben"
+
+[phase.hint.correction]
+done = "`ki-dev -f investigate step {bead} investigate.correction investigate.correction=ANTWORT.json`"
+
+[phase.hint.decision]
+accept = "Untersuchung beenden und Befund aus der Antwort auswerten (kein PASS)"
+correct = "Befunde an die Untersuchungsrolle (bisherige Sitzung)"

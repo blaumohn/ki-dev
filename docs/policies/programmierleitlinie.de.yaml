@@ -16,6 +16,15 @@ roles:
   map.again:
     common: []
     sections: []
+  investigate.write:
+    common: []
+    sections: []
+  investigate.review:
+    common: []
+    sections: []
+  investigate.again:
+    common: []
+    sections: []
   graph.write:
     sections: [architektur-planung]
   graph.review:

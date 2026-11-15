@@ -77,7 +77,7 @@ _POSITIVE = {"type": "number", "exclusiveMinimum": 0}
 _CONTAINER = {
     "type": "object",
     "additionalProperties": False,
-    "properties": {"launcher": _TEXT},
+    "properties": {"launcher": _TEXT, "references": _TEXTS},
 }
 _FINALIZATION = {
     "type": "object",
@@ -231,6 +231,11 @@ def load_profile(path: Path) -> Profile:
         raise ProfileError("$: TOML") from None
     schema = profile_schema()
     _validate(raw, schema)
+    if "container" in raw and "references" in raw["container"]:
+        raw["container"]["references"] = [
+            str(Path(value).expanduser().resolve())
+            for value in raw["container"]["references"]
+        ]
     metadata = schema["properties"]
     roles = {
         name: {

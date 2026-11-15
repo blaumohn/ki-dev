@@ -16,6 +16,15 @@ roles:
   map.again:
     common: [beads-lesen, quellenverweise, rollenrechte, sitzungsende]
     sections: []
+  investigate.write:
+    common: [beads-lesen, quellenverweise, rollenrechte, sitzungsende]
+    sections: []
+  investigate.review:
+    common: [beads-lesen, quellenverweise, rollenrechte, sitzungsende]
+    sections: []
+  investigate.again:
+    common: [beads-lesen, quellenverweise, rollenrechte, sitzungsende]
+    sections: []
   graph.write:
     sections: []
   graph.review:

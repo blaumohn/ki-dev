@@ -167,6 +167,15 @@ auf stderr zeigt, welche greift; sonst `env -u PYTHONPATH ki-dev …`.
 Kopie aus `make setup-runtime`
 ([Eigenentwicklung](self-development.de.md#agenten-und-prüfbefehle-im-container)).
 
+`references = ["/pfad/belege", "/pfad/protokolle"]` unter `[container]`
+bindet jeden Ordner mit `--mount-ro` schreibgeschützt unter
+`/references/<Ordnername>` ein, auch bei der Sichtbarkeitsprüfung.
+Nur ausdrücklich genannte Ordner werden zusätzlich eingebunden.
+`~` wird erweitert; relative Pfade beziehen sich auf das Arbeitsverzeichnis
+beim Laden des Profils. Fehlende Pfade und Dateien weisen den Start ab.
+Der Arbeitsordner bleibt separat eingebunden; Untersuchungsrollen lesen
+ihn gemäß ihrem Auftrag nur ([Untersuchungsablauf](ablauf-investigate.de.md)).
+
 Der Arbeitsordner muss in den Docker-Dateifreigaben liegen
 (Docker Desktop: Einstellungen → Resources → File sharing).
 Vor dem ersten Prozessaufruf je Pfad prüft ki-dev mit einer
