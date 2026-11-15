@@ -13,7 +13,6 @@ import re
 
 import pytest
 
-from ki_dev.adapter.agent import AgentSession
 from ki_dev.adapter.executors import ClaudeCliAdapter, Effort
 from ki_dev.adapter.executors.contract import (
     QuotaMeasurement,
@@ -35,6 +34,7 @@ from ki_dev.usage import (
     UsageEvent,
     UsageStatus,
 )
+from tests.agent_session_factory import agent_session
 from tests.executor_specs import BOOKED, LOCAL, spec_for
 from tests.executors.usage_fakes import write_usage_cli
 from tests.test_runner_dispatch import (
@@ -292,7 +292,7 @@ def test_real_adapter_books_the_usage_from_the_cli_output(
             resets_at=9_999_999_999,
         ),
     )
-    worker = AgentSession(
+    worker = agent_session(
         adapter, None, "model", Effort.LOW, spec=spec_for(adapter)
     )
     review = MockAnswers(LOCAL, [_answer("PASS")])

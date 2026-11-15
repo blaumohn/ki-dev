@@ -16,7 +16,7 @@ from dataclasses import dataclass
 from functools import partial
 from pathlib import Path
 
-from jsonschema import Draft202012Validator
+from jsonschema import Draft202012Validator, validators
 
 from ki_dev.adapter import manual, mock
 from ki_dev.adapter.agent import AgentSession
@@ -45,6 +45,16 @@ from ki_dev.usage_accounting import metadata
 
 class ProfileError(ValueError):
     """Ungültiges Profil; Diagnosen nennen Feldpfade, keine Werte."""
+
+
+# JSON Schema zählt auch 1.0 als integer; die Python-Verträge der
+# Rollengrenzen verlangen dagegen int, damit CLI-Zähler gültig bleiben.
+_ProfileValidator = validators.extend(
+    Draft202012Validator,
+    type_checker=Draft202012Validator.TYPE_CHECKER.redefine(
+        "integer", lambda _checker, value: type(value) is int
+    ),
+)
 
 
 @dataclass(frozen=True)
@@ -189,7 +199,7 @@ def _finite(value: object, path: str = "") -> None:
 def _validate(raw: dict, schema: dict) -> None:
     _finite(raw)
     errors = sorted(
-        Draft202012Validator(schema).iter_errors(raw),
+        _ProfileValidator(schema).iter_errors(raw),
         key=lambda e: list(map(str, e.absolute_path)),
     )
     if not errors:

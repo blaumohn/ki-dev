@@ -24,6 +24,8 @@ RUN_DEFAULTS = {
     "protocol_attempts": 3,
 }
 ROLE_DEFAULTS = {
+    "max_turns": 12,
+    "max_budget_usd": 1.0,
     "max_context_tokens": 80_000,
     "max_usage_delta_percentage_points": 20.0,
 }
@@ -51,6 +53,8 @@ ROLE_SCHEMA = {
     "additionalProperties": False,
     "required": list(ROLE_DEFAULTS),
     "properties": {
+        "max_turns": COUNT,
+        "max_budget_usd": POSITIVE,
         "max_context_tokens": COUNT,
         # wie TurnBudget: in (0, 100] Prozentpunkten
         "max_usage_delta_percentage_points": {

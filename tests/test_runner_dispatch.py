@@ -13,7 +13,6 @@ import json
 
 import pytest
 
-from ki_dev.adapter.agent import AgentSession
 from ki_dev.adapter.contract import AnswerPending
 from ki_dev.adapter.executors import Effort
 from ki_dev.adapter.executors.contract import (
@@ -31,6 +30,7 @@ from ki_dev.runner.dispatch import Dispatch, role_of
 from ki_dev.runner.events import check_conformance
 from ki_dev.runner.package import PackageRunner
 from ki_dev.runner.protocol import RUN_DOC
+from tests.agent_session_factory import agent_session
 from tests.executor_specs import LOCAL, spec_for
 from tests.finalize_helpers import finalization_catalog
 
@@ -274,7 +274,7 @@ def test_codex_timeout_books_rollout_and_resumes(
             resets_at=9_999_999_999,
         ),
     )
-    worker = AgentSession(
+    worker = agent_session(
         adapter, None, "gpt", Effort.LOW, spec=spec_for(adapter)
     )
     run = _booked_runner(tmp_path, {
@@ -346,7 +346,7 @@ def test_codex_nonzero_resume_keeps_unknown_usage_block(
             resets_at=9_999_999_999,
         ),
     )
-    worker = AgentSession(
+    worker = agent_session(
         adapter, "resume", "gpt", Effort.LOW, spec=spec_for(adapter)
     )
     run = _booked_runner(tmp_path, {

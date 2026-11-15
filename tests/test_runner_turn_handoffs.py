@@ -5,13 +5,13 @@ from dataclasses import replace
 
 import pytest
 
-from ki_dev.adapter.agent import AgentSession
 from ki_dev.adapter.executors import Effort
 from ki_dev.adapter.mock import MockAnswers
 from ki_dev.flow.model import load_flow
 from ki_dev.run_store import RunStore, RunStoreError
 from ki_dev.runner import cli
 from ki_dev.runner.safety import CallLedger
+from tests.agent_session_factory import agent_session
 from tests.executor_specs import LOCAL
 from tests.test_runner_cli_package import invoke, profile
 from tests.test_runner_cli_package import project as project
@@ -23,7 +23,7 @@ from tests.test_runner_output_schema import RecordingExecutor
 def test_run_saves_exact_turn_requests(tmp_path, project, monkeypatch):
     flow = load_flow("implement")
     executor = RecordingExecutor(flow)
-    agent = AgentSession(
+    agent = agent_session(
         executor, None, "model", Effort.LOW, spec=LOCAL
     )
     monkeypatch.setattr(

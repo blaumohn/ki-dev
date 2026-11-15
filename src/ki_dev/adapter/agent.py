@@ -88,12 +88,16 @@ class AgentSession:
     session_id: str | None
     model: str
     effort: Effort
-    budget: TurnBudget = TurnBudget()
+    budget: TurnBudget
     last_result: TurnResult | None = None
     spec: ExecutorSpec = field(kw_only=True)
     on_session: Callable[[str], None] | None = field(
         default=None, kw_only=True
     )
+
+    def __post_init__(self) -> None:
+        if not isinstance(self.budget, TurnBudget):
+            raise TypeError("budget muss ein TurnBudget sein")
 
     def ask(self, request: TurnPrompt) -> str:
         return _send(

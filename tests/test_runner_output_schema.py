@@ -4,7 +4,6 @@ import json
 
 import pytest
 
-from ki_dev.adapter.agent import AgentSession
 from ki_dev.adapter.executors import (
     Access,
     Effort,
@@ -16,6 +15,7 @@ from ki_dev.flow_ops.review.answers import ReviewOps
 from ki_dev.review_decision import cli_schema
 from ki_dev.runner import cli
 from ki_dev.step.package import load_package_ops
+from tests.agent_session_factory import agent_session
 from tests.executor_specs import LOCAL
 from tests.test_runner_cli_package import invoke, profile
 from tests.test_runner_cli_package import project as project
@@ -53,7 +53,7 @@ def test_package_passes_schema_and_access_to_executor(
 ):
     flow = load_flow("implement")
     executor = RecordingExecutor(flow)
-    agent = AgentSession(
+    agent = agent_session(
         executor, None, "model", Effort.LOW, spec=LOCAL
     )
     monkeypatch.setattr(

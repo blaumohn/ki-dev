@@ -9,7 +9,6 @@ from dataclasses import asdict
 
 import pytest
 
-from ki_dev.adapter.agent import AgentSession
 from ki_dev.adapter.contract import TurnPrompt
 from ki_dev.adapter.executors.claude_cli import ClaudeCliAdapter
 from ki_dev.adapter.executors.contract import (
@@ -32,6 +31,7 @@ from ki_dev.runner.limits import limit_reasons
 from ki_dev.runner.meter import Meter
 from ki_dev.runner.package import PackageRunner
 from ki_dev.runner.safety import CallLedger, SafetyLimits, SafetyStop
+from tests.agent_session_factory import agent_session
 from tests.executor_specs import LOCAL
 from tests.test_runner_dispatch import FLOW, _answer, _catalog, _read
 
@@ -312,7 +312,7 @@ def test_agent_session_measures_through_real_adapter_and_fake_cli(
     spec = ExecutorSpec("claude", "claude-cli", frozenset(
         {Measure.CONTEXT, Measure.QUOTA}
     ))
-    session = AgentSession(
+    session = agent_session(
         adapter, "session-1", "model", Effort.LOW,
         spec=spec,
     )
