@@ -12,7 +12,9 @@ import re
 from dataclasses import replace
 from pathlib import Path
 from tempfile import TemporaryDirectory
+from time import time
 
+from ki_dev.codex_usage import codex_session_event
 from ki_dev.tool_versions import load_tool_versions
 from ki_dev.usage import normalize_codex_turn_usage
 
@@ -140,6 +142,15 @@ class CodexCliAdapter(CliAdapter):
                 cli_version=cli_version,
             ),
             session_id=session_id,
+        )
+
+        measured = replace(
+            measured,
+            usage_event=codex_session_event(
+                measured.usage_event,
+                resumed=request.session_id is not None,
+                observed_at=time(),
+            ),
         )
 
         if (
@@ -270,7 +281,10 @@ def _timeout_usage(
         )
         return replace(
             result, session_id=session_id, usage=usage,
-            usage_event=replace(event, source="codex_rollout"),
+            usage_event=codex_session_event(
+                replace(event, source="codex_rollout"),
+                resumed=False, observed_at=time(),
+            ),
         )
     except (OSError, ValueError) as exc:
         return replace(

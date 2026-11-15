@@ -12,6 +12,7 @@ from dataclasses import asdict, dataclass, fields
 from pathlib import Path
 
 from ki_dev.adapter.executors.contract import TurnResult, TurnStatus
+from ki_dev.codex_usage import attach_codex_baseline
 from ki_dev.flow.model import Verdict
 from ki_dev.run_store import RunStore, RunStoreError
 from ki_dev.runner.limits import limit_reasons
@@ -24,6 +25,7 @@ from ki_dev.usage_accounting import (
     reconcile_call,
     started,
 )
+from ki_dev.usage_evidence import validate_usage_observation
 
 # Fortschritt fuer ``ki-dev -f implement --verbose``.
 _log = logging.getLogger("ki_dev.run")
@@ -271,9 +273,9 @@ class CallLedger:
         """Attach compact evidence without resolving an unknown
         external effect.
 
-        Cumulative counters require an explicit, same-session
-        baseline and describe the whole call interval; they are
-        never individual requests.
+        Kumulative Zähler brauchen eine belegte Basis derselben Sitzung.
+        Codex-CLI-Summen erhalten sie aus vorher persistierten Belegen.
+        Sie beschreiben das Aufrufintervall, keine Einzelrequests.
         """
         if (
             event.counter_scope == CounterScope.CUMULATIVE_SESSION
@@ -298,6 +300,7 @@ class CallLedger:
             # Request identity belongs to exactly one call, even
             # across runs. Paths and observation times are
             # provenance, not identity.
+            previous = []
             for path in self.store.root.glob("*/usage/*/*.json"):
                 same_call = (
                     path.parent.name == call_id
@@ -306,12 +309,14 @@ class CallLedger:
                 if same_call:
                     continue
                 old = self.store._load_json(path)
+                validate_usage_observation(old)
                 other = old["event"]
                 if (event.provider, event.session_id) != (
                     other["provider"],
                     other["session_id"],
                 ):
                     continue
+                previous.append(old)
                 if evidence_ref == old["evidence_ref"]:
                     raise SafetyStop(
                         "Verbrauchsbeleg bereits einem anderen "
@@ -343,6 +348,7 @@ class CallLedger:
                     raise SafetyStop(
                         "Ueberlappende kumulative Aufrufintervalle"
                     )
+            value = attach_codex_baseline(value, previous)
             self.store.write_usage(call_id, value)
 
     def usage_report(

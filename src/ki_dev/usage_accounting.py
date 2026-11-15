@@ -317,7 +317,14 @@ def reconcile_call(
                 }
             requests[key] = value
     usage = result.get("usage") if result else None
-    if usage is not None:
+    # Bei kumulativen Summen ist nur das belegte Delta buchbar.
+    # Das alte Ergebnisfeld enthält weiterhin den rohen Sitzungsstand.
+    if usage is not None and not any(
+        record["summary"]
+        and record["event"]["counter_scope"]
+        == CounterScope.CUMULATIVE_SESSION
+        for record in records
+    ):
         summaries.append(
             dict(
                 zip(

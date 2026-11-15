@@ -262,7 +262,16 @@ letzte abgeschlossene Agentenantwort und den Verbrauch aus
 `turn.completed`. Fehlerereignisse oder fehlende Verbrauchswerte
 sind kein Erfolg. `cached_input_tokens` ist eine Teilmenge von
 `input_tokens`; in der gemeinsamen Bilanz wird dieser Anteil genau
-einmal gezaehlt. Die Claude-spezifischen Turn-/Kosten-/Kontextgrenzen
+einmal gezaehlt. Nach `exec resume` ist `turn.completed.usage` eine
+Sitzungssumme (belegt mit CLI 0.167.1). Der Adapter kennzeichnet sie als
+`cumulative_session`; die Bilanz persistiert den letzten vorher belegten
+CLI-Stand derselben Sitzung als Baseline und bucht nur die Differenz.
+Der erste Turn einer neuen Sitzung bleibt eine Aufrufsumme. Ohne bekannte
+Baseline bleibt `counter_baseline_unknown` sichtbar; der rohe Ergebniswert
+wird nicht ersatzweise addiert. Ein reiner Timeout-Deltabeleg ist kein
+belegter Sitzungsstand. Bereits gespeicherte alte Aufrufsummen
+werden nicht nachträglich umgedeutet.
+Die Claude-spezifischen Turn-/Kosten-/Kontextgrenzen
 werden nicht als unterstuetzte Codex-Funktionen ausgegeben.
 `measure_context` liefert deshalb unveraendert den `UNSUPPORTED`-
 Standard aus `CliAdapter`: Codex hat keine mit Claudes

@@ -1198,7 +1198,10 @@ def test_adapter_binds_usage_to_executed_cli_version(
     assert event.cli_version == version
     assert event.provider == provider
     assert event.session_id == request.session_id
-    assert event.counter_scope is CounterScope.CALL_TOTAL
+    assert event.counter_scope is (
+        CounterScope.CUMULATIVE_SESSION
+        if provider == "codex" else CounterScope.CALL_TOTAL
+    )
     assert event.status is UsageStatus.MEASURED
     assert event.tokens == expected_tokens
     assert result.usage is not None

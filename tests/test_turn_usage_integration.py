@@ -29,7 +29,7 @@ from ki_dev.adapter.executors.contract import (
 )
 from ki_dev.flow_ops.implement.machine import Limits
 from ki_dev.run_store import RunStore
-from ki_dev.runner.safety import CallLedger
+from ki_dev.runner.safety import CallLedger, SafetyLimits, SafetyStop
 from ki_dev.usage import CounterScope, TokenCounts, UsageStatus
 from tests.executor_specs import spec_for
 from tests.executors.usage_fakes import write_usage_cli
@@ -151,7 +151,12 @@ def test_cli_turn_records_usage_once_through_agent_and_ledger(
     assert trace.read_text().splitlines().count("turn") == 1
     store = RunStore(tmp_path, "guard")
     report = CallLedger(store).usage_report()
-    assert report.total == expected_tokens.total
+    # Codex setzt hier ausdrücklich eine schon bestehende Sitzung fort.
+    # Ohne belegten Vorstand bleibt die Rohsumme ungebucht.
+    missing_baseline = provider == "codex"
+    assert report.total == (
+        0 if missing_baseline else expected_tokens.total
+    )
     recorded = [call for call in report.calls if call.evidence_refs]
     assert len(recorded) == 1
     call = recorded[0]
@@ -161,9 +166,17 @@ def test_cli_turn_records_usage_once_through_agent_and_ledger(
         "cache_creation": expected_tokens.cache_creation,
         "output": expected_tokens.output,
     }
-    assert call.counts == expected_counts
-    assert call.reconciliation == "summary_only"
-    assert set(call.gaps) <= {"attribution_missing"}
+    assert call.counts == (
+        dict.fromkeys(expected_counts, 0)
+        if missing_baseline else expected_counts
+    )
+    assert call.reconciliation == (
+        "unknown" if missing_baseline else "summary_only"
+    )
+    if missing_baseline:
+        assert "counter_baseline_unknown" in call.gaps
+    else:
+        assert set(call.gaps) <= {"attribution_missing"}
     assert call.attribution is not None
     assert call.attribution.role == role
     assert call.attribution.session_id == role
@@ -179,7 +192,10 @@ def test_cli_turn_records_usage_once_through_agent_and_ledger(
     assert event["session_id"] == role
     assert event["cli_version"] == adapter_type.cli_version_pin
     assert event["status"] == UsageStatus.MEASURED.value
-    assert event["counter_scope"] == CounterScope.CALL_TOTAL.value
+    assert event["counter_scope"] == (
+        CounterScope.CUMULATIVE_SESSION.value
+        if missing_baseline else CounterScope.CALL_TOTAL.value
+    )
     assert event["source"] == (
         "cli_result" if provider == "claude" else "cli_turn_completed"
     )
@@ -188,4 +204,13 @@ def test_cli_turn_records_usage_once_through_agent_and_ledger(
     # Erneutes Lesen aus einem neuen Ledger zaehlt nichts doppelt.
     reopened = CallLedger(RunStore(tmp_path, "guard"))
     assert reopened.usage_report() == report
-    reopened.reserve("after-turn", role, True, adapter.name)
+    if missing_baseline:
+        with pytest.raises(
+            SafetyStop, match="counter_baseline_unknown"
+        ):
+            reopened.reserve(
+                "after-turn", role, True, adapter.name,
+                limits=SafetyLimits(),
+            )
+    else:
+        reopened.reserve("after-turn", role, True, adapter.name)
