@@ -21,7 +21,8 @@ from ki_dev.runner.protocol import RunModel
 @pytest.mark.parametrize("event,error,counter,field", [
     ("process_error", ExecutorError,
      "process_retry", "process_retries"),
-    ("protocol_error", ExecutorProtocolError,
+    ("protocol_error",
+     lambda reason: ExecutorProtocolError(reason, "answer.json"),
      "protocol_attempt", "protocol_attempts"),
 ])
 def test_technical_retries_use_configured_limits_after_reload(
