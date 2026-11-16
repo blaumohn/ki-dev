@@ -1,138 +1,79 @@
-"""Laufprofil als JSON Schema: Feldpfade ohne Werte, Rollenfelder je
-Transport, Beispielprofil der Doku."""
-
-from __future__ import annotations
-
-import hashlib
-import re
-import subprocess
-import tomllib
-from pathlib import Path
+"""Weitere Profilfehler und Git-Identität an der Paket-CLI-Grenze."""
 
 import pytest
+from plumbum import local
 
-from ki_dev.flow_ops.implement.cli import (
-    _finalizer,
-    _require_target_identity,
-    load_profile,
-)
-from ki_dev.flow_ops.implement.config import (
-    RunConfigError,
-    check_run_config,
-)
+from ki_dev.runner import cli
+from ki_dev.runner.profile import ProfileError
+from tests.test_runner_profile import BASE, profile
 
-DOC = Path(__file__).parent.parent / "docs" / "ausfuehrer.de.md"
 SECRET = "geheim-4711"
 
 
-def _profile(**changes):
-    profile = {
-        "workdir": "/work",
-        "access_profile": "write",
-        "worker": {
-            "executor": "claude",
-            "session_id": "w",
-            "model": "m",
-            "effort": "low",
-        },
-        "review": {"executor": "manual"},
-        "finalization": {
-            "target_workdir": "/ziel",
-            "target_ref": "refs/heads/main",
-            "commit_message": "Abschluss",
-            "data_mode": "file_proposal",
-        },
-    }
-    profile.update(changes)
-    return profile
+def test_finalization_without_data_mode_uses_the_supported_one(
+    tmp_path, monkeypatch,
+):
+    monkeypatch.setattr(cli, "git_identity", lambda _: ("Test", "t@x"))
+    finalization = profile(tmp_path).finalization
+    finalization["target_ref"] = "refs/heads/main"
 
-
-def test_valid_profile_passes():
-    check_run_config(_profile(), "Profil")
-
-
-def test_finalization_without_data_mode_uses_the_supported_one():
-    """``data_mode`` hat genau einen unterstützten Wert und darf
-    fehlen; ein anderer Wert bleibt ein Fehler."""
-    finalization = {
-        key: value
-        for key, value in _profile()["finalization"].items()
-        if key != "data_mode"
-    }
-    check_run_config(_profile(finalization=finalization), "Profil")
-    assert _finalizer(finalization).data_mode == "file_proposal"
-    with pytest.raises(RunConfigError, match="file_proposal"):
-        _finalizer({**finalization, "data_mode": "beads_direct"})
-
-
-def test_profile_without_session_id_passes():
-    """Ohne ``session_id`` legt der erste Aufruf der Rolle eine neue
-    Sitzung an."""
-    worker = {"executor": "codex", "model": "m", "effort": "low"}
-    check_run_config(_profile(worker=worker), "Profil")
+    assert cli._finalizer(finalization).data_mode == "file_proposal"
+    with pytest.raises(ValueError, match="file_proposal"):
+        cli._finalizer({**finalization, "data_mode": "beads_direct"})
 
 
 @pytest.mark.parametrize(
-    ("changes", "message"),
+    "text,field",
     [
-        ({SECRET: 1}, rf"\$: unbekannte Felder \['{SECRET}'\]"),
-        (
-            {"worker": {**_profile()["worker"], "timeout_s": SECRET}},
-            r"worker\.timeout_s: type",
-        ),
-        ({"workdir": " "}, r"workdir: pattern"),
-        (
-            {"review": {"executor": "manual", "model": SECRET}},
-            r"review: unbekannte Felder \['model'\]",
-        ),
-        (
-            {"worker": {"executor": "claude"}},
-            r"worker: fehlende Felder \['model', 'effort'\]",
-        ),
-        ({"access_profile": "admin"}, r"access_profile: enum"),
-        (
-            {"limits": {"changes_rounds": 1.5}},
-            r"limits\.changes_rounds",
-        ),
-        ({"tests": [{"name": "t", "argv": []}]}, r"tests\.0\.argv"),
+        (BASE + f'[{SECRET}]\nvalue = 1\n', f"{SECRET}.executor"),
+        (BASE.replace('executor = "mock"',
+                      f'executor = "mock"\ntimeout_s = "{SECRET}"'),
+         "worker.timeout_s"),
+        (BASE.replace('workdir = "/tmp/project"', 'workdir = " "'),
+         "workdir"),
+        (BASE.replace('executor = "mock"',
+                      f'executor = "manual"\nmodel = "{SECRET}"'
+                      ).replace(
+                          'answers = [\'{"event":"done",'
+                          '"attempt":"{attempt}"}\']\n', ""
+                      ), "worker.model"),
+        (BASE.replace('model = "model-name"\n', ""), "review.model"),
+        (BASE.replace('effort = "high"\n', ""), "review.effort"),
+        (BASE.replace('access_profile = "write"',
+                      'access_profile = "admin"'), "access_profile"),
+        (BASE + '[flow_limits]\nchanges_rounds = 1.5\n',
+         "flow_limits.changes_rounds"),
+        (BASE + '[[tests]]\nname = "t"\nargv = []\n', "tests.0.argv"),
     ],
 )
-def test_errors_name_field_path_without_value(changes, message):
-    with pytest.raises(RunConfigError, match=message) as caught:
-        check_run_config(_profile(**changes), "Profil")
+def test_errors_name_field_path_without_value(tmp_path, text, field):
+    with pytest.raises(ProfileError) as caught:
+        profile(tmp_path, text)
 
-    if SECRET not in message:
+    assert str(caught.value).startswith(f"{field}:")
+    if SECRET not in field:
         assert SECRET not in str(caught.value)
 
 
-def test_documented_example_profile_passes(tmp_path):
-    blocks = re.findall(r"```toml\n(.*?)```", DOC.read_text(), re.S)
-    (example,) = [b for b in blocks if "access_profile" in b]
-    path = tmp_path / "profil.toml"
-    path.write_text(example, encoding="utf-8")
-
-    profile = load_profile(path)
-
-    assert profile.values == tomllib.loads(example)
-    assert profile.ref() == {
-        "path": str(path),
-        "sha256": hashlib.sha256(example.encode()).hexdigest(),
-    }
-
-
 @pytest.mark.parametrize(
-    ("name", "email"),
+    "name,email",
     [("=", "="), ("Ada", "ki-dev@example.invalid")],
 )
 def test_start_rejects_placeholder_identity(tmp_path, name, email):
     repo = tmp_path / "ziel"
     repo.mkdir()
+    git = local["git"]["-C", str(repo)]
     for args in (
         ["init", "-q", "-b", "main"],
         ["config", "user.name", name],
         ["config", "user.email", email],
     ):
-        subprocess.run(["git", "-C", str(repo), *args], check=True)
-    config = {"finalization": {"target_workdir": str(repo)}}
-    with pytest.raises(RunConfigError, match="Abhilfe"):
-        _require_target_identity(config)
+        git[args].run(retcode=0, timeout=10)
+    finalization = {
+        "target_workdir": str(repo),
+        "target_ref": "refs/heads/main",
+        "commit_message": "Abschluss",
+    }
+
+    with pytest.raises(ValueError, match="finalization:.*Abhilfe"):
+        cli._finalizer(finalization)

@@ -1,27 +1,22 @@
-from __future__ import annotations
+"""Lesender Paketstatus und Antworten aus dem Posteingang."""
 
 import json
 from pathlib import Path
 
 import pytest
 
-from ki_dev.adapter.contract import (
-    RunTask,
-)
-from ki_dev.flow_ops.implement.cli import RunConfigError, status_run
-from ki_dev.flow_ops.implement.machine import IMPLEMENT, Limits, Phase
-from ki_dev.flow_ops.implement.runtime import (
-    RunResumeError,
-    RunRuntime,
-    StaticEvidenceCollector,
-)
-from ki_dev.ops.git.finalizer import StaticFinalizer
+from ki_dev.adapter.contract import RunTask
 from ki_dev.run_store import RunStore, RunStoreError
-from tests.runtime_fakes import (
-    FakeReviewer,
-    FakeWorker,
-    _context,
-)
+from ki_dev.runner.history import status_document
+from tests.test_runner_cli_package import invoke, profile, writing_mock
+from tests.test_runner_cli_package import project as project_fixture
+from tests.test_runner_dispatch import Inbox
+from tests.test_runner_dispatch_budget import Booked, _booked_runner
+
+
+@pytest.fixture
+def project(tmp_path, monkeypatch):
+    return project_fixture.__wrapped__(tmp_path, monkeypatch)
 
 
 def _task(run_id: str) -> RunTask:
@@ -35,340 +30,160 @@ def _task(run_id: str) -> RunTask:
     )
 
 
-
 def _tree(root: Path) -> dict[str, bytes]:
-    """Dateibaum eines Laufverzeichnisses mit Inhalt."""
     return {
         str(path.relative_to(root)): path.read_bytes()
-        for path in sorted(root.rglob("*"))
-        if path.is_file()
+        for path in root.rglob("*") if path.is_file()
     }
 
 
-
-def _add_configuration(tmp_path: Path, run_id: str) -> None:
-    manifest_path = tmp_path / run_id / "manifest.json"
-    manifest = json.loads(manifest_path.read_text())
-    manifest["configuration"] = {}
-    manifest_path.write_text(json.dumps(manifest))
-
-
-
-def _waiting_run(tmp_path: Path, run_id: str) -> RunRuntime:
-    """Lauf bis zur wartenden Entscheidung; der Schreiber bleibt
-    offen."""
-    runtime = RunRuntime(
-        RunStore(tmp_path, run_id),
-        FakeWorker(),
-        FakeReviewer(["decision", "PASS"]),
-        StaticEvidenceCollector((_context(1),)),
-        StaticFinalizer(),
+def _waiting_run(tmp_path):
+    worker = Booked(["done"])
+    review = Inbox()
+    runtime = _booked_runner(
+        tmp_path, {"worker": worker, "review": review}
     )
-    runtime.start(_task(run_id), Limits())
-    _add_configuration(tmp_path, run_id)
-    return runtime
+    result = runtime.start({}, "implement")
+    assert result["status"] == "awaiting_input"
+    return runtime, worker, review
 
 
-
-def _corrupt_record(tmp_path: Path, run_id: str, mutate) -> None:
-    path = tmp_path / run_id / "record.json"
-    document = json.loads(path.read_text())
+def _corrupt_record(tmp_path, mutate):
+    store = RunStore(tmp_path, "b")
+    document = store.load_record()
     mutate(document)
-    path.write_text(json.dumps(document))
-
-
-
-def _initialize_with_configuration(store: RunStore) -> None:
-    store.initialize(
-        {
-            "schema_version": 1,
-            "task": {},
-            "limits": {},
-            "configuration": {},
-        }
-    )
-
-
-
-def test_status_reads_persisted_state_without_advancing(tmp_path):
-    worker = FakeWorker()
-    reviewer = FakeReviewer(
-        ["decision", "PASS"]
-    )
-    with RunRuntime(
-        RunStore(tmp_path, "run-status"),
-        worker,
-        reviewer,
-        StaticEvidenceCollector((_context(1),)),
-        StaticFinalizer(),
-    ) as runtime:
-        waiting = runtime.start(_task("run-status"), Limits())
-
-    assert waiting.status == "waiting_decision"
-    _add_configuration(tmp_path, "run-status")
-
-    first = status_run("run-status", runs_dir=tmp_path)
-    second = status_run("run-status", runs_dir=tmp_path)
-
-    assert first.status == "waiting_decision"
-    assert first.phase is Phase.WAITING_DECISION
-    assert first.round_id == waiting.round_id
-    assert second == first
-    assert worker.calls == 1
-    assert reviewer.calls == 1
-
+    store.save_record(document)
 
 
 def test_status_works_with_relative_runs_dir(tmp_path, monkeypatch):
-    """0we: ``--runs-dir`` darf relativ sein; ``as_uri()`` braucht aber
-    einen absoluten Pfad."""
-    worker = FakeWorker()
-    reviewer = FakeReviewer(["decision"])
     monkeypatch.chdir(tmp_path)
-    relative_runs_dir = Path(".ki-dev/runs")
-    with RunRuntime(
-        RunStore(relative_runs_dir, "run-relative"),
-        worker,
-        reviewer,
-        StaticEvidenceCollector((_context(1),)),
-        StaticFinalizer(),
-    ) as runtime:
-        waiting = runtime.start(_task("run-relative"), Limits())
-    _add_configuration(relative_runs_dir, "run-relative")
+    runs = Path(".ki-dev/runs")
+    _waiting_run(runs)
 
-    result = status_run("run-relative", runs_dir=relative_runs_dir)
+    result = status_document(RunStore(runs, "b"))
 
-    assert result.status == "waiting_decision"
-    assert result.round_id == waiting.round_id
-
+    assert result["status"] == "awaiting_input"
+    assert result["state"] == "implement.review"
 
 
 def test_status_reports_missing_run_clearly(tmp_path):
-    with pytest.raises(RunStoreError):
-        status_run("does-not-exist", runs_dir=tmp_path)
-
-
-
-def test_status_reports_manifest_without_configuration(tmp_path):
-    with RunRuntime(
-        RunStore(tmp_path, "run-no-config"),
-        FakeWorker(),
-        FakeReviewer(["PASS"]),
-        StaticEvidenceCollector((_context(1),)),
-        StaticFinalizer(),
-    ) as runtime:
-        runtime.start(_task("run-no-config"), Limits())
-
-    with pytest.raises(RunConfigError):
-        status_run("run-no-config", runs_dir=tmp_path)
-
+    before = _tree(tmp_path)
+    with pytest.raises(RunStoreError, match="Datensatz fehlt"):
+        status_document(RunStore(tmp_path, "does-not-exist"))
+    assert _tree(tmp_path) == before
 
 
 def test_status_reads_live_run_while_writer_is_open(tmp_path):
-    runtime = _waiting_run(tmp_path, "run-live")
-    try:
-        result = status_run("run-live", runs_dir=tmp_path)
-        assert result.status == "waiting_decision"
-        assert result.phase is Phase.WAITING_DECISION
-        assert result.round_id == 1
-    finally:
-        runtime.close()
+    runtime, worker, review = _waiting_run(tmp_path)
+    before = _tree(tmp_path)
 
+    first = status_document(runtime.store)
+    second = status_document(runtime.store)
+
+    assert first == second
+    assert first["status"] == "awaiting_input"
+    assert first["state"] == "implement.review"
+    assert len(worker.prompts) == len(review.prompts) == 1
+    assert _tree(tmp_path) == before
 
 
 def test_status_ignores_an_unfinished_replacement(tmp_path):
-    """Ein abgebrochener Schreibvorgang hinterlässt höchstens eine
-    temporäre Datei; gelesen wird der letzte ganze Stand."""
-    _waiting_run(tmp_path, "run-crash").close()
-    run_dir = tmp_path / "run-crash"
-    (run_dir / ".record.json.abc.tmp").write_text("{halb")
+    runtime, _, _ = _waiting_run(tmp_path)
+    expected = status_document(runtime.store)
+    (runtime.store.run_dir / ".record.json.abc.tmp").write_text("{halb")
+    before = _tree(tmp_path)
 
-    result = status_run("run-crash", runs_dir=tmp_path)
-
-    assert result.status == "waiting_decision"
-
+    assert status_document(runtime.store) == expected
+    assert _tree(tmp_path) == before
 
 
 @pytest.mark.parametrize(
-    "mutate",
+    "mutate,field",
     [
-        lambda d: d["data"].pop("round_id"),
-        lambda d: d["data"]["run_state"].pop("schema_version"),
-        lambda d: d["run"].__setitem__("state", ["nonsense"]),
-        lambda d: d["data"].__setitem__("round_id", -7),
-        lambda d: d["data"].__setitem__("round_id", True),
-        lambda d: d.__setitem__("pending", {"id": "x"}),
+        (lambda d: d.pop("revision"), "record"),
+        (lambda d: d.pop("machine"), "record"),
+        (lambda d: d.__setitem__("machine", []), "record.machine"),
+        (lambda d: d.__setitem__("revision", -7), "record.revision"),
+        (lambda d: d.__setitem__("revision", True), "record.revision"),
+        (lambda d: d.__setitem__("pending", {"id": "x"}),
+         "record.pending"),
     ],
+    ids=["revision-fehlt", "maschine-fehlt", "maschine-typ",
+         "revision-negativ", "revision-bool", "pending-unvollständig"],
 )
-def test_status_rejects_an_invalid_record(tmp_path, mutate):
-    """8to: Pflichtfelder müssen echte, gültige Werte sein, nicht nur
-    irgendein vorhandenes JSON-Feld."""
-    _waiting_run(tmp_path, "run-invalid").close()
-    _corrupt_record(tmp_path, "run-invalid", mutate)
+def test_status_rejects_an_invalid_record(tmp_path, mutate, field):
+    runtime, _, _ = _waiting_run(tmp_path)
+    _corrupt_record(tmp_path, mutate)
+    before = _tree(tmp_path)
 
-    with pytest.raises(RunResumeError, match="unvollstaendig"):
-        status_run("run-invalid", runs_dir=tmp_path)
+    with pytest.raises(ValueError, match=field):
+        status_document(runtime.store)
+
+    assert _tree(tmp_path) == before
 
 
+def test_status_cli_exits_with_code_2_for_incomplete_record(tmp_path):
+    runs = tmp_path / "runs"
+    _waiting_run(runs)
+    _corrupt_record(runs, lambda d: d.pop("revision"))
+    before = _tree(runs)
 
-def test_status_cli_exits_with_code_2_for_incomplete_record(
-    tmp_path, capsys
-):
-    from ki_dev.flow_ops.implement.commands import commands
+    result = invoke(tmp_path, "status", "b")
 
-    _waiting_run(tmp_path, "run-cli-corrupt").close()
-    _corrupt_record(
-        tmp_path, "run-cli-corrupt", lambda d: d["data"].pop("round_id")
-    )
-
-    with pytest.raises(SystemExit) as raised:
-        commands(IMPLEMENT, tmp_path / "implement.toml")(
-            args=[
-                "status",
-                "run-cli-corrupt",
-                "--runs-dir",
-                str(tmp_path),
-            ]
-        )
-
-    assert raised.value.code == 2
-    assert "run-cli-corrupt" in capsys.readouterr().err
-
+    assert result.exit_code == 2, result.output
+    assert "record" in result.stderr
+    assert result.stdout == ""
+    assert _tree(runs) == before
 
 
 def test_status_reports_missing_record_clearly(tmp_path):
     store = RunStore(tmp_path, "run-no-record")
-    _initialize_with_configuration(store)
-
-    with pytest.raises(RunResumeError, match="fehlt"):
-        status_run("run-no-record", runs_dir=tmp_path)
-
-
-
-def test_status_creates_no_file_for_incomplete_run(tmp_path):
-    store = RunStore(tmp_path, "run-incomplete")
-    _initialize_with_configuration(store)
+    store.initialize({})
     before = _tree(tmp_path)
 
-    with pytest.raises(RunResumeError):
-        status_run("run-incomplete", runs_dir=tmp_path)
+    with pytest.raises(RunStoreError, match="Datensatz fehlt"):
+        status_document(store)
 
     assert _tree(tmp_path) == before
     assert not store.record_path.exists()
 
 
-
 def test_status_leaves_unusable_record_untouched(tmp_path):
     store = RunStore(tmp_path, "run-empty-record")
-    _initialize_with_configuration(store)
+    store.initialize({})
     store.record_path.touch()
+    before = _tree(tmp_path)
 
-    with pytest.raises(RunResumeError):
-        status_run("run-empty-record", runs_dir=tmp_path)
+    with pytest.raises(RunStoreError):
+        status_document(store)
 
-    assert store.record_path.read_bytes() == b""
-
-
-
-def test_status_leaves_complete_run_byte_identical(tmp_path):
-    _waiting_run(tmp_path, "run-complete").close()
-    before = _tree(tmp_path / "run-complete")
-
-    status_run("run-complete", runs_dir=tmp_path)
-    status_run("run-complete", runs_dir=tmp_path)
-
-    assert _tree(tmp_path / "run-complete") == before
+    assert _tree(tmp_path) == before
 
 
-
-def test_configured_manual_relay_round_trip(monkeypatch, tmp_path):
-    """Adapter manual über die echte Konfiguration: Start hält
-    mit ``awaiting_input``, der Bote legt die Antwort ab, ``resume``
-    fährt dieselbe Operation weiter bis ``passed``."""
-    from ki_dev.flow_ops.implement import cli as runner_cli
-
-    monkeypatch.setattr(
-        runner_cli,
-        "RepositoryEvidenceCollector",
-        lambda **_: StaticEvidenceCollector((_context(1),)),
-    )
-    monkeypatch.setattr(
-        runner_cli, "_finalizer", lambda _: StaticFinalizer()
-    )
-    config = {
-        "task": "Auftrag",
-        "acceptance_criteria": ["Kriterium 1"],
-        "sources": [],
-        "workdir": str(tmp_path),
-        "access_profile": "write",
-"finalization": {
-            "target_workdir": str(tmp_path),
-            "target_ref": "refs/heads/main",
-            "commit_message": "Abschluss",
-            "data_mode": "file_proposal",
-        },
-        "worker": {"executor": "inbox"},
-        "review": {"executor": "mock", "answers": ["PASS"]},
-        "tests": [],
-    }
-    runs = tmp_path / "runs"
-    halted = runner_cli.start_run(config, run_id="r-1", runs_dir=runs)
-    assert (halted.status, halted.phase) == (
-        "awaiting_input",
-        Phase.WORKER_STEP,
-    )
-    assert status_run("r-1", runs_dir=runs).status == "awaiting_input"
-    (ask,) = (runs / "r-1" / "inbox").glob("*.input.md")
+def test_configured_manual_relay_round_trip(
+    monkeypatch, tmp_path, project,
+):
+    writing_mock(monkeypatch)
+    path = profile(tmp_path, project)
+    path.write_text(path.read_text().replace(
+        'executor = "mock"', 'executor = "inbox"', 1,
+    ).replace("answers = ['{}', '{}']\n", ""))
+    result = invoke(tmp_path, "start", "x-1", "--profile", str(path),
+                    "--run-id", "r-1")
+    assert result.exit_code == 0, result.output
+    halted = json.loads(result.stdout)
+    assert halted["status"] == "awaiting_input"
+    assert halted["state"] == "implement"
+    store = RunStore(tmp_path / "runs", "r-1")
+    assert status_document(store) == halted
+    (ask,) = (store.run_dir / "inbox").glob("*.input.md")
     ask.with_name(ask.name.replace(".input.", ".answer.")).write_text(
-        "Gebaut."
+        "{}"
     )
-    result = runner_cli.resume_run("r-1", runs_dir=runs, answer=None)
-    assert result.status == "passed"
+    (project / "result.txt").write_text("Gebaut.\n")
 
+    result = invoke(tmp_path, "resume", "r-1")
 
-
-def test_manifest_and_status_name_the_profile(monkeypatch, tmp_path):
-    from ki_dev.flow_ops.implement import cli as runner_cli
-
-    monkeypatch.setattr(
-        runner_cli,
-        "RepositoryEvidenceCollector",
-        lambda **_: StaticEvidenceCollector((_context(1),)),
-    )
-    monkeypatch.setattr(
-        runner_cli, "_finalizer", lambda _: StaticFinalizer()
-    )
-    path = tmp_path / "profil.toml"
-    path.write_text(
-        f'workdir = "{tmp_path}"\n'
-        'access_profile = "write"\n'
-        "[worker]\nexecutor = \"mock\"\n"
-        "[review]\nexecutor = \"mock\"\n"
-        "[finalization]\n"
-        f'target_workdir = "{tmp_path}"\n'
-        'target_ref = "refs/heads/main"\n'
-        'commit_message = "c"\n'
-        'data_mode = "file_proposal"\n',
-        encoding="utf-8",
-    )
-    profile = runner_cli.load_profile(path)
-    config = {
-        **profile.values,
-        "task": "Auftrag",
-        "acceptance_criteria": ["Kriterium 1"],
-    }
-    runs = tmp_path / "runs"
-
-    runner_cli.start_run(
-        config, run_id="r-p", runs_dir=runs, profile=profile
-    )
-
-    expected = {"path": str(path), "sha256": profile.sha256}
-    manifest = RunStore(runs, "r-p").load_manifest()
-    assert manifest["profile"] == expected
-    document = runner_cli.status_document("r-p", runs_dir=runs)
-    assert document["profile"] == expected
-    assert document["status"] == "passed"
-
-
-
+    assert result.exit_code == 0, result.output
+    assert json.loads(result.stdout)["status"] == "finished"
+    assert status_document(store)["status"] == "finished"
