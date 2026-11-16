@@ -118,6 +118,8 @@ def _check_operations(flow: Flow, where: str) -> None:
             if op.template is not None:
                 _require_template(flow, op.template, label)
             for name, origin in op.inputs:
+                if isinstance(origin, dict):
+                    origin = origin["from"]
                 _require_state(flow, origin, f"{label}.input.{name}")
             if op.failure is not None and not any(
                 t.source == state.id and t.event == op.failure
@@ -172,6 +174,8 @@ def _check_transitions(flow: Flow, where: str) -> None:
                 "Eskalation",
             )
         for name, origin in t.inputs:
+            if isinstance(origin, dict):
+                origin = origin["from"]
             _require_state(flow, origin, f"{label}.input.{name}")
         if t.turn is not None:
             _require_known(

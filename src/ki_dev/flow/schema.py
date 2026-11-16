@@ -17,11 +17,19 @@ _ID = {"type": "string", "pattern": r"^[a-z_]+(\.[a-z_]+)?$"}
 _NAME = {"type": "string", "pattern": r"^[A-Za-z_]+$"}
 _NAMES = {"type": "array", "uniqueItems": True, "items": _NAME}
 _TEMPLATE = {"type": "string", "pattern": r"^[a-z]+(-[a-z]+)*$"}
+def _input_origin(origin: dict) -> dict:
+    return {"oneOf": [origin, {
+        "type": "object", "required": ["from", "optional"],
+        "additionalProperties": False,
+        "properties": {"from": origin, "optional": {"type": "boolean"}},
+    }]}
+
+
 _INPUTS = {
     "type": "object",
     "minProperties": 1,
     "propertyNames": {"pattern": _NAME["pattern"]},
-    "additionalProperties": _ID,
+    "additionalProperties": _input_origin(_ID),
 }
 _CONTEXT = {
     "type": "array",
@@ -232,7 +240,9 @@ _PATTERN_STATE = {
 # Herkunft im Muster: lokaler Zustand oder globaler Zustand.
 _LOCAL_INPUTS = {
     **_INPUTS,
-    "additionalProperties": {"type": "string", "pattern": r"^[a-z_]+$"},
+    "additionalProperties": _input_origin(
+        {"type": "string", "pattern": r"^[a-z_]+$"}
+    ),
 }
 _PATTERN_TRANSITION = {
     **_TRANSITION_ITEM,

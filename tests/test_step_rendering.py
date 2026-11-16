@@ -16,3 +16,11 @@ def test_missing_input_reports_origin_and_accepts_present_value():
         "Übergabe braucht facts "
         "(aus review; Antwort mitgeben: review=DATEI.json)"
     )
+
+
+def test_optional_input_may_be_absent_but_required_object_may_not():
+    optional = [("feedback", {"from": "write", "optional": True})]
+    required = [("feedback", {"from": "write", "optional": False})]
+    missing_input("Übergabe", optional, {})
+    with pytest.raises(InputMissingError, match="aus write"):
+        missing_input("Übergabe", required, {})

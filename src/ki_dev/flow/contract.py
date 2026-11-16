@@ -71,7 +71,7 @@ class Operation:
     role: str | None = None
     """Rolle, die die Übergabe bearbeitet; welcher Executor das ist,
     sagt das Profil (Rolle → Executor), nicht der Ablauf."""
-    inputs: tuple[tuple[str, str], ...] = ()
+    inputs: tuple[tuple[str, str | dict], ...] = ()
     """Laufdaten, die die Übergabe braucht, je mit dem Zustand, der
     sie liefert (TOML ``input = { report = "work" }``); prüft der
     Aufrufer."""
@@ -108,7 +108,7 @@ class Transition:
     turn: Turn | None = None
     """Nachricht am Übergang: Vorlage und Kontext, wenn diese Kante die
     Übergabe bestimmt (statt der Operation des Zielzustands)."""
-    inputs: tuple[tuple[str, str], ...] = ()
+    inputs: tuple[tuple[str, str | dict], ...] = ()
     """Laufdaten, die die Kante braucht (Wächter, Nachricht), je mit
     dem Zustand, der sie liefert; prüft der Aufrufer."""
 

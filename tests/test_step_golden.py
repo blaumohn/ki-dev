@@ -85,7 +85,7 @@ CASES = [
         "print(1)",
         "implement",
         ["implement", "implement=done.json"],
-        {"done.json": "{}"},
+        {"done.json": '{"feedback": "Test bestanden"}'},
     ),
     (
         "implement-corrected",

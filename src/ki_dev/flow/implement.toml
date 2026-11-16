@@ -92,6 +92,7 @@ write = [
 ]
 review = [
   { use = "finding_classes" },
+  { use = "feedback_review" },
   { use = "epic_sections" },
   { use = "criteria" },
   { use = "next_steps" },
@@ -108,7 +109,7 @@ review = ["design", "acceptance_criteria"]
 # Bericht des Vorlaufs (`ki-dev -f implement step` nennt sie,
 # wenn sie fehlen).
 [phase.input]
-review = { facts = "preflight", report = "preflight" }
+review = { facts = "preflight", report = "preflight", feedback = { from = "write", optional = true } }
 
 # Rollen der Sitzungen; welcher Executor (Agent, manual, mock) eine
 # Rolle bearbeitet, sagt das Profil.

@@ -342,15 +342,23 @@ def _origins(
     globals_: list[str],
     label: str,
     entry: str,
-) -> dict[str, str]:
+) -> dict[str, object]:
     """Herkunft deklarierter Eingaben: lokaler oder globaler Zustand
     (kein ``@next``: eine Eingabe stammt von weiter vorn)."""
     found = {}
-    for name, origin in dict(cast(Mapping, inputs)).items():
+    for name, declaration in dict(cast(Mapping, inputs)).items():
+        origin = (
+            declaration["from"]
+            if isinstance(declaration, dict) else declaration
+        )
         if origin not in locals_ and origin not in globals_:
             raise PatternError(f"{label}.{name}: unbekannt {origin}")
-        found[name] = _target(
+        resolved = _target(
             phase, origin, locals_, globals_, label, entry
+        )
+        found[name] = (
+            {**declaration, "from": resolved}
+            if isinstance(declaration, dict) else resolved
         )
     return found
 

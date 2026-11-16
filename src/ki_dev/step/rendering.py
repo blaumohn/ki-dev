@@ -95,18 +95,22 @@ def handoff_operation(flow: Flow, state: str) -> Operation | None:
 
 def missing_input(
     where: str,
-    inputs: Sequence[tuple[str, str]],
+    inputs: Sequence[tuple[str, str | dict]],
     data: Mapping[str, object],
 ) -> None:
     """Deklarierte Eingaben müssen in den Laufdaten stehen."""
     for name, origin in inputs:
+        if isinstance(origin, dict):
+            if origin["optional"]:
+                continue
+            origin = origin["from"]
         if name not in data:
             raise InputMissingError(where, name, origin)
 
 
 def _declared_turn(
     flow: Flow, state: str, path: Sequence[Transition]
-) -> tuple[Turn, Sequence[tuple[str, str]]] | None:
+) -> tuple[Turn, Sequence[tuple[str, str | dict]]] | None:
     """Die Übergabe laut Ablauf mit ihren Eingaben: die der letzten
     Kante des Weges, die eine bestimmt, sonst die der Operation des
     Zustands."""

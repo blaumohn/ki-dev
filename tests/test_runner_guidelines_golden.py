@@ -54,8 +54,13 @@ def test_role_handoffs_match_goldens(
     tmp_path, project, monkeypatch, capsys,
 ):
     calls = writing_mock(monkeypatch)
+    path = profile(tmp_path, project)
+    path.write_text(path.read_text().replace(
+        "answers = ['{}', '{}']",
+        "answers = ['{\"feedback\": \"Test bestanden\"}', '{}']",
+    ))
     code, out, err = _start(
-        tmp_path, profile(tmp_path, project), capsys
+        tmp_path, path, capsys
     )
     assert code == 0, out + err
     assert json.loads(out)["status"] == "finished"
