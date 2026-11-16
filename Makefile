@@ -126,7 +126,9 @@ readme-check:
 # (Codex ohne eigene Sandbox; bwrap braucht User-Namespaces).
 readme-live: export README_LIVE := 1
 readme-live: export README_RESULTS_DIR := $(CURDIR)/docs/beispiele/echtlauf
+readme-live: export TMPDIR := $(CURDIR)/.local/var/readme-live/tmp
 readme-live: .venv/bin/ki-dev setup-agents
+	@mkdir -p "$$TMPDIR"
 	@bash scripts/live-env.sh "$(BIN)" bash -ec \
 	  'source tests/readme/lib.sh; \
 	  run_readme_test tests/readme/test_9_ergebnis.sh; \

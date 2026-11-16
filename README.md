@@ -300,6 +300,8 @@ access_profile = "write"        # der Umsetzer darf hier schreiben
 
   # Gleiche Umgebung für alle: Persönliche CLI-Regeln des Hosts wirken
   # im Container nicht. Ohne diese Tabelle gelten die lokalen CLI-Einstellungen.
+  # Docker muss den Arbeitsordner sehen; bei Colima oder Lima nur freigegebene
+  # Ordner verwenden und TMPDIR dorthin setzen.
 [container]
 
 [worker]                        # setzt um; in history: Umsetzer

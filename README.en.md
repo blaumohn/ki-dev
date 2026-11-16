@@ -302,6 +302,8 @@ access_profile = "write"        # the worker may write here
 
   # The same environment for everyone: personal host CLI rules do not apply
   # in the container. Without this table, local CLI settings apply.
+  # Docker must see the working directory; with Colima or Lima, use only
+  # shared directories and set TMPDIR there.
 [container]
 
 [worker]                        # implements; history: Umsetzer

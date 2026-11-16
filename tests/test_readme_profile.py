@@ -51,6 +51,15 @@ def test_profile_runs_agents_in_container(script):
     assert profile(script)["container"] == {}
 
 
+@pytest.mark.parametrize("script", SCRIPTS)
+def test_container_comment_mentions_shared_directory_and_tmpdir(script):
+    text = (ROOT / script).read_text()
+    comment = text.split("[container]", 1)[0].rsplit("\n\n", 1)[-1]
+    for term in ("Docker", "Colima", "Lima", "TMPDIR"):
+        assert term in comment
+    assert "freigegebene" in comment or "shared directories" in comment
+
+
 def test_profile_uses_low_cost_pins_and_new_sessions():
     """Das Beispiel läuft mit echten Agenten zu geringen Kosten: je
     Rolle das Modell aus tool-versions.json, Effort ``low`` und keine
