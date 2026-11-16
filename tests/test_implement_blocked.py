@@ -60,7 +60,8 @@ def make_run(tmp_path, answer, *, phase="implement", changed=False):
     store = RunStore(tmp_path / "runs", "blocked")
     issue = BeadInput(
         id="x-1", title="Auftrag", description="Beschreibung",
-        design="Entwurf", acceptance_criteria="1. Ergebnis",
+        design="Entwurf",
+        acceptance_criteria="1. Ergebnis\n2. [error] Fehlerfall",
         source_refs=["quelle.md#L1"],
     )
     rendering = Rendering(

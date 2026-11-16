@@ -82,7 +82,7 @@ def test_declared_order_drives_the_rendered_order():
         title="T",
         description="D",
         design="E",
-        acceptance_criteria="1. a\n2. b",
+        acceptance_criteria="1. a\n2. [error] b",
         source_refs=["a.md"],
     )
     text = render_handoff(issue, "implement.review", flow=other)

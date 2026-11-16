@@ -9,6 +9,7 @@ from ki_dev.handoff_limit import check_base_length
 from ki_dev.ops.context.bead_input import (
     BeadInput,
     BeadInputInvalidError,
+    criteria_form,
     validate_bead_input,
 )
 from ki_dev.ops.context.blocks import (
@@ -46,6 +47,8 @@ def require_valid(
         operation.require,
         criteria="criteria" in operation.context,
     )
+    if not problems and flow.criteria_markers:
+        problems = criteria_form(issue, flow.criteria_markers)
     if problems:
         raise BeadInputInvalidError(problems)
 

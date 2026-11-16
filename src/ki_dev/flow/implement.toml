@@ -4,6 +4,7 @@ ops = "ki_dev.runner.cli"
 templates = "review"
 pattern_catalog = ["ki_dev:review", "ki_dev:review_preflight", "ki_dev:finalize"]
 start = "implement"
+criteria_markers = ["error"]
 
 # Bindung der Maschinenoperation an den Ops-Katalog: `checks` ruft
 # den Vorlauf `checks.preflight` (ki_dev.ops.checks); sein Ergebnis ist

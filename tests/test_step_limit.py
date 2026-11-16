@@ -32,7 +32,7 @@ def _issue(title="Titel", epic=(), refs=("a.md#L1",)) -> BeadInput:
         title=title,
         description="Beschreibung",
         design="Design",
-        acceptance_criteria="AC",
+        acceptance_criteria="1. AC\n2. [error] Fehlerfall",
         source_refs=list(refs),
         epic_context=tuple(epic),
     )

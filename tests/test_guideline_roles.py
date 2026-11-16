@@ -258,7 +258,7 @@ def test_step_cli_preserves_former_block(tmp_path, monkeypatch, review):
     )
     bead = {
         "id": "x-1", "title": "Auftrag", "description": "Text",
-        "design": "Design", "acceptance_criteria": "[error] AC",
+        "design": "Design", "acceptance_criteria": "1. [error] AC",
     }
     fake = BdScript(tmp_path, stdout=json.dumps([bead]))
     fake.install(monkeypatch)
@@ -360,7 +360,7 @@ def test_again_keeps_former_review_block(monkeypatch, phase, sha256):
     edge = flow.candidates(f"{phase}.correction", "done")[0]
     issue = BeadInput(
         id="x-1", title="Titel", description="Text",
-        design="Entwurf", acceptance_criteria="[error] AC",
+        design="Entwurf", acceptance_criteria="1. [error] AC",
         source_refs=["a.md#L1-L2"],
     )
     rendering = Rendering(

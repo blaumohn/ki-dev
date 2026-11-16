@@ -35,7 +35,7 @@ FULL = {
     "title": TITLE,
     "description": "Beschreibung",
     "design": "Design",
-    "acceptance_criteria": "AC",
+    "acceptance_criteria": "1. [error] AC",
     "metadata": {"handoff": {"source_refs": ["a.md#L1-L2"]}},
 }
 

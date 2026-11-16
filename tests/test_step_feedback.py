@@ -21,7 +21,7 @@ ISSUE = BeadInput(
     title="Titel",
     description="d",
     design="g",
-    acceptance_criteria="a",
+    acceptance_criteria="1. a\n2. [error] Fehlerfall",
     source_refs=["a.md#L1"],
 )
 

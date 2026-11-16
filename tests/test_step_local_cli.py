@@ -165,7 +165,7 @@ def test_bead_handoff_no_longer_points_to_agents_md():
         title="T",
         description="D",
         design="S",
-        acceptance_criteria="A",
+        acceptance_criteria="1. [error] A",
     )
     text = render_base_handoff(issue, "implement")
     assert "AGENTS.md" not in text

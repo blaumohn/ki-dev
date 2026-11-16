@@ -78,7 +78,8 @@ def test_mock_file_integrates_reviewed_tree(tmp_path, monkeypatch):
     monkeypatch.setattr(
         cli, "read_issue", lambda *_: BeadInput(
             id="x-1", title="Auftrag", description="Beschreibung",
-            design="Design", acceptance_criteria="1. Ergebnis",
+            design="Design",
+            acceptance_criteria="1. Ergebnis\n2. [error] Fehlerfall",
         ),
     )
     path = profile(tmp_path, source)

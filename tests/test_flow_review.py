@@ -101,7 +101,7 @@ def test_every_handoff_ends_with_its_flow_hint(state):
         title="T",
         description="D",
         design="De",
-        acceptance_criteria="AC",
+        acceptance_criteria="1. AC\n2. [error] Fehlerfall",
         source_refs=["a.md"],
     )
     text = render_handoff(issue, state)
@@ -335,7 +335,7 @@ def test_renderer_uses_the_flow_it_is_given():
         title="T",
         description="D",
         design="De",
-        acceptance_criteria="AC",
+        acceptance_criteria="1. AC\n2. [error] Fehlerfall",
         source_refs=["a.md"],
     )
     text = render_handoff(issue, "implement", flow=other)

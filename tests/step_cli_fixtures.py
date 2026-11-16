@@ -15,7 +15,7 @@ FULL = {
     "title": "Titel [red]rot[/red]",
     "description": "Beschreibung",
     "design": "Design",
-    "acceptance_criteria": "AC",
+    "acceptance_criteria": "1. [error] AC",
     "notes": "GEHEIME NOTIZ",
     "comments": [{"text": "GEHEIMER KOMMENTAR"}],
     "metadata": {"handoff": {"source_refs": ["a.md#L1-L2", "bd:k"]}},

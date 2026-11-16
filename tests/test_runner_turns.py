@@ -44,7 +44,7 @@ def _issue() -> BeadInput:
         title="Titel",
         description="Beschreibung",
         design="Design",
-        acceptance_criteria="1. a",
+        acceptance_criteria="1. [error] a",
         source_refs=["a.md"],
     )
 

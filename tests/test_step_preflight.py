@@ -730,7 +730,7 @@ def _issue() -> BeadInput:
         title="Titel",
         description="Beschreibung",
         design="Design",
-        acceptance_criteria="AC",
+        acceptance_criteria="1. AC\n2. [error] Fehlerfall",
         source_refs=["a.md#L1"],
     )
 

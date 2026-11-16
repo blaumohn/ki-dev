@@ -37,7 +37,8 @@ def project(tmp_path, monkeypatch):
     monkeypatch.setattr(
         cli, "read_issue", lambda *_: BeadInput(
             id="x-1", title="Auftrag", description="Beschreibung",
-            design="Design", acceptance_criteria="1. Ergebnis",
+            design="Design",
+            acceptance_criteria="1. [error] Ergebnis",
         ),
     )
     monkeypatch.setattr(cli, "_finalizer", lambda _: StaticFinalizer())

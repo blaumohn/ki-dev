@@ -21,7 +21,7 @@ def _issue(**changes):
         "title": "Titel",
         "description": "Beschreibung mit GEHEIMER-DUMP",
         "design": "Design-Text",
-        "acceptance_criteria": "AC-Text",
+        "acceptance_criteria": "1. AC-Text\n2. [error] Fehlerfall",
         "source_refs": REFS,
     }
     return BeadInput(**(values | changes))
@@ -439,7 +439,7 @@ def test_productive_steps_name_the_concrete_review_call(
 
 def test_build_review_lists_criterion_refs_without_text():
     text = render_handoff(
-        _issue(acceptance_criteria="1. Erstens GEHEIM\n2. Zweitens"),
+        _issue(acceptance_criteria="1. GEHEIM\n2. [error] Zweitens"),
         "implement.review",
     )
     assert "requirement_ref: AC1, AC2 (" in text
