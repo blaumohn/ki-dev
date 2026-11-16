@@ -17,9 +17,11 @@ def test_mock_handoff_contains_attempt(tmp_path, project, monkeypatch):
     without_attempt = []
     original = Rendering.text
 
-    def capture(self, state, data, path, attempt=None):
-        without_attempt.append(original(self, state, data, path))
-        return original(self, state, data, path, attempt)
+    def capture(self, state, data, path, attempt=None, **kwargs):
+        without_attempt.append(
+            original(self, state, data, path, **kwargs)
+        )
+        return original(self, state, data, path, attempt, **kwargs)
 
     monkeypatch.setattr(Rendering, "text", capture)
     path = profile(tmp_path, project)

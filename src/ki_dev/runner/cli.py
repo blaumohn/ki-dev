@@ -59,7 +59,7 @@ from ki_dev.runner.adapter_option import (
 )
 from ki_dev.runner.beads import BeadsMount
 from ki_dev.runner.container import container_process
-from ki_dev.runner.dispatch import Dispatch
+from ki_dev.runner.dispatch import Dispatch, role_of
 from ki_dev.runner.history import run_history, status_document
 from ki_dev.runner.meter import Meter
 from ki_dev.runner.package import PackageRunner
@@ -283,6 +283,9 @@ def _runner(
             h.state, h.data,
             h.path or recorded_turn_path(flow, store.load_events()),
             h.attempt,
+            answered_handoff=isinstance(
+                agents.get(role_of(flow, h.state)), manual.ManualRelay
+            ),
         )
         or "",
         read=lambda h, raw: ops.read(call, h, raw),

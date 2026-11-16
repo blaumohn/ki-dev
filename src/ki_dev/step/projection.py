@@ -98,6 +98,8 @@ class Rendering:
         data: Mapping[str, object],
         path: Sequence[Transition],
         attempt: str | None = None,
+        *,
+        answered_handoff: bool = True,
     ) -> str | None:
         """Übergabe in ``state`` nach dem Weg ``path``; ``None``, wenn
         der Ablauf dort keine bestimmt (Ende ohne Nachricht)."""
@@ -119,7 +121,9 @@ class Rendering:
                 else ()
             ),
         )
-        self.subject = self.ops.subject(base, data, path)
+        self.subject = self.ops.subject(
+            base, data, path if answered_handoff else ()
+        )
         try:
             return hand_over(self.flow, turn, self.subject, self.limit)
         except MissingTurnData as exc:
