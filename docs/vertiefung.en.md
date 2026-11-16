@@ -312,7 +312,7 @@ By hand, without agents, in the folder `ki-dev` from
 
 ```bash
 POLICIES="$PWD/docs/policies"  # ki-dev's guidelines, for the handoffs
-cd "$(mktemp -d)" && git init -q  # throwaway repo with a Beads project
+cd "$(mktemp -d "${TMPDIR:-/tmp}/ki-dev.XXXXXX")" && git init -q  # throwaway repo with a Beads project
 bd init --quiet --prefix calc --stealth --non-interactive
 mkdir docs && cp -r "$POLICIES" docs/
 mkdir -p .ki-dev

@@ -234,7 +234,7 @@ acceptance criteria.
 
 ```bash
 KI_DEV="$PWD"  # ki-dev clone; step 7 takes its files from there
-cd "$(mktemp -d)"
+cd "$(mktemp -d "${TMPDIR:-/tmp}/ki-dev.XXXXXX")"
 git init -q -b main app && cd app  # throwaway repo
 git config user.name app  # identity for this throwaway repo only
 git config user.email app@example.invalid

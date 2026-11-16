@@ -6,7 +6,7 @@
 #
 # ```bash
 KI_DEV="$PWD"  # ki-dev-Klon; Schritt 7 holt daraus seine Dateien
-cd "$(mktemp -d)"
+cd "$(mktemp -d "${TMPDIR:-/tmp}/ki-dev.XXXXXX")"
 git init -q -b main app && cd app  # Wegwerf-Repo
 git config user.name app  # Identität nur für dieses Wegwerf-Repo
 git config user.email app@example.invalid

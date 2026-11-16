@@ -1,11 +1,24 @@
 """Der Live-Lauf erhält einen für Docker sichtbaren TMPDIR."""
 
+import re
 import shutil
 from pathlib import Path
 
 from plumbum import local
 
 ROOT = Path(__file__).resolve().parents[1]
+
+
+def test_readme_scripts_use_tmpdir_template_for_mktemp():
+    calls = []
+    for script in (ROOT / "readme-scripts").rglob("*.sh"):
+        content = script.read_text()
+        for call in re.finditer(r"\bmktemp\s+-d\b", content):
+            calls.append(script)
+            assert content[call.end():].startswith(
+                ' "${TMPDIR:-/tmp}/ki-dev.XXXXXX"'
+            ), script
+    assert calls
 
 
 def test_readme_live_creates_and_exports_tmpdir(tmp_path):

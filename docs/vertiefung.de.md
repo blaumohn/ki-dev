@@ -314,7 +314,7 @@ Für dieses separate Beispiel im ki-dev-Klon beginnen
 
 ```bash
 POLICIES="$PWD/docs/policies"  # Leitlinien für Übergaben
-cd "$(mktemp -d)" && git init -q  # Wegwerf-Repo mit Beads-Projekt
+cd "$(mktemp -d "${TMPDIR:-/tmp}/ki-dev.XXXXXX")" && git init -q  # Wegwerf-Repo mit Beads-Projekt
 bd init --quiet --prefix calc --stealth --non-interactive
 mkdir docs && cp -r "$POLICIES" docs/
 mkdir -p .ki-dev
