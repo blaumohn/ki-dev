@@ -37,7 +37,11 @@ readme_run() {
   session="$README_LOG.sh"
   rm -f "$README_LOG.pwd"
   for script in "$@"; do
-    cat "$README_SCRIPTS_DIR/$script"
+    if [[ ${README_WITHOUT_AGENTS:-0} == 1 ]]; then
+      sed '/^\[container\]$/d' "$README_SCRIPTS_DIR/$script"
+    else
+      cat "$README_SCRIPTS_DIR/$script"
+    fi
   done >"$session"
   printf 'pwd >%q\n' "$README_LOG.pwd" >>"$session"
   bash -eu -o pipefail "$session" 2>&1 | tee "$README_LOG"
@@ -58,8 +62,11 @@ readme_workdir() {
 # aufzurufen, auch auf einem Rechner mit angemeldeten CLIs. Vor dem
 # Turn fragt ki-dev `--version` ab und startet nur die geprüfte Version
 # aus tool-versions.json; die meldet der Platzhalter im Format der CLI.
+# Die leere [container]-Tabelle entfällt beim Einlesen der Skripte:
+# Platzhalter und Tests laufen lokal, readme-check hat keinen Launcher.
 readme_without_agents() {
   local stubs agent version
+  README_WITHOUT_AGENTS=1
   stubs="$(mktemp -d)"
   for agent in codex claude; do
     version="$(set -e; readme_agent_version "$agent")"

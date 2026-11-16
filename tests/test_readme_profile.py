@@ -13,6 +13,8 @@ import re
 import tomllib
 from pathlib import Path
 
+import pytest
+
 from ki_dev.runner.profile import load_profile
 from ki_dev.tool_versions import load_tool_versions
 
@@ -42,6 +44,11 @@ def test_profile_is_toml_with_both_roles():
 
 def test_profile_values_match_between_languages():
     assert profile(SCRIPTS[0]) == profile(SCRIPTS[1])
+
+
+@pytest.mark.parametrize("script", SCRIPTS)
+def test_profile_runs_agents_in_container(script):
+    assert profile(script)["container"] == {}
 
 
 def test_profile_uses_low_cost_pins_and_new_sessions():

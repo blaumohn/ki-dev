@@ -2,14 +2,8 @@
 # `default`; ki-dev creates a separate session for each role on its
 # first call.
 #
-# The profile starts the CLIs in the current environment. The agent container
-# applies its access policy; on the host, local CLI permissions apply.
-# `write` alone does not approve all shell commands there.
-#
-# Optionally, an empty `[container]` table in the profile moves agents and
-# tests into the container; ki-dev, Git and Beads still run on the host
-# ([details, German](docs/ausfuehrer.de.md#agenten-im-container)). This table
-# is unnecessary inside the container shell.
+# Agents and tests run in the container; ki-dev, Git and Beads stay
+# on the host ([details, German](docs/ausfuehrer.de.md#agenten-im-container)).
 #
 # Continue in `app-work`:
 #
@@ -18,6 +12,10 @@ mkdir -p .ki-dev/profiles       # profiles in the starting directory
 cat >.ki-dev/profiles/default.toml <<'EOF'
 workdir = "."                   # agents' worktree, ki-dev starts here
 access_profile = "write"        # the worker may write here
+
+  # The same environment for everyone: personal host CLI rules do not apply
+  # in the container. Without this table, local CLI settings apply.
+[container]
 
 [worker]                        # implements; history: Umsetzer
 executor = "codex"

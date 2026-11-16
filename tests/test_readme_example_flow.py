@@ -43,7 +43,10 @@ inbox() {
   sed -E "s/--run-id [a-z-]+/& --adapter inbox/" "$1"
 }
 source "$SCRIPTS/3-auftrag.sh"
-source "$SCRIPTS/4-rollen.sh"
+# Inbox und Tests laufen lokal; dieser Testaufbau hat keinen Launcher.
+sed '/^\[container\]$/d' "$SCRIPTS/4-rollen.sh" \
+  >"$TMPDIR/4-rollen-inbox.sh"
+source "$TMPDIR/4-rollen-inbox.sh"
 if [[ $REVIEW == PASS ]]; then
   # Eine zusätzliche Prüfung wird mit der Bead-Entscheidung aktiv.
   # Vorher ist PASS möglich; danach muss ein neuer Vorlauf scheitern.

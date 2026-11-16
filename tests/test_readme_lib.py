@@ -10,6 +10,7 @@ from __future__ import annotations
 import datetime
 import importlib.util
 import json
+import tomllib
 from pathlib import Path
 
 import pytest
@@ -280,6 +281,28 @@ def test_agent_stub_passes_version_probe_then_fails_turn(adapter):
     assert err.splitlines()[0] == (
         f"{cli.executable}: in dieser Prüfung nicht verfügbar"
     )
+
+
+@pytest.mark.parametrize("language", ["", "en"])
+@pytest.mark.parametrize("without_agents", [False, True])
+def test_profile_container_only_removed_without_agents(
+    env, tmp_path, language, without_agents
+):
+    env["README_SCRIPTS_DIR"] = str(ROOT / "readme-scripts" / language)
+    program = 'source "$1"; '
+    if without_agents:
+        program += "readme_without_agents; "
+    program += "readme_run 4-rollen.sh"
+    with local.cwd(tmp_path), local.env(**env):
+        local["bash"].run(
+            ["-c", program, "_", LIB], retcode=0, timeout=10,
+        )
+    profile = tomllib.loads(
+        (tmp_path / ".ki-dev/profiles/default.toml").read_text()
+    )
+    assert ("container" in profile) is not without_agents
+    assert profile["worker"]["executor"] == "codex"
+    assert profile["review"]["executor"] == "claude"
 
 
 def _test(tmp_path, name, body):

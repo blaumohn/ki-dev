@@ -2,14 +2,8 @@
 # `default`; ki-dev legt je Rolle beim ersten Aufruf eine eigene Sitzung
 # an.
 #
-# Das Profil startet die CLIs in der aktuellen Umgebung. Im Agent-Container
-# gelten dessen Zugriffsregeln; auf dem Host gelten die lokalen
-# CLI-Berechtigungen. `write` allein gibt dort nicht alle Shell-Befehle frei.
-#
-# Optional verlagert eine leere Tabelle `[container]` im Profil Agenten und
-# Tests in den Container; ki-dev, Git und Beads laufen weiterhin auf dem Host
-# ([Details](docs/ausfuehrer.de.md#agenten-im-container)). Innerhalb der
-# Container-Shell ist diese Tabelle nicht nötig.
+# Agenten und Tests laufen im Container; ki-dev, Git und Beads bleiben
+# auf dem Host ([Details](docs/ausfuehrer.de.md#agenten-im-container)).
 #
 # Weiter in `app-work`:
 #
@@ -18,6 +12,10 @@ mkdir -p .ki-dev/profiles       # ki-dev sucht Profile im Startordner
 cat >.ki-dev/profiles/default.toml <<'EOF'
 workdir = "."                   # Arbeits-Worktree, hier startet ki-dev
 access_profile = "write"        # der Umsetzer darf hier schreiben
+
+  # Gleiche Umgebung für alle: Persönliche CLI-Regeln des Hosts wirken
+  # im Container nicht. Ohne diese Tabelle gelten die lokalen CLI-Einstellungen.
+[container]
 
 [worker]                        # setzt um; in history: Umsetzer
 executor = "codex"
