@@ -22,9 +22,13 @@ def test_fake_e2e_changes_then_pass_reaches_finished(tmp_path):
     assert result["data"]["rounds"] == 1
     assert len(worker.prompts) == len(reviewer.prompts) == 2
     assert [edge.event for edge in result["path"]] == [
-        "hold", "done", "checks_passed", "fix", "done", "checks_passed",
         "PASS", "frozen", "history_finalized", "final_ok",
         "integrated",
+    ]
+    assert [row["event"] for row in run.store.load_events()
+            if row["region"] == "ablauf"] == [
+        "hold", "done", "checks_passed", "fix", "done", "checks_passed",
+        "PASS", "frozen", "history_finalized", "final_ok", "integrated",
     ]
     assert len(list((run.store.run_dir / "artifacts").iterdir())) == 10
 
@@ -51,8 +55,8 @@ def test_needs_decision_is_bound_and_resumes_same_run(tmp_path):
     assert resumed.store.run_id == run.store.run_id
     assert result["status"] == "finished"
     assert len(worker.prompts) == len(reviewer.prompts) == 2
-    assert result["path"][0].source == "implement.decision"
-    assert result["path"][0].event == "correct"
+    assert result["path"][0].source == "implement.review"
+    assert result["path"][0].event == "PASS"
 
 
 def test_escalation_resume_needs_human_decision_before_recheck(
@@ -86,7 +90,7 @@ def test_escalation_resume_needs_human_decision_before_recheck(
     assert result["status"] == "finished"
     assert len(worker.prompts) == len(reviewer.prompts) == 2
     assert [edge.event for edge in result["path"]][:4] == [
-        "correct", "done", "checks_passed", "PASS",
+        "PASS", "frozen", "history_finalized", "final_ok",
     ]
 
 

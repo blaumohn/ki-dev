@@ -373,6 +373,10 @@ class PackageRunner(PackageStore):
             if pending["kind"] in self.operations.bindings
             else answered_by(artifact)
         )
+        # Wie recorded_turn_path: Die Antwort begrenzt frühere Kanten;
+        # ihre eigene Kantenübergabe gilt für den nächsten Turn.
+        if by != MACHINE:
+            self.path = []
         self._send(event, by=by, payload=artifact)
 
     def _accept(

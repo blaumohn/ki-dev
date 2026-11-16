@@ -143,8 +143,6 @@ def test_messenger_halts_and_the_answer_resumes(tmp_path):
     done = run.resume()
     assert done["state"] == "finished"
     assert [(t.source, t.event) for t in done["path"]] == [
-        ("implement", "done"),
-        ("implement.preflight", "checks_passed"),
         ("implement.review", "PASS"),
         ("implement.freeze", "frozen"),
         ("implement.finalize_history", "history_finalized"),
@@ -158,7 +156,8 @@ def test_start_at_a_state(tmp_path):
     run = _runner(tmp_path, {"worker": Inbox(), "review": review})
     result = run.start({}, "implement.preflight")
     assert result["state"] == "finished"
-    assert result["path"][0].source == "implement.preflight"
+    assert result["path"][0].source == "implement.review"
+    assert result["path"][0].event == "PASS"
 
 
 def test_role_without_executor_is_a_visible_error(tmp_path):
