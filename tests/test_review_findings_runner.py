@@ -67,8 +67,9 @@ def test_fix_with_ac2_routes_to_correction_then_pass(tmp_path):
     run, reviewer = _runner(tmp_path, [finding, _core()])
     result = run.start({})
     assert result["status"] == "finished"
-    edges = [(edge.source, edge.event, edge.target)
-             for edge in result["path"]]
+    edges = [(row["state"], row["event"], row["target"])
+             for row in run.store.load_events()
+             if row["region"] == "ablauf"]
     assert (REVIEW, "fix", "implement.correction") in edges
     assert ("implement.correction", "done",
             "implement.preflight") in edges
