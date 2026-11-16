@@ -1,37 +1,55 @@
-"""Prompts des Umsetzungsablaufs kommen aus Vorlagen; Adapter enthalten
-keine Rollentexte."""
+"""Übergabetexte des Umsetzungsablaufs im Runner."""
 
-from __future__ import annotations
+import json
 
-from pathlib import Path
+from ki_dev.adapter.executors import Effort
+from ki_dev.flow.model import load_flow
+from ki_dev.run_store import RunStore
+from ki_dev.runner import cli
+from tests.agent_session_factory import agent_session
+from tests.executor_specs import LOCAL
+from tests.test_runner_cli_package import invoke, profile
+from tests.test_runner_cli_package import project as project
+from tests.test_runner_output_schema import RecordingExecutor
 
-from ki_dev.adapter.contract import RunTask
-from ki_dev.flow_ops.implement.turns import work_prompt
 
-ADAPTER = Path(__file__).parent.parent / "src" / "ki_dev" / "adapter"
-
-
-def test_work_prompt_fills_the_template():
-    task = RunTask(
-        "run-1",
-        "Auftrag",
-        (),
-        Path("/w"),
-        "write",
-        acceptance_criteria=("K",),
+def test_run_saves_exact_turn_requests(tmp_path, project, monkeypatch):
+    flow = load_flow("implement")
+    executor = RecordingExecutor(flow)
+    agent = agent_session(
+        executor, None, "model", Effort.LOW, spec=LOCAL
     )
-    text = work_prompt(task, 3, None)
-    assert text.startswith("Bauauftrag fuer Lauf run-1, Runde 3.\n")
-    assert "Offene Beanstandung: keine\n" in text
-    assert "Massgebliche Quellen:\n- keine\n" in text
-    assert '{"outcome":"completed","summary":' in text
-    assert "needs_decision" in text
-    assert "escalate" in text
-    assert "ohne weitere Felder" in text
+    monkeypatch.setattr(
+        cli, "executors",
+        lambda *_a, **_k: {"worker": agent, "review": agent},
+    )
+    result = invoke(
+        tmp_path, "start", "x-1", "--profile",
+        str(profile(tmp_path, project)), "--run-id", "texts",
+    )
+    assert result.exit_code == 0, result.output
+    assert json.loads(result.stdout)["status"] == "finished"
+    store = RunStore(tmp_path / "runs", "texts")
+    directory = store.run_dir / "handoffs/turns"
+    paths = sorted(directory.glob("*.md"))
+    operations = [
+        op for op in store.artifact_ids()
+        if (store.load_artifact(op)["result"].get("adapter")
+            == LOCAL.name)
+    ]
+    assert len(operations) == len(executor.requests) == 2
+    assert [p.name for p in paths] == [
+        f"{op}-{role}.md"
+        for op, role in zip(
+            operations, ("worker", "review"), strict=True
+        )
+    ]
+    assert [p.read_bytes() for p in paths] == [
+        r.message.encode("utf-8") for r in executor.requests
+    ]
+    worker_text = executor.requests[0].message
+    assert "Schritt: implement\n" in worker_text
+    assert "Rolle: Umsetzer." in worker_text
+    assert '"event": "blocked"' in worker_text
 
 
-def test_adapters_carry_no_role_texts():
-    for path in ADAPTER.rglob("*.py"):
-        source = path.read_text(encoding="utf-8")
-        assert "Bauauftrag fuer Lauf" not in source, path.name
-        assert "Unabhaengiger Review fuer Lauf" not in source, path.name
