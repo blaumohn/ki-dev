@@ -39,12 +39,14 @@ from ki_dev.step.package import (
     load_package_ops,
 )
 from ki_dev.step.projection import (
-    Guidelines,
-    InputMissingError,
     Output,
     Request,
-    handoff_operation,
     step_output,
+)
+from ki_dev.step.rendering import (
+    Guidelines,
+    InputMissingError,
+    handoff_operation,
 )
 from ki_dev.step.turn import bind_flow
 

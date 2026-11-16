@@ -1,0 +1,119 @@
+"""Darstellung der deklarierten Übergaben eines Schritts."""
+
+from __future__ import annotations
+
+from collections.abc import Callable, Mapping, Sequence
+from dataclasses import dataclass
+
+from ki_dev.flow.model import Flow, Operation, Transition, Turn
+from ki_dev.ops.context.bead_input import BeadInput
+from ki_dev.ops.context.blocks import MissingTurnData, TurnInput
+from ki_dev.ops.context.guidelines import GuidelineSection
+from ki_dev.step.package import PackageOps
+from ki_dev.step.turn import hand_over, require_valid
+
+Guidelines = Callable[[Turn], Sequence[GuidelineSection]]
+"""Leitlinien des gerenderten Turns (Zustand oder Kante)."""
+
+
+class InputMissingError(ValueError):
+    """Eine Übergabe oder Kante braucht Laufdaten, die dieser Aufruf
+    nicht mitbringt (Exit 2)."""
+
+    def __init__(self, where: str, name: str, origin: str | None):
+        source = (
+            f"aus {origin}; Antwort mitgeben: {origin}=DATEI.json"
+            if origin is not None
+            else "Herkunft im Ablauf nicht deklariert"
+        )
+        super().__init__(f"{where} braucht {name} ({source})")
+
+
+@dataclass
+class Rendering:
+    """Übergaben dieses Aufrufs aus ihrer Deklaration; ``subject``
+    ist die Eingabe der zuletzt gerenderten."""
+
+    issue: BeadInput
+    flow: Flow
+    ops: PackageOps
+    guidelines: Guidelines
+    limit: int | None = None
+    subject: TurnInput | None = None
+
+    def text(
+        self,
+        state: str,
+        data: Mapping[str, object],
+        path: Sequence[Transition],
+        attempt: str | None = None,
+        *,
+        answered_handoff: bool = True,
+    ) -> str | None:
+        """Übergabe in ``state`` nach dem Weg ``path``; ``None``, wenn
+        der Ablauf dort keine bestimmt (Ende ohne Nachricht)."""
+        declared = _declared_turn(self.flow, state, path)
+        if declared is None:
+            return None
+        turn, inputs = declared
+        missing_input(f"Übergabe in {state}", inputs, data)
+        if handoff_operation(self.flow, state) is not None:
+            require_valid(self.issue, self.flow, state)
+        base = TurnInput(
+            self.issue,
+            self.flow,
+            state,
+            attempt=attempt,
+            guidelines=(
+                self.guidelines(turn)
+                if "guidelines" in turn.context
+                else ()
+            ),
+        )
+        self.subject = self.ops.subject(
+            base, data, path if answered_handoff else ()
+        )
+        try:
+            return hand_over(self.flow, turn, self.subject, self.limit)
+        except MissingTurnData as exc:
+            raise InputMissingError(
+                f"Übergabe in {state}", exc.name, None
+            ) from exc
+
+
+def handoff_operation(flow: Flow, state: str) -> Operation | None:
+    """Die Übergabe an einen Executor in ``state`` (``turn``/``ask``:
+    Operation mit Vorlage und ohne Bindung) oder ``None``."""
+    for operation in flow.state(state).operations:
+        if (
+            operation.turn is not None
+            and operation.do not in flow.bindings
+        ):
+            return operation
+    return None
+
+
+def missing_input(
+    where: str,
+    inputs: Sequence[tuple[str, str]],
+    data: Mapping[str, object],
+) -> None:
+    """Deklarierte Eingaben müssen in den Laufdaten stehen."""
+    for name, origin in inputs:
+        if name not in data:
+            raise InputMissingError(where, name, origin)
+
+
+def _declared_turn(
+    flow: Flow, state: str, path: Sequence[Transition]
+) -> tuple[Turn, Sequence[tuple[str, str]]] | None:
+    """Die Übergabe laut Ablauf mit ihren Eingaben: die der letzten
+    Kante des Weges, die eine bestimmt, sonst die der Operation des
+    Zustands."""
+    for transition in reversed(path):
+        if transition.turn is not None:
+            return transition.turn, transition.inputs
+    operation = handoff_operation(flow, state)
+    if operation is None or operation.turn is None:
+        return None
+    return operation.turn, operation.inputs

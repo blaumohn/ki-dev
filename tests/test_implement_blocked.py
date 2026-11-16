@@ -26,7 +26,7 @@ from ki_dev.runner.bound import BoundOperations
 from ki_dev.runner.dispatch import Dispatch
 from ki_dev.runner.package import PackageRunner
 from ki_dev.step.package import AnswerError
-from ki_dev.step.projection import Rendering
+from ki_dev.step.rendering import Rendering
 from tests.executor_specs import LOCAL
 from tests.finalize_helpers import finalization_catalog
 from tests.step_cli_fixtures import bd as bd

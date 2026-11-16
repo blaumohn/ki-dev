@@ -2,7 +2,7 @@
 
 import re
 
-from ki_dev.step.projection import Rendering
+from ki_dev.step.rendering import Rendering
 from tests.test_runner_cli_package import (
     invoke,
     profile,

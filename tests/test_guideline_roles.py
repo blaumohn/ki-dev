@@ -297,7 +297,7 @@ def test_mixed_unknown_field_keys_are_contract_diagnoses():
 def test_edge_turn_selects_its_own_role(tmp_path, monkeypatch):
     from ki_dev.ops.context.bead_input import BeadInput
     from ki_dev.step.package import load_package_ops
-    from ki_dev.step.projection import Rendering
+    from ki_dev.step.rendering import Rendering
 
     flow = _flow_with_edge_guidelines("graph")
     edge = flow.candidates("graph.correction", "done")[0]
@@ -353,7 +353,7 @@ def _flow_with_edge_guidelines(name):
 def test_again_keeps_former_review_block(monkeypatch, phase, sha256):
     from ki_dev.ops.context.bead_input import BeadInput
     from ki_dev.step.package import load_package_ops
-    from ki_dev.step.projection import Rendering
+    from ki_dev.step.rendering import Rendering
 
     monkeypatch.chdir(REPO)
     flow = _flow_with_edge_guidelines(phase)

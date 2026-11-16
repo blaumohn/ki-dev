@@ -85,7 +85,8 @@ from ki_dev.step.options import (
     preflight_request,
 )
 from ki_dev.step.package import Call, load_package_ops
-from ki_dev.step.projection import Package, Rendering
+from ki_dev.step.projection import Package
+from ki_dev.step.rendering import Rendering
 
 RUNS = Annotated[Path | None, typer.Option("--runs-dir")]
 _ERRORS = (ValueError, OSError, BeadsReadError, BeadInputInvalidError,

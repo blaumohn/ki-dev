@@ -18,7 +18,8 @@ from ki_dev.runner.events import check_conformance
 from ki_dev.runner.package import PackageRunner
 from ki_dev.runner.protocol import RUN_DOC
 from ki_dev.step.package import Call
-from ki_dev.step.projection import Messenger, Rendering, _output
+from ki_dev.step.projection import Messenger, _output
+from ki_dev.step.rendering import Rendering
 
 
 def make_runner(tmp_path, finalizer=None, *, manual=False):
