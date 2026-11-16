@@ -68,3 +68,33 @@ def test_invalid_or_missing_entry_fails_loading(entry):
         FlowError, match=f"Muster write_review: entry.*{entry}"
     ):
         parse_flow(raw)
+
+
+def test_transition_input_resolves_optional_and_global_origins():
+    raw = {
+        "pattern": {
+            "example": {
+                "entry": "start",
+                "globals": ["external"],
+                "state": [{"local": "start"}],
+                "transition": [{
+                    "source": "start",
+                    "event": "done",
+                    "target": "external",
+                    "input": {
+                        "local_data": {
+                            "from": "start", "optional": True
+                        },
+                        "global_data": "external",
+                    },
+                }],
+            },
+        },
+        "phase": [{"id": "phase", "use": "example"}],
+    }
+    edge = expand(raw, "test")["transition"][0]
+    assert edge["target"] == "external"
+    assert edge["input"] == {
+        "local_data": {"from": "phase", "optional": True},
+        "global_data": "external",
+    }

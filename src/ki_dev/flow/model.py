@@ -29,11 +29,14 @@ from ki_dev.flow.contract import (
     Vocabulary,
 )
 from ki_dev.flow.feedback import load_phase_feedback
-from ki_dev.flow.pattern import PatternError, expand
-from ki_dev.flow.roles import resolve_role
-from ki_dev.flow.schema import (
+from ki_dev.flow.pattern import expand
+from ki_dev.flow.pattern_inputs import PatternError
+from ki_dev.flow.pattern_schema import (
     _CHART_VALIDATOR,
     _PATTERN_VALIDATOR,
+)
+from ki_dev.flow.roles import resolve_role
+from ki_dev.flow.schema import (
     _check_schema,
 )
 from ki_dev.flow.statechart import (
