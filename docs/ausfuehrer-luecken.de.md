@@ -145,9 +145,11 @@ seinem Antwortvertrag. Beim Laden fehlt ein Schema für eine
 JSON-Übergabe: Ladefehler vor dem Executor-Aufruf. Dispatch reicht
 das Schema über `TurnPrompt` und `AgentSession` an `TurnRequest`
 weiter; Codex nutzt `--output-schema`, Claude `--json-schema`.
-Die Paket-Ops bestimmen prüfende Turns aus den Ablaufdaten
-(`kind = "review"`); diese erhalten `Access.READ`, andere Turns den
-Zugriff des Profils. Der Runner kennt dafür keine Rollennamen.
+Der Ablauf definiert den Zugriff je Rolle unter `[roles.NAME]` mit
+`beads` und `worktree`. Der Runner begrenzt den Dateizugriff zusätzlich
+durch das Profil; weder die Phasenart `kind = "review"` noch der Rollenname
+bestimmen Rechte. Der optionale Rollenzweck `purpose` ordnet Verbrauch zu,
+auch er erteilt keine Rechte.
 manual, inbox und mock lassen das Schema unberücksichtigt.
 
 ## Live-Nachweise im neuen Pfad

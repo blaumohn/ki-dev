@@ -65,7 +65,7 @@ Fehler:
 
 ```toml
 workdir = "/absoluter/pfad/zum/repository"
-access_profile = "write"
+access_profile = "write" # Obergrenze: kann Rollenrechte nur einschränken
 
 [env]
 PYTHONPATH = "/absoluter/pfad/zum/repository/src"
@@ -133,9 +133,16 @@ Felder einer Rolle folgen aus dem Transport ihres Executors (siehe
 Profil .ki-dev/profiles/default.toml: worker: fehlende Felder ['model']
 ```
 
-Der Umsetzer schreibt mit dem Dateizugriff aus `access_profile` (`write`
-oder `read`), das Review nur lesend; die Adapter übersetzen das in die
-Rechte ihrer CLI ([cli-adapters.md](cli-adapters.md)).
+Der Ablauf definiert die Rechte unter `[roles.NAME]`: `beads` steuert den
+Beads-Zugriff, `worktree` den Dateizugriff. In `implement` hat `worker`
+`worktree = "write"`, `review` hat `worktree = "read"`; beide lesen Beads.
+Das Profil besetzt die Rollen mit Executoren. Sein `access_profile` kann
+den Dateizugriff nur einschränken: `read` begrenzt auch eine schreibende
+Rolle auf Lesen, `write` erweitert keine Rollenrechte. Die Adapter
+übersetzen die wirksamen Rechte in die Rechte ihrer CLI
+([cli-adapters.md](cli-adapters.md)). Der optionale Rollenzweck `purpose`
+ordnet Verbrauch zu (`implementation` als Standard oder `review`);
+er erteilt keine Rechte.
 
 Das Manifest eines Laufs hält Pfad und SHA-256 der Profildatei fest;
 `ki-dev -f implement status RUN_ID` zeigt sie unter `profile`.

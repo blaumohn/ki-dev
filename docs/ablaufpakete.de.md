@@ -36,7 +36,25 @@ mit Vokabular und Befundklassen liegen einmal im Katalog
 Pakets: `ki-dev -f ABLAUF step BEAD ZUSTAND [ZUSTAND=DATEI …]` führt
 zustandslos einen Turn mit dem Executor `manual` aus. Der Schichtentest
 (`tests/test_schichten.py`) weist Ablauf-, Phasen- und Rollennamen als
-Literale in `runner/`, `ops/` und `step/` ab.
+Literale in `runner/`, `ops/` und `step/` ab. `runner/*` importiert weder
+`ki_dev.step` noch `ki_dev.ops`; die Verdrahtung in `runner/cli.py` ist die
+Ausnahme.
+
+### Rollen und Rechte
+
+Der Ablauf definiert Rollen unter `[roles.NAME]`. `beads` (`none`, `read`,
+`write`) und `worktree` (`read`, `write`) sind Pflichtfelder. `purpose`
+ordnet Verbrauch zu: `implementation` ist der Standard, `review` der
+Prüfzweck. Der Zweck und die Phasenart erteilen keine Rechte.
+
+Das Profil besetzt diese Rollen mit Executoren. `access_profile` begrenzt
+den Dateizugriff zusätzlich und kann Rollenrechte nur einschränken.
+`worker` und `review` sind Beispiele aus den mitgelieferten Abläufen;
+eigene Abläufe dürfen eigene Rollennamen definieren.
+
+Die Schlüssel unter `roles` in `docs/policies/*.yaml` sind dagegen
+Turn-IDs für die Leitlinienauswahl (etwa `implement.write`), keine
+Ablaufrollen wie `worker`.
 
 ### Paket außerhalb des Gerüsts
 
@@ -161,8 +179,9 @@ KI_DEV_FLOW_PATH=/pfad/zu/pakete ki-dev -f implement start BEAD \
 Für den Lauf enthält `mock.toml` ein Profil mit `worker` und `review`
 (jeweils `executor = "mock"`): Der Worker antwortet `{}`, das Review
 `{"event":"PASS","detail":"","requirement_ref":null}`.
-`workdir`, `access_profile` und `[finalization]` bleiben Pflichtfelder
-des Laufprofils; den Test-Finalizer setzt ausschließlich der Test ein.
+`workdir` und `[finalization]` bleiben Pflichtfelder des Laufprofils,
+ebenso die Einschränkung des Dateizugriffs `access_profile`; den
+Test-Finalizer setzt ausschließlich der Test ein.
 Die Suchreihenfolge ist lokale Ablaufdatei, `KI_DEV_FLOW_PATH`, Gerüst.
 Fehlt ein Ablauf mit einem ausschließlich im Paket vorhandenen Namen,
 meldet die CLI „Ablauf NAME nicht gefunden“.

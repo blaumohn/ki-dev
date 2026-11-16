@@ -76,7 +76,7 @@ den Werkzeug-Versionen, deshalb `app`).
 | Auftrag | Eingabe eines Laufs, gespeichert in Beads | Aufgabe, Vorgang, Bead als Begriff |
 | Ablauf | Paket aus TOML und Python: Schritte, Übergänge, Rollen | Verfahren, Workflow |
 | Profil | wer arbeitet, wie stark, wie viel; heute auch Tests und Ziel; je Lauf gewählt | „einmal je Repo“ |
-| Rolle | `worker` setzt um (in `history`: Umsetzer), `review` prüft | Reviewer |
+| Rolle | Aufgabe und Rechte im Ablauf; bei `implement`: `worker` setzt um (in `history`: Umsetzer), `review` prüft | Reviewer |
 | Executor | Anbindung einer Rolle an Agent oder Mensch | Ausführer, Adapter |
 | Gerüst | ki-dev ohne seine Abläufe | Kern, Framework |
 
@@ -108,7 +108,9 @@ ImpossibleBench); als Auftrag in ki-dev heißt sie Auftrag.
    unerklärte Gegenposition voraus.
 3. **Mitgeliefert, konfigurierbar und erweiterbar benennen.** `worker` und
    `review` sind Rollen des mitgelieferten Ablaufs. Das Profil besetzt sie;
-   eigene Pakete dürfen eigene Rollen und Übergänge festlegen.
+   eigene Pakete dürfen eigene Rollen und Übergänge festlegen. Rechte
+   stehen unter `[roles.NAME]` im Ablauf (`beads`, `worktree`), der
+   Verbrauchszweck unter `purpose`. Das Profil darf Rechte nur einschränken.
 4. **Handlungen als Schritte.** Mehrere Handlungen werden eine Liste.
    „Review in eigener Sitzung“ braucht einen Akteur und den Hinweis, zu
    welchem Ablauf die Aussage gehört.

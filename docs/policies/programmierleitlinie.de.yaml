@@ -6,7 +6,8 @@ permalink: /de/policies/programmierleitlinien/
 # (siehe geltungsbereich); nur die Phasenschwerpunkte sind zugeordnet.
 common: [einleitung, geltungsbereich, automatisierte-pruefung, gemeinsame-regeln, funktionen-eine-aufgabe, programmfluss, fallbacks, datenregeln, fehlerbehandlung, ueberschaubarkeit, modulgrenzen, eine-quelle, module-mit-nutzer, ressourcen, tests-fehlerpfade, tests-sicherheit, dokumentation-im-code]
 roles:
-  # Rollen-common ersetzt das gemeinsame common der Quelle.
+  # Die Schlüssel sind Turn-IDs der Leitlinienauswahl, keine Ablaufrollen.
+  # Das common eines Turns ersetzt das gemeinsame common der Quelle.
   map.write:
     common: []
     sections: []

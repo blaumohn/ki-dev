@@ -20,9 +20,11 @@ Belegbezug und Vollständigkeit gegen die Abnahmekriterien. Befunde führen
 oder nötige Entscheidungen gehen an den Menschen. Es gibt keine eigene
 Ops-Logik und keine Git-Finalisierung.
 
-Das Profil ordnet `worker` und `review` Executoren zu. Setze auf oberster
-Ebene `access_profile = "read"`, damit beide Rollen nur Lesezugriff
-anfordern. Unter `[container]` stehen externe Belegordner, beispielsweise:
+Der Ablauf definiert für `worker` und `review` jeweils `beads = "read"`
+und `worktree = "read"` unter `[roles.NAME]`. Das Profil ordnet diesen
+Rollen Executoren zu; `access_profile` kann den Dateizugriff nur weiter
+einschränken, keine Schreibrechte ergänzen. Unter `[container]` stehen
+externe Belegordner, beispielsweise:
 
 ```toml
 [container]

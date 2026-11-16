@@ -66,7 +66,11 @@ leistet, zeigt der Lauf im Minimalbeispiel.
 ## Ablaufregeln
 
 `implement` ist bereits enthalten. Seine Rollen heißen `worker` (Umsetzer)
-und `review` (Reviewer). Ein Ausschnitt aus
+und `review` (Reviewer). Der Ablauf definiert unter `[roles.NAME]` die
+Rechte (`beads`, `worktree`) und den Verbrauchszweck (`purpose`, Standard
+`implementation`). Das Profil besetzt die Rollen und darf Rechte nur
+einschränken. Namen, Phasenart und Verbrauchszweck erteilen keine Rechte.
+Ein Ausschnitt aus
 [`implement.toml`](../src/ki_dev/flow/implement.toml):
 
 ```toml
@@ -256,7 +260,7 @@ Mensch mit `ki-dev step` weiter ([Stand](../README.md#stand)).
 
 | Begriff | Aufgabe im Beispiel |
 |---|---|
-| Rolle | `worker` setzt um, `review` prüft; das Profil besetzt beide. |
+| Rolle | Aufgabe und Rechte im Ablauf; bei `implement`: `worker` setzt um, `review` prüft. Das Profil besetzt beide und darf Rechte nur einschränken. |
 | Operation (Op) | Führt Arbeit aus, z. B. Review oder Git-Abschluss; liefert ein Ereignis. |
 | Wächter / Aktion | Prüft / ändert Laufdaten beim Übergang, z. B. den Rundenzähler. |
 | Mensch | Trägt bei `manual` Übergaben weiter; entscheidet bei einem Entscheidungshalt. |
@@ -293,7 +297,7 @@ id = "map"
 use = "write_review"                  # Schreiben und Review
 next = "finished"
 
-[phase.role]                          # dieselben Rollen wie in implement
+[phase.role]                          # Zuordnung der Turns zu Ablaufrollen
 write = "worker"
 review = "review"
 correction = "worker"

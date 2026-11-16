@@ -70,8 +70,7 @@ behoben; eine Ausnahmeliste gibt es nicht.
 
 Bei `ki-dev step` gehen die Rollenrechte aus Übergabe und diesem
 Abschnitt einem Beads-Block vor (z. B. kein `--claim`/`close` für
-Umsetzer). Den Beads-Status (`--claim`, `close`) ändern nur Rollen, denen
-die Übergabe oder der Mensch das ausdrücklich zuweist.
+Umsetzer). Agenten ändern den Beads-Status (`--claim`, `close`) nie.
 
 Aufträge und Projektdokumentation enthalten den aktuellen Stand, keine
 Änderungschronik; Historie liegt in Git und `bd history`. Planer ersetzen
@@ -80,9 +79,12 @@ ki-dev-Lauf schreibt die Finalisierung die Commitnachricht; Ergebnis und
 Prüfnachweise stehen im Diff und, soweit daraus nicht ersichtlich, in der
 Antwort (`feedback`). Außerhalb von ki-dev gehören Ergebnis und Prüfnachweise
 in Commit/Diff und Commitnachricht; ein fehlender Commit bleibt ausdrücklich
-uncommitteter Stand. Im ki-dev-Lauf dürfen Agenten Beads ausschließlich lesen,
-auch `notes` dürfen sie nicht schreiben; Rückmeldungen gehören in die Antwort
-(`feedback`). Außerhalb des ki-dev-Laufs ist die einzige Beads-Schreibausnahme
+uncommitteter Stand. Im ki-dev-Lauf bestimmt `[roles.NAME].beads` im Ablauf
+den Beads-Zugriff. Nur Rollen mit `beads = "write"` dürfen Beads anlegen oder
+ändern, und nur im Auftrag ihres Ablaufs (etwa in map, graph und materialize).
+Auch diese Rollen ändern keinen Beads-Status und schreiben keine `notes`;
+Rückmeldungen gehören in die Antwort (`feedback`). Außerhalb des ki-dev-Laufs
+ist die einzige Beads-Schreibausnahme
 `notes` als temporäre Kurzmitteilung (höchstens 600 Zeichen, ersetzen statt
 anhängen). Der nächste Handoff-Schritt ersetzt oder leert sie nach Verarbeitung;
 Reviewer bilden davor ihr eigenes Urteil. Keine Fortschrittskommentare.

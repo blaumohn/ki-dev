@@ -5,7 +5,8 @@ permalink: /de/policies/technikleitlinie/
 # Gilt laut einleitung in allen Phasen; daher vollständig gemeinsam.
 common: [einleitung, sprache, validierung, prozesse, ablaeufe, ausnahmen]
 roles:
-  # Rollen-common ersetzt das gemeinsame common der Quelle.
+  # Die Schlüssel sind Turn-IDs der Leitlinienauswahl, keine Ablaufrollen.
+  # Das common eines Turns ersetzt das gemeinsame common der Quelle.
   map.write:
     common: []
     sections: []

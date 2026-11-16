@@ -4,10 +4,11 @@
 
 ## Beads-Zugriff im Container
 
-Die Ablaufdefinition wählt je Phasenart `[phase.beads]` mit `none`, `read`
-oder `write`; fehlende Angaben bedeuten `none`. Unbekannte Werte scheitern
-beim Laden mit Ablauf, Phase, Feldpfad und Wert. Das Gerüst setzt die
-Auswahl unabhängig von den Paket-Ops und vom Dateizugriff des Agenten um.
+Die Ablaufdefinition legt den Beads-Zugriff je Rolle unter `[roles.NAME]`
+mit `beads = "none"`, `"read"` oder `"write"` fest. `beads` und `worktree`
+sind Pflichtfelder; fehlende oder unbekannte Werte scheitern beim Laden.
+Das Gerüst setzt den Beads-Zugriff unabhängig von den Paket-Ops und vom
+Dateizugriff des Agenten um.
 
 - `none`: keine `.beads`-Einbindung; im Hauptcheckout verdeckt ein tmpfs die
   Daten unter dem Worktree-Mount.
@@ -21,9 +22,10 @@ Auswahl unabhängig von den Paket-Ops und vom Dateizugriff des Agenten um.
 Hooks und Konfiguration bleiben schreibgeschützt. Der Launcher erhält nur
 den ausgewählten Quellordner (`--beads-source DIR`), keine Rollen- oder
 Phasennamen. Ohne diese Option ist der Worktree-Modus ohne Beads-Zugriff.
-`implement` deklariert überall `none`, `investigate` für `write` den Wert
-`read`. Die Prüfung der echten Container-Einbindung erfolgt getrennt von
-den Tests der Aufrufargumente.
+`implement` und `investigate` deklarieren für beide Rollen `beads = "read"`.
+In `map`, `graph` und `materialize` hat `worker` den Beads-Zugriff `write`,
+`review` den Zugriff `read`. Die Prüfung der echten Container-Einbindung
+erfolgt getrennt von den Tests der Aufrufargumente.
 
 ## Verbrauchsschutz
 

@@ -65,7 +65,10 @@ achieves is shown by the run in the minimal example.
 ## Flow rules
 
 `implement` is included. Its roles are `worker` (implementer) and `review`
-(reviewer). An excerpt from
+(reviewer). The flow defines permissions (`beads`, `worktree`) and the
+usage purpose (`purpose`, default `implementation`) under `[roles.NAME]`.
+The profile assigns executors and may only restrict permissions. Names,
+phase kind and usage purpose do not grant permissions. An excerpt from
 [`implement.toml`](../src/ki_dev/flow/implement.toml):
 
 ```toml
@@ -254,7 +257,7 @@ instead of the shared runner, and a human advances custom flows with
 
 | Term | Job in the example |
 |---|---|
-| Role | `worker` implements, `review` reviews; the profile assigns both. |
+| Role | Task and permissions defined by the flow; in `implement`, `worker` implements and `review` reviews. The profile assigns both and may only restrict permissions. |
 | Operation (Op) | Does work such as review or Git finalization; returns an event. |
 | Guard / action | Reads / changes run data at a transition, such as the round counter. |
 | Human | Carries handoffs with `manual`; decides at a decision halt. |
@@ -292,7 +295,7 @@ id = "map"
 use = "write_review"                  # writing and review
 next = "finished"
 
-[phase.role]                          # the same roles as in implement
+[phase.role]                          # map turns to flow roles
 write = "worker"
 review = "review"
 correction = "worker"
