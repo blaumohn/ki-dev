@@ -20,6 +20,7 @@ from ki_dev.runner.history_format import (
     _REVIEW_HALTS,
     _answer,
     _findings,
+    _head,
     _human,
     _line,
     _wrapped,
@@ -80,6 +81,16 @@ def run_history(store: RunStore) -> list[str]:
             operation = prepared or f"op-{row['line']:08d}"
             prepared = None
         if row["region"] != ABLAUF:
+            if (
+                row["region"] == "operation"
+                and row["event"] == "protocol_error"
+                and "answer_path" in row
+            ):
+                reason = " ".join(row["reason"].split())
+                lines.append(
+                    _head(label, "")
+                    + f"Protokollfehler: {reason}; {row['answer_path']}"
+                )
             continue
         artifact = store.load_artifact(operation) if operation else {}
         result = (artifact or {}).get("result", {})

@@ -15,8 +15,10 @@ from ki_dev.runner.events import (
     RESTART,
     event_record,
     run_event_record,
+    validate_record,
 )
 from ki_dev.runner.limits import MEASUREMENT_SCHEMA
+from ki_dev.runner.protocol import ProtocolError
 from ki_dev.runner.session_handoff import build_handoff
 
 JUMP = "@jump"
@@ -82,6 +84,14 @@ class PackageStore:
                         actions=tuple(_names(item.get("on"))),
                     ),
                 )
+            error = kwargs.get("error")
+            if taken.event == "protocol_error" and isinstance(
+                error, ProtocolError
+            ):
+                row.update(
+                    reason=str(error), answer_path=error.answer_path
+                )
+                validate_record(row)
             self.store.append_event(row)
         self.machine.journal.clear()
 

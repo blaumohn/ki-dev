@@ -169,7 +169,8 @@ class Dispatch:
             update, event = self.read(handoff, answer)
         except ValueError as exc:
             reason = f"{type(exc).__name__}: {exc}"
-            raise ProtocolError(reason) from exc
+            path = self.store.write_rejected_answer(answer)
+            raise ProtocolError(reason, path) from exc
         return {
             "event": event,
             "update": update,

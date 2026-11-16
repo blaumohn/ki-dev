@@ -34,6 +34,10 @@ class ProtocolError(Exception):
 
     event = "protocol_error"
 
+    def __init__(self, reason: str, answer_path: str) -> None:
+        super().__init__(reason)
+        self.answer_path = answer_path
+
 
 class TurnFailed(Exception):
     """Der Executor ist gescheitert, der Verbrauch ist verbucht: der

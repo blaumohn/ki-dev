@@ -79,6 +79,8 @@ EVENT_SCHEMA = {
         "escalation": {"anyOf": [{"type": "null"}, _NAME]},
         "actor": {"anyOf": [{"type": "null"}, _NAME]},
         "adapter": _NAME,
+        "reason": _NAME,
+        "answer_path": _NAME,
     },
 }
 _VALIDATOR = Draft202012Validator(EVENT_SCHEMA)

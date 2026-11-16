@@ -7,6 +7,7 @@ import hashlib
 import json
 import os
 import tempfile
+import uuid
 from contextlib import contextmanager
 from dataclasses import dataclass
 from pathlib import Path
@@ -15,6 +16,7 @@ from typing import IO, cast
 from jsonschema import Draft202012Validator
 
 RECORD_FILE = "record.json"
+REJECTED_ANSWER_LIMIT = 20_000
 # Von ki-dev angelegte Sitzung einer Rolle (sessions/<rolle>.json).
 _SESSION = Draft202012Validator(
     {
@@ -122,6 +124,18 @@ class RunStore:
             path.stem
             for path in (self.run_dir / "artifacts").glob("*.json")
         )
+
+    def write_rejected_answer(self, answer: str) -> str:
+        """Rohantwort begrenzt in einer Datei je Versuch ablegen."""
+        path = Path("rejected") / f"{uuid.uuid4().hex}.json"
+        self._write_once(
+            self.run_dir / path,
+            {
+                "answer": answer[:REJECTED_ANSWER_LIMIT],
+                "truncated": len(answer) > REJECTED_ANSWER_LIMIT,
+            },
+        )
+        return path.as_posix()
 
     def write_message(self, message_id: str, value: object) -> None:
         path = self.run_dir / "messages" / f"{message_id}.json"
