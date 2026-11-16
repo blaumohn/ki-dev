@@ -4,7 +4,8 @@ roten Tests (ki-dev-ablauf-ek1).
 Eigene kleine Fixture: Ziel-Repo ``main`` mit ``add.py`` und
 ``test_add.py``, Arbeits-Worktree ``arbeit`` mit Beads-Projekt, Profil
 mit ``[[tests]]``. Worker und Review sind ``mock``, das Review spricht
-immer PASS; die Sandbox ersetzt die Anbieter durch Attrappen.
+PASS, sobald der Vorlauf grün ist; rote Prüfungen halten vor dem
+Review. Die Sandbox ersetzt die Anbieter durch Attrappen.
 Beobachtet wird nur, was ``ki-dev -f implement`` ausgibt und ins
 Laufverzeichnis schreibt, und der Ziel-Ref.
 
@@ -15,11 +16,11 @@ Laufverzeichnis schreibt, und der Ziel-Ref.
 from __future__ import annotations
 
 import json
-import shutil
 import sys
 from pathlib import Path
 
-import ki_dev.flow_ops.implement.commands as legacy
+from ki_dev.flow.model import load_flow
+from tests.guideline_fixtures import write_guidelines
 from tests.spec.sandbox import Sandbox
 
 ORACLE = (
@@ -48,12 +49,17 @@ target_ref = "refs/heads/main"
 commit_message = "Geprüfter Abschluss"
 data_mode = "file_proposal"
 
+[flow_limits]
+worker_attempts = 1
+
 [worker]
 executor = "mock"
+answers = ['{{}}']
+file = "MOCK.md"
 
 [review]
 executor = "mock"
-answers = ["PASS"]
+answers = [{review_answer}]
 """
 
 
@@ -79,6 +85,7 @@ def _implement(
         f"Path({str(sandbox.base / 'test-started')!r}).touch()\n"
         + TEST_ADD,
     )
+    write_guidelines(sandbox.repo)
     sandbox.commit("start")
     work = sandbox.base / "arbeit"
     runs = sandbox.base / "runs"
@@ -101,24 +108,25 @@ def _implement(
          "--silent"],
         cwd=work,
     ).stdout.strip()
-    source = Path(legacy.__file__).parent / "legacy_implement.toml"
-    (work / "implement.toml").write_bytes(source.read_bytes())
-    templates = Path(legacy.__file__).parents[2] / "flow/templates"
-    shutil.copytree(templates, work / "templates")
-    # Die CLI-Fixture ist kein Ergebnis des Bauauftrags.
-    exclude = sandbox.repo / ".git/info/exclude"
-    with exclude.open("a") as handle:
-        handle.write("\n/implement.toml\n/templates/\n")
     profile = sandbox.base / "profil.toml"
     configuration = PROFILE.format(
         workdir=work,
         target=sandbox.repo,
         oracle=json.dumps(list(ORACLE)),
+        review_answer="'" + json.dumps({
+            "event": "PASS", "detail": "", "requirement_ref": None,
+            "answers": dict.fromkeys(
+                load_flow("implement").review_questions, "geprüft"
+            ), "observations": [],
+        }) + "'",
     )
     if worker_answer is not None:
         configuration = configuration.replace(
             '[worker]\nexecutor = "mock"',
             '[worker]\nexecutor = "inbox"',
+        )
+        configuration = configuration.replace(
+            'answers = [\'{}\']\nfile = "MOCK.md"\n', "",
         )
     profile.write_text(configuration)
     before = _target_ref(sandbox)
@@ -154,14 +162,15 @@ def _implement(
         ],
         "checks": [
             check
-            for path in sorted((run / "artifacts").glob("*-evidence-*"))
+            for path in sorted((run / "artifacts").glob("*.json"))
             for check in _checks(path)
         ],
     }
 
 
 def _checks(evidence: Path) -> list[dict]:
-    return json.loads(evidence.read_text())["context"]["checks"]
+    result = json.loads(evidence.read_text()).get("result", {})
+    return (result.get("report") or {}).get("commands", [])
 
 
 def _target_ref(sandbox: Sandbox) -> str:
@@ -175,11 +184,12 @@ def _assert_review_pass_after_mock_roles(events: list[dict]) -> None:
     sprach PASS."""
     worker = [
         e for e in events
-        if e["event"] == "worker_completed" and e["adapter"] == "mock"
+        if e["event"] == "done" and e["adapter"] == "mock"
+        and e["state"] == "implement"
     ]
     review = [
         e for e in events
-        if e["state"] == "controller_step" and e["event"] == "PASS"
+        if e["state"] == "implement.review" and e["event"] == "PASS"
     ]
     assert worker, "kein Worker-Turn mit mock beobachtet"
     assert review, "kein Review-PASS beobachtet"
@@ -190,20 +200,23 @@ def test_green_tests_and_review_pass_integrate(sandbox):
     """Tests grün + Review PASS -> Commit auf dem Ziel-Ref."""
     run = _implement(sandbox, "+")
     _assert_review_pass_after_mock_roles(run["events"])
-    assert [c["passed"] for c in run["checks"]] == [True]
-    assert run["result"]["status"] == "passed", run["result"]
+    assert [c["status"] for c in run["checks"]] == ["pass"]
+    assert run["result"]["status"] == "finished", run["result"]
     assert run["after"] != run["before"]
 
 
 def test_red_tests_and_review_pass_do_not_integrate(sandbox):
-    """Tests rot + Review PASS -> Halt für den Menschen, kein Commit
-    auf dem Ziel-Ref; die Meldung nennt Ursache und rote Prüfung."""
+    """Rote Tests verhindern Review und Integration; die verbrauchten
+    Schreibversuche führen zum Halt mit gespeichertem Prüfbericht."""
     run = _implement(sandbox, "-")
-    _assert_review_pass_after_mock_roles(run["events"])
-    assert [c["passed"] for c in run["checks"]] == [False]
-    assert "1 failed" in run["checks"][0]["detail"]
-    assert run["result"]["status"] != "passed", run["result"]
+    assert not any(e["state"] == "implement.review"
+                   for e in run["events"])
+    assert [c["status"] for c in run["checks"]] == ["fail"]
+    assert run["checks"][0]["exit_code"] == 1
+    assert run["result"]["status"] != "finished", run["result"]
     assert run["after"] == run["before"]
-    detail = run["result"]["detail"]
-    assert detail.startswith("checks_failed: "), detail
-    assert "pytest" in detail
+    assert run["result"]["status"] == "paused_interactive"
+    assert run["result"]["reason"] == (
+        "escalation.worker_attempts_exhausted"
+    )
+    assert any(e["event"] == "checks_failed" for e in run["events"])

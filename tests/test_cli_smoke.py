@@ -1,26 +1,24 @@
+"""Öffentlicher Paketeinstieg und Bindung an das Runner-Profil."""
+
+import json
 import shutil
 from pathlib import Path
 
 import pytest
 from typer.testing import CliRunner
 
-import ki_dev.flow_ops.implement.commands as implement_ops
 from ki_dev.cli import app, main
 from ki_dev.flow import model
-from ki_dev.flow_ops.implement.machine import Phase
-from ki_dev.flow_ops.implement.runtime import RunResult
+from ki_dev.ops.context.bead_input import BeadInput
+from ki_dev.runner import cli
 
 runner = CliRunner()
 
 
 @pytest.fixture(autouse=True)
-def legacy_flow(tmp_path, monkeypatch):
-    root = Path(implement_ops.__file__).parent
-    shutil.copy(root / "legacy_implement.toml",
-                tmp_path / "implement.toml")
-    templates = Path(model.__file__).parent / "templates"
-    shutil.copytree(templates, tmp_path / "templates")
+def isolated_flow(tmp_path, monkeypatch):
     monkeypatch.chdir(tmp_path)
+    monkeypatch.delenv("KI_DEV_FLOW_PATH", raising=False)
 
 
 def _main(capsys, *args):
@@ -41,7 +39,7 @@ def test_root_help_names_flow_option_and_no_run_command():
 def test_flow_help_lists_package_commands(capsys):
     code, out, err = _main(capsys, "-f", "implement", "--help")
     assert code == 0
-    for command in ("start", "resume", "status"):
+    for command in ("start", "resume", "status", "history"):
         assert command in out
     assert "implement.toml" in err
 
@@ -53,9 +51,8 @@ def test_flow_option_needs_a_name(capsys):
 
 
 def test_unknown_flow_names_every_place_searched(
-    capsys, monkeypatch, tmp_path
+    capsys, monkeypatch,
 ):
-    monkeypatch.chdir(tmp_path)
     monkeypatch.setenv("KI_DEV_FLOW_PATH", "/nirgends")
     code, _, err = _main(capsys, "-f", "nix")
     assert code == 2
@@ -68,178 +65,143 @@ def test_flow_with_package_ops_only_has_no_commands(capsys):
     assert "ki_dev.flow_ops.review ohne commands" in err
 
 
-def test_flow_file_in_cwd_wins_and_must_match_bound_flow(
-    capsys, monkeypatch, tmp_path
-):
-    tmp_path = tmp_path / ("langer-pfad-" * 8)
-    tmp_path.mkdir()
+def _local_flow(tmp_path):
     shipped = Path(model.__file__).parent
-    text = (Path(implement_ops.__file__).parent /
-            "legacy_implement.toml").read_text(encoding="utf-8")
-    (tmp_path / "implement.toml").write_text(
-        text.replace("nur der Mensch kann entscheiden", "anders"),
-        encoding="utf-8",
-    )
-    shutil.copytree(
-        shipped / "templates",
-        tmp_path / "templates",
-    )
-    monkeypatch.chdir(tmp_path)
-    code, _, err = _main(capsys, "-f", "implement", "--help")
-    assert code == 2
-    assert str(tmp_path / "implement.toml") in err
-    assert "weicht vom mitgelieferten" in err
+    text = (shipped / "implement.toml").read_text()
+    path = tmp_path / "implement.toml"
+    path.write_text(text)
+    shutil.copytree(shipped / "templates", tmp_path / "templates")
+    return path
 
 
-def test_flow_template_error_names_flow_file(
-    capsys, monkeypatch, tmp_path
-):
-    flow_path = tmp_path / "implement.toml"
-    source = Path(implement_ops.__file__).parent
-    shutil.copyfile(source / "legacy_implement.toml", flow_path)
+def test_flow_file_in_cwd_wins(capsys, tmp_path):
+    path = _local_flow(tmp_path)
+    path.write_text(path.read_text().replace(
+        'name = "implement"', 'name = "local_implementation"', 1,
+    ))
+    code, out, err = _main(capsys, "-f", "implement", "--help")
+    assert code == 0
+    assert "local_implementation" in out
+    assert str(path) in err
+
+
+def test_flow_template_error_names_flow_file(capsys, tmp_path):
+    path = _local_flow(tmp_path)
     shutil.rmtree(tmp_path / "templates")
-    monkeypatch.chdir(tmp_path)
     code, _, err = _main(capsys, "-f", "implement", "--help")
     assert code == 2
-    assert str(flow_path) in err
+    assert str(path) in err
     assert "Vorlage" in err
 
 
 PROFILE = """\
-workdir = "/work"
+workdir = "."
 access_profile = "write"
-
 [finalization]
-target_workdir = "/ziel"
+target_workdir = "."
 target_ref = "refs/heads/main"
 commit_message = "Abschluss"
-data_mode = "file_proposal"
-
 [worker]
 executor = "claude"
-session_id = "w"
 model = "m"
 effort = "low"
-
 [review]
 executor = "codex"
-session_id = "r"
 model = "m"
 effort = "low"
 """
 
 
-def _fake_start(monkeypatch, seen):
-    def fake(config, *, run_id, runs_dir, wrap, profile):
-        seen.update(
-            config=config,
-            run_id=run_id,
-            runs_dir=runs_dir,
-            profile=profile.ref(),
-        )
-        return RunResult("run-1", "passed", 1, Phase.PASSED)
+def _fake_runner(monkeypatch, seen):
+    class FakeRunner:
+        def start(self, data, *, limits, manifest_extra):
+            seen.update(data=data, limits=limits,
+                        manifest=manifest_extra)
 
-    monkeypatch.setattr(implement_ops, "start_run", fake)
-    monkeypatch.setattr(
-        implement_ops,
-        "_bead_task",
-        lambda bead, _cwd: {"task": f"Auftrag {bead}"},
-    )
+    def build(flow, profile, store, issue):
+        seen.update(profile=profile, store=store, issue=issue)
+        return FakeRunner()
+
+    monkeypatch.setattr(cli, "_runner", build)
+    monkeypatch.setattr(cli, "read_issue", lambda bead, _: BeadInput(
+        id=bead, title="Auftrag", description="Beschreibung",
+        design="Design", acceptance_criteria="1. [error] Ergebnis",
+    ))
+    monkeypatch.setattr(cli, "capture_git_ref",
+                        lambda _: type("Ref", (), {"value": "base"})())
+    monkeypatch.setattr(cli, "status_document",
+                        lambda _: {"status": "finished"})
 
 
 def test_bead_starts_run_with_profile_and_adapter_override(
-    capsys, monkeypatch, tmp_path, state_home
+    capsys, monkeypatch, tmp_path, state_home,
 ):
-    profile = tmp_path / ".ki-dev" / "profiles" / "default.toml"
-    profile.parent.mkdir(parents=True)
-    profile.write_text(PROFILE, encoding="utf-8")
-    monkeypatch.chdir(tmp_path)
-    seen: dict = {}
-    _fake_start(monkeypatch, seen)
-
+    path = tmp_path / ".ki-dev/profiles/default.toml"
+    path.parent.mkdir(parents=True)
+    path.write_text(PROFILE)
+    seen = {}
+    _fake_runner(monkeypatch, seen)
     code, out, _ = _main(
-        capsys, "-f", "implement", "p-1", "--adapter", "review=manual"
+        capsys, "-f", "implement", "p-1", "--adapter", "review=manual",
     )
-
     assert code == 0
-    assert '"status": "passed"' in out
-    assert seen["config"]["worker"]["executor"] == "claude"
-    assert seen["config"]["review"] == {"executor": "manual"}
-    assert seen["config"]["task"] == "Auftrag p-1"
-    assert seen["runs_dir"].parent == state_home / "ki-dev/runs"
-    assert seen["profile"]["path"] == str(profile)
-    assert len(seen["profile"]["sha256"]) == 64
+    assert json.loads(out)["status"] == "finished"
+    assert seen["profile"].roles["worker"]["executor"] == "claude"
+    assert seen["profile"].roles["review"]["executor"] == "manual"
+    assert seen["data"]["bead_id"] == "p-1"
+    assert seen["issue"].id == "p-1"
+    assert seen["store"].root.parent == state_home / "ki-dev/runs"
+    reference = seen["manifest"]["profile"]
+    assert reference["path"] == str(path)
+    assert len(reference["sha256"]) == 64
 
 
 @pytest.mark.parametrize(
     ("value", "message"),
-    [
-        ("claude", "im Profil"),
-        ("review=claude", "nur inbox, manual, mock"),
-        ("planner=manual", "Rolle"),
-    ],
+    [("claude", "erlaubte Werte: inbox, manual, mock"),
+     ("review=claude", "erlaubte Werte: inbox, manual, mock"),
+     ("planner=manual", "Rolle")],
 )
 def test_adapter_argument_rejects_session_adapters_and_roles(
-    capsys, monkeypatch, tmp_path, value, message
+    capsys, tmp_path, value, message,
 ):
-    (tmp_path / "p.toml").write_text("", encoding="utf-8")
-    monkeypatch.chdir(tmp_path)
-    _fake_start(monkeypatch, {})
+    (tmp_path / "p.toml").write_text(PROFILE)
     code, _, err = _main(
-        capsys,
-        "-f", "implement", "p-1", "--profile", "p.toml",
+        capsys, "-f", "implement", "p-1", "--profile", "p.toml",
         "--adapter", value,
     )
     assert code == 2
     assert message in err
 
 
-def test_profile_must_not_carry_the_task(capsys, monkeypatch, tmp_path):
-    (tmp_path / "p.toml").write_text('task = "x"\n', encoding="utf-8")
-    monkeypatch.chdir(tmp_path)
+def test_profile_must_not_carry_the_task(capsys, tmp_path):
+    (tmp_path / "p.toml").write_text('task = "x"\n' + PROFILE)
     code, _, err = _main(
-        capsys, "-f", "implement", "p-1", "--profile", "p.toml"
+        capsys, "-f", "implement", "p-1", "--profile", "p.toml",
     )
     assert code == 2
-    assert "aus dem Bead" in err
+    assert "task" in err
 
 
 def test_resume_passes_bound_answer(capsys, monkeypatch, tmp_path):
     seen = {}
 
-    def fake_resume(
-        run_id,
-        *,
-        runs_dir,
-        answer,
-        accept_beads,
-        reconcile_result,
-        wrap,
-        overrides,
-        refresh,
-    ):
-        seen.update(
-            run_id=run_id,
-            answer=answer,
-            accept_beads=accept_beads,
-            overrides=overrides,
-        )
-        return RunResult(
-            run_id, "waiting_decision", 1, Phase.WAITING_DECISION
-        )
+    def resume(flow, store, profile, answer, accept_beads, reconcile,
+               **options):
+        seen.update(run_id=store.run_id, answer=answer,
+                    accept_beads=accept_beads,
+                    adapter=options["adapter"])
+        return {"status": "awaiting_input"}
 
-    monkeypatch.setattr(implement_ops, "resume_run", fake_resume)
+    monkeypatch.setattr(cli, "resume_run", resume)
+    answer = '{"event":"correct"}'
     code, _, _ = _main(
-        capsys,
-        "-f", "implement", "resume", "run-1",
-        "--answer", "ja", "--accept-beads", "b2",
-        "--runs-dir", str(tmp_path),
-        "--adapter", "review=manual",
+        capsys, "-f", "implement", "resume", "run-1",
+        "--answer", answer, "--accept-beads", "b2",
+        "--runs-dir", str(tmp_path), "--adapter", "review=manual",
     )
     assert code == 0
     assert seen == {
-        "run_id": "run-1",
-        "answer": "ja",
-        "accept_beads": "b2",
-        "overrides": {"review": {"executor": "manual"}},
+        "run_id": "run-1", "answer": answer, "accept_beads": "b2",
+        "adapter": ["review=manual"],
     }
