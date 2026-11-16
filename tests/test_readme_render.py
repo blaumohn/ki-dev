@@ -4,16 +4,16 @@ from __future__ import annotations
 
 import json
 import re
-import shutil
 import sys
 from pathlib import Path
 
 import pytest
 from plumbum import local
 
+from tests.readme_renderer_repo import copy_renderer_repo
+
 ROOT = Path(__file__).resolve().parents[1]
 RENDER = "scripts/render-readme.py"
-RESULTS_MODULE = "scripts/readme_results.py"
 DE = "readme-scripts/1-setup.sh"
 EN = "readme-scripts/en/1-setup.sh"
 READMES = ("README.md", "README.en.md")
@@ -31,21 +31,7 @@ BLOCK_RE = re.compile(
 
 @pytest.fixture
 def repo(tmp_path):
-    scripts = (
-        path.relative_to(ROOT)
-        for path in (ROOT / "readme-scripts").rglob("*.sh")
-    )
-    tests = (
-        path.relative_to(ROOT)
-        for path in (ROOT / "tests/readme").glob("test_*")
-    )
-    for name in (
-        RENDER, RESULTS_MODULE, *scripts, *tests, *READMES, *GUIDES,
-        "docs/beispiele/echtlauf/9-entscheiden.json",
-    ):
-        (tmp_path / name).parent.mkdir(parents=True, exist_ok=True)
-        shutil.copy(ROOT / name, tmp_path / name)
-    return tmp_path
+    return copy_renderer_repo(ROOT, tmp_path)
 
 
 @pytest.fixture

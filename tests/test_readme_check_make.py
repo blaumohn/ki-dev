@@ -23,7 +23,8 @@ COPY = (
     "docs/vertiefung.en.md",
     "src/ki_dev/tool-versions.json",
     "scripts/render-readme.py",
-    "scripts/readme_results.py",
+    "scripts/readme_results.py", "scripts/readme_zitate.py",
+    "src/ki_dev/flow/patterns/review.toml",
     "docs/beispiele/echtlauf/9-entscheiden.json",
 )
 # Anfang einer Statuszeile (scripts/readme_results.py).
@@ -51,6 +52,9 @@ def repo(tmp_path):
     # Das venv dieses Testlaufs: Ein Git-Worktree hat kein eigenes .venv
     # (ki-dev-ablauf-55cu), ein toter Link ließe make ein neues anlegen.
     (repo / ".venv").symlink_to(sys.prefix)
+    local["git"].run(
+        args=["-C", repo, "init", "-q"], retcode=0, timeout=10
+    )
     return repo
 
 

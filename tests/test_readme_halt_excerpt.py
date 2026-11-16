@@ -15,6 +15,7 @@ import sys
 from pathlib import Path
 
 import pytest
+from plumbum import local
 
 ROOT = Path(__file__).resolve().parents[1]
 LEADS = {
@@ -52,7 +53,8 @@ def repo(tmp_path):
     for name in (
         "README.md", "README.en.md", "docs/vertiefung.de.md",
         "docs/vertiefung.en.md", "scripts/render-readme.py",
-        "scripts/readme_results.py",
+        "scripts/readme_results.py", "scripts/readme_zitate.py",
+        "src/ki_dev/flow/patterns/review.toml",
     ):
         target = tmp_path / name
         target.parent.mkdir(parents=True, exist_ok=True)
@@ -61,6 +63,9 @@ def repo(tmp_path):
         "readme-scripts", "tests/readme", "docs/beispiele/echtlauf"
     ):
         shutil.copytree(ROOT / name, tmp_path / name)
+    local["git"].run(
+        args=["-C", tmp_path, "init", "-q"], retcode=0, timeout=10
+    )
     return tmp_path
 
 

@@ -53,6 +53,10 @@ Ausgelassene Fortsetzungen sind mit „…“ markiert. Diese Laufdaten sind
 auch ohne --write erforderlich; fehlen sie, endet der Renderer mit
 Fehler.
 
+Repo-Zitate (<!-- zitat: DATEI, Zeilen A-B --> … <!-- /zitat -->)
+bleiben wörtlich; --check prüft auch die Quelle gegen den letzten
+Commit des Zitatblocks. --refresh-quotes setzt sie bewusst neu ein.
+
 Standard schreibt abweichende Dokumente; --check meldet sie ohne
 zu schreiben. --staged prüft zusätzlich, dass eine gestagte deutsche
 Datei ihre englische Entsprechung mitbringt (pre-commit). Exit 1 bei
@@ -62,7 +66,7 @@ abweichenden Befehlen zwischen Deutsch und Englisch oder ungültigen
 Ergebnissen.
 
     .venv/bin/python scripts/render-readme.py [--check] [--staged]
-        [--write DIR]
+        [--write DIR] [--refresh-quotes]
 """
 
 from __future__ import annotations
@@ -84,6 +88,7 @@ from readme_results import (
     status_text,
     test_link,
 )
+from readme_zitate import sync_quotes
 
 ROOT = Path(__file__).resolve().parents[1]
 DE_DIR = Path("readme-scripts")
@@ -150,7 +155,9 @@ def main(argv: list[str]) -> int:
     if problems:
         return report(problems)
     for readme, _ in VARIANTS:
-        problems += sync_readme(readme, args.check, results, live, halt)
+        problems += sync_readme(
+            readme, args.check, results, live, halt, args.refresh_quotes
+        )
     problems += filename_parity_problems() + command_parity_problems()
     if args.staged:
         problems += staged_change_symmetry_problems()
@@ -211,7 +218,14 @@ def parse_args(argv: list[str]) -> argparse.Namespace:
     parser.add_argument("--check", action="store_true")
     parser.add_argument("--staged", action="store_true")
     parser.add_argument("--write", metavar="DIR")
-    return parser.parse_args(argv)
+    parser.add_argument(
+        "--refresh-quotes", action="store_true",
+        help="Repo-Zitate neu einsetzen und damit bestätigen",
+    )
+    args = parser.parse_args(argv)
+    if args.check and args.refresh_quotes:
+        parser.error("--check und --refresh-quotes schließen sich aus")
+    return args
 
 
 def report(problems: list[str]) -> int:
@@ -226,9 +240,11 @@ def sync_readme(
     results: dict[str, list[dict]] | None,
     live: dict[str, list[dict]],
     halt: list[str],
+    refresh_quotes: bool = False,
 ) -> list[str]:
     text = (ROOT / readme).read_text()
-    problems = missing_scripts(readme, text)
+    quoted, problems = sync_quotes(ROOT, readme, text, refresh_quotes)
+    problems += missing_scripts(readme, text)
     problems += toc_problems(readme, text)
     if readme in ("README.md", "README.en.md") and (
         text.splitlines().count(HALT_START) != 1
@@ -244,7 +260,7 @@ def sync_readme(
     def render(match: re.Match[str]) -> str:
         return render_block(match, readme, results, live, problems)
 
-    rendered = BLOCK.sub(render, text)
+    rendered = BLOCK.sub(render, quoted)
     rendered = HALT_BLOCK.sub(
         lambda _: "\n".join(
             [HALT_START, TEXT_FENCE, *halt, FENCE_MARKER, HALT_END]

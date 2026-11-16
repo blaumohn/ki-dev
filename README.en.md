@@ -87,29 +87,44 @@ Task ────▶ worker ──▶ Tests ──▶ review ──┼─ PASS, 
                          halt for you · resume: continue where it halted
 ```
 
-Excerpt from `implement.toml`:
+Excerpts from the shared review pattern `patterns/review.toml`:
 
+<!-- zitat: src/ki_dev/flow/patterns/review.toml, Zeilen 268-275 -->
 ```toml
-[op.review]
-role = "review"                 # role, filled by the profile
-do = "review.decide"            # operation from ops.py
-# …
-events = ["PASS", "fix", "decision", "escalate"]
-
-[[statechart.states.active.states.controller_step.transitions]]
+# Korrigierbare Befunde: zurück zum Schreibagenten, solange
+# Korrekturrunden und Schreibversuche übrig sind.
+[[pattern.review_core.transition]]
+source = "review"
 event = "fix"
-cond = "checked_result"
-target = "worker_step_prepare"  # correction round
-
-[[statechart.states.active.states.controller_step.transitions]]
-event = "decision"
-target = "waiting_decision"     # halt for you
-
-[[statechart.states.active.states.controller_step.transitions]]
-event = "PASS"
-cond = ["checked_result", "checks_failed"]  # red tests: halt despite PASS
-on = [{ raise = { event = "escalation.checks_failed" } }]
+target = "correction"
+cond = ["rounds_left", "attempts_left"]
+actions = ["note_verdict", "count_round", "count_attempt"]
 ```
+<!-- /zitat -->
+
+<!-- zitat: src/ki_dev/flow/patterns/review.toml, Zeilen 298-304 -->
+```toml
+# Entscheidung erforderlich: Halt für den Menschen.
+[[pattern.review_core.transition]]
+source = "review"
+actions = ["note_verdict"]
+event = "decision"
+target = "decision"
+hint = "du entscheidest: accept, correct oder source"
+```
+<!-- /zitat -->
+
+<!-- zitat: src/ki_dev/flow/patterns/review.toml, Zeilen 342-348 -->
+```toml
+# Bestandenes Review: weiter zur nächsten Phase (@next).
+# Abläufe mit Vorlauf verwenden dafür write_review_preflight.
+[[pattern.write_review.transition]]
+source = "review"
+actions = ["note_verdict"]
+event = "PASS"
+target = "@next"
+```
+<!-- /zitat -->
 
 A custom flow is a package of the same form
 ([extend it](#extend-it)), as are the shipped planning flows `map`,

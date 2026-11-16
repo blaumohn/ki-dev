@@ -265,6 +265,8 @@ target = "review"
 cond = ["rounds_left", "!attempts_left"]
 escalation = "worker_attempts_exhausted"
 
+# Korrigierbare Befunde: zurück zum Schreibagenten, solange
+# Korrekturrunden und Schreibversuche übrig sind.
 [[pattern.review_core.transition]]
 source = "review"
 event = "fix"
@@ -293,6 +295,7 @@ event = "source"
 target = "source"
 hint = "offene Fragen in einer Planungssitzung klären"
 
+# Entscheidung erforderlich: Halt für den Menschen.
 [[pattern.review_core.transition]]
 source = "review"
 actions = ["note_verdict"]
@@ -336,6 +339,8 @@ context = [
   { use = "human_note" }, { use = "next_steps" }, { use = "attempt" },
 ]
 
+# Bestandenes Review: weiter zur nächsten Phase (@next).
+# Abläufe mit Vorlauf verwenden dafür write_review_preflight.
 [[pattern.write_review.transition]]
 source = "review"
 actions = ["note_verdict"]
