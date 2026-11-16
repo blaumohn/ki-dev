@@ -210,16 +210,16 @@ def check_control(
     extras: Mapping[str, object],
     load_config: Callable[[], PreflightConfig],
 ) -> None:
-    """Steuerfelder gegen die Vorlauf-Konfiguration prüfen: nie bei
-    PASS, Werte wie die CLI-Optionen. ``load_config`` läuft nur bei
-    Steuerfeldern; seine Fehler gibt es unverändert weiter."""
+    """Steuerfelder für die nächste Runde prüfen; bei PASS ohne Wirkung.
+
+    ``load_config`` läuft nur bei wirksamen Steuerfeldern; seine Fehler
+    gibt es unverändert weiter.
+    """
+    if verdict.event == PASS:
+        return
     args, skip = control_from(extras)
     if not (args or skip):
         return
-    if verdict.event == PASS:
-        raise ReviewContractError(
-            "preflight_args/preflight_skip: bei PASS nicht erlaubt"
-        )
     try:
         apply_preflight_options(
             load_config(),
@@ -232,3 +232,19 @@ def check_control(
 
 def _as_pairs(values: Mapping[str, str]) -> list[str]:
     return [f"{name}={text}" for name, text in values.items()]
+
+
+def ignore_pass_control(
+    verdict: ReviewVerdict, extras: Mapping[str, object]
+) -> tuple[ReviewVerdict, dict[str, object]]:
+    """Wirkungslose Prüfsteuerung entfernen und im Urteil vermerken."""
+    normalized = dict(extras)
+    if verdict.event != PASS or not any(control_from(extras)):
+        return verdict, normalized
+    normalized.pop("preflight_args", None)
+    normalized.pop("preflight_skip", None)
+    observations = (
+        *verdict.observations, "Prüfsteuerung bei PASS ignoriert"
+    )
+    normalized["observations"] = list(observations)
+    return replace(verdict, observations=observations), normalized

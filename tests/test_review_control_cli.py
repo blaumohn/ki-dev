@@ -162,18 +162,6 @@ def test_invalid_controls_fail_at_both_boundaries(path, field, entries,
 
 @pytest.mark.parametrize("path", ["package", "contract"])
 @pytest.mark.parametrize("field", FIELDS)
-def test_nonempty_arrays_still_fail_with_pass(tmp_path, monkeypatch,
-                                            path, field):
-    monkeypatch.chdir(tmp_path)
-    with pytest.raises((AnswerError, ReviewContractError),
-                       match="bei PASS"):
-        _parse(path, _answer("PASS", **{
-            field: [{"name": "tests", "value": "-x"}],
-        }))
-
-
-@pytest.mark.parametrize("path", ["package", "contract"])
-@pytest.mark.parametrize("field", FIELDS)
 def test_unknown_checks_still_fail(project, path, field):
     with pytest.raises((AnswerError, ReviewContractError),
                        match="keine konfigurierte Prüfung"):

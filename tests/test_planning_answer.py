@@ -100,15 +100,14 @@ def test_check_failures_become_protocol_errors():
         _parse(_raw(), check)
 
 
-def test_control_with_pass_is_refused_without_reading_the_config():
+def test_control_with_pass_is_ignored_without_reading_the_config():
     def never():
         raise AssertionError("Konfiguration darf nicht geladen werden")
 
     answer = _parse(_raw())
-    with pytest.raises(ReviewContractError, match="bei PASS"):
-        check_control(
-            answer.verdict, {"preflight_args": {"tests": "-x"}}, never
-        )
+    check_control(
+        answer.verdict, {"preflight_args": {"tests": "-x"}}, never
+    )
     check_control(answer.verdict, {}, never)
 
 

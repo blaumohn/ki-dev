@@ -16,6 +16,7 @@ from ki_dev.ops.checks.options import (
     CONTROL_SCHEMA,
     check_control,
     control_from,
+    ignore_pass_control,
     normalize_control,
 )
 from ki_dev.ops.checks.preflight import load_preflight_config
@@ -81,6 +82,7 @@ def parse_review_decision(
         check_control(
             verdict, core, lambda: load_preflight_config(Path.cwd())
         )
+        verdict, core = ignore_pass_control(verdict, core)
         args, skip = control_from(core)
     except ReviewContractError as exc:
         raise AgentProtocolError(str(exc)) from exc

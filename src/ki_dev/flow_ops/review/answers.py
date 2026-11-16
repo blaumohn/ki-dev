@@ -42,6 +42,7 @@ from ki_dev.ops.checks.options import (
     CONTROL_SCHEMA,
     check_control,
     control_from,
+    ignore_pass_control,
     normalize_control,
 )
 from ki_dev.ops.checks.preflight import (
@@ -234,7 +235,9 @@ class ReviewOps:
         """Urteil, vorgeschlagene Prüfsteuerung und, wenn der Ablauf
         Prüffragen hat, Antworten und Beobachtungen."""
         answer = self._parse(raw, call)
-        verdict = answer.verdict
+        verdict, extras = ignore_pass_control(
+            answer.verdict, answer.extras
+        )
         update = {
             VERDICT: {
                 "event": verdict.event,
@@ -244,14 +247,14 @@ class ReviewOps:
             CONTROL: dict(
                 zip(
                     ("args", "skip"),
-                    control_from(answer.extras),
+                    control_from(extras),
                     strict=True,
                 )
             ),
             **{
-                key: answer.extras[key]
+                key: extras[key]
                 for key in (ANSWERS, OBSERVATIONS)
-                if key in answer.extras
+                if key in extras
             },
         }
         return update, verdict.event

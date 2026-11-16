@@ -45,7 +45,7 @@ Prüffragen (auch "nichts gefunden"):
 "preflight_args" und "preflight_skip" immer als Arrays angeben:
 [{"name": "NAME", "value": "ARGS bzw. Grund"}], ohne Steuerung [].
 Sie begrenzen nur den Prüfumfang der nächsten Runde; bei PASS
-müssen beide leer sein, keine Programme oder Korrekturen.
+ohne Wirkung. Keine Programme oder Korrekturen.
 Du hast keine automatische Autorität gegenüber dem
 Umsetzer und schließt nichts automatisch.
 Befundklassen: decision = nur der Mensch kann entscheiden (NEEDS_DECISION); source = offene Frage, braucht eine neue Quelle (NEEDS_DECISION); fix = aus vorhandenen Quellen korrigierbar (CHANGES).
