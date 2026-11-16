@@ -43,8 +43,8 @@ _VERSION_OUTPUT = re.compile(r"^(\S+)\s+\(Claude Code\)")
 
 # Letzter 5h-Messwert je Sitzung, geschrieben nach jedem Turn.
 DEFAULT_QUOTA_DIR = Path.home() / ".cache/ki-dev/claude-quota"
-# Dateizugriff als Claude-Rechte: Lesen nur mit Lesewerkzeugen (keine
-# Rueckfrage, die ``--print`` als verweigerte Berechtigung meldet),
+# Dateizugriff als Claude-Rechte: außerhalb des Containers nur
+# Lesewerkzeuge; im Container gelten dessen Rechte samt Shell.
 # Schreiben mit automatisch angenommenen Dateiaenderungen.
 _ACCESS_ARGS = {
     Access.READ: ["--tools", "Read,Grep,Glob"],
@@ -170,7 +170,10 @@ class ClaudeCliAdapter(CliAdapter):
             "--effort",
             request.effort.value,
         ]
-        if request.access is not None:
+        if request.access is not None and not (
+            request.access is Access.READ
+            and request.process is not None
+        ):
             argv += _ACCESS_ARGS[request.access]
         if request.budget:
             argv += [

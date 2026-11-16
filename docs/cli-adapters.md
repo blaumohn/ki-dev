@@ -179,8 +179,11 @@ claude --print --output-format text \
   (`TurnResult.session_id`) stammt aus dem `result`-Ereignis von
   `stream-json`; fehlt sie nach einem erfolgreichen Turn, ist das ein
   Fehler. Eine neue Sitzung braucht deshalb ein `TurnBudget`.
-* `access` `READ` → `--tools Read,Grep,Glob`: nur Lesewerkzeuge, also
+* `access` `READ` ohne Container → `--tools Read,Grep,Glob`: nur Lesewerkzeuge, also
   keine Rueckfrage, die `--print` als verweigerte Berechtigung meldet.
+  Mit Container (`TurnRequest.process` gesetzt) entfällt die Werkzeugbeschränkung;
+  Shell-Rechte kommen aus `docker/agent-settings/access/policy.json`,
+  den Schreibschutz setzt der Container durch.
   `WRITE` → `--permission-mode acceptEdits`: Dateiaenderungen ohne
   Rueckfrage; Shell-Befehle brauchen weiterhin eine Freigabe in den
   Claude-Einstellungen.
