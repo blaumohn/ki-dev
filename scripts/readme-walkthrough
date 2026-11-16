@@ -196,7 +196,7 @@ root_names() {
         git ls-tree --name-only "$readme_rev"
     else
         git ls-files -co --exclude-standard
-    fi | cut -d/ -f1 | sort -u
+    fi | cut -d/ -f1 | LC_ALL=C sort -u
 }
 
 # Kopiert die lokalen Links aus README.md flach in den Prüfer-Ordner: Ordner
