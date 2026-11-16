@@ -118,15 +118,17 @@ def _changes(before: dict, after: dict, prefix="") -> list[str]:
     return result
 
 
-def _beads(store: RunStore, data: dict, accepted: str | None) -> None:
+def _beads(
+    store: RunStore, data: dict, accepted: str | None
+) -> str | None:
     refs = data.get("run_base")
     base = refs.get("beads") if isinstance(refs, dict) else None
     if base is None:
-        return
+        return None
     try:
         now = capture_beads_ref(Path.cwd())
         if now.value == base["value"]:
-            return
+            return None
         delta = build_beads_delta(
             Path.cwd(), RefBoundary(
                 VcsRef(ChangeMedium.BEADS, base["value"]), now
@@ -150,6 +152,7 @@ def _beads(store: RunStore, data: dict, accepted: str | None) -> None:
     for name in ("run_base", "round_base", "reviewed_refs"):
         if data.get(name) is not None:
             data[name] = {**data[name], "beads": asdict(now)}
+    return delta.summary
 
 
 class _Answer:
@@ -267,8 +270,9 @@ def resume_run(
                 if schema is not None:
                     _validate_answer(answer, schema, current.state)
             # Unter derselben Schreibsperre wie die Fortsetzung.
+            beads = None
             if current.status not in {"finished", "uncertain"}:
-                _beads(store, current.data, accept_beads)
+                beads = _beads(store, current.data, accept_beads)
             updated = resolve(
                 limits(profile), current.roles, current.flow_limits,
                 current.flow_limits_schema,
@@ -288,7 +292,7 @@ def resume_run(
             }
             if answer is not None:
                 current.data["feedback"] = answer
-            if (changes or answer is not None
+            if (changes or beads is not None or answer is not None
                     or profile_name is not None
                     or extra or skip):
                 document = {
@@ -297,6 +301,8 @@ def resume_run(
                     "changes": changes, "answer": answer,
                     "preflight": current.data["preflight"],
                 }
+                if beads is not None:
+                    document["beads"] = beads
                 current.data.setdefault("resumptions", []).append(
                     document
                 )

@@ -1,10 +1,35 @@
 """Paketneutrale Darstellung von Runden und Prüfergebnissen."""
 
+import json
 import textwrap
 
 WIDTH = 78
 REASON_LINES = 3
 _REVIEW_HALTS = {"decision", "escalate"}
+
+
+def _human(resumption: dict) -> tuple[str, str | None]:
+    """Antwortereignis und Änderungen einer Fortsetzung darstellen.
+
+    Technische Halte erlauben auch eine Freitextantwort; nur die
+    JSON-Antwort einer Entscheidung enthält ein Ereignis.
+    """
+    answer = resumption.get("answer")
+    event = None
+    if answer is not None:
+        try:
+            value = json.loads(answer)
+        except json.JSONDecodeError:
+            value = None
+        if isinstance(value, dict):
+            candidate = value.get("event")
+            if isinstance(candidate, str) and candidate.strip():
+                event = candidate
+    parts = [event or answer] if answer else []
+    if resumption.get("beads"):
+        parts.append(f"Bead geändert: {resumption['beads']}")
+    parts += resumption.get("changes", [])
+    return "; ".join(parts), event
 
 
 def _answer(decision: dict) -> str:

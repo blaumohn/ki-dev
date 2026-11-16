@@ -1,4 +1,17 @@
-"""Status und Verlauf aus gespeicherten Daten, ohne Executor."""
+"""Status und Verlauf aus gespeicherten Daten, ohne Executor.
+
+    Lauf version-fix: finished nach 3 Runden
+      Runde 1  Review    decision: Test widerspricht dem Kriterium
+      Runde 1  Mensch    correct; Bead geändert: Kriterien
+      Runde 2  Review    fix (AC2): test_version.py anpassen
+      Runde 3  Review    PASS
+      Abschluss          Fast-forward integriert
+
+Haltegründe werden auf höchstens drei Zeilen umbrochen; Antworten
+des Menschen stehen nach dem Halt, dem ihre Fortsetzung folgt.
+"""
+
+from datetime import datetime
 
 from ki_dev.flow.binding import validate
 from ki_dev.run_store import RunStore, RunStoreError
@@ -7,6 +20,7 @@ from ki_dev.runner.history_format import (
     _REVIEW_HALTS,
     _answer,
     _findings,
+    _human,
     _line,
     _wrapped,
 )
@@ -47,9 +61,24 @@ def run_history(store: RunStore) -> list[str]:
     lines = []
     round_id = 1
     operation = None
-    for row in store.load_events():
+    prepared = None
+    resumed_event = None
+    data = store.load_record()["data"]
+    for kind, row in _timeline(store.load_events(), data):
+        label = f"Runde {round_id}"
+        if kind == "resume":
+            text, resumed_event = _human(row)
+            if text:
+                lines.append(_line(label, "Mensch", text))
+            continue
+        if row["region"] == ABLAUF and row["event"] == "hold":
+            # Die Lauf-Maschine kann beim Vorbereiten erst eine
+            # Ablaufkante protokollieren; dort beginnt die Operation.
+            prepared = f"op-{row['line']:08d}"
+            continue
         if row["region"] == "operation" and row["event"] == "hold":
-            operation = f"op-{row['line']:08d}"
+            operation = prepared or f"op-{row['line']:08d}"
+            prepared = None
         if row["region"] != ABLAUF:
             continue
         artifact = store.load_artifact(operation) if operation else {}
@@ -57,7 +86,7 @@ def run_history(store: RunStore) -> list[str]:
         if not isinstance(result, dict):
             result = {}
         update = result.get("update", {})
-        label = f"Runde {round_id}"
+        actor = (row.get("actor") or "").partition(" (")[0]
         verdict = update.get("verdict")
         report = result.get("report")
         if verdict:
@@ -73,10 +102,16 @@ def run_history(store: RunStore) -> list[str]:
                 lines.append(_line(
                     label, "Tests", f"{check['name']} {outcome}"
                 ))
-        else:
+        elif row["event"] == "blocked":
+            lines += _wrapped(
+                label, actor,
+                f"{row['event']}: {update['feedback']}",
+            )
+        elif not (actor == "Mensch" and row["event"] == resumed_event):
             lines.append(_line(
-                label, row.get("actor") or "", str(row["event"])
+                label, actor, str(row["event"])
             ))
+        resumed_event = None
         if "count_round" in row["actions"]:
             round_id += 1
     if status["status"] == "finished":
@@ -95,3 +130,15 @@ def run_history(store: RunStore) -> list[str]:
         f"{round_id} {'Runde' if round_id == 1 else 'Runden'}",
         *lines,
     ]
+
+
+def _timeline(events: list[dict], data: dict) -> list[tuple[str, dict]]:
+    """Fortsetzungen und Kanten nach ihrem gespeicherten Zeitpunkt."""
+    entries = [
+        *(("event", row) for row in events),
+        *(("resume", row) for row in data.get("resumptions", [])),
+    ]
+    return sorted(
+        entries,
+        key=lambda entry: datetime.fromisoformat(entry[1]["ts"]),
+    )
