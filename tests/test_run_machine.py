@@ -1,237 +1,166 @@
-"""Lauf-Maschine (runner/run.toml): je Kante ein Test, dazu die
-Abweisung unpassender Fortsetzungen. Halte, die der Ablauf auslöst
-(Eskalation, Warten, Ende), kommen über die Region ``ablauf`` derselben
-Maschine, nicht als Ereignis des Ausführers."""
+"""Laufzustände und Fortsetzung über den Paket-Ausführer."""
 
-from __future__ import annotations
-
-import json
+from dataclasses import replace
 
 import pytest
 
-from ki_dev.flow_ops.implement.machine import (
-    ControllerEscalate,
-    ControllerNeedsDecision,
-    FinalizationError,
-    IntegrationCompleted,
-    MachineState,
-    Phase,
-    RunState,
-)
-from ki_dev.flow_ops.implement.run_machine import RunMachine
-from ki_dev.fsm import TransitionNotAllowed
-
-_WORK = {"id": "r0001-work", "kind": "work", "repeatable": False}
-_FINAL = {
-    "id": "final-integrate",
-    "kind": "integrate",
-    "repeatable": True,
-}
+from ki_dev.run_store import RunStore, RunStoreError
+from ki_dev.runner.bound import BoundOperations
+from ki_dev.runner.package import PackageRunner
+from ki_dev.runner.protocol import AwaitingAnswer
+from tests.package_fixtures import catalog
+from tests.test_package_runner import runner
+from tests.test_package_runner_halt import _halt_flow
 
 
-def _at(*events: str, operation: dict = _WORK) -> RunMachine:
-    machine = RunMachine()
-    for event in events:
-        if event == "hold":
-            machine.send(event, operation=operation)
-        else:
-            machine.send(event)
-    return machine
+def test_completed_operation_and_finished_run(tmp_path):
+    run = runner(tmp_path)
+    result = run.start({"source": " x "})
+    assert result["status"] == "finished"
+    assert result["data"]["text"] == "x"
+    assert run.model.pending is None
+    assert runner(tmp_path).resume()["status"] == "finished"
+    with pytest.raises(RunStoreError):
+        run.answer()
+    with pytest.raises(RunStoreError):
+        run.reconcile("x")
 
 
-def _reloaded(machine: RunMachine) -> RunMachine:
-    """Über die Prozessgrenze: Datensatz als JSON, neue Instanz; den
-    Ablaufzustand liefern die Laufdaten."""
-    record = json.loads(json.dumps(machine.record))
-    return RunMachine(
-        record,
-        json.loads(json.dumps(machine.pending)),
-        MachineState(phase=machine.phase),
+def test_saved_artifact_is_not_executed_again(tmp_path, monkeypatch):
+    calls = []
+    specs = catalog()
+    specs["text.normalize"] = replace(
+        specs["text.normalize"],
+        execute=lambda value: calls.append(value) or value.strip(),
+    )
+    original = RunStore.write_artifact
+
+    def crash(store, operation_id, value):
+        original(store, operation_id, value)
+        raise SystemExit
+
+    with monkeypatch.context() as patch:
+        patch.setattr(RunStore, "write_artifact", crash)
+        with pytest.raises(SystemExit):
+            runner(tmp_path, specs=specs).start({"source": " x "})
+    result = runner(tmp_path, specs=specs).resume()
+    assert result["status"] == "finished"
+    assert calls == [" x "]
+
+
+@pytest.mark.parametrize("repeatable", [False, True])
+def test_interrupted_operation_and_recovery(tmp_path, repeatable):
+    base = runner(tmp_path)
+    states = dict(base.flow.states)
+    state = states["produce"]
+    states["produce"] = replace(
+        state,
+        operations=(replace(state.operations[0],
+                            repeatable=repeatable),),
+    )
+    flow = replace(base.flow, states=states)
+    calls = []
+
+    def execute(value):
+        calls.append(value)
+        if len(calls) == 1:
+            raise SystemExit
+        return value
+
+    specs = catalog()
+    specs["text.normalize"] = replace(
+        specs["text.normalize"], execute=execute
     )
 
-
-def _flow_at(phase: Phase) -> RunMachine:
-    return RunMachine(
-        {"state": ["lauf", "operation", "idle", "halt", "running"],
-         "history": {}},
-        None,
-        MachineState(phase=phase),
-    )
-
-
-_FLOW_HALTS = {
-    "paused_interactive": (
-        Phase.CONTROLLER_STEP, ControllerEscalate("unklar")
-    ),
-    "waiting_decision": (
-        Phase.CONTROLLER_STEP, ControllerNeedsDecision("welche?")
-    ),
-    "passed": (
-        Phase.FAST_FORWARD_INTEGRATE, IntegrationCompleted(ok=True)
-    ),
-    "error": (Phase.FAST_FORWARD_INTEGRATE, FinalizationError("weg")),
-}
-
-
-def _halted_by_flow(halt: str) -> RunMachine:
-    phase, event = _FLOW_HALTS[halt]
-    machine = _flow_at(phase)
-    machine.advance(
-        RunState("r-1", 0, MachineState(phase=phase)), event
-    )
-    return machine
-
-
-def test_new_run_is_running_without_operation():
-    machine = RunMachine()
-    assert (machine.status, machine.halted, machine.pending) == (
-        "running",
-        False,
-        None,
-    )
-
-
-def test_hold_keeps_the_operation_without_call():
-    machine = _at("hold")
-    # Seit .5.1 initialisiert hold auch die technischen Fehlerzähler.
-    assert machine.pending == {
-        **_WORK, "call_id": None,
-        "process_retry": 0, "protocol_attempt": 0,
-    }
-    assert not machine.started
-
-
-def test_start_records_the_intention():
-    machine = _at("hold")
-    machine.send("start", call_id="c-1")
-    assert machine.started
-    assert machine.pending["call_id"] == "c-1"
-
-
-@pytest.mark.parametrize("before", [("hold",), ("hold", "start")])
-def test_saved_artifact_ends_the_operation(before: tuple[str, ...]):
-    machine = _at(*before)
-    machine.send("artifact_saved")
-    assert machine.pending is None
-    assert machine.status == "running"
-
-
-@pytest.mark.parametrize(
-    "before", [(), ("hold",), ("hold", "start")]
-)
-def test_failure_ends_any_operation(before: tuple[str, ...]):
-    machine = _at(*before)
-    machine.send("failed")
-    assert machine.pending is None
-    assert not machine.halted
-
-
-def test_answer_pending_halts_the_executor_and_keeps_the_operation():
-    machine = _reloaded(_at("hold", "start"))
-    machine.send("answer_pending")
-    assert machine.status == "awaiting_input"
-    assert machine.pending["id"] == _WORK["id"]
-
-
-def test_resume_after_relay_prepares_the_same_operation_again():
-    machine = _reloaded(_at("hold", "start", "answer_pending"))
-    machine.send("resume")
-    assert machine.status == "running"
-    assert not machine.started
-    assert machine.pending["id"] == _WORK["id"]
-
-
-def test_answer_text_does_not_fit_a_relay():
-    machine = _at("hold", "start", "answer_pending")
-    with pytest.raises(TransitionNotAllowed):
-        machine.send("answer")
-
-
-def test_interrupted_effect_is_uncertain():
-    machine = _reloaded(_at("hold", "start"))
-    machine.send("resume")
-    machine.send("interrupted")
-    assert machine.status == "uncertain"
-    assert machine.halted
-    assert machine.pending["id"] == _WORK["id"]
-
-
-def test_interrupted_repeatable_effect_runs_again():
-    machine = _reloaded(_at("hold", "start", operation=_FINAL))
-    machine.send("interrupted")
-    assert machine.status == "running"
-    assert machine.started
-
-
-def test_reconcile_returns_to_the_started_operation():
-    machine = _at("hold", "start", "interrupted")
-    machine.send("reconcile")
-    assert machine.started
-    assert machine.status == "running"
-
-
-@pytest.mark.parametrize(
-    "halt", ["paused_interactive", "waiting_decision"]
-)
-def test_waiting_halts_need_an_answer(halt: str):
-    machine = _reloaded(_halted_by_flow(halt))
-    assert machine.status == halt
-    assert machine.halted
-    with pytest.raises(TransitionNotAllowed):
-        machine.send("resume")
-    machine.send("answer")
-    assert machine.status == "running"
-    assert machine.pending is None
-
-
-@pytest.mark.parametrize("final", ["passed", "error"])
-def test_final_halts_take_nothing(final: str):
-    machine = _reloaded(_halted_by_flow(final))
-    assert machine.status == final
-    assert machine.halted
-    for event in ("resume", "answer", "reconcile"):
-        with pytest.raises(TransitionNotAllowed):
-            machine.send(event)
-
-
-def test_resume_while_running_continues_where_the_record_stands():
-    machine = _reloaded(_at("hold", "start"))
-    machine.send("resume")
-    assert machine.started
-
-
-def test_answer_while_running_is_not_allowed():
-    with pytest.raises(TransitionNotAllowed):
-        RunMachine().send("answer")
-
-
-def test_allowed_events_name_the_possible_continuation():
-    assert _halted_by_flow("waiting_decision").allowed == ["answer"]
-
-
-def test_escalation_halts_the_run_and_keeps_the_flow():
-    """Eine Eskalation hält in halt an; der Ablauf bleibt, wo er war,
-    und nach der Antwort fährt der Lauf dort weiter."""
-    machine = _halted_by_flow("paused_interactive")
-    assert machine.phase is Phase.CONTROLLER_STEP
-    machine.send("answer")
-    assert (machine.status, machine.phase) == (
-        "running",
-        Phase.CONTROLLER_STEP,
-    )
-
-
-def test_operation_waits_while_the_run_is_halted():
-    machine = _halted_by_flow("paused_interactive")
-    with pytest.raises(TransitionNotAllowed):
-        machine.send("hold", operation=_WORK)
-
-
-def test_flow_state_and_run_data_must_agree():
-    with pytest.raises(RuntimeError, match="Ablauf steht in start"):
-        RunMachine().advance(
-            RunState(
-                "r-1", 0, MachineState(phase=Phase.CONTROLLER_STEP)
-            ),
-            ControllerEscalate("unklar"),
+    def new_run():
+        return PackageRunner(
+            flow, BoundOperations(flow.bindings, specs), base.store
         )
+
+    with pytest.raises(SystemExit):
+        new_run().start({"source": "x"})
+    resumed = new_run()
+    result = resumed.resume()
+    if repeatable:
+        assert result["status"] == "finished"
+        assert calls == ["x", "x"]
+    else:
+        assert result["status"] == "uncertain"
+        assert resumed.model.pending["id"] == "op-00000001"
+        assert new_run().resume()["status"] == "uncertain"
+        with pytest.raises(RunStoreError):
+            new_run().answer()
+        assert new_run().reconcile("x")["status"] == "finished"
+        assert calls == ["x"]
+
+
+def test_relay_resumes_same_operation(tmp_path):
+    flow = _halt_flow()
+    calls = []
+
+    def turns(handoff):
+        calls.append(handoff.attempt)
+        if len(calls) == 1:
+            raise AwaitingAnswer
+        return {"event": "done", "update": {}}
+
+    def new_run():
+        return PackageRunner(
+            flow, BoundOperations({}, {}),
+            RunStore(tmp_path, "relay"), turns=turns,
+        )
+
+    run = new_run()
+    assert run.start({})["status"] == "awaiting_input"
+    pending = dict(run.model.pending)
+    with pytest.raises(RunStoreError):
+        new_run().answer()
+    assert new_run().resume()["status"] == "finished"
+    assert calls == [pending["attempt"], pending["attempt"]]
+
+
+@pytest.mark.parametrize(
+    ("event", "status", "state"),
+    [
+        ("escalation.example", "paused_interactive", "work"),
+        ("wait", "waiting", "decision"),
+    ],
+)
+def test_flow_halt_requires_answer(tmp_path, event, status, state):
+    flow = _halt_flow(event)
+
+    def new_run():
+        return PackageRunner(
+            flow, BoundOperations({}, {}),
+            RunStore(tmp_path, "halt"),
+            turns=lambda _: {"event": "done", "update": {}},
+        )
+
+    result = new_run().start({})
+    assert (result["status"], result["state"]) == (status, state)
+    assert new_run().resume()["status"] == status
+    with pytest.raises(RunStoreError):
+        new_run().reconcile("x")
+    assert new_run().answer()["status"] == "finished"
+
+
+def test_unexpected_failure_stops_and_resumes(tmp_path):
+    specs = catalog()
+    original = specs["text.normalize"].execute
+    calls = []
+
+    def fail_once(value):
+        calls.append(value)
+        if len(calls) == 1:
+            raise ValueError("Fehler")
+        return original(value)
+
+    specs["text.normalize"] = replace(
+        specs["text.normalize"], execute=fail_once
+    )
+    result = runner(tmp_path, specs=specs).start({"source": "x"})
+    assert result["status"] == "stopped"
+    assert "Fehler" in result["reason"]
+    result = runner(tmp_path, specs=specs).resume()
+    assert result["status"] == "finished"
+    assert calls == ["x", "x"]
