@@ -17,7 +17,7 @@ ki-dev -f implement "$BEAD" --run-id version-fix  # Profil default
 # | `review`: `decision` | Für deine Entscheidung anhalten. |
 #
 # Am Ende steht der Endzustand als JSON. Erwartet ist ein Halt für dich;
-# wer ihn auslöst, hängt von den Antworten ab: `"waiting_decision"`
+# wer ihn auslöst, hängt von den Antworten ab: `"awaiting_input"`
 # nach einer Frage des `worker` oder `decision` des `review`,
 # `"paused_interactive"`, wenn Test-Tor oder Rundengrenze halten. Den
 # Grund zeigt `history` in [Schritt 5](#5-entscheiden); `main` bleibt

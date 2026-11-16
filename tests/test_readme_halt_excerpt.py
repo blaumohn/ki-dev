@@ -77,7 +77,8 @@ def render(repo, *args):
 
 
 @pytest.mark.parametrize(
-    "state", ["waiting_decision", "paused_interactive"]
+    "state",
+    ["waiting_decision", "paused_interactive", "awaiting_input"],
 )
 def test_saved_history_drives_both_excerpts_and_render_is_idempotent(
     repo, state,
@@ -90,7 +91,7 @@ def test_saved_history_drives_both_excerpts_and_render_is_idempotent(
         "  Runde 3  Umsetzer  geändert: andere.py",
         "  Runde 3  Review    decision: Ein neuer Grund",
         "                     mit einer Fortsetzung",
-        "  Halt               wartet auf neue Entscheidung",
+        f"  Halt               {state}",
     ]
     path.write_text(json.dumps(entries))
     original = {name: (repo / name).read_bytes() for name in LEADS}

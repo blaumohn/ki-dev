@@ -142,9 +142,6 @@ inbox "$SCRIPTS/9-entscheiden.sh" >"$TMPDIR/9-entscheiden-inbox.sh"
 if [[ $REVIEW == PASS ]]; then touch "$TMPDIR/activate"; fi
 source "$TMPDIR/9-entscheiden-inbox.sh"
 ki-dev -f implement status "$RUN" >"$TMPDIR/accepted.json"
-if [[ $REVIEW != PASS ]]; then
-  answer '{"event":"correct"}'
-fi
 fix_version
 sed -i.bak 's/^assert not is_newer/assert is_newer/' test_version.py
 rm test_version.py.bak
@@ -224,7 +221,10 @@ def test_readme_example_halts_then_merges_after_answer(
         expected = "blocked" if review == "worker" else "decision"
         assert initial["state"] == f"implement.{expected}"
         assert initial["reason"] is None
-        assert accepted["state"] == initial["state"]
+        expected = ("implement" if review == "worker"
+                    else "implement.correction")
+        assert accepted["status"] == "awaiting_input"
+        assert accepted["state"] == expected
 
     for name, run_id in (("final", "version-fix"),
                          ("second", "palindrome")):

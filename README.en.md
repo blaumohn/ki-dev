@@ -385,7 +385,7 @@ Which transition follows an answer is set in `implement.toml`:
 | `review`: `decision` | Halt for your decision. |
 
 The end state follows as JSON. A halt for you is expected; which
-part triggers it depends on the answers: `"waiting_decision"` after a
+part triggers it depends on the answers: `"awaiting_input"` after a
 `worker` question or a `review` `decision`, `"paused_interactive"`
 when the test gate or the round limit halts. `history` in
 [step 5](#5-decide) shows the reason; `main` stays unchanged
@@ -410,7 +410,7 @@ it becomes assert is_newer('1.10.0', '1.9.0')
 3. [error] not applicable: versions here are always well-formed"
 ki-dev -f implement resume version-fix || true  # starts nothing, shows the beads diff
 STAND=$(bd vc status --json | sed -n 's/.*"commit": "\(.*\)".*/\1/p')
-ki-dev -f implement resume version-fix --accept-beads "$STAND"
+ki-dev -f implement resume version-fix --accept-beads "$STAND" --answer '{"event":"correct"}'
 ```
 
 <p align="right"><sub>✓ Run with real agents · <a href="tests/readme/test_9_entscheiden.sh">test</a></sub></p>
@@ -441,10 +441,9 @@ Lauf version-fix: waiting_decision nach 1 Runde
 - If the beads state differs from the run base, `resume` starts no
   agent, shows the diff and waits for you to confirm exactly this
   state. The state is also in the output.
-- `resume` reads the bead again and continues where the run halted;
-  here the review checks first, with the changed criteria.
-- Anything that does not belong in the bead, such as a note about the
-  environment, goes along with `resume --answer "…"`.
+- `resume` reads the changed bead again. The `correct` event sends
+  the run to `worker` to implement the decision; tests and `review`
+  then check the result against the changed criteria.
 <!-- /readme-script -->
 
 <p align="right"><a href="#contents">↑ Back to contents</a></p>

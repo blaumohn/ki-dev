@@ -188,9 +188,9 @@ def halt_excerpt(
         return [], [problem]
     history = output[1:]
     if (
-        len(history) < 3
-        or not re.fullmatch(
-            r"Lauf version-fix: (waiting_decision|paused_interactive) "
+        len(history) < 3 or not re.fullmatch(
+            r"Lauf version-fix: "
+            r"(awaiting_input|waiting_decision|paused_interactive) "
             r"nach \d+ Runden?",
             history[0],
         )
