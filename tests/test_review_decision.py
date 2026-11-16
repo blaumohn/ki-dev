@@ -20,11 +20,10 @@ from ki_dev.review_decision import (
     review_schema,
     split_acceptance_criteria,
 )
-from tests.legacy_flow import legacy_flow
 from tests.turn_helpers import REVIEW_FINDINGS
 
 MAP = load_flow("map")
-IMPLEMENT = legacy_flow()
+IMPLEMENT = load_flow("implement")
 
 
 def _core(event="fix", detail="x", ref="AC1") -> dict:
@@ -39,13 +38,22 @@ def test_allowed_events_come_from_the_flow():
         assert enum == ["PASS", *flow.priority]
 
 
-def test_map_rejects_escalate_but_implement_accepts_it():
+@pytest.mark.parametrize(
+    "flow", [MAP, IMPLEMENT], ids=["map", "implement"]
+)
+def test_review_rejects_obsolete_escalate_event(flow):
     value = _core("escalate", "Grenze", None)
-    verdict = parse_verdict({**value, **REVIEW_FINDINGS}, IMPLEMENT)
-    assert verdict.event == "escalate"
-    assert IMPLEMENT.verdict(verdict.event) == "ESCALATE"
+    findings = REVIEW_FINDINGS if flow is IMPLEMENT else {}
     with pytest.raises(ReviewContractError, match="event: ungültiger"):
-        parse_verdict(value, MAP)
+        parse_verdict({**value, **findings}, flow)
+
+
+def test_implement_accepts_decision_with_all_declared_questions():
+    value = _core("decision", "Grenze", None)
+    verdict = parse_verdict({**value, **REVIEW_FINDINGS}, IMPLEMENT)
+    assert verdict.event == "decision"
+    assert IMPLEMENT.verdict(verdict.event) == "NEEDS_DECISION"
+    assert set(verdict.answers) == set(IMPLEMENT.review_questions)
 
 
 @pytest.mark.parametrize(

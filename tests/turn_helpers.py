@@ -19,7 +19,6 @@ from ki_dev.flow.review_flow import (
     load_review_flow,
     review_flow_files,
 )
-from ki_dev.flow_ops.implement.machine import IMPLEMENT
 from ki_dev.ops.checks.preflight import PreflightReport
 from ki_dev.ops.context.bead_input import BeadInput, validate_bead_input
 from ki_dev.ops.context.blocks import TurnInput, state_turn
@@ -34,7 +33,8 @@ from ki_dev.step.turn import hand_over, require_valid
 # Pflichtfelder der Review-Antwort von ``-f implement`` ohne Befund.
 REVIEW_FINDINGS = {
     "answers": dict.fromkeys(
-        IMPLEMENT.review_questions, "nichts gefunden"
+        load_review_flow("implement").flow.review_questions,
+        "nichts gefunden",
     ),
     "observations": [],
 }

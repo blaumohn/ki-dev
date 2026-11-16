@@ -1,41 +1,34 @@
 """CLI-Steuerfelder: geschlossenes Schema und gemeinsame Deutung."""
 
 import json
+from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
 from jsonschema import Draft202012Validator
 
 from ki_dev.flow.review_flow import load_review_flow
-from ki_dev.flow_ops.implement.review_output import (
-    parse_review_decision,
-    review_output_schema,
-)
 from ki_dev.flow_ops.review.answers import ReviewOps
 from ki_dev.ops.checks.options import (
     CONTROL_SCHEMA,
+    check_control,
+    control_from,
     normalize_control,
 )
+from ki_dev.ops.checks.preflight import load_preflight_config
 from ki_dev.ops.context.bead_input import BeadInput
 from ki_dev.review_decision import (
     ReviewContractError,
     cli_schema,
+    parse_verdict,
     review_schema,
 )
-from ki_dev.runner.review_output import AgentProtocolError
 from ki_dev.step.package import AnswerError
-from tests.turn_helpers import REVIEW_FINDINGS as LEGACY_REVIEW_FINDINGS
+from tests.turn_helpers import REVIEW_FINDINGS
 
 FLOW = load_review_flow("implement")
 ISSUE = BeadInput(acceptance_criteria="1. Kriterium")
 FIELDS = ("preflight_args", "preflight_skip")
-REVIEW_FINDINGS = {
-    **LEGACY_REVIEW_FINDINGS,
-    "answers": {
-        **LEGACY_REVIEW_FINDINGS["answers"],
-        "out_of_scope": "nichts gefunden",
-    },
-}
 
 
 def _answer(event="decision", **fields):
@@ -49,21 +42,19 @@ def _answer(event="decision", **fields):
 
 
 def _parse(path, answer):
-    if path == "new":
+    if path == "package":
         update, _ = ReviewOps(FLOW)._verdict(
             json.dumps(answer),
             SimpleNamespace(issue=ISSUE, checks=None),
         )
         return update["control"]
-    answer = {**answer, "answers": LEGACY_REVIEW_FINDINGS["answers"]}
-    decision = parse_review_decision(
-        json.dumps({"run_id": "r", "round_id": 1, **answer}),
-        run_id="r", round_id=1,
+    core = normalize_control(answer)
+    verdict = parse_verdict(core, FLOW.flow, CONTROL_SCHEMA)
+    check_control(
+        verdict, core, lambda: load_preflight_config(Path.cwd())
     )
-    return {
-        "args": dict(decision.preflight_args),
-        "skip": dict(decision.preflight_skip),
-    }
+    args, skip = control_from(core)
+    return {"args": dict(args), "skip": dict(skip)}
 
 
 @pytest.fixture
@@ -93,7 +84,6 @@ def test_cli_schema_requires_closed_control_arrays(phase):
     flow = load_review_flow(phase).flow
     schema = cli_schema(flow)
     _check_objects(schema)
-    _check_objects(review_output_schema())
     Draft202012Validator.check_schema(schema)
     for field in FIELDS:
         assert field in schema["required"]
@@ -109,7 +99,7 @@ def test_cli_schema_requires_closed_control_arrays(phase):
         assert contract["properties"][field]["type"] == "object"
 
 
-@pytest.mark.parametrize("path", ["new", "old"])
+@pytest.mark.parametrize("path", ["package", "contract"])
 @pytest.mark.parametrize(
     ("field", "value", "key"),
     [("preflight_args", "-x", "args"),
@@ -126,7 +116,7 @@ def test_control_arrays_match_maps(project, path, field, value, key):
     assert received[key] == {"tests": value}
 
 
-@pytest.mark.parametrize("path", ["new", "old"])
+@pytest.mark.parametrize("path", ["package", "contract"])
 @pytest.mark.parametrize("event", ["PASS", "decision"])
 def test_empty_arrays_equal_missing_fields(tmp_path, monkeypatch,
                                           path, event):
@@ -148,7 +138,7 @@ def test_duplicate_names_raise_contract_error_without_raw_values(field):
     assert "secret" not in str(caught.value)
 
 
-@pytest.mark.parametrize("path", ["new", "old"])
+@pytest.mark.parametrize("path", ["package", "contract"])
 @pytest.mark.parametrize("field", FIELDS)
 @pytest.mark.parametrize(
     ("entries", "message"),
@@ -165,27 +155,27 @@ def test_duplicate_names_raise_contract_error_without_raw_values(field):
 )
 def test_invalid_controls_fail_at_both_boundaries(path, field, entries,
                                                 message):
-    with pytest.raises((AnswerError, AgentProtocolError),
+    with pytest.raises((AnswerError, ReviewContractError),
                        match=field + ".*" + message):
         _parse(path, _answer(**{field: entries}))
 
 
-@pytest.mark.parametrize("path", ["new", "old"])
+@pytest.mark.parametrize("path", ["package", "contract"])
 @pytest.mark.parametrize("field", FIELDS)
 def test_nonempty_arrays_still_fail_with_pass(tmp_path, monkeypatch,
                                             path, field):
     monkeypatch.chdir(tmp_path)
-    with pytest.raises((AnswerError, AgentProtocolError),
+    with pytest.raises((AnswerError, ReviewContractError),
                        match="bei PASS"):
         _parse(path, _answer("PASS", **{
             field: [{"name": "tests", "value": "-x"}],
         }))
 
 
-@pytest.mark.parametrize("path", ["new", "old"])
+@pytest.mark.parametrize("path", ["package", "contract"])
 @pytest.mark.parametrize("field", FIELDS)
 def test_unknown_checks_still_fail(project, path, field):
-    with pytest.raises((AnswerError, AgentProtocolError),
+    with pytest.raises((AnswerError, ReviewContractError),
                        match="keine konfigurierte Prüfung"):
         _parse(path, _answer(**{
             field: [{"name": "missing", "value": "Eingrenzung"}],

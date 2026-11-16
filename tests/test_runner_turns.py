@@ -8,25 +8,23 @@ kennt keinen Ablauf.
 from __future__ import annotations
 
 import ast
-import copy
 from dataclasses import replace
 from pathlib import Path
 
 import pytest
 
-from ki_dev.adapter.contract import ReviewVocabulary, RunTask
+from ki_dev.adapter.mock import MockAnswers
 from ki_dev.flow.model import FlowError, parse_flow
 from ki_dev.flow.review_flow import load_review_flow
-from ki_dev.flow_ops.implement import turns as implement_turns
-from ki_dev.flow_ops.implement.machine import IMPLEMENT
 from ki_dev.ops.context.bead_input import BeadInput
 from ki_dev.ops.context.blocks import BLOCKS, TurnInput, state_turn
 from ki_dev.ops.context.guidelines import GuidelineSection
-from ki_dev.review_context import ReviewProjection
 from ki_dev.runner import turns
 from ki_dev.runner.turns import Plug, bind_turns, render_turn
 from ki_dev.step import turn as step_turn
-from tests.legacy_flow import legacy_flow, legacy_raw
+from tests.executor_specs import LOCAL
+from tests.test_runner_dispatch import _answer
+from tests.test_runner_dispatch_budget import Booked, _booked_runner
 from tests.turn_helpers import render_handoff
 
 TURNS = Path(turns.__file__)
@@ -49,61 +47,44 @@ def _issue() -> BeadInput:
     )
 
 
-def _task() -> RunTask:
-    return RunTask(
-        "run-1",
-        "Auftrag",
-        (),
-        Path("/w"),
-        "write",
-        acceptance_criteria=("K",),
-    )
-
-
-def _vocabulary() -> ReviewVocabulary:
-    return ReviewVocabulary(
-        events=("PASS", "fix"),
-        texts={"fix": "korrigierbar"},
-        changes="fix",
-        unbound="decision",
-    )
-
-
 def test_run_and_step_bind_the_very_same_render_function():
-    assert (
-        step_turn.render_turn
-        is turns.render_turn
-        is implement_turns.render_turn
-    )
+    assert step_turn.render_turn is turns.render_turn
 
 
-def test_run_and_step_render_through_the_same_function(monkeypatch):
-    """Eine Übergabe je Ablauf geht durch ``render_turn``."""
+def test_run_and_step_render_through_the_same_function(
+    tmp_path, monkeypatch
+):
+    """Dispatch und step rendern dieselben deklarierten Übergaben."""
     seen: list[str] = []
     original = turns.render_turn
 
     def spy(flow, turn, subject, plug):
-        seen.append(flow.name)
+        seen.append(subject.state)
         return original(flow, turn, subject, plug)
 
-    monkeypatch.setattr(turns, "render_turn", spy)
     monkeypatch.setattr(step_turn, "render_turn", spy)
-    monkeypatch.setattr(implement_turns, "render_turn", spy)
-
-    assert implement_turns.work_prompt(_task(), 1, None)
-    implement_turns.review_prompt(
-        _task(),
-        1,
-        "Bericht",
-        ReviewProjection(text="Nachweis", omissions=()),
-        _vocabulary(),
+    worker = Booked(["done"])
+    review = MockAnswers(LOCAL, [_answer("PASS")])
+    run = _booked_runner(tmp_path, {"worker": worker, "review": review})
+    run.turns = replace(
+        run.turns,
+        render=lambda h: render_handoff(_issue(), h.state, flow=FLOW),
     )
+    run.effects.turns = run.turns
+    result = run.start({})
+    assert result["status"] == "finished", result.get("reason")
     assert render_handoff(_issue(), "implement", flow=FLOW)
-    assert seen == ["implement", "implement", "implement"]
+    assert seen == ["implement", "implement.review", "implement"]
+    assert worker.prompts[0] == render_handoff(
+        _issue(), "implement", flow=FLOW
+    )
+    assert review.prompts[0] == render_handoff(
+        _issue(), "implement.review", flow=FLOW
+    )
 
 
 def test_every_turn_operation_names_a_template():
-    for flow in (*REVIEW_FLOWS, IMPLEMENT):
+    for flow in REVIEW_FLOWS:
         names = {"turn", "ask", "work", "review"}
         for state in flow.states.values():
             for operation in state.operations:
@@ -112,23 +93,28 @@ def test_every_turn_operation_names_a_template():
 
 
 def test_operation_without_template_is_rejected_at_bind():
-    raw = copy.deepcopy(legacy_raw())
-    raw["state"]["worker_step"]["operation"] = [{"do": "work"}]
-    flow = parse_flow(raw)
-    with pytest.raises(FlowError, match="work ohne Vorlage"):
-        bind_turns(flow, implement_turns.PLUG, ("work", "review"))
+    state = FLOW.flow.state("implement")
+    operation, = state.operations
+    state = replace(
+        state, operations=(replace(operation, template=None),)
+    )
+    flow = replace(
+        FLOW.flow, states={**FLOW.flow.states, state.id: state}
+    )
+    with pytest.raises(FlowError, match="turn ohne Vorlage"):
+        bind_turns(flow, step_turn.PLUG, ("turn",))
 
 
 def test_missing_field_is_named_extra_field_is_allowed():
     """Ein Satz Felder dient mehreren Abläufen: zusätzliche Felder
     sind erlaubt, fehlende nicht."""
-    fields = dict(implement_turns.FIELDS)
+    fields = dict(step_turn.FIELDS)
     fields["orakel"] = lambda _turn: ""
-    flow = legacy_flow()
-    bind_turns(flow, Plug(fields, {}), ("work", "review"))
-    del fields["objection"]
-    with pytest.raises(FlowError, match="Aufrufer: objection"):
-        bind_turns(flow, Plug(fields, {}), ("work", "review"))
+    flow = FLOW.flow
+    bind_turns(flow, Plug(fields, BLOCKS), ("turn",))
+    del fields["bead"]
+    with pytest.raises(FlowError, match="Aufrufer: bead"):
+        bind_turns(flow, Plug(fields, BLOCKS), ("turn",))
 
 
 def test_extra_block_is_allowed_missing_block_is_named():
@@ -200,9 +186,9 @@ def test_any_flow_uses_the_shared_blocks_without_step():
     assert text.splitlines()[-1].startswith("Versuch: n:1 ")
 
 
-def test_declared_blocks_and_fields_match_for_both_flows():
-    step_turn.bind_flow(FLOW.flow)
-    bind_turns(IMPLEMENT, implement_turns.PLUG, ("work", "review"))
+def test_declared_blocks_and_fields_match_for_review_flows():
+    for flow in REVIEW_FLOWS:
+        step_turn.bind_flow(flow)
 
 
 def test_turns_knows_no_flow():
@@ -221,7 +207,7 @@ def test_turns_knows_no_flow():
         if name.startswith(("ki_dev.step", "ki_dev.ops"))
     }
     names: set[str] = set()
-    for flow in (*REVIEW_FLOWS, IMPLEMENT):
+    for flow in REVIEW_FLOWS:
         names |= set(flow.states)
         names |= set(flow.vocabulary.events)
         names |= set(flow.vocabulary.operations)

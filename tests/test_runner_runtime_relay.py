@@ -9,7 +9,7 @@ from ki_dev.deltas import (
     ControllerContext,
 )
 from ki_dev.flow_ops.implement import ops as implement_ops
-from ki_dev.flow_ops.implement.machine import Limits, Phase
+from ki_dev.flow_ops.implement.machine import IMPLEMENT, Limits, Phase
 from ki_dev.flow_ops.implement.runtime import (
     RunResumeError,
     RunRuntime,
@@ -28,7 +28,6 @@ from tests.runtime_fakes import (
     _runtime,
     _task,
 )
-from tests.turn_helpers import REVIEW_FINDINGS
 
 
 def test_resume_rechecks_integration_after_crash_without_artifact(
@@ -303,6 +302,9 @@ def test_retry_after_protocol_error_names_the_violation(tmp_path):
     viermal ``requirement_ref`` bei ``decision``)."""
     inbox = tmp_path / "inbox"
     line = "Vertragsfehler deiner vorigen Antwort: "
+    answers = dict.fromkeys(
+        IMPLEMENT.review_questions, "nichts gefunden"
+    )
     with _runtime(
         tmp_path,
         "run-relay-retry",
@@ -318,7 +320,7 @@ def test_retry_after_protocol_error_names_the_violation(tmp_path):
             '{"run_id": "run-relay-retry", "round_id": 1, '
             '"event": "decision", "detail": "Test widerspricht", '
             '"requirement_ref": "AC1", '
-            f'"answers": {json.dumps(REVIEW_FINDINGS["answers"])}, '
+            f'"answers": {json.dumps(answers)}, '
             '"observations": []}'
         )
         runtime.resume()

@@ -28,7 +28,6 @@ from ki_dev.flow_ops.implement.runtime import (
 from ki_dev.ops.git.finalizer import StaticFinalizer
 from ki_dev.run_store import RunStore
 from tests.executor_specs import LOCAL
-from tests.turn_helpers import REVIEW_FINDINGS
 
 SPECS = executor_specs()
 
@@ -82,7 +81,10 @@ class FakeReviewer:
                 "requirement_ref": ref
                 if action == "fix"
                 else None,
-                **REVIEW_FINDINGS,
+                "answers": dict.fromkeys(
+                    IMPLEMENT.review_questions, "nichts gefunden"
+                ),
+                "observations": [],
             }
         )
 
