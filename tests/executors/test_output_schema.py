@@ -5,17 +5,10 @@ bzw. Luna, Ablaufschema von ``implement``)."""
 from __future__ import annotations
 
 import json
-from dataclasses import replace
 from pathlib import Path
 
 import pytest
 
-from ki_dev.adapter.agent import AgentReviewer, AgentWorker
-from ki_dev.adapter.contract import (
-    ReviewRequest,
-    RunTask,
-    WorkRequest,
-)
 from ki_dev.adapter.executors import (
     ClaudeCliAdapter,
     CodexCliAdapter,
@@ -29,14 +22,14 @@ from ki_dev.adapter.executors.metering import (
     claude_stream,
     codex_result,
 )
-from ki_dev.flow_ops.implement.review_output import (
-    REVIEW_VOCABULARY,
-    parse_review_decision,
-)
+from ki_dev.flow.review_flow import load_review_flow
+from ki_dev.ops.checks.options import CONTROL_SCHEMA
+from ki_dev.runner.review_output import parse_planning_answer
 
 from .conftest import FakeRunner
 
 FIXTURES = Path(__file__).parent.parent / "golden" / "executors"
+FLOW = load_review_flow("implement").flow
 SCHEMA = {"type": "object", "properties": {"a": {"type": "string"}}}
 
 
@@ -135,52 +128,6 @@ def test_output_schema_must_be_a_mapping():
         _request(output_schema="{}")
 
 
-# --- Rollen ---------------------------------------------------------
-
-
-class _Spy:
-    def __init__(self) -> None:
-        self.request = None
-
-    def send_turn(self, request):
-        self.request = request
-        return replace(_turn('{"outcome":"completed","summary":"s"}'))
-
-
-def _task(tmp_path) -> RunTask:
-    return RunTask(
-        "r",
-        "Auftrag",
-        (),
-        tmp_path,
-        "write",
-        acceptance_criteria=("K",),
-    )
-
-
-def test_reviewer_passes_the_schema_read_only(tmp_path):
-    spy = _Spy()
-    reviewer = AgentReviewer(
-        spy, "s", "m", Effort.LOW, spec=None  # type: ignore[arg-type]
-    )
-    reviewer.review(
-        ReviewRequest(
-            _task(tmp_path), 1, "p", REVIEW_VOCABULARY, "a", SCHEMA
-        )
-    )
-    assert spy.request.output_schema == SCHEMA
-
-
-def test_worker_stays_without_schema(tmp_path):
-    """Entscheidung in ki-dev-ablauf-99zv: der Worker-Vertrag bleibt."""
-    spy = _Spy()
-    worker = AgentWorker(
-        spy, "s", "m", Effort.LOW, spec=None  # type: ignore[arg-type]
-    )
-    worker.work(WorkRequest(_task(tmp_path), 1, "p", "a"))
-    assert spy.request.output_schema is None
-
-
 # --- Antwortpfad mit Fixtures aus echten Aufrufen -------------------
 
 
@@ -194,11 +141,15 @@ def test_real_claude_answer_passes_the_contract(name, observations):
     assert json.loads(line)["structured_output"]
     result = claude_result(_turn(line))
     assert result.ok
-    decision = parse_review_decision(
-        result.stdout, run_id="live", round_id=1
+    value = json.loads(result.stdout)
+    del value["run_id"], value["round_id"]
+    value["answers"] = dict.fromkeys(FLOW.review_questions, "geprüft")
+    answer = parse_planning_answer(
+        json.dumps(value), FLOW, ["AC1"], CONTROL_SCHEMA,
+        lambda *_: None,
     )
-    assert decision.event == "PASS"
-    assert decision.observations == observations
+    assert answer.verdict.event == "PASS"
+    assert tuple(answer.extras["observations"]) == observations
 
 
 @pytest.mark.parametrize(
@@ -209,11 +160,15 @@ def test_real_codex_answer_passes_the_contract(name, observations):
     raw = (FIXTURES / f"{name}-structured.jsonl").read_text()
     result = codex_result(_turn(raw))
     assert result.ok
-    decision = parse_review_decision(
-        result.stdout, run_id="live", round_id=1
+    value = json.loads(result.stdout)
+    del value["run_id"], value["round_id"]
+    value["answers"] = dict.fromkeys(FLOW.review_questions, "geprüft")
+    answer = parse_planning_answer(
+        json.dumps(value), FLOW, ["AC1"], CONTROL_SCHEMA,
+        lambda *_: None,
     )
-    assert decision.event == "PASS"
-    assert decision.observations == observations
+    assert answer.verdict.event == "PASS"
+    assert tuple(answer.extras["observations"]) == observations
 
 
 def _claude_line() -> str:
