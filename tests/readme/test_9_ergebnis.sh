@@ -113,9 +113,9 @@ if len(starts) != 2:
 
 
 halt, final = rows(lines, starts[0]), rows(lines, starts[1])
-if halt[0].startswith("Lauf version-fix: passed"):
+if halt[0].startswith("Lauf version-fix: finished"):
     sys.exit(f"kein Halt vor der Entscheidung: {halt[0]}")
-if not final[0].startswith("Lauf version-fix: passed"):
+if not final[0].startswith("Lauf version-fix: finished"):
     sys.exit(f"Lauf nach der Entscheidung nicht bestanden: {final[0]}")
 subject = subprocess.check_output(
     ["git", "-C", app, "log", "-1", "--format=%s", "main"], text=True
@@ -211,7 +211,7 @@ starts = [i for i, line in enumerate(lines)
 if len(starts) != 1:
     sys.exit(f"ein Verlauf von history erwartet, gefunden: {len(starts)}")
 history = rows(lines, starts[0])
-if not history[0].startswith("Lauf palindrome: passed"):
+if not history[0].startswith("Lauf palindrome: finished"):
     sys.exit(f"zweiter Auftrag nicht bestanden: {history[0]}")
 if any(line.startswith("  Halt ") for line in history):
     sys.exit("zweiter Auftrag hielt an, erwartet ist kein Halt")
