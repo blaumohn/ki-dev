@@ -47,6 +47,7 @@ class ContainerProcess:
     launcher: Path
     references: tuple[Path, ...] = ()
     beads_source: Path | None = None
+    worktree_readonly: bool = False
     _visibility: dict[Path, TurnResult | None] = field(
         default_factory=dict, init=False, compare=False, repr=False
     )
@@ -188,6 +189,7 @@ class ContainerProcess:
             str(self.launcher),
             "--workdir",
             str(cwd),
+            *(["--workdir-readonly"] if self.worktree_readonly else []),
             "--name",
             name,
             *[argument for path in self.references

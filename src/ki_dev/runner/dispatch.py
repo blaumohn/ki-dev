@@ -13,7 +13,7 @@ from __future__ import annotations
 
 import uuid
 from collections.abc import Callable, Mapping
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 
 from ki_dev.adapter.contract import (
@@ -125,14 +125,7 @@ class Dispatch:
             request = TurnPrompt(
                 handoff.attempt, prompt, self.workdir, self.env,
                 output_schema=self.output_schemas.get(handoff.state),
-                process=(
-                    self.beads.process(
-                        self.process, self.flow, handoff.state
-                    )
-                    if (self.beads is not None
-                        and self.process is not None)
-                    else self.process
-                ),
+                process=self._process(handoff),
                 access=self._access(handoff),
             )
         except Exception:
@@ -176,6 +169,19 @@ class Dispatch:
             "update": update,
             "adapter": executor.spec.name,
         }
+
+    def _process(self, handoff: Handoff) -> ContainerProcess | None:
+        if self.process is None:
+            return None
+        process = replace(
+            self.process,
+            worktree_readonly=self._access(handoff) == Access.READ,
+        )
+        if self.beads is not None:
+            process = self.beads.process(
+                process, self.flow, handoff.state
+            )
+        return process
 
     def _access(self, handoff: Handoff) -> Access | None:
         role = role_of(self.flow, handoff.state)

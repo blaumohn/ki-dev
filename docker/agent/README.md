@@ -152,6 +152,10 @@ Host und Container teilen den Pfad des Worktrees. `bau/.git`, Sitzungsordner
 unter `~/.claude/projects` und Profilpfade brauchen deshalb keine Übersetzung,
 und der Host misst Kontext und Kontingent wie sonst.
 
+Für `worktree = "read"` ergänzt der Runner `--workdir-readonly`: Worktree
+und Git-Verzeichnis sind dann schreibgeschützt; nur `<git_dir>/ki-dev-calls`
+bleibt für Prompt, Schema und Ausgabe schreibbar. Die Option benötigt `run`.
+
 | Pfad | Im Container |
 | --- | --- |
 | Worktree, `.git` des Repos | schreibbar |

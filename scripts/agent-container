@@ -22,6 +22,7 @@ main() {
   env_names=()
   run_args=()
   workdir=""
+  workdir_readonly=false
   beads_source=""
   container_name=""
   mode=dev
@@ -58,6 +59,10 @@ main() {
         set_workdir "$2"
         shift 2
         ;;
+      --workdir-readonly)
+        workdir_readonly=true
+        shift
+        ;;
       --beads-source)
         if [[ $# -lt 2 ]]; then usage_error "$1 benötigt DIR"; fi
         beads_source="$(cd -- "$2" 2>/dev/null && pwd -P)" || usage_error "kein Beads-Verzeichnis: '$2'"
@@ -78,6 +83,9 @@ main() {
       *) break ;;
     esac
   done
+  if [[ "$workdir_readonly" == true ]]; then
+    validate_readonly_workdir "${1:-shell}"
+  fi
   if [[ ${#ro_sources[@]} -gt 0 && "${1:-shell}" != shell && "$1" != run ]]; then
     usage_error "--mount-ro gilt nur für shell und run"
   fi
@@ -140,6 +148,7 @@ Options:
                               directories and Go build cache
       --workdir DIR           nur diesen Git-Worktree unter gleichem Pfad
                               einbinden, Hauptcheckout nicht
+      --workdir-readonly      Worktree und Git schreibgeschützt (nur run)
       --beads-source DIR      Beads-Daten schreibbar am Repo-Pfad einbinden;
                               ohne Angabe kein Beads-Zugriff im Worktree-Modus
       --name NAME             Containername, für stop NAME

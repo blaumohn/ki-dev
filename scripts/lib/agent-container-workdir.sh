@@ -22,13 +22,29 @@ set_workdir() {
   fi
 }
 
+validate_readonly_workdir() {
+  if [[ -z "$workdir" || "$1" != run ]]; then
+    usage_error "--workdir-readonly benötigt --workdir und run"
+  fi
+}
+
 # Mount order does not matter: Docker sorts mounts by target depth.
 add_workdir_args() {
   compose_files+=(-f "$repo_dir/compose.workdir.yaml")
   run_args+=(-w "$workdir")
-  bind_rw "$workdir"
-  bind_rw "$git_common"
-  bind_ro "$workdir/.git"
+  if [[ "$workdir_readonly" == true ]]; then
+    bind_ro "$workdir"
+    bind_ro "$git_common"
+    mkdir -p -- "$git_dir/ki-dev-calls"
+    bind_rw "$git_dir/ki-dev-calls"
+  else
+    bind_rw "$workdir"
+    bind_rw "$git_common"
+  fi
+  if [[ "$workdir_readonly" != true ||
+        "$workdir/.git" != "$git_common" ]]; then
+    bind_ro "$workdir/.git"
+  fi
   bind_ro "$git_common/config"
   bind_ro "$git_common/hooks"
   if [[ "$git_dir" != "$git_common" ]]; then
