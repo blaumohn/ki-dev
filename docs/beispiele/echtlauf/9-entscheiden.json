@@ -3,28 +3,14 @@
     "skript": "9-entscheiden.sh",
     "parameter": {},
     "ergebnis": "passed",
-    "datum": "2026-11-12T23:25:42Z",
+    "datum": "2026-11-17T03:32:35Z",
     "auszug": [
       "$ ki-dev -f implement history version-fix",
-      "Lauf version-fix: waiting_decision nach 1 Runde",
-      "  Runde 1  Umsetzer  geändert: version.py",
-      "  Runde 1  Tests     test_version fehlgeschlagen",
-      "  Runde 1  Review    decision: Widerspruch zwischen AC1 und AC2 gegen",
-      "                     test_version.py Zeile 4. AC1 verlangt is_newer('1.10.0',",
-      "                     '1.9.0') is True. AC2 verlangt, dass test_version.py…",
-      "                     fake_only: nichts gefunden: Die Tests (test_version.py)",
-      "                       rufen die echte is_newer-Funktion ohne Fakes auf. Neuer",
-      "                       Code läuft nur direkt, nicht mit Fakes.",
-      "                     invalid_input: Geprüft laut Code (version.py Zeile 2): Es",
-      "                       gibt keine Eingabeprüfung. Nicht-numerische Teile wie",
-      "                       '1.a' oder leere Strings lösen int() eine ValueError",
-      "                       aus (Ausnahme, kein geregelter Halt). None oder",
-      "                       fehlende Argumente lösen AttributeError bzw. TypeError",
-      "                       aus. Negative Teile wie '1.-2' werden von int() still",
-      "                       akzeptiert (stille Annahme). NaN ist bei Strings nicht",
-      "                       relevant. Kein Test deckt diese Fälle ab. AC3 setzt",
-      "                       wohlgeformte Versionen voraus, daher ist das Verhalten…",
-      "  Halt               wartet auf Entscheidung (Bead ändern, resume)"
+      "Lauf version-fix: awaiting_input nach 1 Runde",
+      "  Runde 1  Umsetzer  blocked: Blocker: Der Bead verlangt zugleich, dass",
+      "                     `is_newer('1.10.0', '1.9.0')` `True` ergibt und",
+      "                     `test_version.py` unverändert bleibt. Die vorhandene…",
+      "  Halt               awaiting_input"
     ]
   }
 ]

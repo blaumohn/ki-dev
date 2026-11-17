@@ -3,14 +3,14 @@
     "skript": "5-starten.sh",
     "parameter": {},
     "ergebnis": "passed",
-    "datum": "2026-11-12T23:25:42Z",
+    "datum": "2026-11-17T03:32:35Z",
     "auszug": [
       "$ ki-dev -f implement \"$BEAD\" --run-id version-fix",
       "{",
       "  \"run_id\": \"version-fix\",",
-      "  \"status\": \"waiting_decision\",",
-      "  \"phase\": \"waiting_decision\",",
-      "  \"detail\": \"\"",
+      "  \"status\": \"awaiting_input\",",
+      "  \"state\": \"implement.blocked\",",
+      "  \"reason\": \"\"",
       "  …",
       "}"
     ]

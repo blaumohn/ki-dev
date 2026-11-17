@@ -159,11 +159,9 @@ in [step 5](#5-decide); the run's output is German):
 
 <!-- readme-halt -->
 ```text
-Lauf version-fix: waiting_decision nach 1 Runde
-  Runde 1  Umsetzer  geändert: version.py
-  Runde 1  Tests     test_version fehlgeschlagen
-  Runde 1  Review    decision: Widerspruch zwischen AC1 und AC2 gegen…
-  Halt               wartet auf Entscheidung (Bead ändern, resume)
+Lauf version-fix: awaiting_input nach 1 Runde
+  Runde 1  Umsetzer  blocked: Blocker: Der Bead verlangt zugleich, dass…
+  Halt               awaiting_input
 ```
 <!-- /readme-halt -->
 
@@ -367,9 +365,9 @@ ki-dev -f implement "$BEAD" --run-id version-fix  # profile default
 $ ki-dev -f implement "$BEAD" --run-id version-fix
 {
   "run_id": "version-fix",
-  "status": "waiting_decision",
-  "phase": "waiting_decision",
-  "detail": ""
+  "status": "awaiting_input",
+  "state": "implement.blocked",
+  "reason": ""
   …
 }
 ```
@@ -417,25 +415,11 @@ ki-dev -f implement resume version-fix --accept-beads "$STAND" --answer '{"event
 
 ```text
 $ ki-dev -f implement history version-fix
-Lauf version-fix: waiting_decision nach 1 Runde
-  Runde 1  Umsetzer  geändert: version.py
-  Runde 1  Tests     test_version fehlgeschlagen
-  Runde 1  Review    decision: Widerspruch zwischen AC1 und AC2 gegen
-                     test_version.py Zeile 4. AC1 verlangt is_newer('1.10.0',
-                     '1.9.0') is True. AC2 verlangt, dass test_version.py…
-                     fake_only: nichts gefunden: Die Tests (test_version.py)
-                       rufen die echte is_newer-Funktion ohne Fakes auf. Neuer
-                       Code läuft nur direkt, nicht mit Fakes.
-                     invalid_input: Geprüft laut Code (version.py Zeile 2): Es
-                       gibt keine Eingabeprüfung. Nicht-numerische Teile wie
-                       '1.a' oder leere Strings lösen int() eine ValueError
-                       aus (Ausnahme, kein geregelter Halt). None oder
-                       fehlende Argumente lösen AttributeError bzw. TypeError
-                       aus. Negative Teile wie '1.-2' werden von int() still
-                       akzeptiert (stille Annahme). NaN ist bei Strings nicht
-                       relevant. Kein Test deckt diese Fälle ab. AC3 setzt
-                       wohlgeformte Versionen voraus, daher ist das Verhalten…
-  Halt               wartet auf Entscheidung (Bead ändern, resume)
+Lauf version-fix: awaiting_input nach 1 Runde
+  Runde 1  Umsetzer  blocked: Blocker: Der Bead verlangt zugleich, dass
+                     `is_newer('1.10.0', '1.9.0')` `True` ergibt und
+                     `test_version.py` unverändert bleibt. Die vorhandene…
+  Halt               awaiting_input
 ```
 
 - If the beads state differs from the run base, `resume` starts no
@@ -465,17 +449,17 @@ git -C ../app show main:version.py            # corrected file
 
 ```text
 $ ki-dev -f implement history version-fix
-Lauf version-fix: passed nach 2 Runden
-  Runde 1  Umsetzer  geändert: version.py
-  Runde 1  Tests     test_version fehlgeschlagen
-  Runde 1  Review    decision: Widerspruch zwischen AC1 und AC2 gegen…
-  Runde 1  Mensch    AC2 geändert
-  Runde 1  Review    fix (AC2): Die verbindliche Entscheidung nach Runde 1 se…
-  Runde 2  Umsetzer  geändert: test_version.py
-  Runde 2  Tests     test_version bestanden
-  Runde 2  Review    PASS: Alle Abnahmekriterien erfüllt, soweit der Nachweis…
+Lauf version-fix: finished nach 2 Runden
+  Runde 1  Umsetzer  blocked: Blocker: Der Bead verlangt zugleich, dass…
+  Runde 1  Mensch    correct; Bead geändert: 📊 Changes from ik69n6669kbfvpgud…
+  Runde 2  Umsetzer  done
+  Runde 2  ki-dev    checks_passed
+  Runde 2  Review    PASS: AC1 und AC2 erfüllt; Diff auf version.py und test_…
+  Runde 2  ki-dev    frozen
+  Runde 2  ki-dev    history_finalized
+  Runde 2  ki-dev    final_ok
+  Runde 2  ki-dev    integrated
   Abschluss          Fast-forward integriert
-  Offen              3 Beobachtungen; vor `bd close` entscheiden
 $ git -C ../app log -1 --stat --format=%s main
 Tests green, review PASS
 
@@ -537,25 +521,25 @@ git -C ../app log -1 --stat --format=%s main
 
 ```text
 $ ki-dev -f implement history palindrome
-Lauf palindrome: passed nach 1 Runde
-  Runde 1  Umsetzer  geändert: palindrome.py
+Lauf palindrome: finished nach 1 Runde
+  Runde 1  Umsetzer  done
   Runde 1  Tests     test_version bestanden
   Runde 1  Tests     test_palindrome bestanden
-  Runde 1  Review    PASS: AC1 bis AC3 geprueft. AC1: Der Nachweis von ki-dev…
-                     fake_only: nichts gefunden: test_palindrome.py importiert
-                       die echte Funktion shortest_palindrome_with_prefix; es
-                       gibt keine Fakes.
-                     invalid_input: Nicht geprueft durch Ausfuehrung; nach
-                       Code gelesen: keine Validierung. None, Zahlen oder
-                       andere Nicht-Strings fuehren zu TypeError
-                       (Slicing/Konkatenation mit '#'), also Ausnahme. Der…
+  Runde 1  Review    PASS: Implementierung der KMP-Präfixfunktion in palindro…
+                     fake_only: Keiner, der Test ruft die echte Funktion auf.
+                     invalid_input: Leere Eingabe gibt still '' zurück, ohne
+                       Halt. Ein '#' im Eingabestring ist nicht geprüft; zwei
+                       Gegenbeispiele ergeben trotzdem korrekte Palindrome.…
+  Runde 1  ki-dev    frozen
+  Runde 1  ki-dev    history_finalized
+  Runde 1  ki-dev    final_ok
+  Runde 1  ki-dev    integrated
   Abschluss          Fast-forward integriert
-  Offen              2 Beobachtungen; vor `bd close` entscheiden
 $ git -C ../app log -1 --stat --format=%s main
 Tests green, review PASS
 
- palindrome.py | 17 ++++++++++++++++-
- 1 file changed, 16 insertions(+), 1 deletion(-)
+ palindrome.py | 15 ++++++++++++++-
+ 1 file changed, 14 insertions(+), 1 deletion(-)
 ```
 
 - **Expected:** no halt; green tests and `PASS` bring the result into
