@@ -360,6 +360,13 @@ def _write_artifact(
     }
     try:
         directory.mkdir(parents=True, exist_ok=True)
+        try:
+            with (directory / ".gitignore").open(
+                "x", encoding="utf-8"
+            ) as ignore:
+                ignore.write("*\n")
+        except FileExistsError:
+            pass
         # Mikrosekunden, damit zwei Vorläufe in derselben Sekunde nicht
         # dasselbe Artefakt überschreiben.
         stamp = _utc_now().strftime("%Y%m%dT%H%M%S.%fZ")
