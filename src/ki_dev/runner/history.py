@@ -47,12 +47,22 @@ def status_document(store: RunStore) -> dict:
     note = store.run_dir / "handoffs" / (
         f"rev{record['revision']:06d}-{status}.json"
     )
-    if reason is None and note.exists():
-        reason = store._load_json(note).get("reason")
+    hints = {}
+    if note.exists():
+        handoff = store._load_json(note)
+        if reason is None:
+            reason = handoff.get("reason")
+        if "next" in handoff:
+            hints["next"] = handoff["next"]
+        schema = handoff.get("output_schema", {})
+        event = schema.get("properties", {}).get("event", {})
+        if "enum" in event:
+            hints["answers"] = event["enum"]
     return {
         "run_id": store.run_id, "status": status, "state": state,
         "reason": reason, "usage": CallLedger(store).totals(),
         "profile": store.load_manifest().get("profile"),
+        **hints,
     }
 
 
