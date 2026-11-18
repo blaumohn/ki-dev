@@ -11,6 +11,7 @@ from pathlib import Path
 import pytest
 
 from ki_dev.cli import main
+from ki_dev.ops.checks import preflight_output
 from ki_dev.ops.context.guidelines import (
     render_guideline_block,
     select_guidelines,
@@ -53,6 +54,10 @@ def _start(tmp_path, path, capsys):
 def test_role_handoffs_match_goldens(
     tmp_path, project, monkeypatch, capsys,
 ):
+    # Die argv-Kürzung darf den Python-Pfad nicht vorzeitig kürzen.
+    monkeypatch.setattr(
+        preflight_output, "_MAX_ARGV_DISPLAY_CHARS", 10_000
+    )
     calls = writing_mock(monkeypatch)
     path = profile(tmp_path, project)
     path.write_text(path.read_text().replace(
