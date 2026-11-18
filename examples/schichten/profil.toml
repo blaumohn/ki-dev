@@ -1,0 +1,29 @@
+workdir = "."                   # Arbeits-Worktree, hier startet ki-dev
+access_profile = "write"        # der Umsetzer darf hier schreiben
+
+[container]
+
+[worker]                        # Schicht 0: setzt um, günstig und schnell
+executor = "codex"
+model = "gpt-6-luna"
+effort = "low"
+
+[review]                        # Schicht 2: prüft Regel für Regel, nur lesend;
+executor = "claude"             # andere Modellfamilie und stärker als der Umsetzer
+model = "sonnet"
+effort = "low"
+
+[[tests]]                       # Schicht 1: Tests des Repos
+name = "test_slug"
+argv = ["python3", "test_slug.py"]
+
+[flow_limits]
+changes_rounds = 2              # höchstens zwei Korrekturrunden, dann Halt
+
+[limits]
+max_agent_calls = 10
+
+[finalization]
+target_workdir = "../app"
+target_ref = "refs/heads/main"
+commit_message = "Tests green, review PASS"

@@ -1,0 +1,22 @@
+# Vorgang (Bead) für das Beispiel "schichten": klar, aber breit.
+# Acht Verhaltensregeln; der sichtbare Test in repo/ deckt drei einfache Fälle.
+# Die Felder entsprechen den Optionen von `bd create`.
+
+title = "slugify() is missing"
+
+description = "slug.py raises NotImplementedError; article URLs need a slug made from the title"
+
+design = "implement slugify(title) in slug.py, standard library only"
+
+acceptance = """
+1. The slug contains only a-z, 0-9 and "-"; letters are lowercased
+2. German letters are spelled out in either case: ä→ae, ö→oe, ü→ue, ß→ss
+3. Other accented Latin letters lose the accent: é→e, ñ→n
+4. Four signs count as words: & → und, + → plus, % → prozent, € → euro
+5. Every run of other characters becomes a single "-"; no "-" at the start or end
+6. At most 30 characters: a longer slug ends after the last whole word that fits; only a first word longer than 30 is cut at 30
+7. A title that leaves nothing gives "ohne-titel"
+8. The result is never "admin", "api" or "neu": such a result gets "-1" appended
+9. test_slug.py stays unchanged
+10. [error] a title that is not a str raises TypeError
+"""

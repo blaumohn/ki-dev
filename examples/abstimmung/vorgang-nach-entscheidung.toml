@@ -1,0 +1,13 @@
+# Eine mögliche Entscheidung des Menschen nach dem Halt: Sie schließt die
+# drei Lücken. Andere Entscheidungen sind genauso zulässig; wichtig ist nur,
+# dass sie im Vorgang steht und beide Löser sie neu lesen.
+# Übernahme etwa mit `bd update "$BEAD" --acceptance "..."`.
+
+acceptance = """
+1. Returns a list of `parts` whole cent amounts that add up to total_cents
+2. test_installments.py stays unchanged
+3. [error] parts < 1 raises ValueError
+4. Instalments differ by at most one cent; the larger ones come first
+5. A negative total is a credit note and is split the same way: split_amount(-100, 3) is [-34, -33, -33]
+6. More parts than cents is allowed; the last instalments are then 0
+"""

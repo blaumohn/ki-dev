@@ -1,0 +1,33 @@
+# Vorschlag; lädt mit ki-dev noch nicht: workdir fehlt, [compare] gilt als Rolle.
+# Die Rollennamen legt dein Ablaufpaket fest; hier stehen zwei
+# gleichrangige Löser aus verschiedenen Modellfamilien und kein Prüfer.
+
+access_profile = "write"
+
+[container]
+
+[solver_a]                      # löst den Vorgang in eigener Sitzung und
+executor = "codex"              # eigenem Worktree; sieht Löser B nie
+model = "gpt-6-luna"
+effort = "low"
+
+[solver_b]
+executor = "claude"
+model = "haiku"
+effort = "low"
+
+[[tests]]                       # läuft für jede der beiden Lösungen
+name = "test_installments"
+argv = ["python3", "test_installments.py"]
+
+[compare]                       # Verhaltensvergleich im Code des Ablaufs:
+function = "installments.split_amount"   # nur Eingaben, keine Sollwerte
+inputs = "vergleich/eingaben.py"
+
+[limits]
+max_agent_calls = 8
+
+[finalization]
+target_workdir = "../app"
+target_ref = "refs/heads/main"
+commit_message = "Tests green, both solutions agree"

@@ -1,0 +1,18 @@
+# Vorgang (Bead) für das Beispiel "abstimmung": kurz, mit Lücken.
+# Absichtlich offen gelassen, wie in echten Vorgängen:
+#   a) wohin die übrigen Cent gehen (1000 in 3 Raten),
+#   b) ob negative Beträge (Gutschriften) erlaubt sind,
+#   c) ob es mehr Raten als Cent geben darf (Raten mit 0 Cent).
+# Die Felder entsprechen den Optionen von `bd create`.
+
+title = "split_amount() is missing"
+
+description = "installments.py raises NotImplementedError; checkout needs to split an invoice total into instalments"
+
+design = "implement split_amount(total_cents, parts) in installments.py, standard library only"
+
+acceptance = """
+1. Returns a list of `parts` whole cent amounts that add up to total_cents
+2. test_installments.py stays unchanged
+3. [error] parts < 1 raises ValueError
+"""
