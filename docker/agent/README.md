@@ -20,6 +20,7 @@ Vom Repository aus (auf dem Host):
 
 ```bash
 ./scripts/agent-container build
+./scripts/agent-container image
 ./scripts/agent-container run bd version
 ./scripts/agent-container shell
 ```
@@ -45,6 +46,14 @@ Der Host benötigt Python 3 mit `jsonschema`, für `--mount` zusätzlich
 Versionswechsel separat committen, das Image neu bauen und die betroffenen
 Tests ausführen. Es gibt keinen separat gepflegten verifizierten Versionsstand.
 
+`./scripts/agent-container image` zeigt ohne Docker den verwendeten Tag:
+`ki-dev-agent:v-<Prüfsumme der Build-Argumente>`. Gleiche Werkzeugversionen
+ergeben denselben Tag; ein Versionswechsel erhält einen anderen. Mit
+`KI_DEV_AGENT_IMAGE` lässt sich das Image ausdrücklich überschreiben.
+Die installierte Runtime übergibt den Tag aus ihren eigenen Versionen an
+den Launcher. Der Tag kennzeichnet die Werkzeugversionen, nicht den im
+Image enthaltenen ki-dev-Quellstand des bauenden Checkouts.
+
 Paket-Downloads beim Image-Bau landen in BuildKit-Cache-Mounts, je
 Paketverwalter einer (`id=npm`, `id=pip`, Go über seine Zielpfade). Sie
 liegen im Builder, bei Colima also in der VM, und weder im Image noch im
@@ -52,8 +61,9 @@ laufenden Container. Anzeigen und begrenzen:
 `docker buildx du --filter type=exec.cachemount`,
 `docker buildx prune --filter type=exec.cachemount --keep-storage 5GB`.
 
-Jeder Build lässt das vorige Image namenlos (`<none>`) zurück, je mehrere
-GB. Nach einem erfolgreichen Build entfernt das Skript deshalb namenlose
+Ein erneuter Build desselben Tags lässt das vorige Image namenlos
+(`<none>`) zurück, je mehrere GB. Nach einem erfolgreichen Build entfernt
+das Skript deshalb namenlose
 Images mit dem Label `ki-dev.image=agent` (`docker image prune`); eines,
 das ein Container noch benutzt, auch ein beendeter, bleibt bis zu dessen
 Entfernen. Scheitert das Aufräumen, gilt der Build trotzdem.

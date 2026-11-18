@@ -11,7 +11,7 @@ source "$(dirname -- "${BASH_SOURCE[0]}")/lib/agent-container-workdir.sh"
 main() {
   refuse_inside_container
   repo_dir="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)"
-  image_name="${KI_DEV_AGENT_IMAGE:-ki-dev-agent:local}"
+  image_name="${KI_DEV_AGENT_IMAGE:-$(host_python -m ki_dev.tool_versions image-tag)}"
   volume_key="$(printf '%s' "$repo_dir" | cksum | cut -d ' ' -f 1)"
   mount_dir="${XDG_CONFIG_HOME:-$HOME/.config}/ki-dev/agent-container/mounts"
   cache_dir="${XDG_CACHE_HOME:-$HOME/.cache}/agent-container"
@@ -99,6 +99,7 @@ main() {
     usage_error "--beads-source benötigt --workdir"
   fi
   case "${1:-shell}" in
+    image) printf '%s\n' "$image_name" ;;
     build) build_image ;;
     mounts) list_mounts ;;
     reset) reset_volumes ;;
@@ -129,7 +130,7 @@ Usage: scripts/agent-container [OPTION]... [shell [ARGS...]]
        scripts/agent-container [OPTION]... run COMMAND [ARGS...]
        scripts/agent-container [OPTION]... reset
        scripts/agent-container prune [--yes]
-       scripts/agent-container build | mounts | stop NAME
+       scripts/agent-container build | image | mounts | stop NAME
 
 Build the agent image or start the agent sandbox from the host.
 Without a command, shell starts bash in the sandbox; mounts lists the

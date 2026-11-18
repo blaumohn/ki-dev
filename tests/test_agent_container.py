@@ -95,15 +95,14 @@ class Sandbox:
             "PATH": f"{self.bin}:/usr/bin:/bin",
             "HOME": str(self.auth),
             "KI_DEV_AGENT_AUTH_HOME": str(self.auth),
+            "KI_DEV_AGENT_IMAGE": "ki-dev-agent:test",
             "FAKE_LOG": str(self.log),
             "XDG_CONFIG_HOME": str(self.config),
             "XDG_CACHE_HOME": str(self.cache),
             "XDG_STATE_HOME": str(self.state),
             **(env or {}),
         }
-        assignments = [
-            f"{key}={value}" for key, value in variables.items()
-        ]
+        assignments = [f"{k}={v}" for k, v in variables.items()]
         script = str(self.repo / "scripts/agent-container")
         bash = os.environ.get("KI_DEV_TEST_BASH", "/bin/bash")
         with local.cwd(self.repo):

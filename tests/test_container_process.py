@@ -25,6 +25,7 @@ from ki_dev.repository_evidence import (
     RepositoryEvidenceCollector,
     _worktree_status,
 )
+from ki_dev.tool_versions import image_tag
 
 LAUNCHER = Path("/rt/agent-container")
 
@@ -81,7 +82,9 @@ def test_cli_call_gets_launcher_workdir_and_only_call_env(
         "-p",
     ]
     assert kwargs["stdin"] == "auftrag"
-    assert kwargs["env"] == {"B": "2", "A": "1"}
+    assert kwargs["env"] == {
+        "B": "2", "A": "1", "KI_DEV_AGENT_IMAGE": image_tag(),
+    }
     assert "cwd" not in kwargs
 
 

@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import json
+import sys
+from hashlib import sha256
 from importlib.resources import files
 from pathlib import Path
 
@@ -96,7 +98,19 @@ def build_args() -> dict[str, str]:
     }
 
 
+def image_tag() -> str:
+    pins = json.dumps(
+        build_args(), sort_keys=True, separators=(",", ":")
+    )
+    return f"ki-dev-agent:v-{sha256(pins.encode('utf-8')).hexdigest()}"
+
+
 if __name__ == "__main__":
-    for key, value in build_args().items():
-        print("--build-arg")
-        print(f"{key}={value}")
+    if sys.argv[1:] == ["image-tag"]:
+        print(image_tag())
+    elif not sys.argv[1:]:
+        for key, value in build_args().items():
+            print("--build-arg")
+            print(f"{key}={value}")
+    else:
+        sys.exit("Aufruf: python -m ki_dev.tool_versions [image-tag]")

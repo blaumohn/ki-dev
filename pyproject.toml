@@ -40,7 +40,7 @@ markers = [
   "mock_worker: echtes Live-Review mit schreibendem Mock-Worker",
   "hostile_review: Live-Review erhält einen Schreibauftrag",
   "live: echter Agentenaufruf; KI_DEV_LIVE=1, CLI-Login, Kontingent",
-  "docker: echter Docker-Lauf; braucht Daemon, Image ki-dev-agent:local und CLI-Anmeldungen",
+  "docker: echter Docker-Lauf; braucht Daemon, Image laut scripts/agent-container image und CLI-Anmeldungen",
 ]
 
 [tool.ki-dev.handoff]

@@ -1,6 +1,6 @@
 services:
   agent:
-    image: ${KI_DEV_AGENT_IMAGE:-ki-dev-agent:local}
+    image: ${KI_DEV_AGENT_IMAGE:?KI_DEV_AGENT_IMAGE muss gesetzt sein}
     working_dir: /workspace
     stdin_open: true
     tty: true

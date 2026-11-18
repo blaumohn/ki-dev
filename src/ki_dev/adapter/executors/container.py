@@ -15,6 +15,7 @@ from pathlib import Path
 from uuid import uuid4
 
 from ki_dev.deltas import HOST_GIT, run_command
+from ki_dev.tool_versions import image_tag
 
 from .contract import TurnResult, TurnStatus
 from .process import DEFAULT_TIMEOUT_S, run_cli_turn
@@ -130,18 +131,25 @@ class ContainerProcess:
     ) -> TurnResult:
         name = f"ki-dev-{uuid4().hex[:12]}"
         command = self._command(argv, cwd, name, env)
+        launcher_env = dict(env)
+        if "KI_DEV_AGENT_IMAGE" not in launcher_env:
+            launcher_env["KI_DEV_AGENT_IMAGE"] = (
+                os.environ["KI_DEV_AGENT_IMAGE"]
+                if "KI_DEV_AGENT_IMAGE" in os.environ else image_tag()
+            )
         try:
             result = run_cli_turn(
-                command, stdin=stdin, timeout_s=timeout_s, env=env
+                command, stdin=stdin, timeout_s=timeout_s,
+                env=launcher_env,
             )
         except BaseException as exc:
-            problem = self._stop(name)
+            problem = self._stop(name, launcher_env)
             if problem:
                 exc.add_note(problem)
             raise
         if result.status is TurnStatus.OK:
             return result
-        problem = self._stop(name)
+        problem = self._stop(name, launcher_env)
         if problem:
             return replace(result, error=f"{result.error}; {problem}")
         return result
@@ -183,6 +191,7 @@ class ContainerProcess:
         forwarded = [
             argument
             for variable in sorted(env)
+            if variable != "KI_DEV_AGENT_IMAGE"
             for argument in ("--env", variable)
         ]
         return [
@@ -201,13 +210,14 @@ class ContainerProcess:
             *argv,
         ]
 
-    def _stop(self, name: str) -> str | None:
+    def _stop(self, name: str, env: dict[str, str]) -> str | None:
         """Container entfernen; ein Fehlschlag wird gemeldet, denn ein
         verbliebener Container verbraucht weiter Kontingent."""
         result = run_cli_turn(
             [str(self.launcher), "stop", name],
             stdin="",
             timeout_s=STOP_TIMEOUT_S,
+            env=env,
         )
         if result.status is TurnStatus.OK:
             return None
