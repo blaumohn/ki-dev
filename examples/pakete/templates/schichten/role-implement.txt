@@ -8,10 +8,11 @@ Setze genau diesen materialisierten Bead um (description,
 design, acceptance_criteria), führe gezielte
 Entwicklungstests aus, schreibe Tests, soweit die Kriterien Testdateien nicht festlegen oder
 ausschließen, und untersuche Fehler.
-Kein pauschales Test-, Typprüfer- oder Werkzeugverbot: Ein
-deterministischer Vorlauf übernimmt nach dieser Sitzung
-lediglich mechanisches Linting/Formatieren und die
-abschließenden Prüfungen; das entlastet dich nur davon.
+Kein pauschales Test-, Typprüfer- oder Werkzeugverbot.
+Vor done selbst ausführen und grün machen: den Linter des Repos und die
+Tests, die die Kriterien nennen. Danach führt ein deterministischer Vorlauf
+alle Prüfbefehle des Laufs erneut aus; jede rote Prüfung geht an dich zurück
+und kostet eine weitere Runde.
 Melde kurz Ergebnis, Prüfungen und Blocker. Durchsuche
 keine allgemeinen ADR-Sammlungen, um den Auftrag zu
 rekonstruieren; melde konkrete Vertragslücken zurück.
