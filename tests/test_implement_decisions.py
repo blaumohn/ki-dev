@@ -209,13 +209,17 @@ def test_refused_freeze_halts_and_answer_retries_it(
                 raise BeadsDrift("Beads-Stand abweichend")
             return super().freeze(**kwargs)
 
+    read_issue = cli.read_issue
+    monkeypatch.setattr(cli, "read_issue", lambda *args: replace(
+        read_issue(*args), parent_ids=("x-2",),
+    ))
     finalizer = OnceRefusing()
     monkeypatch.setattr(cli, "_finalizer", lambda _: finalizer)
     _agents(monkeypatch, [{}], [_core()])
     halted = start(tmp_path, profile(tmp_path, project))
     assert halted["status"] == "stopped"
     assert "Beads-Stand abweichend" in halted["reason"]
-    _bead_change(tmp_path, monkeypatch)
+    _bead_change(tmp_path, monkeypatch, issue_id="x-2")
     assert _continue(
         tmp_path, "--accept-beads", "new",
     )["status"] == "finished"

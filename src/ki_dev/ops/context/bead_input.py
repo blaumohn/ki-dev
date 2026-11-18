@@ -35,6 +35,7 @@ class BeadInput:
     acceptance_criteria: object = None
     source_refs: object = None
     epic_context: tuple[tuple[str, str], ...] = ()
+    parent_ids: tuple[str, ...] = ()
 
 
 class BeadInputInvalidError(ValueError):

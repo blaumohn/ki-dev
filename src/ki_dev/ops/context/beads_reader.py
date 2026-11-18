@@ -86,9 +86,9 @@ def read_issue_with_notes(
 
 def _issue_of(raw: dict, workdir: Path) -> BeadInput:
     _check_metadata(raw, _METADATA_SCHEMA)
+    hints, parents = _parent_context(raw, workdir)
     return replace(
-        _normalize(raw),
-        epic_context=_inherited_epic_context(raw, workdir),
+        _normalize(raw), epic_context=hints, parent_ids=parents,
     )
 
 
@@ -100,15 +100,17 @@ def _read_raw(bead_id: str, workdir: Path) -> dict:
     return _single_object(stdout, bead_id)
 
 
-def _inherited_epic_context(
+def _parent_context(
     raw: dict, workdir: Path
-) -> tuple[tuple[str, str], ...]:
+) -> tuple[tuple[tuple[str, str], ...], tuple[str, ...]]:
+    parents = []
     hints: list[tuple[str, str]] = []
     seen = {raw["id"]}
     while parent := _parent(raw):
         if parent in seen:
             raise BeadsReadError("Zyklus in der Epic-Elternkette")
         seen.add(parent)
+        parents.append(parent)
         raw = _read_raw(parent, workdir)
         is_epic = raw.get("issue_type") == "epic"
         _check_metadata(
@@ -116,7 +118,7 @@ def _inherited_epic_context(
         )
         if is_epic and (hint := _epic_context(raw)) is not None:
             hints.append((parent, hint))
-    return tuple(reversed(hints))
+    return tuple(reversed(hints)), tuple(parents)
 
 
 def _epic_context(raw: dict) -> str | None:

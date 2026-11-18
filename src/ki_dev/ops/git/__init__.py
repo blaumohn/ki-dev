@@ -48,6 +48,10 @@ def _freeze(finalizer, task, run_base, reviewed_refs) -> dict:
         run_id=run_id,
         base_refs=run_base,
         reviewed_refs=reviewed_refs,
+        beads_read_set=(
+            task.get("beads_read_set") if isinstance(task, Mapping)
+            else getattr(task, "beads_read_set", None)
+        ),
     )
 
 

@@ -46,6 +46,7 @@ from ki_dev.ops.checks.preflight_config import CommandResult
 from ki_dev.ops.checks.preflight_output import _exit_detail
 from ki_dev.ops.context.bead_input import BeadInputInvalidError
 from ki_dev.ops.context.beads_reader import BeadsReadError, read_issue
+from ki_dev.ops.context.beads_scope import read_set
 from ki_dev.ops.context.blocks import next_step_lines
 from ki_dev.ops.git.finalizer import RepositoryFinalizer
 from ki_dev.ops.git.identity import git_identity
@@ -226,6 +227,7 @@ def start_run(
             "task": {
                 "run_id": store.run_id, "workdir": str(Path.cwd()),
                 "access_profile": profile.access_profile,
+                "beads_read_set": read_set(issue),
             },
         }
         if profile.usage_task is not None:

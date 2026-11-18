@@ -106,6 +106,11 @@ def run_history(store: RunStore) -> list[str]:
         result = (artifact or {}).get("result", {})
         if not isinstance(result, dict):
             result = {}
+        if row["event"] == "frozen" and result.get("ignored_beads"):
+            lines.append(_line(
+                label, "Beads", "Fremde Vorgänge geändert: "
+                + ", ".join(result["ignored_beads"]),
+            ))
         update = result.get("update", {})
         actor = (row.get("actor") or "").partition(" (")[0]
         verdict = update.get("verdict")

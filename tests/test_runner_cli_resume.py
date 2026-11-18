@@ -24,9 +24,7 @@ from tests.test_runner_cli_package import (  # noqa: F401
     profile,
     writing_mock,
 )
-from tests.test_runner_cli_package import (
-    project as project_fixture,
-)
+from tests.test_runner_cli_package import project as project_fixture
 
 
 @pytest.fixture
@@ -232,7 +230,9 @@ def test_beads_drift_requires_exact_ref_and_adopts_all_boundaries(
         ChangeMedium.BEADS, "new"
     ))
     monkeypatch.setattr(resume, "build_beads_delta", lambda *_:
-        SimpleNamespace(summary="Auftrag geändert", issues=()))
+        SimpleNamespace(summary="Auftrag geändert", issues=(
+            SimpleNamespace(issue_id="x-1"),
+        )))
     path.write_text(path.read_text().replace(
         "max_agent_calls = 1", "max_agent_calls = 10"
     ))

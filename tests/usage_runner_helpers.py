@@ -5,6 +5,7 @@ from dataclasses import replace
 
 from ki_dev.adapter.mock import MockAnswers
 from ki_dev.flow_ops.review.model import FinalizationModel
+from ki_dev.ops.context.bead_input import BeadInput
 from ki_dev.run_store import RunStore
 from ki_dev.runner import cli
 from ki_dev.runner.bound import BoundOperations
@@ -63,7 +64,9 @@ def write_profile(tmp_path, **extra):
 
 def connect_runner(monkeypatch, worker=None, review=None):
     """Nur äußere Projektzugriffe und Executor-Aufbau ersetzen."""
-    monkeypatch.setattr(cli, "read_issue", lambda *_: Issue())
+    monkeypatch.setattr(cli, "read_issue", lambda *_: BeadInput(
+        id=BINDING["bead_id"], title="Auftrag", description="D",
+    ))
     monkeypatch.setattr(cli, "beads_store_exists", lambda _: False)
     monkeypatch.setattr(cli, "capture_git_ref", lambda _: Ref())
 
@@ -91,10 +94,6 @@ def connect_runner(monkeypatch, worker=None, review=None):
 
     monkeypatch.setattr(cli, "_runner", build)
     return build
-
-
-class Issue:
-    id = BINDING["bead_id"]
 
 
 class Ref:

@@ -138,6 +138,16 @@ def _beads(
         raise RunStoreError(
             f"Beads-Stand nicht prüfbar: {exc}"
         ) from exc
+    scope = data.get("task", {}).get("beads_read_set")
+    changed = {item.issue_id for item in delta.issues}
+    if (scope is not None and not changed.intersection(scope)
+            and accepted != now.value):
+        ids = sorted(changed)
+        store.write_message(f"beads-ignored-{now.value}", {
+            "kind": "beads_ignored", "base": base["value"],
+            "result": now.value, "issue_ids": ids,
+        })
+        return "Fremde Vorgänge geändert: " + ", ".join(ids)
     if accepted != now.value:
         raise RunStoreError(
             "Beads geändert seit der Laufbasis:\n"

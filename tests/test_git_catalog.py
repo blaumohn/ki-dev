@@ -16,7 +16,8 @@ from ki_dev.runner.bound import BoundOperations
 from ki_dev.step.package import Call
 
 
-def test_freeze_binding_preserves_artifact_and_event():
+@pytest.mark.parametrize("scope", [None, ["x-1", "x-2"]])
+def test_freeze_binding_preserves_artifact_and_event(scope):
     class CapturingFinalizer(StaticFinalizer):
         def freeze(self, **kwargs):
             self.inputs = kwargs
@@ -34,7 +35,9 @@ def test_freeze_binding_preserves_artifact_and_event():
         },
         catalog(finalizer),
     )
-    task = SimpleNamespace(workdir=Path("/source"), run_id="run-1")
+    task = SimpleNamespace(
+        workdir=Path("/source"), run_id="run-1", beads_read_set=scope,
+    )
     refs = {"git": {"value": "abc123"}}
     artifact = bound.execute(
         "freeze", {"task": task, "run_base": "abc000",
@@ -47,6 +50,7 @@ def test_freeze_binding_preserves_artifact_and_event():
     assert finalizer.inputs == {
         "source": task.workdir, "run_id": task.run_id,
         "base_refs": "abc000", "reviewed_refs": refs,
+        "beads_read_set": scope,
     }
 
 

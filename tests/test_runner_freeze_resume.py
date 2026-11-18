@@ -63,13 +63,16 @@ def test_freeze_halt_and_confirmed_resume(
         ),
     )
     monkeypatch.setattr(
+        git_finalizer, "build_beads_delta", resume.build_beads_delta,
+    )
+    monkeypatch.setattr(
         cli, "_finalizer", lambda _: RepositoryFinalizer(
             target, "refs/heads/target", "Ergebnis",
         ),
     )
     read_issue = cli.read_issue
     monkeypatch.setattr(cli, "read_issue", lambda *args: replace(
-        read_issue(*args),
+        read_issue(*args), parent_ids=("x-2",),
         title="Neuer Auftrag" if own_bead and current["ref"] == "new"
         else "Auftrag",
     ))

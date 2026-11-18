@@ -32,6 +32,7 @@ def _agents(monkeypatch, workers, reviews):
 
 def _bead_change(
     tmp_path, monkeypatch, summary="Kriterien", ref="new",
+    *, issue_id="x-1",
 ):
     run_store = store(tmp_path)
     record = run_store.load_record()
@@ -46,7 +47,9 @@ def _bead_change(
         ChangeMedium.BEADS, ref
     ))
     monkeypatch.setattr(resume, "build_beads_delta", lambda *_:
-        SimpleNamespace(summary=summary, issues=()))
+        SimpleNamespace(summary=summary, issues=(
+            SimpleNamespace(issue_id=issue_id),
+        )))
 
 
 def _continue(tmp_path, *options):

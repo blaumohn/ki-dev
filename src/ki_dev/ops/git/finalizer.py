@@ -8,7 +8,14 @@ from dataclasses import asdict, dataclass
 from pathlib import Path
 from typing import Protocol
 
-from ki_dev.deltas import capture_beads_ref, checkpoint_step_result
+from ki_dev.deltas import (
+    ChangeMedium,
+    RefBoundary,
+    VcsRef,
+    build_beads_delta,
+    capture_beads_ref,
+    checkpoint_step_result,
+)
 from ki_dev.ops.git.identity import check_identity, git_identity
 from ki_dev.ops.git.support import BeadsDrift, FinalizationFailure, _git
 
@@ -23,6 +30,7 @@ class Finalizer(Protocol):
         run_id: str,
         base_refs: dict[str, object],
         reviewed_refs: dict[str, object],
+        beads_read_set: list[str] | None = None,
     ) -> dict[str, object]: ...
 
     def finalize_history(
@@ -49,9 +57,8 @@ class RepositoryFinalizer:
 
     Der kleine Schnitt unterstuetzt absichtlich nur dateibasierte
     Ergebnisse. Ein Git-Worktree isoliert die von Beads verwendete
-    Dolt-Datenbank nicht; deshalb darf sich deren Referenz waehrend des
-    Laufs nicht geaendert haben, ausser eine Entscheidung des Menschen
-    hat den Stand uebernommen.
+    Dolt-Datenbank nicht; Änderungen an gelesenen Vorgängen benötigen
+    deshalb eine Entscheidung des Menschen.
     """
 
     target_workdir: Path
@@ -83,18 +90,17 @@ class RepositoryFinalizer:
         run_id: str,
         base_refs: dict[str, object],
         reviewed_refs: dict[str, object],
+        beads_read_set: list[str] | None = None,
     ) -> dict[str, object]:
         base_git = _ref_value(base_refs, "git")
         reviewed_git = _ref_value(reviewed_refs, "git")
         base_beads = _ref_value(base_refs, "beads")
         reviewed_beads = _ref_value(reviewed_refs, "beads")
         current_beads = _capture_beads_value(source)
-        if not base_beads == reviewed_beads == current_beads:
-            raise BeadsDrift(
-                "Beads-/Dolt-Stand weicht von der Laufbasis ab; "
-                "Fortsetzen mit: resume RUN "
-                f"--accept-beads {current_beads}"
-            )
+        ignored = _check_beads_drift(
+            source, base_beads, reviewed_beads, current_beads,
+            beads_read_set,
+        )
         _require_clean(source, "gepruefter Arbeitsstand")
         _require_equal(
             _git(source, "rev-parse", "HEAD"),
@@ -124,7 +130,8 @@ class RepositoryFinalizer:
             "reviewed_commit": reviewed_git,
             "reviewed_tree": reviewed_tree,
             "base_beads_commit": base_beads,
-            "reviewed_beads_commit": reviewed_beads,
+            "reviewed_beads_commit": current_beads,
+            "ignored_beads": ignored,
             "data_mode": self.data_mode,
         }
 
@@ -281,6 +288,34 @@ class StaticFinalizer:
     def _require_enabled(self) -> None:
         if self.failure:
             raise FinalizationFailure(self.failure)
+
+def _check_beads_drift(
+    source: Path, base: str, reviewed: str, current: str,
+    scope: list[str] | None,
+) -> list[str]:
+    if base == reviewed == current:
+        return []
+    # Altläufe ohne gespeicherte Lesemenge behalten den konservativen
+    # Halt. Ihre ursprüngliche Lesemenge lässt sich nicht nachweisen.
+    affected = scope is None
+    ignored = set()
+    if scope is not None:
+        for result in sorted({reviewed, current} - {base}):
+            delta = build_beads_delta(source, RefBoundary(
+                VcsRef(ChangeMedium.BEADS, base),
+                VcsRef(ChangeMedium.BEADS, result),
+            ))
+            changed = {item.issue_id for item in delta.issues}
+            affected |= bool(changed.intersection(scope))
+            ignored.update(changed.difference(scope))
+    if affected:
+        raise BeadsDrift(
+            "Beads-/Dolt-Stand weicht von der Laufbasis ab; "
+            "Fortsetzen mit: resume RUN "
+            f"--accept-beads {current}"
+        )
+    return sorted(ignored)
+
 
 def _ref_value(refs: object, medium: str) -> str:
     if not isinstance(refs, dict):
