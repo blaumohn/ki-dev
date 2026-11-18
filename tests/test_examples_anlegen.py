@@ -74,6 +74,9 @@ def test_anlegen(tmp_path: Path, example: str):
 
 
 def test_default_location_uses_home(tmp_path: Path):
+    beads = tmp_path / "home/.beads"
+    beads.mkdir(parents=True)
+    (beads / "machine-id").write_text("machine\n")
     env = {
         **os.environ,
         "HOME": str(tmp_path / "home"),
@@ -85,19 +88,28 @@ def test_default_location_uses_home(tmp_path: Path):
         [str(SCRIPT), "schichten"], cwd=ROOT, env=env,
         capture_output=True, text=True, check=True,
     )
-    work = subprocess.run(
-        ["bash", "-c", result.stdout + '\nprintf "%s\\n" "$PWD"'],
+    work, bead = subprocess.run(
+        ["bash", "-c",
+         result.stdout + '\nprintf "%s\\n" "$PWD" "$BEAD"'],
         capture_output=True, text=True, check=True,
-    ).stdout.strip()
+    ).stdout.splitlines()
     assert Path(work).parent.parent == (
         tmp_path / "home/.cache/ki-dev/beispiele"
     )
+    assert (Path(work).parent / "app/.git").is_dir()
+    subprocess.run(
+        ["bd", "show", bead], cwd=work, env=env,
+        capture_output=True, text=True, check=True,
+    )
 
 
-def test_beads_ancestor_is_rejected_without_changes(tmp_path: Path):
+@pytest.mark.parametrize("marker", ["config.yaml", "metadata.json"])
+def test_beads_ancestor_is_rejected_without_changes(
+    tmp_path: Path, marker: str,
+):
     beads = tmp_path / ".beads"
     beads.mkdir()
-    config = beads / "config.yaml"
+    config = beads / marker
     config.write_bytes(b"existing: configuration\n")
     basis = tmp_path / "new" / "beispiele"
     result = subprocess.run(

@@ -25,7 +25,7 @@ from pathlib import Path
 
 basis = Path(sys.argv[1]).resolve()
 for ordner in (basis, *basis.parents):
-    if (ordner / ".beads").is_dir():
+    if any((ordner / ".beads" / name).is_file() for name in ("config.yaml", "metadata.json")):
         print(f"Beads-Verzeichnis in {ordner}; KI_DEV_BEISPIELE anders setzen.", file=sys.stderr)
         sys.exit(1)
 PY
