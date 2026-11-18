@@ -1,0 +1,133 @@
+# Umsetzung auf dem Review-Muster mit Git-Finalisierung.
+name = "schichten"
+ops = "ki_dev.runner.cli"
+templates = "schichten"
+pattern_catalog = ["ki_dev:review", "ki_dev:review_preflight", "ki_dev:finalize"]
+start = "implement"
+criteria_markers = ["error"]
+
+# Bindung der Maschinenoperation an den Ops-Katalog: `checks` ruft
+# den Vorlauf `checks.preflight` (ki_dev.ops.checks); sein Ergebnis ist
+# eines der genannten Ereignisse, Tatsachen, Bericht und Befund gehen
+# in die Laufdaten. turn und ask sind Übergaben an den Executor ihrer
+# Rolle.
+# Prüffragen des Reviews: jede in answers beantworten.
+[review_question.rule_by_rule]
+text = """\
+Prüfe Regel für Regel: Antworte für jedes nummerierte Abnahmekriterium \
+mit seiner Nummer und genau einem Urteil: „erfüllt“, \
+„verletzt: Eingabe → Ergebnis“ oder „nicht entscheidbar: warum“."""
+
+[op.checks]
+do = "checks.preflight"
+input = ["run_base"]
+output.facts = ["facts"]
+output.report = ["report"]
+output.finding = ["finding"]
+output.run_base = ["run_base"]
+output.reviewed_refs = ["reviewed_refs"]
+events = [
+  "checks_passed", "checks_partial", "checks_failed", "checks_empty",
+]
+
+[op.freeze]
+do = "git.freeze"
+input = ["task", "run_base", "reviewed_refs"]
+output = "frozen"
+success = "frozen"
+
+[op.finalize_history]
+do = "git.finalize_history"
+input = ["frozen"]
+output = "final"
+success = "history_finalized"
+
+[op.verify]
+do = "git.verify"
+input = ["frozen", "final"]
+output = "verification"
+events = ["final_ok", "final_mismatch"]
+
+[op.integrate]
+do = "git.integrate"
+input = ["frozen", "final"]
+output = "integration"
+events = ["integrated", "integration_failed"]
+
+[roles.worker]
+beads = "read"
+worktree = "write"
+
+[roles.review]
+purpose = "review"
+beads = "read"
+worktree = "read"
+
+[[phase]]
+id = "implement"
+use = "write_review_preflight_finalize"
+next = "finished"
+
+[phase.template]
+write = "role-implement"
+review = "review-implement"
+again = "again-implement"
+
+[phase.context]
+write = [
+  { use = "epic_sections" }, { use = "next_steps" },
+  { use = "guidelines" }, { use = "attempt" },
+]
+review = [
+  { use = "finding_classes" },
+  { use = "feedback_review" },
+  { use = "epic_sections" },
+  { use = "criteria" },
+  { use = "next_steps" },
+  { use = "report" },
+  { use = "guidelines" }, { use = "attempt" },
+]
+
+# Bead-Felder, ohne die eine Übergabe formal unvollständig ist (Exit 2).
+[phase.require]
+write = ["design", "acceptance_criteria"]
+review = ["design", "acceptance_criteria"]
+
+# Laufdaten der Review-Übergabe und ihre Herkunft: Tatsachen und
+# Bericht des Vorlaufs (`ki-dev -f schichten step` nennt sie,
+# wenn sie fehlen).
+[phase.input]
+review = { facts = "preflight", report = "preflight", feedback = { from = "write", optional = true } }
+
+# Rollen der Sitzungen; welcher Executor (Agent, manual, mock) eine
+# Rolle bearbeitet, sagt das Profil.
+[phase.role]
+write = "worker"
+review = "review"
+correction = "worker"
+
+[phase.actor]
+write = "Umsetzer (implementer)"
+review = "Review-Agent (nach deterministischem Vorlauf)"
+correction = "Umsetzer (implementer, bisherige Sitzung)"
+
+[phase.hint.write]
+done = """\
+`ki-dev -f schichten step {bead} \
+implement implement=ANTWORT.json` (Vorlauf, dann Review)"""
+
+[phase.hint.review]
+PASS = "Finalisierung läuft mit `ki-dev -f schichten resume RUN`"
+fix = "Befunde an den Umsetzer (implementer) (bisherige Sitzung)"
+
+[phase.hint.correction]
+done = """\
+`ki-dev -f schichten step {bead} implement.correction \
+implement.correction=ANTWORT.json` (Vorlauf, dann Review)"""
+
+[phase.hint.decision]
+accept = """\
+Entscheidung im Bead festhalten (kein PASS); \
+Schließen entscheidest du"""
+correct = """\
+Entscheidung an den Umsetzer (implementer) (bisherige Sitzung)"""

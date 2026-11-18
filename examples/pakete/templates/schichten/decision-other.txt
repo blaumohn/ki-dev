@@ -1,0 +1,4 @@
+Empfänger: Mensch
+Bead: ${bead}
+
+Review-Urteil ${judgement} (${event}): ${reason}

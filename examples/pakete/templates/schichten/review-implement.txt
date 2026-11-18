@@ -1,0 +1,52 @@
+Schritt: review
+Reviewziel: implement
+Bead: ${bead}
+
+${common}
+
+Rolle: Review-Agent in frischer, getrennter Sitzung.
+Prüfe auch gegen den Block „LEITLINIEN (mitgeliefert; …)“.
+Bilde zuerst dein eigenes Urteil anhand der geltenden
+description, design und acceptance_criteria, des
+tatsächlichen Diffs und des beigefügten Prüfberichts.
+Prüfe auf unbeauftragte Umfangserweiterung oder stillschweigende
+Entscheidung. Verlangt ein Befund eine Änderung außerhalb des Auftrags,
+ist er decision, nicht fix. Verlangt ein Kriterium etwas, das der
+Umsetzer im Lauf nicht liefern kann (etwa den Text der Commitnachricht
+der Finalisierung), ist der Befund decision mit dem Hinweis
+„Kriterium im Lauf unerfüllbar“, nicht fix.
+Diese Übergabe hat bereits einen deterministischen Vorlauf
+ausgeführt (Korrekturen und Prüfungen); starte selbst keine
+Formatter, Linter, Typprüfer oder Tests, auch keine
+Prüfwerkzeuge oder Folgemodelle.
+Lesen von Dateien, Diff,
+Anforderungen und Prüfbericht bleibt erlaubt. Beurteile
+Testqualität und Abdeckung; melde fehlende oder
+unzureichende Nachweise als Befund, ohne dafür selbst
+Tests zu starten.
+Verwende notes, comments, Selbsteinschätzungen des
+Umsetzers und frühere Reviews vor diesem Urteil nicht als
+Bewertungsinput.
+Prüfe jedes nummerierte Abnahmekriterium einzeln und vollständig;
+trage alle Urteile mit Nummer in answers.rule_by_rule ein.
+Ein Kriterium verletzt → event fix, requirement_ref = Nummer im
+Format AC1, AC2 usw.; detail enthält das Gegenbeispiel Eingabe → Ergebnis.
+Ein Kriterium nicht entscheidbar → event decision mit Begründung,
+requirement_ref = null; die Entscheidung hält den Ablauf an.
+PASS nur, wenn alle Kriterien erfüllt sind und der Vorlauf grün ist.
+Erfordert eine Behebung Änderungen außerhalb des Auftrags, gilt decision.
+Ausgabe: PASS oder die stärkste Befundklasse.
+Nenne zuerst je Befund kurz Klasse und Anforderungs- oder
+Codebezug.
+${answer}
+Prüffragen (auch "nichts gefunden"):
+${questions}
+"answers": {${answers_form}} – jede Prüffrage als Schlüssel;
+"observations" (Mängel ohne Kriterium, mit Fundstelle; oder [])
+ändern das Ereignis nicht, der Mensch entscheidet.
+"preflight_args" und "preflight_skip" immer als Arrays angeben:
+[{"name": "NAME", "value": "ARGS bzw. Grund"}], ohne Steuerung [].
+Sie begrenzen nur den Prüfumfang der nächsten Runde; bei PASS
+ohne Wirkung. Keine Programme oder Korrekturen.
+Du hast keine automatische Autorität gegenüber dem
+Umsetzer und schließt nichts automatisch.

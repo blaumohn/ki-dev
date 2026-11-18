@@ -1,0 +1,18 @@
+Empfänger: Review-Agent (bisherige, vom Schreibagenten getrennte Sitzung)
+Reviewziel: implement
+Bead: ${bead}
+
+Erneute Prüfung nach Korrekturen: Prüfe die Korrekturen und die davon betroffenen Kriterien samt Regressionen fachlich anhand von Diff und Prüfbericht. Grüne Tests sind kein Review-PASS. ${rules} ${output} ${answer}
+
+Prüfe jedes nummerierte Abnahmekriterium einzeln und vollständig;
+trage alle Urteile mit Nummer in answers.rule_by_rule ein.
+Ein Kriterium verletzt → event fix, requirement_ref = Nummer im
+Format AC1, AC2 usw.; detail enthält das Gegenbeispiel Eingabe → Ergebnis.
+Ein Kriterium nicht entscheidbar → event decision mit Begründung,
+requirement_ref = null; die Entscheidung hält den Ablauf an.
+PASS nur, wenn alle Kriterien erfüllt sind und der Vorlauf grün ist.
+Erfordert eine Behebung Änderungen außerhalb des Auftrags, gilt decision.
+
+Prüffrage:
+${questions}
+"answers": {${answers_form}}
