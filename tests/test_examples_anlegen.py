@@ -22,7 +22,11 @@ def test_anlegen(tmp_path: Path, example: str):
             "bash", str(SCRIPT), example,
         ],
         cwd=ROOT,
-        env={**os.environ, "TMPDIR": str(tmp_path)},
+        env={
+            **os.environ,
+            "KI_DEV_BEISPIELE": str(tmp_path / "beispiele"),
+            "HOME": str(tmp_path / "home"),
+        },
         capture_output=True,
         text=True,
         check=True,
@@ -31,7 +35,7 @@ def test_anlegen(tmp_path: Path, example: str):
         result.stdout.splitlines()
     )
     worktree = Path(work)
-    assert worktree.parent.parent == tmp_path
+    assert worktree.parent.parent == tmp_path / "beispiele"
     assert clone == str(ROOT)
     assert flow_path == str(ROOT / "examples/pakete")
     assert child_flow_path == flow_path
@@ -67,6 +71,48 @@ def test_anlegen(tmp_path: Path, example: str):
     )
     if example == "schichten":
         assert len(issue["acceptance_criteria"].splitlines()) == 10
+
+
+def test_default_location_uses_home(tmp_path: Path):
+    env = {
+        **os.environ,
+        "HOME": str(tmp_path / "home"),
+        "TMPDIR": str(ROOT),
+    }
+    env.pop("KI_DEV_BEISPIELE", None)
+    env.pop("XDG_CACHE_HOME", None)
+    result = subprocess.run(
+        [str(SCRIPT), "schichten"], cwd=ROOT, env=env,
+        capture_output=True, text=True, check=True,
+    )
+    work = subprocess.run(
+        ["bash", "-c", result.stdout + '\nprintf "%s\\n" "$PWD"'],
+        capture_output=True, text=True, check=True,
+    ).stdout.strip()
+    assert Path(work).parent.parent == (
+        tmp_path / "home/.cache/ki-dev/beispiele"
+    )
+
+
+def test_beads_ancestor_is_rejected_without_changes(tmp_path: Path):
+    beads = tmp_path / ".beads"
+    beads.mkdir()
+    config = beads / "config.yaml"
+    config.write_bytes(b"existing: configuration\n")
+    basis = tmp_path / "new" / "beispiele"
+    result = subprocess.run(
+        [str(SCRIPT), "schichten"], cwd=ROOT,
+        env={**os.environ, "KI_DEV_BEISPIELE": str(basis),
+             "HOME": str(tmp_path / "home")},
+        capture_output=True, text=True, check=False,
+    )
+    assert result.returncode != 0
+    assert result.stdout == ""
+    assert len(result.stderr.splitlines()) == 1
+    assert str(tmp_path) in result.stderr
+    assert "KI_DEV_BEISPIELE" in result.stderr
+    assert config.read_bytes() == b"existing: configuration\n"
+    assert not (tmp_path / "new").exists()
 
 
 def test_unknown_example_fails():

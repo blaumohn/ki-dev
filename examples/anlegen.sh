@@ -18,7 +18,17 @@ case "$beispiel" in
 esac
 klon="$(cd "$(dirname "$0")/.." && pwd)"
 quelle="$klon/examples/$beispiel"
-temp_basis="${TMPDIR:-$klon/.local/var/examples/tmp}"
+temp_basis="${KI_DEV_BEISPIELE:-${XDG_CACHE_HOME:-$HOME/.cache}/ki-dev/beispiele}"
+python3 - "$temp_basis" <<'PY'
+import sys
+from pathlib import Path
+
+basis = Path(sys.argv[1]).resolve()
+for ordner in (basis, *basis.parents):
+    if (ordner / ".beads").is_dir():
+        print(f"Beads-Verzeichnis in {ordner}; KI_DEV_BEISPIELE anders setzen.", file=sys.stderr)
+        sys.exit(1)
+PY
 mkdir -p "$temp_basis"
 ziel="$(mktemp -d "$temp_basis/ki-dev.XXXXXX")"
 
