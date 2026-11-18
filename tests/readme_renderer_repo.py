@@ -21,6 +21,8 @@ def copy_renderer_repo(root: Path, destination: Path) -> Path:
         "src/ki_dev/flow/patterns/review.toml",
         *scripts, *tests, "README.md", "README.en.md",
         "docs/vertiefung.de.md", "docs/vertiefung.en.md",
+        "docs/beispiele/halt-bei-widerspruch.de.md",
+        "docs/beispiele/halt-bei-widerspruch.en.md",
         "docs/beispiele/echtlauf/9-entscheiden.json",
     ):
         (destination / name).parent.mkdir(parents=True, exist_ok=True)

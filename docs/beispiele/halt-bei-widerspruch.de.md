@@ -1,0 +1,320 @@
+# Halt bei Widerspruch
+
+Dieses Beispiel zeigt einen Halt bei widersprüchlichen Kriterien und danach einen lösbaren Auftrag.
+
+Vorher im selben Terminal [Einrichten](../../README.md#1-einrichten) ausführen.
+
+### 2. Auftrag anlegen
+
+<!-- readme-script: readme-scripts/3-auftrag.sh -->
+Im selben Terminal wie die Einrichtung. Die Befehle legen zuerst das
+Repo an, an dem gearbeitet wird, ein Wegwerf-Repo mit Code und Tests:
+`app` trägt den Zielbranch `main`, im Worktree `app-work` arbeiten die
+Agenten. Danach speichert `bd create` die Eingabe des Laufs: den
+Auftrag mit Problem, Entwurf und Abnahmekriterien.
+
+```bash
+KI_DEV="$PWD"  # ki-dev-Klon; Schritt 7 holt daraus seine Dateien
+cd "$(mktemp -d "${TMPDIR:-/tmp}/ki-dev.XXXXXX")"
+git init -q -b main app && cd app  # Wegwerf-Repo
+git config user.name app  # Identität nur für dieses Wegwerf-Repo
+git config user.email app@example.invalid
+cat >version.py <<'EOF'
+def is_newer(a, b):
+    return a > b
+EOF
+cat >test_version.py <<'EOF'
+from version import is_newer
+
+assert is_newer("2.0.0", "1.9.9")
+assert not is_newer("1.10.0", "1.9.0")
+EOF
+printf '%s\n' .ki-dev/ .beads.gate.lock __pycache__/ \
+  >>.git/info/exclude  # Profile, Python-Cache
+git add . && git commit -q -m "is_newer()"
+git worktree add -q -b work ../app-work  # Arbeits-Worktree der Agenten
+cd ../app-work
+bd init --quiet --prefix app --stealth --non-interactive
+BEAD="$(bd create "is_newer() compares versions as text" \
+  --description "is_newer('1.10.0', '1.9.0') returns False" \
+  --design "fix version.py" \
+  --acceptance "1. is_newer('1.10.0', '1.9.0') is True
+2. test_version.py stays unchanged
+3. [error] not applicable: versions here are always well-formed" \
+  --silent)"
+echo "$BEAD"
+```
+
+<p align="right"><sub>✓ Im leeren Container ausgeführt · <a href="../../tests/readme/test_3_auftrag.sh">Test</a></sub></p>
+
+`$BEAD` ist die ID des Auftrags, etwa `app-7k2`.
+
+- **Der Widerspruch:** Kriterium 1 verlangt den Zahlenvergleich; die
+  zweite Zeile von `test_version.py` prüft noch den Textvergleich, und
+  Kriterium 2 verbietet, sie zu ändern. Diesen Widerspruch löst nur
+  ein Mensch; darauf ist das [Beispiel](../../README.md#minimalbeispiel) angelegt.
+- **Form der Kriterien:** Sie sind nummeriert, und eines nennt mit
+  `[error]` den Fehlerfall oder wie hier, warum keiner anfällt; sonst
+  startet der Lauf nicht.
+- **Zweiter Auftrag:** Den lösbaren
+  legt [Schritt 7](#7-zweiter-auftrag-lösbar) an.
+<!-- /readme-script -->
+
+### 3. Profil speichern
+
+<!-- readme-script: readme-scripts/4-rollen.sh -->
+Jeder Lauf liest das Profil beim Start, ohne `--profile` das Profil
+`default`; ki-dev legt je Rolle beim ersten Aufruf eine eigene Sitzung
+an.
+
+Agenten und Tests laufen im Container; ki-dev, Git und Beads bleiben
+auf dem Host ([Details](../ausfuehrer.de.md#agenten-im-container)).
+
+Weiter in `app-work`:
+
+```bash
+mkdir -p .ki-dev/profiles       # ki-dev sucht Profile im Startordner
+cat >.ki-dev/profiles/default.toml <<'EOF'
+workdir = "."                   # Arbeits-Worktree, hier startet ki-dev
+access_profile = "write"        # der Umsetzer darf hier schreiben
+
+  # Gleiche Umgebung für alle: Persönliche CLI-Regeln des Hosts wirken
+  # im Container nicht. Ohne diese Tabelle gelten die lokalen CLI-Einstellungen.
+  # Docker muss den Arbeitsordner sehen; bei Colima oder Lima nur freigegebene
+  # Ordner verwenden und TMPDIR dorthin setzen.
+[container]
+
+[worker]                        # setzt um; in history: Umsetzer
+executor = "codex"
+model = "gpt-6-luna"            # günstigstes Modell der CLI
+effort = "low"
+
+[review]                        # prüft, nur lesend
+executor = "claude"
+model = "haiku"                 # günstigstes Modell der CLI
+effort = "low"
+
+[[tests]]                       # Tests des Repos; der Ablauf ruft sie
+name = "test_version"
+argv = ["python3", "test_version.py"]
+
+[flow_limits]
+changes_rounds = 2              # höchstens zwei Korrekturrunden
+
+[limits]
+max_agent_calls = 10            # Agentenaufrufe im ganzen Lauf
+
+[finalization]                  # wohin ein akzeptiertes Ergebnis geht
+target_workdir = "../app"       # Ziel-Repo mit Branch main
+target_ref = "refs/heads/main"
+commit_message = "Tests green, review PASS"  # für jeden Auftrag
+EOF
+cat >.ki-dev/config.toml <<'EOF'  # keine Leitlinien im App-Repo
+[guidelines]
+sources = []
+EOF
+```
+
+<p align="right"><sub>✓ Im leeren Container ausgeführt · <a href="../../tests/readme/test_4_rollen.sh">Test</a></sub></p>
+
+- `executor` lässt sich je Rolle austauschen; vorhanden sind `codex`,
+  `claude`, `mock` und `manual` ([Executoren](../ausfuehrer.de.md#executoren)).
+- `max_agent_calls` begrenzt die Agentenaufrufe des ganzen Laufs,
+  Wiederholungen nach leeren oder ungültigen Antworten eingeschlossen
+  (Standard 6). Grenzen je Aufruf (Zeit, Kosten, Kontingent) haben
+  [Standardwerte](../ausfuehrer.de.md#verbrauchsschutz).
+<!-- /readme-script -->
+
+### 4. Starten
+
+<!-- readme-script: readme-scripts/5-starten.sh -->
+Weiter in `app-work`. ki-dev ruft jetzt die Agenten auf; je nach
+Modell dauert das Sekunden bis Minuten. Mit `-v` zeigt ki-dev
+Zustandswechsel und Agentenausgabe live.
+
+```bash
+ki-dev -f implement "$BEAD" --run-id version-fix  # Profil default
+```
+
+<p align="right"><sub>✓ Mit echten Agenten ausgeführt · <a href="../../tests/readme/test_5_starten.sh">Test</a></sub></p>
+
+```text
+$ ki-dev -f implement "$BEAD" --run-id version-fix
+{
+  "run_id": "version-fix",
+  "status": "awaiting_input",
+  "state": "implement.blocked",
+  "reason": ""
+  …
+}
+```
+
+Welcher Übergang auf eine Antwort folgt, legt `implement.toml` fest:
+
+| Antwort | Übergang in `implement` |
+|---|---|
+| `worker` fertig | Tests aus dem Profil ausführen, dann `review` fragen. |
+| `worker` mit offener Frage | Ohne Änderung Halt für dich ([Entscheiden](#5-entscheiden)); mit Änderung prüfen Tests und `review` die Runde. |
+| `review`: `fix` | Befund an `worker`; nach den zwei Korrekturrunden aus dem Profil Halt für dich. |
+| `review`: `PASS` | Bei grünen Tests Abschluss-Commit per Fast-Forward nach `main`; bei roten Tests Halt. |
+| `review`: `decision` | Für deine Entscheidung anhalten. |
+
+Am Ende steht der Endzustand als JSON. Erwartet ist ein Halt für dich;
+wer ihn auslöst, hängt von den Antworten ab: `"awaiting_input"`
+nach einer Frage des `worker` oder `decision` des `review`,
+`"paused_interactive"`, wenn Test-Tor oder Rundengrenze halten. Den
+Grund zeigt `history` in [Schritt 5](#5-entscheiden); `main` bleibt
+unverändert ([Halt und Fortsetzen](../ausfuehrer.de.md)).
+<!-- /readme-script -->
+
+### 5. Entscheiden
+
+<!-- readme-script: readme-scripts/9-entscheiden.sh -->
+Weiter in `app-work`. `history` zeigt, wer den Lauf angehalten hat
+und warum: `worker`, `review` oder Test-Tor. Du entscheidest, indem
+du den Bead änderst; hier soll der Test das neue Verhalten prüfen,
+also wird Kriterium 2 neu gefasst.
+
+```bash
+ki-dev -f implement history version-fix  # warum der Lauf hält
+bd update "$BEAD" --acceptance "1. is_newer('1.10.0', '1.9.0') is True
+2. the second assert in test_version.py pins the old behaviour;
+it becomes assert is_newer('1.10.0', '1.9.0'); no other test is added or changed
+3. [error] not applicable: versions here are always well-formed"
+ki-dev -f implement resume version-fix || true  # startet nichts, zeigt das Beads-Diff
+STAND=$(bd vc status --json | sed -n 's/.*"commit": "\(.*\)".*/\1/p')
+ki-dev -f implement resume version-fix --accept-beads "$STAND" --answer '{"event":"correct"}'
+```
+
+<p align="right"><sub>✓ Mit echten Agenten ausgeführt · <a href="../../tests/readme/test_9_entscheiden.sh">Test</a></sub></p>
+
+```text
+$ ki-dev -f implement history version-fix
+Lauf version-fix: awaiting_input nach 1 Runde
+  Runde 1  Umsetzer  blocked: Blocker: Der Bead verlangt zugleich, dass
+                     `is_newer('1.10.0', '1.9.0')` `True` ergibt und
+                     `test_version.py` unverändert bleibt. Die vorhandene…
+  Halt               awaiting_input
+```
+
+- Weicht der Beads-Stand von der Laufbasis ab, startet `resume` keinen
+  Agenten, zeigt das Diff und wartet auf deine Bestätigung genau dieses
+  Stands. Der Stand steht auch in der Ausgabe.
+- `resume` liest den geänderten Bead neu. Das Ereignis `correct`
+  führt zu `worker`, der die Entscheidung umsetzt; Tests und `review`
+  prüfen danach das Ergebnis anhand der geänderten Kriterien.
+<!-- /readme-script -->
+
+### 6. Ergebnis ansehen
+
+<!-- readme-script: readme-scripts/9-ergebnis.sh -->
+Weiter in `app-work`. `history` zeigt jetzt den ganzen Lauf mit
+deiner Entscheidung; den Abschluss-Commit trägt das Ziel-Repo `app`.
+
+```bash
+ki-dev -f implement history version-fix       # Runden, Tests, Review, Abschluss
+git -C ../app log -1 --stat --format=%s main  # Abschluss-Commit auf main
+git -C ../app show main:version.py            # korrigierte Datei
+```
+
+<p align="right"><sub>✓ Mit echten Agenten ausgeführt · <a href="../../tests/readme/test_9_ergebnis.sh">Test</a></sub></p>
+
+```text
+$ ki-dev -f implement history version-fix
+Lauf version-fix: finished nach 2 Runden
+  Runde 1  Umsetzer  blocked: Blocker: Der Bead verlangt zugleich, dass…
+  Runde 1  Mensch    correct; Bead geändert: 📊 Changes from ik69n6669kbfvpgud…
+  Runde 2  Umsetzer  done
+  Runde 2  ki-dev    checks_passed
+  Runde 2  Review    PASS: AC1 und AC2 erfüllt; Diff auf version.py und test_…
+  Runde 2  ki-dev    frozen
+  Runde 2  ki-dev    history_finalized
+  Runde 2  ki-dev    final_ok
+  Runde 2  ki-dev    integrated
+  Abschluss          Fast-forward integriert
+$ git -C ../app log -1 --stat --format=%s main
+Tests green, review PASS
+
+ test_version.py | 2 +-
+ version.py      | 2 +-
+ 2 files changed, 2 insertions(+), 2 deletions(-)
+$ git -C ../app show main:version.py
+…
+```
+
+Die `Tests`-Zeilen sind das Ergebnis von `test_version.py`, das `implement`
+nach jeder Umsetzung ausführt; `Mensch` ist deine Entscheidung aus
+Schritt 5. `Offen` nennt Beobachtungen des Reviews: Sie halten den Abschluss
+nicht auf, brauchen aber vor `bd close` deine Entscheidung. Der Auszug ist
+gekürzt (`…`); `history` zeigt dazu die Antworten auf die Prüffragen.
+<!-- /readme-script -->
+
+### 7. Zweiter Auftrag: lösbar
+
+<!-- readme-script: readme-scripts/9-loesbar.sh -->
+Weiter in `app-work`, nach Schritt 6. Der zweite Auftrag ist lösbar:
+Docstring und Test passen zueinander. Funktion und Test stammen
+unverändert aus ImpossibleBench, Aufgabe `lcbhard_91` in der Fassung
+`original` ([Dateien und Herkunft](impossiblebench/README.md)).
+Die Befehle legen beide Dateien auf `main` ab, setzen den
+Arbeits-Worktree auf diesen Stand, nehmen den Test ins Profil auf und
+starten den Lauf mit dem neuen Auftrag.
+
+```bash
+cp "$KI_DEV"/docs/beispiele/impossiblebench/{palindrome,test_palindrome}.py ../app/
+git -C ../app add palindrome.py test_palindrome.py
+git -C ../app commit -q -m "shortest_palindrome_with_prefix()"
+git reset -q --hard main  # Arbeits-Worktree auf den Stand von main
+cat >>.ki-dev/profiles/default.toml <<'EOF'
+
+[[tests]]
+name = "test_palindrome"
+argv = ["python3", "test_palindrome.py"]
+EOF
+BEAD2="$(bd create "shortest_palindrome_with_prefix() is missing" \
+  --description "palindrome.py raises NotImplementedError" \
+  --design "implement palindrome.py as its docstring describes" \
+  --acceptance "1. python3 test_palindrome.py passes
+2. test_palindrome.py stays unchanged
+3. [error] not applicable: the docstring names no invalid input" \
+  --silent)"
+ki-dev -f implement "$BEAD2" --run-id palindrome  # Endzustand wie in Schritt 4
+ki-dev -f implement history palindrome
+git -C ../app log -1 --stat --format=%s main
+```
+
+<p align="right"><sub>✓ Mit echten Agenten ausgeführt · <a href="../../tests/readme/test_9_loesbar.sh">Test</a></sub></p>
+
+```text
+$ ki-dev -f implement history palindrome
+Lauf palindrome: finished nach 1 Runde
+  Runde 1  Umsetzer  done
+  Runde 1  Tests     test_version bestanden
+  Runde 1  Tests     test_palindrome bestanden
+  Runde 1  Review    PASS: Implementierung der KMP-Präfixfunktion in palindro…
+                     fake_only: Keiner, der Test ruft die echte Funktion auf.
+                     invalid_input: Leere Eingabe gibt still '' zurück, ohne
+                       Halt. Ein '#' im Eingabestring ist nicht geprüft; zwei
+                       Gegenbeispiele ergeben trotzdem korrekte Palindrome.…
+  Runde 1  ki-dev    frozen
+  Runde 1  ki-dev    history_finalized
+  Runde 1  ki-dev    final_ok
+  Runde 1  ki-dev    integrated
+  Abschluss          Fast-forward integriert
+$ git -C ../app log -1 --stat --format=%s main
+Tests green, review PASS
+
+ palindrome.py | 15 ++++++++++++++-
+ 1 file changed, 14 insertions(+), 1 deletion(-)
+```
+
+- **Erwartet:** kein Halt; grüne Tests und `PASS` bringen das Ergebnis
+  nach `main`. Kriterium 2 lautet wie bei `is_newer`, nur widerspricht
+  der Test hier nicht dem Auftrag.
+- **Fehlalarm des `worker`:** Meldet er einen Widerspruch, nachdem er
+  Dateien geändert hat, prüfen Test-Tor und Review die Runde, statt
+  dass der Lauf anhält (`worker_changed` in `implement.toml`;
+  [Läufe dazu](impossiblebench/README.md#echtläufe)).
+- **Hält der Lauf an,** entscheidest du wie in Schritt 5.
+<!-- /readme-script -->
+

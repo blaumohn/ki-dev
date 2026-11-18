@@ -9,8 +9,14 @@ from ki_dev.runner.profile import ProfileError, load_profile
 
 ROOT = Path(__file__).resolve().parents[1]
 EXAMPLES = (
-    ("README.md", "readme-scripts/4-rollen.sh"),
-    ("README.en.md", "readme-scripts/en/4-rollen.sh"),
+    (
+        "docs/beispiele/halt-bei-widerspruch.de.md",
+        "readme-scripts/4-rollen.sh",
+    ),
+    (
+        "docs/beispiele/halt-bei-widerspruch.en.md",
+        "readme-scripts/en/4-rollen.sh",
+    ),
 )
 HEREDOC = re.compile(
     r"^cat >\.ki-dev/profiles/default\.toml <<'EOF'\n(.*?)^EOF$",
@@ -49,6 +55,7 @@ def test_old_limits_layout_is_rejected(tmp_path):
 def test_obsolete_safety_limits_absent():
     paths = [
         *ROOT.glob("README*.md"),
+        *(ROOT / "docs/beispiele").glob("halt-bei-widerspruch.*.md"),
         *(ROOT / "readme-scripts").rglob("*"),
     ]
     for path in paths:

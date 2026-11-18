@@ -54,7 +54,7 @@ Datei auf main: ziel/MOCK.md
 ```
 
 The history comes from `ki-dev -f implement history`, as in
-[step 6](../README.en.md#6-check-the-result) of the minimal example. The
+[step 6](beispiele/halt-bei-widerspruch.en.md#6-check-the-result) of the minimal example. The
 printed run directory contains the log and intermediate results. The
 demo shows the control flow with scripted answers; what an agent
 achieves is shown by the run in the minimal example.
@@ -80,7 +80,7 @@ correction = "worker"
 
 **The flow determines the response to an answer.** For example, `fix`
 returns to implementation while another round is allowed.
-`changes_rounds = 2` in the [profile](../README.en.md#3-save-the-profile) allows up to two
+`changes_rounds = 2` in the [profile](beispiele/halt-bei-widerspruch.en.md#3-save-the-profile) allows up to two
 correction rounds after the initial implementation.
 A [state-space test](../tests/test_flow_review.py) checks that every
 loop in `implement` is bounded before requiring a human decision.

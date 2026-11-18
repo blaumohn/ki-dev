@@ -69,9 +69,8 @@ def test_prepare_repository_from_another_directory(tmp_path):
     for persona in PERSONAS:
         directory = target / persona
         assert (directory / "README.md").read_bytes() == readme
-        assert (
-            directory / "root.txt"
-        ).read_text().splitlines() == roots
+        root_text = (directory / "root.txt").read_text()
+        assert root_text.splitlines() == roots
         handoff = (directory / "uebergabe.txt").read_text()
         assert not re.search(r"@[^@\n]+@", handoff)
         assert "ja/nein" in handoff
@@ -86,6 +85,7 @@ def test_prepare_repository_from_another_directory(tmp_path):
             persona == "techlead"
         )
     for relative in (
+        "docs/beispiele/halt-bei-widerspruch.de.md",
         "docs/vertiefung.de.md",
         "docs/ausfuehrer.de.md",
         "tests/test_review_gate_cli.py",

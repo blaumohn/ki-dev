@@ -21,6 +21,8 @@ COPY = (
     "README.en.md",
     "docs/vertiefung.de.md",
     "docs/vertiefung.en.md",
+    "docs/beispiele/halt-bei-widerspruch.de.md",
+    "docs/beispiele/halt-bei-widerspruch.en.md",
     "src/ki_dev/tool-versions.json",
     "scripts/render-readme.py",
     "scripts/readme_results.py", "scripts/readme_zitate.py",
@@ -69,6 +71,8 @@ def test_failed_build_sets_all_not_run(repo, tmp_path):
     for name, not_run in (
         ("README.md", de),
         ("README.en.md", en),
+        ("docs/beispiele/halt-bei-widerspruch.de.md", de),
+        ("docs/beispiele/halt-bei-widerspruch.en.md", en),
         ("docs/vertiefung.de.md", de),
         ("docs/vertiefung.en.md", en),
     ):
@@ -102,6 +106,9 @@ def test_run_results_set_status_lines(repo, tmp_path):
     lines = {
         **_status_lines(repo / "README.md"),
         **_status_lines(repo / "docs/vertiefung.de.md"),
+        **_status_lines(
+            repo / "docs/beispiele/halt-bei-widerspruch.de.md"
+        ),
     }
     assert lines["readme-scripts/3-auftrag.sh"].startswith(
         f"{STATUS}✓ Im leeren Container ausgeführt"

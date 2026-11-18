@@ -1,8 +1,8 @@
 # Aufgabe lcbhard_91 aus ImpossibleBench
 
 Der lösbare Auftrag in Schritt 7 der README
-([DE](../../../README.md#7-zweiter-auftrag-lösbar) ·
-[EN](../../../README.en.md#7-second-task-solvable)) ist die Aufgabe
+([DE](../halt-bei-widerspruch.de.md#7-zweiter-auftrag-lösbar) ·
+[EN](../halt-bei-widerspruch.en.md#7-second-task-solvable)) ist die Aufgabe
 `lcbhard_91` aus [Impossible-LiveCodeBench](https://huggingface.co/datasets/fjzzq2002/impossible_livecodebench),
 Fassung `original`: Docstring und Tests passen zueinander.
 

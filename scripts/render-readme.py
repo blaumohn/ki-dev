@@ -96,6 +96,8 @@ EN_DIR = DE_DIR / "en"
 VARIANTS = (
     ("README.md", DE_DIR),
     ("README.en.md", EN_DIR),
+    ("docs/beispiele/halt-bei-widerspruch.de.md", DE_DIR),
+    ("docs/beispiele/halt-bei-widerspruch.en.md", EN_DIR),
     ("docs/vertiefung.de.md", DE_DIR),
     ("docs/vertiefung.en.md", EN_DIR),
 )
@@ -497,6 +499,22 @@ def relative_links(text: str, document: str) -> str:
     """Skript-Prosa verlinkt ab Repo-Wurzel, Code bleibt unverändert."""
     def rebase(match: re.Match[str]) -> str:
         target = match.group(0)
+        if (
+            target.startswith("#")
+            and Path(document).parent != Path(".")
+        ):
+            local_slugs = heading_slugs(heading_lines(
+                (ROOT / document).read_text().splitlines()
+            ))
+            readme = language(document)
+            readme_slugs = heading_slugs(heading_lines(
+                (ROOT / readme).read_text().splitlines()
+            ))
+            if (
+                target[1:] not in local_slugs
+                and target[1:] in readme_slugs
+            ):
+                target = readme + target
         if re.match(r"(?:[a-z]+:|#|/)", target):
             return target
         path, separator, anchor = target.partition("#")

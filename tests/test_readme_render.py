@@ -303,9 +303,8 @@ def test_numbered_subsections_become_an_ordered_list():
     assert (
         "- [Ausprobieren](#ausprobieren)\n"
         "  1. [Einrichten](#1-einrichten)\n"
-        "  2. [Auftrag anlegen](#2-auftrag-anlegen)\n"
     ) in text
-    assert "  6. [Ergebnis ansehen](#6-ergebnis-ansehen)\n" in text
+    assert "[Auftrag anlegen](#2-auftrag-anlegen)" not in text
     assert "[1. Einrichten]" not in text
 
 
@@ -347,7 +346,6 @@ def test_back_link_only_after_sections_without_subsections(repo):
     }
     assert before["## Ausprobieren"]  # nach dem Minimalbeispiel
     assert not before["### 1. Einrichten"]  # Ausprobieren hat Schritte
-    assert before["### 2. Auftrag anlegen"]
     assert before["## Stand"]
     assert nav not in lines[headings[-1] :]  # letzter Abschnitt
     assert not any(line.startswith(">") for line in lines)
@@ -495,8 +493,10 @@ def test_live_result_is_marked_and_wins_over_the_container_stub(
     )
     assert _render(repo, "--write", results)[0] == 0
     for name, status in (
-        ("README.md", "<sub>✓ Mit echten Agenten ausgeführt · <a "),
-        ("README.en.md", "<sub>✓ Run with real agents · <a href="),
+        ("docs/beispiele/halt-bei-widerspruch.de.md",
+         "<sub>✓ Mit echten Agenten ausgeführt · <a "),
+        ("docs/beispiele/halt-bei-widerspruch.en.md",
+         "<sub>✓ Run with real agents · <a href="),
     ):
         text = (repo / name).read_text()
         assert status in text

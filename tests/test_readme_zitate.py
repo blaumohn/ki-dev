@@ -165,6 +165,8 @@ def cli_repo(repo):
         "scripts/render-readme.py", "scripts/readme_results.py",
         "scripts/readme_zitate.py", "README.md", "README.en.md",
         "docs/vertiefung.de.md", "docs/vertiefung.en.md",
+        "docs/beispiele/halt-bei-widerspruch.de.md",
+        "docs/beispiele/halt-bei-widerspruch.en.md",
         "src/ki_dev/flow/patterns/review.toml",
         "docs/beispiele/echtlauf/9-entscheiden.json",
     ):

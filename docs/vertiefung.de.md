@@ -55,7 +55,7 @@ Datei auf main: ziel/MOCK.md
 ```
 
 Der Verlauf kommt von `ki-dev -f implement history`, wie in
-[Schritt 6](../README.md#6-ergebnis-ansehen) des Minimalbeispiels. Im
+[Schritt 6](beispiele/halt-bei-widerspruch.de.md#6-ergebnis-ansehen) des Minimalbeispiels. Im
 ausgegebenen Laufverzeichnis liegen Protokoll und Zwischenstände. Die
 Demo zeigt die Steuerung mit vorgegebenen Antworten; was ein Agent
 leistet, zeigt der Lauf im Minimalbeispiel.
@@ -82,7 +82,7 @@ correction = "worker"
 
 **Der Ablauf bestimmt die Reaktion auf eine Antwort.** Zum Beispiel führt
 `fix` zurück zur Umsetzung, solange noch eine Runde übrig ist.
-`changes_rounds = 2` im [Profil](../README.md#3-profil-speichern) erlaubt bis zu zwei
+`changes_rounds = 2` im [Profil](beispiele/halt-bei-widerspruch.de.md#3-profil-speichern) erlaubt bis zu zwei
 Korrekturrunden nach der ersten Umsetzung.
 Ein [Test des Zustandsraums](../tests/test_flow_review.py) prüft,
 dass jede Schleife in `implement` bis zum nächsten Halt begrenzt ist.

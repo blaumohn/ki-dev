@@ -29,7 +29,8 @@ def test_readme_script_writes_repo_config(tmp_path, language, script):
     sources = load_guideline_sources(tmp_path)
     if script == "4-rollen.sh":
         assert sources == ()
-        readme = ROOT / ("README.en.md" if language else "README.md")
+        suffix = "en.md" if language else "de.md"
+        readme = ROOT / f"docs/beispiele/halt-bei-widerspruch.{suffix}"
         assert block[0] in readme.read_text()
     else:
         assert sources == load_guideline_sources(ROOT)
