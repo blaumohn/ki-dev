@@ -1,0 +1,21 @@
+Lauf schichten-2: finished nach 2 Runden
+  Runde 1  Umsetzer  done
+  Runde 1  Tests     test_slug bestanden
+  Runde 1  Review    fix (AC2): AC2 verletzt: zerlegte Umlaute ("Müller") →…
+                     rule_by_rule: AC1: erfüllt. AC2: verletzt: "Müller"
+                       (zerlegtes ü) → "muller" statt "mueller". AC3: erfüllt.
+                       AC4: erfüllt. AC5: erfüllt. AC6: erfüllt. AC7: erfüllt.
+                       AC8: erfüllt. AC9: erfüllt (Diff berührt nur slug.py).
+                       AC10: erfüllt.
+  Runde 2  Umsetzer  done
+  Runde 2  Tests     test_slug bestanden
+  Runde 2  Review    PASS: AC2-Korrektur (NFC-Normalisierung vor lower/transl…
+                     rule_by_rule: AC1: erfüllt. AC2: erfüllt (zerlegtes ü
+                       wird per NFC zu ue). AC3: erfüllt. AC4: erfüllt. AC5:
+                       erfüllt. AC6: erfüllt. AC7: erfüllt. AC8: erfüllt. AC9:
+                       erfüllt (test_slug.py ohne Diff). AC10: erfüllt.
+  Runde 2  ki-dev    frozen
+  Runde 2  ki-dev    history_finalized
+  Runde 2  ki-dev    final_ok
+  Runde 2  ki-dev    integrated
+  Abschluss          Fast-forward integriert

@@ -1,0 +1,6 @@
+Datum: 2026-11-18
+ki-dev (Paket): 21e9f34
+ki-dev (Runtime): e6aef27 (src/ gleich bis 21e9f34)
+Umsetzer: codex gpt-6-luna low (codex-cli 0.167.1 im Agenten-Container, Pin in src/ki_dev/tool-versions.json)
+Prüfer: claude sonnet low (Claude Code 2.1.322 im Agenten-Container, Pin)
+Ablauf: Umsetzer done (slug.py und zusätzlich test_slug_contract.py) → Tests grün → Prüfer PASS (10 von 10 erfüllt, Beobachtungen u. a. zu ø/æ) → main. Aufrufe: 2.

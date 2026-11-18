@@ -1,0 +1,24 @@
+Lauf schichten-3: finished nach 1 Runde
+  Runde 1  Umsetzer  done
+  Runde 1  Tests     test_slug bestanden
+  Runde 1  Review    PASS: AC1–AC10 erfüllt; Vorlauf grün (test_slug PASS).
+                     rule_by_rule: AC1: erfüllt. AC2: erfüllt. AC3: erfüllt.
+                       AC4: erfüllt. AC5: erfüllt. AC6: erfüllt. AC7: erfüllt.
+                       AC8: erfüllt. AC9: erfüllt. AC10: erfüllt.
+                     Beobachtung: test_slug_contract.py ist eine nicht
+                       beauftragte neue Datei; sie ist nicht Teil des Vorlaufs
+                       (nur test_slug.py läuft) und besteht aus Modul-Asserts
+                       statt Testfunktionen.
+                     Beobachtung: test_slug_contract.py: Kein Test für AC6,
+                       wenn ein späteres Wort nicht mehr passt und das
+                       Ergebnis vor diesem Wort endet (mehrere Wörter, Summe
+                       über 30); auch kein Test für genau 30 Zeichen.
+                     Beobachtung: slug.py: Lateinische Buchstaben ohne
+                       Zerlegung (ø, ł, đ, æ) werden zu Trennzeichen statt zu
+                       Buchstaben; AC3 nennt nur é und ñ, daher kein Verstoß,
+                       aber eine Lücke bei der Auslegung.
+  Runde 1  ki-dev    frozen
+  Runde 1  ki-dev    history_finalized
+  Runde 1  ki-dev    final_ok
+  Runde 1  ki-dev    integrated
+  Abschluss          Fast-forward integriert

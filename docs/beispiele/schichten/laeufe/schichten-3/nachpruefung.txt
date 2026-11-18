@@ -1,0 +1,10 @@
+Nachprüfung slugify(): 49 von 49 Fällen bestanden
+  Regel  1  4 von 4
+  Regel  2  5 von 5
+  Regel  3  4 von 4
+  Regel  4  7 von 7
+  Regel  5  5 von 5
+  Regel  6  7 von 7
+  Regel  7  5 von 5
+  Regel  8  8 von 8
+  Regel 10  4 von 4

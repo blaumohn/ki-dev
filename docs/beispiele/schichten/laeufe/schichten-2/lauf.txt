@@ -1,0 +1,6 @@
+Datum: 2026-11-18
+ki-dev (Paket): 21e9f34
+ki-dev (Runtime): e6aef27 (src/ gleich bis 21e9f34)
+Umsetzer: codex gpt-6-luna low (codex-cli 0.167.1 im Agenten-Container, Pin in src/ki_dev/tool-versions.json)
+Prüfer: claude sonnet low (Claude Code 2.1.322 im Agenten-Container, Pin)
+Ablauf: Umsetzer done → Tests grün → Prüfer fix zu Regel 2 („Müller“ mit zerlegtem ü → „muller“ statt „mueller“) → Umsetzer korrigiert (NFC-Normalisierung) → Tests grün → Prüfer PASS → main. Aufrufe: 4.
