@@ -80,9 +80,19 @@ def test_unreadable_versions_fail_without_fallback(checkout, kind):
         manifest.unlink()
     else:
         manifest.write_text("{")
-    code, output, _ = launch(checkout)
+    code, output, error = launch(checkout)
     assert code != 0
     assert output == ""
+    assert "KI_DEV_AGENT_IMAGE" in error
+
+
+def test_installed_launcher_without_sources_names_the_way_out(checkout):
+    shutil.rmtree(checkout / "src")
+    shutil.rmtree(checkout / ".venv")
+    code, output, error = launch(checkout)
+    assert code != 0
+    assert output == ""
+    assert "KI_DEV_AGENT_IMAGE" in error
 
 
 def test_explicit_image_needs_no_python_or_sources(checkout):

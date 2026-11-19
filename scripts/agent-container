@@ -11,7 +11,7 @@ source "$(dirname -- "${BASH_SOURCE[0]}")/lib/agent-container-workdir.sh"
 main() {
   refuse_inside_container
   repo_dir="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)"
-  image_name="${KI_DEV_AGENT_IMAGE:-$(host_python -m ki_dev.tool_versions image-tag)}"
+  image_name="${KI_DEV_AGENT_IMAGE:-$(derived_image_tag)}"
   volume_key="$(printf '%s' "$repo_dir" | cksum | cut -d ' ' -f 1)"
   mount_dir="${XDG_CONFIG_HOME:-$HOME/.config}/ki-dev/agent-container/mounts"
   cache_dir="${XDG_CACHE_HOME:-$HOME/.cache}/agent-container"
@@ -227,6 +227,17 @@ require_buildx() {
 # Image and tool versions from the shared source, one --build-arg per pair.
 tool_version_build_args() {
   host_python -m ki_dev.tool_versions
+}
+
+# Tag from the tool versions; without readable versions no fixed fallback.
+derived_image_tag() {
+  local tag
+  if ! tag="$(host_python -m ki_dev.tool_versions image-tag)"; then
+    echo "Image-Tag nicht ableitbar: Werkzeug-Versionen nicht lesbar." >&2
+    echo "KI_DEV_AGENT_IMAGE setzen oder den Launcher aus einem Checkout aufrufen." >&2
+    return 1
+  fi
+  printf '%s\n' "$tag"
 }
 
 host_python() {
