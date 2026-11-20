@@ -77,7 +77,7 @@ Antworten je Zustandsart; jede Antwort ist ein JSON-Objekt:
 | `P`, `P.correction` | `{"event": "blocked", "feedback": "…"}` | `blocked → P.blocked` (auch nach Dateiänderungen, ohne Vorlauf und Review) |
 | `P.blocked` | `{"event": "accept"}` oder `{"event": "correct"}` | Lauf ohne Integration beenden oder Schreiben in `P` fortsetzen |
 | `P.review` | `{"event", "detail", "requirement_ref"}`, optional `preflight_args`/`preflight_skip` | das Urteil |
-| `P.decision`, `source` (Mensch) | `{"event": "accept"}` (bzw. `correct`, `source`, `imported`) | das genannte |
+| `P.decision`, `source` (Mensch) | `{"event": "accept"}` (bzw. `approve` mit Finalisierung, `correct`, `source`, `imported`) | das genannte; `approve` nur nach vollständigem grünem Vorlauf |
 
 Die Übergaben für Schreiben und Korrektur nennen ihr Format am Ende
 (`turns/answer-done.txt`), die des Reviews das Urteil

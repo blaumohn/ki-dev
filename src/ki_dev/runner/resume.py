@@ -286,6 +286,9 @@ def resume_run(
                 schema = runner.turns.output_schemas.get(current.state)
                 if schema is not None:
                     _validate_answer(answer, schema, current.state)
+                    _check_guards(
+                        flow, current.model, current.state, answer
+                    )
             # Unter derselben Schreibsperre wie die Fortsetzung.
             beads = None
             if current.status not in {"finished", "uncertain"}:
@@ -358,3 +361,24 @@ def _validate_answer(raw: str, schema: dict, state: str) -> None:
         validate(value, schema, f"Antwort in {state}")
     except BindingError as exc:
         raise BindingError(f"{exc}{hint}") from exc
+
+
+def _check_guards(flow, model, state: str, raw: str) -> None:
+    """Eine Antwort, deren Kanten kein Wächter zulässt, vor schreibenden
+    Wirkungen abweisen; der Lauf bleibt im Halt. Die Meldung nennt die
+    Wächter, die nicht gelten."""
+    event = str(json.loads(raw)["event"])
+    failed: set[str] = set()
+    for transition in flow.candidates(state, event):
+        unmet = [
+            name for name in transition.cond
+            if bool(getattr(model, name.removeprefix("!"))())
+            == name.startswith("!")
+        ]
+        if not unmet:
+            return
+        failed.update(unmet)
+    raise ValueError(
+        f"Antwort in {state}: Ereignis {event} abgewiesen, "
+        f"Wächter gilt nicht: {', '.join(sorted(failed))}"
+    )

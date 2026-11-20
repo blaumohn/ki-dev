@@ -46,6 +46,14 @@ event = "checks_passed"
 cond = ["full_checks"]
 target = "recheck"
 
+# Eine angenommene Abweichung (approve) wird wie PASS erst nachgerechnet.
+[[pattern.write_review_recheck_finalize.transition]]
+source = "decision"
+event = "approve"
+cond = ["full_checks"]
+input = { facts = "preflight" }
+target = "recheck"
+
 [[pattern.write_review_recheck_finalize.transition]]
 source = "recheck"
 event = "wrong"

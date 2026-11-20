@@ -199,6 +199,7 @@ stateDiagram-v2
     implement__rebase --> implement__preflight: rebased_overlap
     implement__rebase --> error: finalization_error
     implement__rebase_checks --> implement__freeze: checks_passed [full_checks]
+    implement__decision --> implement__freeze: approve [full_checks]
     source --> finished: imported
     finished --> [*]
     error --> [*]

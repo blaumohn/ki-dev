@@ -7,6 +7,7 @@ events = [
   "frozen", "history_finalized", "final_ok", "final_mismatch",
   "integrated", "integration_failed", "finalization_error",
   "reverify", "rebased", "rebased_overlap", "rebase_conflict",
+  "approve",
 ]
 guards = ["run_bead_changed", "beads_accepted", "target_drifted"]
 actions = [
@@ -247,3 +248,33 @@ target = "verify_drift"
 actions = ["note_recheck_failed"]
 escalation = "final_verification_failed"
 hint = "Vorlauf nach dem Neuaufsetzen nicht grün; der Mensch entscheidet"
+
+# --- Angenommene Abweichung übernehmen --------------------------------
+# approve führt den zuletzt geprüften Stand nach einer Entscheidung wie
+# ein PASS in die Finalisierung; accept beendet weiter ohne Übernahme.
+# Ohne vollständigen grünen Vorlauf weist resume die Antwort ab.
+# Die Halte vor decision nennen approve mit (ersetzen die Kanten aus
+# review_core).
+
+[[pattern.write_review_preflight_finalize.transition]]
+source = "review"
+actions = ["note_verdict"]
+event = "decision"
+target = "decision"
+hint = "wähle: accept, approve, correct oder source"
+
+[[pattern.write_review_preflight_finalize.transition]]
+source = "review"
+event = "answer"
+target = "decision"
+hint = "wähle: accept, approve, correct oder source"
+
+[[pattern.write_review_preflight_finalize.transition]]
+source = "decision"
+event = "approve"
+cond = ["full_checks"]
+input = { facts = "preflight" }
+target = "freeze"
+hint = """\
+Angenommene Abweichung übernehmen: der zuletzt geprüfte Stand geht \
+wie nach PASS in die Finalisierung (anders als accept)"""

@@ -145,7 +145,7 @@ implement.correction=ANTWORT.json` (Vorlauf, dann Review)"""
 
 [phase.hint.decision]
 accept = """\
-Entscheidung im Bead festhalten (kein PASS); \
-Schließen entscheidest du"""
+Entscheidung im Bead festhalten; der Lauf endet ohne Übernahme \
+(anders als approve); Schließen entscheidest du"""
 correct = """\
 Entscheidung an den Umsetzer (implementer) (bisherige Sitzung)"""

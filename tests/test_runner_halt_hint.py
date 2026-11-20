@@ -101,6 +101,7 @@ def test_release_does_not_answer_following_question(
     schema = json.loads(note.read_text())["output_schema"]
     assert schema["properties"]["event"]["enum"] == [
         "accept",
+        "approve",
         "correct",
         "source",
     ]

@@ -23,7 +23,9 @@ def test_status_shows_ready_commands(tmp_path, project, monkeypatch):
     assert document["next"] == (
         "ki-dev -f implement resume r7 --answer ANTWORT_JSON"
     )
-    assert document["answers"] == ["accept", "correct", "source"]
+    assert document["answers"] == [
+        "accept", "approve", "correct", "source",
+    ]
     commands = [
         shlex.split(command) for command in document["commands"]
     ]
@@ -41,5 +43,5 @@ def test_invalid_answer_shows_allowed_json(
     decision(tmp_path, project, monkeypatch)
     result = invoke(tmp_path, "resume", "r7", "--answer", answer)
     assert result.exit_code != 0
-    for event in ("accept", "correct", "source"):
+    for event in ("accept", "approve", "correct", "source"):
         assert json.dumps({"event": event}) in result.stderr

@@ -34,7 +34,7 @@ requirement_ref: AC1 (nummerierte Zeilen „N.“ in acceptance_criteria; ohne N
 Hinweis für den Menschen: Zustand implement.review; Folgeschritte laut implement.toml (Adapter manual, du trägst sie weiter):
 - fix → implement.correction: Befunde an den Umsetzer (implementer)
 - source → source: offene Fragen in einer Planungssitzung klären
-- decision → implement.decision: du entscheidest: accept, correct oder source
+- decision → implement.decision: wähle: accept, approve, correct oder source
 - PASS → implement.freeze: Finalisierung läuft mit `ki-dev -f implement resume RUN`
 PRUEFBERICHT vorlauf-start=<ZEIT>
 - tests: PASS 1 [argv=<PY> -c 'print(1)']

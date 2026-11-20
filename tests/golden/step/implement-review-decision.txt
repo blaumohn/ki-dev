@@ -6,5 +6,5 @@ Bead: x-1 - Titel [red]rot[/red]
 Review-Urteil NEEDS_DECISION (decision): Umfang?
 
 Hinweis für den Menschen: Zustand implement.review; Folgeschritte laut implement.toml (Adapter manual, du trägst sie weiter):
-- decision → implement.decision: du entscheidest: accept, correct oder source
+- decision → implement.decision: wähle: accept, approve, correct oder source
 --- stderr ---
