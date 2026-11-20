@@ -5,7 +5,6 @@
 # Befundklassen und die Zustände source und finished. Ein Ablauf
 # darf sie nicht überschreiben; er liefert nur Phasen, Bindungen und
 # Parameter (flow/model.py).
-#
 # Jede Phase hat eigene Zustände:
 #   P             Schreibsitzung (erstellt oder ergänzt das Ergebnis)
 #   P.review      getrennte Review-Sitzung
@@ -21,13 +20,11 @@
 # `input` nennt Laufdaten einer Übergabe oder Kante mit dem Zustand,
 # der sie liefert (z. B. verdict aus review); fehlen sie in einem
 # step-Aufruf, nennt step Name und Herkunft (Exit 2).
-#
 # Ops des Musters: Zustandsarten für `ki-dev -f NAME step`
 # (Executor manual), Vorlauf und Deutung der Antworten.
 ops = "ki_dev.flow_ops.review"
 final = ["finished"]
 priority = ["decision", "source", "fix"]
-
 [vocabulary]
 kinds = [
   "write", "review", "correction", "decision", "source", "blocked",
@@ -132,11 +129,13 @@ globals = ["source", "finished"]
 [[pattern.review_core.state]]
 local = "write"
 kind = "write"
+actor = "Umsetzer"
 operation = [{ do = "turn" }]
 
 [[pattern.review_core.state]]
 local = "review"
 kind = "review"
+actor = "Review-Agent"
 operation = [{ do = "turn" }]
 
 # Befund des Reviews an den Schreibagenten (Nachricht der Kante
@@ -144,6 +143,7 @@ operation = [{ do = "turn" }]
 [[pattern.review_core.state]]
 local = "correction"
 kind = "correction"
+actor = "Umsetzer (bisherige Sitzung)"
 purpose = "repair"
 operation = [
   { do = "turn", template = "decision-changes", context = [

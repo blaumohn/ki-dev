@@ -174,6 +174,7 @@ def test_clean_finishes_and_main_has_the_solution(
         SOLUTION.read_text(encoding="utf-8").strip()
     )
     assert any(row["event"] == "ok" for row in store.load_events())
+    assert "Runde 1 Umsetzer done" in history(capsys, tmp_path)
 
 
 def test_contradiction_halts_and_resumes_with_the_answer(

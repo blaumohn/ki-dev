@@ -40,6 +40,22 @@ def _mutated(change) -> dict:
     return raw
 
 
+def test_phase_actors_default_and_override():
+    raw = _mutated(lambda r: r["phase"][0].pop("actor"))
+    flow = parse_flow(raw)
+    assert [flow.state(name).actor for name in (
+        "map", "map.review", "map.correction",
+    )] == ["Umsetzer", "Review-Agent", "Umsetzer (bisherige Sitzung)"]
+
+    raw["phase"][0]["actor"] = {
+        "write": "Autor", "review": "Prüfer", "correction": "Korrektor",
+    }
+    flow = parse_flow(raw)
+    assert [flow.state(name).actor for name in (
+        "map", "map.review", "map.correction",
+    )] == ["Autor", "Prüfer", "Korrektor"]
+
+
 @pytest.mark.parametrize(
     ("change", "message"),
     [
