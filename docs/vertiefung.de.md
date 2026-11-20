@@ -160,18 +160,18 @@ stateDiagram-v2
     state "implement.integrate" as implement__integrate
     [*] --> implement
     implement__blocked --> finished: accept
-    implement__blocked --> implement: correct / count_round, count_attempt, authorize_write
+    implement__blocked --> implement: correct / count_round, count_attempt, reset_failed_corrections, authorize_write
     implement --> implement__blocked: blocked
     implement__correction --> implement__blocked: blocked
     implement --> implement: hold [write_authorized] / clear_write_authorization
     implement --> implement: hold [!write_authorized, attempts_left] / count_attempt
-    implement__review --> implement__correction: fix [rounds_left, attempts_left] / note_verdict, count_round, count_attempt
+    implement__review --> implement__correction: fix [rounds_left, attempts_left] / note_verdict, count_round, count_failed_correction, count_attempt
     implement__review --> implement__decision: answer
     implement --> implement: answer / count_attempt
     implement__review --> source: source / note_verdict
     implement__review --> implement__decision: decision / note_verdict
     implement__decision --> finished: accept
-    implement__decision --> implement__correction: correct / count_round, count_attempt
+    implement__decision --> implement__correction: correct / count_round, count_attempt, reset_failed_corrections
     implement__decision --> source: source
     implement --> implement__preflight: done
     implement__correction --> implement__preflight: done
@@ -377,7 +377,7 @@ stateDiagram-v2
     state "map.blocked" as map__blocked
     [*] --> map
     map__blocked --> finished: accept
-    map__blocked --> map: correct / count_round, count_attempt, authorize_write
+    map__blocked --> map: correct / count_round, count_attempt, reset_failed_corrections, authorize_write
     map --> map__blocked: blocked
     map__correction --> map__blocked: blocked
     map --> map: hold [write_authorized] / clear_write_authorization
@@ -387,13 +387,13 @@ stateDiagram-v2
     map__review --> map__review: fix [stagnation] / note_verdict, note_stagnation
     map__review --> map__review: fix [!rounds_left] / note_verdict
     map__review --> map__review: fix [rounds_left, !attempts_left] / note_verdict
-    map__review --> map__correction: fix [rounds_left, attempts_left] / note_verdict, count_round, count_attempt
+    map__review --> map__correction: fix [rounds_left, attempts_left] / note_verdict, count_round, count_failed_correction, count_attempt
     map__review --> map__decision: answer
     map --> map: answer / count_attempt
     map__review --> source: source / note_verdict
     map__review --> map__decision: decision / note_verdict
     map__decision --> finished: accept
-    map__decision --> map__correction: correct / count_round, count_attempt
+    map__decision --> map__correction: correct / count_round, count_attempt, reset_failed_corrections
     map__decision --> source: source
     map --> map__review: done
     map__correction --> map__review: done

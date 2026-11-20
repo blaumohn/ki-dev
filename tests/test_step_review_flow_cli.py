@@ -352,7 +352,9 @@ def test_step_uses_same_review_guards(
 
     def seeded(model, pending=None, data=None, limits=None):
         original(model, pending, data, limits)
-        model.data.update(rounds=rounds, fix_refs=refs)
+        model.data.update(
+            rounds=rounds, failed_corrections=rounds, fix_refs=refs
+        )
         if "flow" in model.limits:
             model.limits["flow"].update(
                 changes_rounds=(

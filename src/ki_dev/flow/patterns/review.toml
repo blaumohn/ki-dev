@@ -45,6 +45,7 @@ guards = [
 ]
 actions = [
   "count_round", "count_attempt", "note_verdict",
+  "count_failed_correction", "reset_failed_corrections",
   "note_changes_refused", "note_stagnation",
   "authorize_write", "clear_write_authorization",
 ]
@@ -180,7 +181,7 @@ hint = "Lauf ohne Integration beenden; neue Quellen außerhalb des Laufs klären
 source = "blocked"
 event = "correct"
 target = "write"
-actions = ["count_round", "count_attempt", "authorize_write"]
+actions = ["count_round", "count_attempt", "reset_failed_corrections", "authorize_write"]
 hint = "Schreiben nach Entscheidung im Bead fortsetzen (bisherige Sitzung)"
 template = "write-again"
 context = [
@@ -272,7 +273,7 @@ source = "review"
 event = "fix"
 target = "correction"
 cond = ["rounds_left", "attempts_left"]
-actions = ["note_verdict", "count_round", "count_attempt"]
+actions = ["note_verdict", "count_round", "count_failed_correction", "count_attempt"]
 
 # Nach dem Halt entscheidet der Mensch über die Fortsetzung.
 [[pattern.review_core.transition]]
@@ -312,7 +313,7 @@ target = "@next"
 source = "decision"
 event = "correct"
 target = "correction"
-actions = ["count_round", "count_attempt"]
+actions = ["count_round", "count_attempt", "reset_failed_corrections"]
 template = "decision-changes"
 context = [
   { use = "decision_bead" }, { use = "next_steps" },

@@ -36,6 +36,7 @@ class ReviewModel(RunModel):
     def __init__(self, pending=None, data=None, limits=None):
         super().__init__(pending, data, limits)
         self.data.setdefault("rounds", 0)
+        self.data.setdefault("failed_corrections", self.data["rounds"])
         self.data.setdefault("attempts", 0)
         self.data.setdefault("fix_refs", [])
         self.data.setdefault("run_base", None)
@@ -71,9 +72,15 @@ class ReviewModel(RunModel):
     def count_attempt(self) -> None:
         self.data["attempts"] += 1
 
+    def count_failed_correction(self) -> None:
+        self.data["failed_corrections"] += 1
+
+    def reset_failed_corrections(self) -> None:
+        self.data["failed_corrections"] = 0
+
     def changes_refused(self) -> bool:
         return (
-            self.data["rounds"]
+            self.data["failed_corrections"]
             >= self.limits["flow"]["max_failed_corrections"]
         )
 
