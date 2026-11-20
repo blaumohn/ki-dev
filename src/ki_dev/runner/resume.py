@@ -166,7 +166,7 @@ def _beads(
     for name in ("run_base", "round_base", "reviewed_refs"):
         if data.get(name) is not None:
             data[name] = {**data[name], "beads": asdict(now)}
-    return delta.summary
+    return ", ".join(sorted(changed))
 
 
 class _Answer:

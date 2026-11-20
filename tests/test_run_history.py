@@ -91,7 +91,7 @@ def test_history_names_bead_change_read_by_resume(
     )
     assert [line.strip() for line in _shown(tmp_path)
             if "Mensch" in line] == [
-        "Runde 1  Mensch    Bead geändert: AC1 geändert",
+        "Runde 1  Mensch    Bead geändert: x-1",
     ]
 
 

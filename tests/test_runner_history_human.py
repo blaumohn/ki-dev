@@ -87,13 +87,13 @@ def test_review_decision_bead_change_and_following_verdicts(
     )]
     assert relevant == [
         "Runde 1  Review    decision: Kriterium widersprüchlich",
-        "Runde 1  Mensch    correct; Bead geändert: Kriterien",
+        "Runde 1  Mensch    correct; Bead geändert: x-1",
         "Runde 2  Review    fix (AC1): Test anpassen",
         "Runde 3  Review    PASS",
     ]
     data = store(tmp_path).load_record()["data"]
-    assert data["resumptions"][0]["beads"] == "Kriterien"
-    assert store(tmp_path).load_messages()[0]["beads"] == "Kriterien"
+    assert data["resumptions"][0]["beads"] == "x-1"
+    assert store(tmp_path).load_messages()[0]["beads"] == "x-1"
 
 
 @pytest.mark.parametrize("long", [False, True])
@@ -154,9 +154,9 @@ def test_each_resumption_follows_its_halt_without_a_round_counter(
     )]
     assert relevant == [
         "Runde 1  Review    decision: Erste Frage",
-        "Runde 1  Mensch    correct; Bead geändert: Erste Klärung",
+        "Runde 1  Mensch    correct; Bead geändert: x-1",
         "Runde 2  Review    decision: Zweite Frage",
-        "Runde 2  Mensch    correct; Bead geändert: Zweite Klärung",
+        "Runde 2  Mensch    correct; Bead geändert: x-1",
         "Runde 3  Review    PASS",
     ]
 
@@ -206,11 +206,11 @@ def test_bead_only_resumption_is_persisted_and_shown(
         "awaiting_input"
     )
     assert [line for line in _shown(tmp_path) if "Mensch" in line] == [
-        "  Runde 1  Mensch    Bead geändert: Kriterien",
+        "  Runde 1  Mensch    Bead geändert: x-1",
     ]
     assert store(tmp_path).load_record()["data"]["resumptions"][0][
         "beads"
-    ] == "Kriterien"
+    ] == "x-1"
 
 
 def test_limit_changes_without_answer_are_shown(
