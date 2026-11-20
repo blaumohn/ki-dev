@@ -1,0 +1,6 @@
+Datum: 2026-11-20
+ki-dev (Paket und Runtime): e283958
+Umsetzer: codex gpt-6-luna low (codex-cli 0.170.0 im Agenten-Container, Pin in src/ki_dev/tool-versions.json)
+Prüfer: claude sonnet low (nicht aufgerufen)
+Vorgang: examples/rounding/tasks/clean.toml, Profil examples/rounding/profile.toml mit max_agent_calls = 1 statt 6
+Ablauf: Umsetzer done → Tests grün → Halt vor dem Prüfer: „Aufrufgrenze erreicht: 1“ (status stopped; fortsetzbar mit resume). Aufrufe: 1.

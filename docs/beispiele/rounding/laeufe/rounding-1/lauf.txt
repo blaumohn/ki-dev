@@ -1,0 +1,7 @@
+Datum: 2026-11-20
+ki-dev (Paket und Runtime): e283958
+Umsetzer: codex gpt-6-luna low (codex-cli 0.170.0 im Agenten-Container, Pin in src/ki_dev/tool-versions.json)
+Prüfer: claude sonnet low (Claude Code 2.1.327 im Agenten-Container, Pin)
+Vorgang: examples/rounding/tasks/clean.toml, Profil examples/rounding/profile.toml (unverändert)
+Ablauf: Umsetzer done → Tests grün → Prüfer PASS → recheck ok → main. Aufrufe: 2.
+Übergaben: handoff-worker.md (921 Zeichen), handoff-review.md (1539 Zeichen); dazu liest jede Rolle den Vorgang mit bd show.
