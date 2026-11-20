@@ -83,7 +83,7 @@ Task ────▶ worker ──▶ Tests ──▶ review ──┼─ PASS, 
 
 Excerpts from the shared review pattern `patterns/review.toml`:
 
-<!-- zitat: src/ki_dev/flow/patterns/review.toml, Zeilen 268-275 -->
+<!-- zitat: src/ki_dev/flow/patterns/review.toml, Zeilen 269-276 -->
 ```toml
 # Korrigierbare Befunde: zurück zum Schreibagenten, solange
 # Korrekturrunden und Schreibversuche übrig sind.
@@ -92,11 +92,11 @@ source = "review"
 event = "fix"
 target = "correction"
 cond = ["rounds_left", "attempts_left"]
-actions = ["note_verdict", "count_round", "count_attempt"]
+actions = ["note_verdict", "count_round", "count_failed_correction", "count_attempt"]
 ```
 <!-- /zitat -->
 
-<!-- zitat: src/ki_dev/flow/patterns/review.toml, Zeilen 298-304 -->
+<!-- zitat: src/ki_dev/flow/patterns/review.toml, Zeilen 299-305 -->
 ```toml
 # Entscheidung erforderlich: Halt für den Menschen.
 [[pattern.review_core.transition]]
@@ -108,7 +108,7 @@ hint = "du entscheidest: accept, correct oder source"
 ```
 <!-- /zitat -->
 
-<!-- zitat: src/ki_dev/flow/patterns/review.toml, Zeilen 347-353 -->
+<!-- zitat: src/ki_dev/flow/patterns/review.toml, Zeilen 348-354 -->
 ```toml
 # Bestandenes Review: weiter zur nächsten Phase (@next).
 # Abläufe mit Vorlauf verwenden dafür write_review_preflight.
