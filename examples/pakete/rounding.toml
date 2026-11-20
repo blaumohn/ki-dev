@@ -39,6 +39,13 @@ source = "recheck"
 event = "ok"
 target = "freeze"
 
+# Auch nach dem Neuaufsetzen auf ein bewegtes Ziel erst nachrechnen.
+[[pattern.write_review_recheck_finalize.transition]]
+source = "rebase_checks"
+event = "checks_passed"
+cond = ["full_checks"]
+target = "recheck"
+
 [[pattern.write_review_recheck_finalize.transition]]
 source = "recheck"
 event = "wrong"
@@ -86,6 +93,13 @@ do = "git.integrate"
 input = ["frozen", "final"]
 output = "integration"
 events = ["integrated", "integration_failed"]
+
+[op.rebase]
+do = "git.rebase"
+input = ["frozen", "run_base"]
+output.run_base = ["run_base"]
+output.rebase_detail = ["detail"]
+events = ["rebased", "rebased_overlap", "rebase_conflict"]
 
 [roles.worker]
 beads = "read"

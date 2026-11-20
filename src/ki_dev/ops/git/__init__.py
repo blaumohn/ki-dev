@@ -33,6 +33,11 @@ def catalog(finalizer: Finalizer) -> dict[str, OperationSpec]:
             {"type": "object"},
             partial(_event, "integrated", "integration_failed"),
         ),
+        "git.rebase": OperationSpec(
+            finalizer.rebase,
+            {"type": "array", "minItems": 2, "maxItems": 2},
+            {"type": "object", "required": ["event", "run_base"]},
+        ),
     }
 
 

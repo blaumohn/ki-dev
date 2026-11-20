@@ -26,6 +26,11 @@ def test_package_loads_with_recheck_before_freeze():
         edge.source for edge in flow.transitions
         if edge.target == "implement.freeze"
     } <= {"implement.recheck", "implement.freeze"}
+    assert [
+        edge.target for edge in flow.transitions
+        if edge.source == "implement.rebase_checks"
+        and edge.cond == ("full_checks",)
+    ] == ["implement.recheck"]
     for turn in declared_turns(flow):
         assert text(flow.templates, turn.template, flow.root).strip()
 

@@ -37,7 +37,10 @@ from ki_dev.runner.profile import (
     load_profile,
 )
 from ki_dev.runner.safety import SafetyStop
-from ki_dev.runner.session_handoff import answer_examples
+from ki_dev.runner.session_handoff import (
+    answer_examples,
+    answers_in_halt,
+)
 
 
 class SourceHaltError(ValueError):
@@ -261,7 +264,10 @@ def resume_run(
                 **overrides,
             }), store, issue, extra=extra, skip=skip,
         )
-        if status == "awaiting_input" and answer is not None:
+        if answer is not None and answers_in_halt(
+            flow, record["state"], status
+        ) and (status == "awaiting_input"
+               or record["state"] in runner.turns.output_schemas):
             role = role_of(flow, record["state"])
             runner.turns.executors[role] = _Answer(
                 answer, runner.turns.executors, role
@@ -273,8 +279,8 @@ def resume_run(
                     != record["data"].get("profile")):
                 raise RunStoreError("Laufdaten inzwischen verändert")
             if (
-                status == "awaiting_input"
-                and answer is not None
+                answer is not None
+                and answers_in_halt(flow, current.state, status)
                 and role_of(flow, current.state) is None
             ):
                 schema = runner.turns.output_schemas.get(current.state)

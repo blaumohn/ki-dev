@@ -2,18 +2,25 @@
 final = ["finished", "error"]
 
 [vocabulary]
-kinds = ["finalization"]
+kinds = ["finalization", "final_mismatch"]
 events = [
   "frozen", "history_finalized", "final_ok", "final_mismatch",
   "integrated", "integration_failed", "finalization_error",
+  "reverify", "rebased", "rebased_overlap", "rebase_conflict",
 ]
-guards = ["run_bead_changed", "beads_accepted"]
-actions = ["clear_beads_changes"]
-operations = ["freeze", "finalize_history", "verify", "integrate"]
+guards = ["run_bead_changed", "beads_accepted", "target_drifted"]
+actions = [
+  "clear_beads_changes", "note_reverify", "note_rebase_conflict",
+  "note_recheck_failed",
+]
+operations = [
+  "freeze", "finalize_history", "verify", "integrate", "rebase",
+]
 escalations = ["final_verification_failed", "integration_failed"]
 
 [required]
 finalization = ["finalization_error"]
+final_mismatch = ["reverify"]
 
 [[state]]
 id = "error"
@@ -123,6 +130,15 @@ target = "error"
 [[pattern.write_review_preflight_finalize.transition]]
 source = "verify"
 event = "final_mismatch"
+cond = ["target_drifted"]
+target = "verify_drift"
+escalation = "final_verification_failed"
+
+# Abweichung im geprüften Stand selbst: kein Neuaufsetzen.
+[[pattern.write_review_preflight_finalize.transition]]
+source = "verify"
+event = "final_mismatch"
+cond = ["!target_drifted"]
 target = "verify"
 escalation = "final_verification_failed"
 
@@ -131,3 +147,103 @@ source = "integrate"
 event = "integration_failed"
 target = "integrate"
 escalation = "integration_failed"
+
+# --- Nach einem Prüfungsfehler: neu aufsetzen und neu prüfen ----------
+# Der Halt nach gedrifteter Zielreferenz nimmt nur reverify an;
+# final_ok gibt es nur aus verify. reverify setzt den geprüften Stand
+# konfliktfrei auf die aktuelle Zielreferenz und führt den Vorlauf
+# erneut aus: disjunkte Dateien → rebase_checks → freeze, gemeinsame
+# Dateien → preflight → review, Konflikt oder roter Vorlauf → zurück
+# in den Halt mit Befund.
+
+[[pattern.write_review_preflight_finalize.state]]
+local = "verify_drift"
+kind = "final_mismatch"
+actor = "Mensch"
+operation = [
+  { do = "ask", template = "decision-other", context = [
+    { use = "next_steps" }, { use = "control" }, { use = "attempt" },
+  ] },
+]
+
+[[pattern.write_review_preflight_finalize.transition]]
+source = "verify_drift"
+event = "reverify"
+target = "rebase"
+actions = ["note_reverify"]
+hint = """Arbeitsstand auf die aktuelle Zielreferenz setzen, Vorlauf erneut \
+ausführen"""
+
+[[pattern.write_review_preflight_finalize.state]]
+local = "rebase"
+kind = "finalization"
+actor = "ki-dev"
+operation = [{ do = "rebase", failure = "finalization_error" }]
+
+[[pattern.write_review_preflight_finalize.transition]]
+source = "rebase"
+event = "rebased"
+target = "rebase_checks"
+
+[[pattern.write_review_preflight_finalize.transition]]
+source = "rebase"
+event = "rebased_overlap"
+target = "preflight"
+
+[[pattern.write_review_preflight_finalize.transition]]
+source = "rebase"
+event = "rebase_conflict"
+target = "verify_drift"
+actions = ["note_rebase_conflict"]
+escalation = "final_verification_failed"
+
+[[pattern.write_review_preflight_finalize.transition]]
+source = "rebase"
+event = "finalization_error"
+target = "error"
+
+[[pattern.write_review_preflight_finalize.state]]
+local = "rebase_checks"
+kind = "machine"
+actor = "ki-dev (Vorlauf nach dem Neuaufsetzen)"
+operation = [{ do = "checks" }]
+
+[[pattern.write_review_preflight_finalize.transition]]
+source = "rebase_checks"
+event = "checks_passed"
+cond = ["full_checks"]
+target = "freeze"
+hint = "Vorlauf grün: Finalisierung gegen die neue Zielreferenz"
+
+[[pattern.write_review_preflight_finalize.transition]]
+source = "rebase_checks"
+event = "checks_passed"
+cond = ["!full_checks"]
+target = "verify_drift"
+actions = ["note_recheck_failed"]
+escalation = "final_verification_failed"
+hint = "Vorlauf nach dem Neuaufsetzen nicht grün; der Mensch entscheidet"
+
+[[pattern.write_review_preflight_finalize.transition]]
+source = "rebase_checks"
+event = "checks_partial"
+target = "verify_drift"
+actions = ["note_recheck_failed"]
+escalation = "final_verification_failed"
+hint = "Vorlauf nach dem Neuaufsetzen nicht grün; der Mensch entscheidet"
+
+[[pattern.write_review_preflight_finalize.transition]]
+source = "rebase_checks"
+event = "checks_failed"
+target = "verify_drift"
+actions = ["note_recheck_failed"]
+escalation = "final_verification_failed"
+hint = "Vorlauf nach dem Neuaufsetzen nicht grün; der Mensch entscheidet"
+
+[[pattern.write_review_preflight_finalize.transition]]
+source = "rebase_checks"
+event = "checks_empty"
+target = "verify_drift"
+actions = ["note_recheck_failed"]
+escalation = "final_verification_failed"
+hint = "Vorlauf nach dem Neuaufsetzen nicht grün; der Mensch entscheidet"

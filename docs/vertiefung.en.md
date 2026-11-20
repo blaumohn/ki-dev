@@ -156,6 +156,9 @@ stateDiagram-v2
     state "implement.finalize_history" as implement__finalize_history
     state "implement.verify" as implement__verify
     state "implement.integrate" as implement__integrate
+    state "implement.verify_drift" as implement__verify_drift
+    state "implement.rebase" as implement__rebase
+    state "implement.rebase_checks" as implement__rebase_checks
     [*] --> implement
     implement__blocked --> finished: accept
     implement__blocked --> implement: correct / count_round, count_attempt, reset_failed_corrections, authorize_write
@@ -189,6 +192,11 @@ stateDiagram-v2
     implement__verify --> error: finalization_error
     implement__integrate --> finished: integrated
     implement__integrate --> error: finalization_error
+    implement__verify_drift --> implement__rebase: reverify / note_reverify
+    implement__rebase --> implement__rebase_checks: rebased
+    implement__rebase --> implement__preflight: rebased_overlap
+    implement__rebase --> error: finalization_error
+    implement__rebase_checks --> implement__freeze: checks_passed [full_checks]
     source --> finished: imported
     finished --> [*]
     error --> [*]

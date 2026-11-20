@@ -31,3 +31,17 @@ def _git(
             f"Git-Aufruf fehlgeschlagen ({' '.join(args)}): {detail}"
         )
     return completed.stdout.strip()
+
+
+def _text(value: dict[str, object], name: str) -> str:
+    item = value.get(name)
+    if not isinstance(item, str) or not item:
+        raise FinalizationFailure(f"Finalisierungsnachweis ohne {name}")
+    return item
+
+
+def _require_clean(repo: Path, label: str) -> None:
+    if _git(repo, "status", "--porcelain=v1", "--untracked-files=all"):
+        raise FinalizationFailure(
+            f"{label} enthaelt fremde Aenderungen"
+        )

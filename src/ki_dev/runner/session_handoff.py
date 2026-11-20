@@ -18,6 +18,18 @@ def answer_examples(schema: dict) -> list[str]:
     ]
 
 
+def answers_in_halt(flow, state: str, status: str) -> bool:
+    """Ob der Halt eine Antwort nach dem Schema des Zustands nimmt:
+    jede offene Übergabe, im interaktiven Halt nur eine Übergabe ohne
+    Rolle (Entscheidung des Menschen)."""
+    if status == "awaiting_input":
+        return True
+    if status != "paused_interactive":
+        return False
+    turns = [op for op in flow.state(state).operations if op.turn]
+    return bool(turns) and all(op.role is None for op in turns)
+
+
 def build_handoff(
     store: RunStore,
     *,

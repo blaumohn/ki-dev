@@ -49,6 +49,7 @@ CLASSES = list(A.priority)
 PROGRESS = (
     "PASS", "done", "checks_passed", "accept", "imported",
     "frozen", "history_finalized", "final_ok", "integrated",
+    "reverify", "rebased",
 )
 
 

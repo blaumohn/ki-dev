@@ -65,6 +65,13 @@ input = ["frozen", "final"]
 output = "integration"
 events = ["integrated", "integration_failed"]
 
+[op.rebase]
+do = "git.rebase"
+input = ["frozen", "run_base"]
+output.run_base = ["run_base"]
+output.rebase_detail = ["detail"]
+events = ["rebased", "rebased_overlap", "rebase_conflict"]
+
 [roles.worker]
 beads = "read"
 worktree = "write"

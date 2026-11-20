@@ -138,3 +138,22 @@ class FinalizationModel(ReviewModel):
     def note_verdict(self) -> None:
         self.clear_beads_changes()
         super().note_verdict()
+
+    def target_drifted(self) -> bool:
+        verification = self.data.get("verification") or {}
+        return verification.get("target_drifted") is True
+
+    def note_reverify(self) -> None:
+        self.data.pop("escalation_detail", None)
+
+    def note_rebase_conflict(self) -> None:
+        self.data["escalation_detail"] = (
+            "Neu aufsetzen nicht möglich: "
+            + str(self.data.get("rebase_detail") or "")
+        )
+
+    def note_recheck_failed(self) -> None:
+        finding = self.data.get("finding") or "Teillauf ohne Befund"
+        self.data["escalation_detail"] = (
+            f"Vorlauf nach dem Neuaufsetzen nicht grün: {finding}"
+        )

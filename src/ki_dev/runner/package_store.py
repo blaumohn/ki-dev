@@ -19,7 +19,7 @@ from ki_dev.runner.events import (
 )
 from ki_dev.runner.limits import MEASUREMENT_SCHEMA
 from ki_dev.runner.protocol import ProtocolError
-from ki_dev.runner.session_handoff import build_handoff
+from ki_dev.runner.session_handoff import answers_in_halt, build_handoff
 
 JUMP = "@jump"
 """Ereignis der Protokollzeile eines Neubeginns an anderer Stelle."""
@@ -218,9 +218,8 @@ class PackageStore:
                 schema = getattr(self.turns, "output_schemas", {}).get(
                     self.state
                 )
-                if (
-                    self.status == "awaiting_input"
-                    and schema is not None
+                if schema is not None and answers_in_halt(
+                    self.flow, self.state, self.status
                 ):
                     note["output_schema"] = schema
                 self.store.write_handoff(

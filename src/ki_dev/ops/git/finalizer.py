@@ -17,7 +17,14 @@ from ki_dev.deltas import (
     checkpoint_step_result,
 )
 from ki_dev.ops.git.identity import check_identity, git_identity
-from ki_dev.ops.git.support import BeadsDrift, FinalizationFailure, _git
+from ki_dev.ops.git.rebase import rebase_reviewed
+from ki_dev.ops.git.support import (
+    BeadsDrift,
+    FinalizationFailure,
+    _git,
+    _require_clean,
+    _text,
+)
 
 
 class Finalizer(Protocol):
@@ -47,6 +54,12 @@ class Finalizer(Protocol):
         self,
         frozen: dict[str, object],
         final: dict[str, object],
+    ) -> dict[str, object]: ...
+
+    def rebase(
+        self,
+        frozen: dict[str, object],
+        run_base: dict[str, object],
     ) -> dict[str, object]: ...
 
 
@@ -200,9 +213,12 @@ class RepositoryFinalizer:
                 final_commit,
             }
             if target_head not in allowed:
-                raise FinalizationFailure(
-                    "Zielreferenz ist seit Laufbeginn gedriftet"
-                )
+                return {
+                    "ok": False, "target_drifted": True,
+                    "detail": (
+                        "Zielreferenz ist seit Laufbeginn gedriftet"
+                    ),
+                }
         except FinalizationFailure as exc:
             return {"ok": False, "detail": str(exc)}
         return {"ok": True, "detail": "Baum und Zielreferenz stimmen"}
@@ -237,6 +253,13 @@ class RepositoryFinalizer:
         except FinalizationFailure as exc:
             return {"ok": False, "detail": str(exc)}
         return {"ok": True, "detail": "Fast-forward integriert"}
+
+    def rebase(
+        self,
+        frozen: dict[str, object],
+        run_base: dict[str, object],
+    ) -> dict[str, object]:
+        return rebase_reviewed(frozen, run_base)
 
 
 @dataclass
@@ -282,6 +305,18 @@ class StaticFinalizer:
         return {
             "ok": not self.fail_integrate,
             "detail": "fake integrate",
+        }
+
+    def rebase(
+        self,
+        frozen: dict[str, object],
+        run_base: dict[str, object],
+    ) -> dict[str, object]:
+        self._require_enabled()
+        del frozen
+        return {
+            "event": "rebased", "run_base": run_base,
+            "detail": "fake rebase",
         }
 
 
@@ -331,20 +366,6 @@ def _ref_value(refs: object, medium: str) -> str:
 
 def _capture_beads_value(repo: Path) -> str:
     return capture_beads_ref(repo).value
-
-
-def _text(value: dict[str, object], name: str) -> str:
-    item = value.get(name)
-    if not isinstance(item, str) or not item:
-        raise FinalizationFailure(f"Finalisierungsnachweis ohne {name}")
-    return item
-
-
-def _require_clean(repo: Path, label: str) -> None:
-    if _git(repo, "status", "--porcelain=v1", "--untracked-files=all"):
-        raise FinalizationFailure(
-            f"{label} enthaelt fremde Aenderungen"
-        )
 
 
 def _require_target_ref(repo: Path, expected: str) -> None:
