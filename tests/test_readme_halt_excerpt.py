@@ -1,6 +1,6 @@
-"""Halt-Auszug im Minimalbeispiel: aus dem echten Lauf, nicht erfunden.
+"""Halt-Auszug im Überblick: aus dem echten Lauf, nicht erfunden.
 
-Das Minimalbeispiel zeigt gekürzt, wie der letzte Lauf mit echten
+Der Überblick zeigt gekürzt, wie der letzte Lauf mit echten
 Agenten anhielt. Jede Zeile des Auszugs (ohne das Kürzungszeichen
 ``…``) muss Anfang einer Zeile der vollständigen ``history``-Ausgabe
 in Schritt 5 sein; die setzt ``make readme-live``. Der Renderer erzeugt
@@ -19,8 +19,12 @@ from plumbum import local
 
 ROOT = Path(__file__).resolve().parents[1]
 LEADS = {
-    "README.md": "So hielt der letzte Lauf mit echten Agenten an",
-    "README.en.md": "This is how the last run with real agents halted",
+    "docs/beispiele/halt-bei-widerspruch.de.md": (
+        "So hielt der letzte Lauf mit echten Agenten an"
+    ),
+    "docs/beispiele/halt-bei-widerspruch.en.md": (
+        "This is how the last run with real agents halted"
+    ),
 }
 FULL = "$ ki-dev -f implement history version-fix\n"
 
@@ -41,11 +45,7 @@ def full_history(text: str) -> list[str]:
 def test_halt_excerpt_matches_live_history(document):
     text = (ROOT / document).read_text(encoding="utf-8")
     excerpt = text_block_after(text, LEADS[document])
-    example = "docs/beispiele/halt-bei-widerspruch." + (
-        "en.md" if document.endswith(".en.md") else "de.md"
-    )
-    history = (ROOT / example).read_text(encoding="utf-8")
-    full = full_history(history)
+    full = full_history(text)
     assert len(excerpt) >= 3, f"{document}: Auszug zu kurz"
     for line in excerpt:
         prefix = line.removesuffix("…").rstrip()
@@ -66,6 +66,10 @@ def repo(tmp_path):
         "scripts/render-readme.py",
         "scripts/readme_results.py", "scripts/readme_zitate.py",
         "src/ki_dev/flow/patterns/review.toml",
+        "docs/beispiele/rounding/laeufe/rounding-1/history.txt",
+        "docs/beispiele/rounding/laeufe/rounding-2/history.txt",
+        "docs/beispiele/rounding/laeufe/rounding-1/handoff-worker.md",
+        "docs/beispiele/rounding/laeufe/rounding-3/history.txt",
     ):
         target = tmp_path / name
         target.parent.mkdir(parents=True, exist_ok=True)
@@ -118,10 +122,7 @@ def test_saved_history_drives_both_excerpts_and_render_is_idempotent(
     for name, lead in LEADS.items():
         text = (repo / name).read_text()
         assert text_block_after(text, lead) == expected
-        example = "docs/beispiele/halt-bei-widerspruch." + (
-            "en.md" if name.endswith(".en.md") else "de.md"
-        )
-        full = full_history((repo / example).read_text())
+        full = full_history(text)
         assert full == entries[0]["auszug"][1:]
         first[name] = text
     assert render(repo).returncode == 0
@@ -177,3 +178,21 @@ def test_missing_or_invalid_history_fails_without_stale_output(
     assert original == {
         name: (repo / name).read_bytes() for name in LEADS
     }
+
+
+@pytest.mark.parametrize("document", sorted(LEADS))
+@pytest.mark.parametrize("invalid", ["missing", "duplicate"])
+def test_overview_requires_exactly_one_complete_halt_excerpt(
+    repo, document, invalid,
+):
+    path = repo / document
+    text = path.read_text()
+    if invalid == "missing":
+        text = text.replace("<!-- /readme-halt -->", "")
+    else:
+        text += "\n<!-- readme-halt -->\n<!-- /readme-halt -->\n"
+    path.write_text(text)
+    result = render(repo, "--check")
+    assert result.returncode == 1
+    assert f"{document}: Halt-Auszug unvollständig" in result.stderr
+    assert path.read_text() == text

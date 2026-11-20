@@ -2,7 +2,7 @@
 
 # Deep dive into the minimal example
 
-This page goes deeper into the [minimal example](../README.en.md#minimal-example):
+This page goes deeper into the [minimal example](beispiele/halt-bei-widerspruch.en.md#overview):
 how the flow is defined, what a run records and how ki-dev's parts work
 together. The commands assume the [setup](../README.en.md#1-set-up).
 

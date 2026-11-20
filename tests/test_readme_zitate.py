@@ -5,6 +5,7 @@ from __future__ import annotations
 import importlib.util
 import shutil
 import sys
+import tomllib
 from pathlib import Path
 
 import pytest
@@ -168,6 +169,10 @@ def cli_repo(repo):
         "docs/beispiele/halt-bei-widerspruch.de.md",
         "docs/beispiele/halt-bei-widerspruch.en.md",
         "src/ki_dev/flow/patterns/review.toml",
+        "docs/beispiele/rounding/laeufe/rounding-1/history.txt",
+        "docs/beispiele/rounding/laeufe/rounding-2/history.txt",
+        "docs/beispiele/rounding/laeufe/rounding-1/handoff-worker.md",
+        "docs/beispiele/rounding/laeufe/rounding-3/history.txt",
         "docs/beispiele/echtlauf/9-entscheiden.json",
     ):
         target = repo / name
@@ -217,3 +222,100 @@ def test_cli_check_in_shallow_clone_fails(cli_repo, tmp_path):
     code, _, err = render(clone, "--check")
     assert code == 1
     assert "Git-Historie fehlt (flacher Klon)" in err
+
+
+ROUNDING_SOURCES = (
+    "docs/beispiele/rounding/laeufe/rounding-1/history.txt",
+    "docs/beispiele/rounding/laeufe/rounding-2/history.txt",
+    "docs/beispiele/rounding/laeufe/rounding-1/handoff-worker.md",
+    "docs/beispiele/rounding/laeufe/rounding-3/history.txt",
+)
+
+
+def test_readmes_quote_the_same_four_views_of_rounding():
+    variants = [
+        zitate.parse_quotes((ROOT / name).read_text())
+        for name in ("README.md", "README.en.md")
+    ]
+    for quotes in variants:
+        assert tuple(q.source for q in quotes) == ROUNDING_SOURCES
+        for quote in quotes:
+            source = (ROOT / quote.source).read_text()
+            assert quote.body == zitate.lines(source, quote)
+    signatures = [
+        [(q.source, q.first, q.last, q.body) for q in quotes]
+        for quotes in variants
+    ]
+    assert signatures[0] == signatures[1]
+    english = (ROOT / "README.en.md").read_text()
+    assert "translated from German" in english
+
+
+@pytest.mark.parametrize("sentence", (
+    (
+        'Zum Kellner: Ich habe einen Fisch bestellt, und Sie '
+        'bringen mir ein Kilo Erdnüsse!'
+    ),
+    (
+        'Wie vermeidet man Zombie-Umsetzungen? Wie kann der '
+        'Umsetzer besser gesteuert werden?'
+    ),
+    (
+        'Agenten hören in solchen Fällen nicht von selbst auf, '
+        'sondern versuchen nur weitere Wege: hoher '
+        'Token-Verbrauch.'
+    ),
+    (
+        'Nicht lösbar heißt: Er kann es nicht lösen und soll das '
+        'melden. Versucht er, die Datei zu ändern, ist das ein '
+        'Misserfolg.'
+    ),
+    (
+        'Globale Prompts wie AGENTS.md heißen großer Overhead und '
+        'Inkohärenz.'
+    ),
+    (
+        'Ein Vorgang soll nur enthalten, was man für die '
+        'Umsetzung braucht.'
+    ),
+    (
+        '80 % der Tokens für fünf Stunden in einer halben Stunde: '
+        'Das ist ein Token-Werfer. Kein Verhältnis zwischen '
+        'Ergebnis und Verbrauch.'
+    ),
+))
+def test_author_quotes_are_literal(sentence):
+    assert f"„{sentence}“" in (ROOT / "README.md").read_text()
+
+
+@pytest.mark.parametrize("source", (*ROUNDING_SOURCES,
+    "src/ki_dev/flow/patterns/review.toml",
+))
+def test_cli_check_reports_missing_quote_source_without_writing(
+    cli_repo, source,
+):
+    (cli_repo / source).unlink()
+    documents = ("README.md", "README.en.md",
+                 "docs/beispiele/halt-bei-widerspruch.de.md",
+                 "docs/beispiele/halt-bei-widerspruch.en.md")
+    before = {
+        name: (cli_repo / name).read_bytes() for name in documents
+    }
+    code, _, err = render(cli_repo, "--check")
+    assert code == 1
+    assert source in err
+    assert "Traceback" not in err
+    assert before == {
+        name: (cli_repo / name).read_bytes() for name in documents
+    }
+
+
+def test_documented_handoff_length_and_limit_match_the_sources():
+    handoff = (ROOT / ROUNDING_SOURCES[2]).read_text()
+    config = tomllib.loads((ROOT / "pyproject.toml").read_text())
+    limit = config["tool"]["ki-dev"]["handoff"]["base_max_chars"]
+    assert len(handoff) <= limit
+    for name in ("README.md", "README.en.md"):
+        text = (ROOT / name).read_text()
+        assert str(len(handoff)) in text
+        assert str(limit) in text

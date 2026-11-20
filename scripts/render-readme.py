@@ -248,7 +248,7 @@ def sync_readme(
     quoted, problems = sync_quotes(ROOT, readme, text, refresh_quotes)
     problems += missing_scripts(readme, text)
     problems += toc_problems(readme, text)
-    if readme in ("README.md", "README.en.md") and (
+    if readme.startswith("docs/beispiele/halt-bei-widerspruch.") and (
         text.splitlines().count(HALT_START) != 1
         or text.splitlines().count(HALT_END) != 1
         or not HALT_BLOCK.search(text)

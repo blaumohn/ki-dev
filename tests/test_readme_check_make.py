@@ -27,6 +27,10 @@ COPY = (
     "scripts/render-readme.py",
     "scripts/readme_results.py", "scripts/readme_zitate.py",
     "src/ki_dev/flow/patterns/review.toml",
+    "docs/beispiele/rounding/laeufe/rounding-1/history.txt",
+    "docs/beispiele/rounding/laeufe/rounding-2/history.txt",
+    "docs/beispiele/rounding/laeufe/rounding-1/handoff-worker.md",
+    "docs/beispiele/rounding/laeufe/rounding-3/history.txt",
     "docs/beispiele/echtlauf/9-entscheiden.json",
 )
 # Anfang einer Statuszeile (scripts/readme_results.py).

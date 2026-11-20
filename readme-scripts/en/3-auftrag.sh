@@ -41,7 +41,7 @@ echo "$BEAD"
 # - **The contradiction:** Criterion 1 asks for the numeric comparison;
 #   the second line of `test_version.py` still checks the text
 #   comparison, and criterion 2 forbids changing it. Only a human can
-#   resolve this contradiction; the [example](#minimal-example) is built
+#   resolve this contradiction; the [example](docs/beispiele/halt-bei-widerspruch.en.md#overview) is built
 #   for that.
 # - **Form of the criteria:** They are numbered, and one names the
 #   failure case with `[error]` or, as here, why none applies; otherwise

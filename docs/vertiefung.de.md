@@ -2,7 +2,7 @@
 
 # Vertiefung zum Minimalbeispiel
 
-Diese Seite vertieft das [Minimalbeispiel](../README.md#minimalbeispiel):
+Diese Seite vertieft das [Minimalbeispiel](beispiele/halt-bei-widerspruch.de.md#überblick):
 wie der Ablauf festgelegt ist, was ein Lauf protokolliert und wie die Teile
 von ki-dev zusammenarbeiten. Die Befehle setzen die
 [Einrichtung](../README.md#1-einrichten) voraus.

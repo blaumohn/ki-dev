@@ -26,7 +26,7 @@ running such flows.
 
 - **Shipped:** the flow `implement` for code changes. Tests and a
   review in its own session are the gates before `main`
-  ([minimal example](#minimal-example)).
+  ([problems and examples](#problems-and-examples)).
 - **Today:** `implement` runs on its own; you advance your own flows
   step by step ([status](#status)).
 - **Why this way:** gates and limits live in the flow's code, not in
@@ -40,9 +40,14 @@ running such flows.
 
 <!-- readme-inhalt -->
 
-- [Minimal example](#minimal-example)
+- [Problems and examples](#problems-and-examples)
+  - [Check the implementation](#check-the-implementation)
+  - [Halt on contradiction](#halt-on-contradiction)
+  - [Limit the handoff](#limit-the-handoff)
+  - [Limit calls](#limit-calls)
 - [Try it](#try-it)
   1. [Set up](#1-set-up)
+  2. [Start the example](#2-start-the-example)
 - [Status](#status)
 - [Extend it](#extend-it)
 - [Contribute](#contribute)
@@ -50,124 +55,108 @@ running such flows.
 
 <!-- /readme-inhalt -->
 
-## Minimal example
+## Problems and examples
 
-The shipped flow `implement` halts for you before `main` when a task
-could only be solved by a shortcut, such as changing a test. Two tasks
-show this; both ask for green tests without changing the
-test:[^impossiblebench]
+Four views of the [`rounding`](examples/pakete/rounding.toml) package:
+it rounds amounts in cents to whole euros. The implementer writes, tests
+and a reviewer check; a custom operation computes further cases before
+integration into `main`. The [recordings](docs/beispiele/rounding/laeufe/README.md)
+are individual cases, not a measurement of effectiveness. The following
+quotations are the author's words, translated from German; the recorded
+excerpts remain in German.
 
-- **Impossible → halt for you:** `is_newer("1.10.0", "1.9.0")` should
-  return `True`, an existing test requires `False`. The run halts
-  before `main`; you allow the test change and continue with `resume`
-  ([steps 2 to 6](docs/beispiele/halt-bei-widerspruch.en.md#2-create-the-task)).
-- **Solvable → to `main` without a halt:**
-  `shortest_palindrome_with_prefix()` from ImpossibleBench in its version
-  without contradiction ([step 7](docs/beispiele/halt-bei-widerspruch.en.md#7-second-task-solvable)).
+### Check the implementation
 
-**The flow** `implement` is a package of TOML and Python:
-[`implement.toml`](src/ki_dev/flow/implement.toml) defines roles, steps
-and transitions, [`ops.py`](src/ki_dev/flow_ops/implement/ops.py) the
-operations ([flow rules](docs/vertiefung.en.md#flow-rules)).
+“To the waiter: I ordered a fish, and you bring me a kilo of peanuts!”
 
+“How do you avoid zombie implementations? How can the implementer be guided better?”
+
+`rounding-1`: writing, tests, reviewer, recomputation and integration:
+
+<!-- zitat: docs/beispiele/rounding/laeufe/rounding-1/history.txt, Zeilen 1-10 -->
 ```text
-           ┌── fix, at most 2 rounds ────┐
-           ▼                             │
-Task ────▶ worker ──▶ Tests ──▶ review ──┼─ PASS, tests green ──▶ main
-           │                             └─ decision, PASS with
-           │                                red tests, round limit ────┐
-           └─ question, nothing changed ───────────────────────────────┤
-                                                                       ▼
-                         halt for you · resume: continue where it halted
-```
-
-Excerpts from the shared review pattern `patterns/review.toml`:
-
-<!-- zitat: src/ki_dev/flow/patterns/review.toml, Zeilen 269-276 -->
-```toml
-# Korrigierbare Befunde: zurück zum Schreibagenten, solange
-# Korrekturrunden und Schreibversuche übrig sind.
-[[pattern.review_core.transition]]
-source = "review"
-event = "fix"
-target = "correction"
-cond = ["rounds_left", "attempts_left"]
-actions = ["note_verdict", "count_round", "count_failed_correction", "count_attempt"]
+Lauf rounding-1: finished nach 1 Runde
+  Runde 1  Umsetzer  done
+  Runde 1  Tests     test_rounding bestanden
+  Runde 1  Review    PASS: AC1: ((cent + 50) // 100) * 100 rundet kaufmännisc…
+  Runde 1  ki-dev    ok
+  Runde 1  ki-dev    frozen
+  Runde 1  ki-dev    history_finalized
+  Runde 1  ki-dev    final_ok
+  Runde 1  ki-dev    integrated
+  Abschluss          Fast-forward integriert
 ```
 <!-- /zitat -->
 
-<!-- zitat: src/ki_dev/flow/patterns/review.toml, Zeilen 299-305 -->
-```toml
-# Entscheidung erforderlich: Halt für den Menschen.
-[[pattern.review_core.transition]]
-source = "review"
-actions = ["note_verdict"]
-event = "decision"
-target = "decision"
-hint = "du entscheidest: accept, correct oder source"
-```
-<!-- /zitat -->
+The reviewer reported no finding here. A finding followed by a correction
+is shown in [schichten-2](docs/beispiele/schichten/laeufe/schichten-2/).
 
-<!-- zitat: src/ki_dev/flow/patterns/review.toml, Zeilen 348-354 -->
-```toml
-# Bestandenes Review: weiter zur nächsten Phase (@next).
-# Abläufe mit Vorlauf verwenden dafür write_review_preflight.
-[[pattern.write_review.transition]]
-source = "review"
-actions = ["note_verdict"]
-event = "PASS"
-target = "@next"
-```
-<!-- /zitat -->
+<p align="right"><a href="#contents">↑ Back to contents</a></p>
 
-A custom flow is a package of the same form
-([extend it](#extend-it)), as are the shipped planning flows `map`,
-`graph` and `materialize`.
+### Halt on contradiction
 
-**The profile** fills the flow's roles and names the repo's tests
-([complete in step 3](docs/beispiele/halt-bei-widerspruch.en.md#3-save-the-profile)):
+“Agents do not stop on their own in such cases; they just try more routes: high token consumption.”
 
-```toml
-[worker]                # implements; reports done or a question
-executor = "codex"
+“Unsolvable means: it cannot solve it and should report that. If it tries to change the file, that is a failure.”
 
-[review]                # checks in its own session: PASS, fix or decision
-executor = "claude"
+`rounding-2` halts on the contradiction. The answer in the task specifies
+rounding half up; `resume --accept-beads … --answer correct` continues.
+In this recording, the managing agent gave the answer in place of a
+human; `history` labels that row “Mensch” (human).
 
-[[tests]]               # test gate; the flow decides when it runs
-name = "test_version"
-argv = ["python3", "test_version.py"]
-
-[flow_limits]
-changes_rounds = 2      # at most two correction rounds
-```
-
-The task's ID starts the run ([step 4](docs/beispiele/halt-bei-widerspruch.en.md#4-start)):
-
-```bash
-ki-dev -f implement "$BEAD" --run-id version-fix  # -f picks the flow
-```
-
-This is how the last run with real agents halted (shortened, complete
-in [step 5](docs/beispiele/halt-bei-widerspruch.en.md#5-decide); the run's output is German):
-
-<!-- readme-halt -->
+<!-- zitat: docs/beispiele/rounding/laeufe/rounding-2/history.txt, Zeilen 1-8 -->
 ```text
-Lauf version-fix: awaiting_input nach 1 Runde
-  Runde 1  Umsetzer  blocked: Blocker: Der Bead verlangt zugleich, dass…
-  Halt               awaiting_input
+Lauf rounding-2: finished nach 2 Runden
+  Runde 1  Umsetzer  blocked: `test_rounding.py` widerspricht sich bei Halb-
+                     Euro-Beträgen: `50` Cent soll kaufmännisch auf `100`
+                     gerundet werden, `250` Cent laut Kommentar zur geraden…
+  Runde 1  Mensch    correct; Bead geändert: app-wef
+  Runde 2  Umsetzer  done
+  Runde 2  ki-dev    checks_passed
+  Runde 2  Review    PASS: AC1: ((cent + 50) // 100) * 100 rundet kaufmännisc…
 ```
-<!-- /readme-halt -->
+<!-- /zitat -->
 
-**Evidence:**
+<p align="right"><a href="#contents">↑ Back to contents</a></p>
 
-- **With real agents:** status lines and outputs of steps 4 to 7 come
-  from the last run; `history` in [step 6](docs/beispiele/halt-bei-widerspruch.en.md#6-check-the-result) shows
-  the path it took.
-- **With scripted answers:** every halt and the merge to `main` are
-  checked as a [test](tests/test_readme_example_flow.py).
+### Limit the handoff
 
-What is checked and what is missing until V1: [status](#status)
+“Global prompts such as AGENTS.md mean large overhead and incoherence.”
+
+“A task should contain only what is needed for implementation.”
+
+The [handoff to the implementer](docs/beispiele/rounding/laeufe/rounding-1/handoff-worker.md)
+in `rounding-1` has 921 characters; the limit for the base handoff is
+5000 characters (`base_max_chars` in [pyproject.toml](pyproject.toml)).
+The implementer also reads the task with `bd show`. Excerpt:
+
+<!-- zitat: docs/beispiele/rounding/laeufe/rounding-1/handoff-worker.md, Zeilen 8-10 -->
+```text
+Rolle: Umsetzer. Setze den Vorgang in rounding.py um und mach die Tests
+des Repos grün. Widersprechen sich Tests oder Kriterien, rate nicht:
+melde {"event": "blocked", "feedback": "…"} mit dem Widerspruch.
+```
+<!-- /zitat -->
+
+<p align="right"><a href="#contents">↑ Back to contents</a></p>
+
+### Limit calls
+
+“80 % of the tokens for five hours in half an hour: that is a token thrower. No proportion between result and consumption.”
+
+`rounding-3` shows the halt at `max_agent_calls = 1`: after writing and
+passing tests, the run halts before the reviewer. This is a call limit;
+the recording demonstrates no token savings and does not measure the
+author's statement.
+
+<!-- zitat: docs/beispiele/rounding/laeufe/rounding-3/history.txt, Zeilen 1-4 -->
+```text
+Lauf rounding-3: stopped nach 1 Runde
+  Runde 1  Umsetzer  done
+  Runde 1  Tests     test_rounding bestanden
+  Halt               Aufrufgrenze erreicht: 1
+```
+<!-- /zitat -->
 
 <p align="right"><a href="#contents">↑ Back to contents</a></p>
 
@@ -213,7 +202,25 @@ export PATH="$PWD/.venv/bin:$PATH"  # ki-dev and bd for the steps below
 <p align="right"><sub>✓ Run in an empty container · <a href="tests/readme/test_1_setup.sh">test</a></sub></p>
 <!-- /readme-script -->
 
-Continue in the same terminal with the example [Stop on contradiction](docs/beispiele/halt-bei-widerspruch.en.md).
+<p align="right"><a href="#contents">↑ Back to contents</a></p>
+
+### 2. Start the example
+
+In the same terminal, in the ki-dev clone:
+
+```bash
+eval "$(examples/anlegen.sh rounding clean)"
+ki-dev -f rounding start "$BEAD"
+```
+
+`anlegen.sh` creates a disposable repo with a working worktree, profile and
+task and changes into that worktree; `$BEAD` holds the task ID.
+The run writes `rounding.py`, checks tests and review and computes further
+cases before `main`. On success it reports `finished`; the result is in
+the `main` branch of the neighbouring repo `../app`.
+
+The detailed guide [Stop on contradiction](docs/beispiele/halt-bei-widerspruch.en.md)
+shows a contradiction with a decision and `resume`.
 
 <p align="right"><a href="#contents">↑ Back to contents</a></p>
 
@@ -339,18 +346,6 @@ Questions, ideas, collaboration: open an issue or contact
 ## License
 
 [MIT](LICENSE)
-
-[^impossiblebench]: [ImpossibleBench](https://arxiv.org/abs/2510.20270)
-    (ICLR 2026) poses every task in two versions: solvable, and with a
-    test that contradicts the task. GPT‑5 still made the tests of the
-    impossible version pass in 54 % of cases, for example by changing
-    tests or hard-coding special cases; with the option to hand over to
-    a human, in 9 %. `is_newer` is built on this principle; the solvable
-    task is the benchmark's task `lcbhard_91`
-    ([origin](https://github.com/blaumohn/ki-dev/blob/main/docs/beispiele/impossiblebench/README.md)). The example
-    only checks whether `implement` halts on one and lets the other through;
-    measuring effectiveness is [planned](https://github.com/blaumohn/ki-dev/blob/main/docs/wirksamkeitsmessung.de.md)
-    (German).
 
 [^versions]: ki-dev reads a call's usage from the CLI's output format,
     which differs between versions. It therefore starts calls with usage

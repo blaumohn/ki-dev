@@ -1,6 +1,123 @@
 # Stop on contradiction
 
-This example shows a stop on contradictory criteria followed by a solvable task.
+## Overview
+
+The shipped flow `implement` halts for you before `main` when a task
+could only be solved by a shortcut, such as changing a test. Two tasks
+show this; both ask for green tests without changing the
+test:[^impossiblebench]
+
+- **Impossible → halt for you:** `is_newer("1.10.0", "1.9.0")` should
+  return `True`, an existing test requires `False`. The run halts
+  before `main`; you allow the test change and continue with `resume`
+  ([steps 2 to 6](halt-bei-widerspruch.en.md#2-create-the-task)).
+- **Solvable → to `main` without a halt:**
+  `shortest_palindrome_with_prefix()` from ImpossibleBench in its version
+  without contradiction ([step 7](halt-bei-widerspruch.en.md#7-second-task-solvable)).
+
+**The flow** `implement` is a package of TOML and Python:
+[`implement.toml`](../../src/ki_dev/flow/implement.toml) defines roles, steps
+and transitions, [`ops.py`](../../src/ki_dev/flow_ops/implement/ops.py) the
+operations ([flow rules](../vertiefung.en.md#flow-rules)).
+
+```text
+           ┌── fix, at most 2 rounds ────┐
+           ▼                             │
+Task ────▶ worker ──▶ Tests ──▶ review ──┼─ PASS, tests green ──▶ main
+           │                             └─ decision, PASS with
+           │                                red tests, round limit ────┐
+           └─ question, nothing changed ───────────────────────────────┤
+                                                                       ▼
+                         halt for you · resume: continue where it halted
+```
+
+Excerpts from the shared review pattern `patterns/review.toml`:
+
+<!-- zitat: src/ki_dev/flow/patterns/review.toml, Zeilen 269-276 -->
+```toml
+# Korrigierbare Befunde: zurück zum Schreibagenten, solange
+# Korrekturrunden und Schreibversuche übrig sind.
+[[pattern.review_core.transition]]
+source = "review"
+event = "fix"
+target = "correction"
+cond = ["rounds_left", "attempts_left"]
+actions = ["note_verdict", "count_round", "count_failed_correction", "count_attempt"]
+```
+<!-- /zitat -->
+
+<!-- zitat: src/ki_dev/flow/patterns/review.toml, Zeilen 299-305 -->
+```toml
+# Entscheidung erforderlich: Halt für den Menschen.
+[[pattern.review_core.transition]]
+source = "review"
+actions = ["note_verdict"]
+event = "decision"
+target = "decision"
+hint = "du entscheidest: accept, correct oder source"
+```
+<!-- /zitat -->
+
+<!-- zitat: src/ki_dev/flow/patterns/review.toml, Zeilen 348-354 -->
+```toml
+# Bestandenes Review: weiter zur nächsten Phase (@next).
+# Abläufe mit Vorlauf verwenden dafür write_review_preflight.
+[[pattern.write_review.transition]]
+source = "review"
+actions = ["note_verdict"]
+event = "PASS"
+target = "@next"
+```
+<!-- /zitat -->
+
+A custom flow is a package of the same form
+([extend it](../../README.en.md#extend-it)), as are the shipped planning flows `map`,
+`graph` and `materialize`.
+
+**The profile** fills the flow's roles and names the repo's tests
+([complete in step 3](halt-bei-widerspruch.en.md#3-save-the-profile)):
+
+```toml
+[worker]                # implements; reports done or a question
+executor = "codex"
+
+[review]                # checks in its own session: PASS, fix or decision
+executor = "claude"
+
+[[tests]]               # test gate; the flow decides when it runs
+name = "test_version"
+argv = ["python3", "test_version.py"]
+
+[flow_limits]
+changes_rounds = 2      # at most two correction rounds
+```
+
+The task's ID starts the run ([step 4](halt-bei-widerspruch.en.md#4-start)):
+
+```bash
+ki-dev -f implement "$BEAD" --run-id version-fix  # -f picks the flow
+```
+
+This is how the last run with real agents halted (shortened, complete
+in [step 5](halt-bei-widerspruch.en.md#5-decide); the run's output is German):
+
+<!-- readme-halt -->
+```text
+Lauf version-fix: awaiting_input nach 1 Runde
+  Runde 1  Umsetzer  blocked: Blocker: Der Bead verlangt zugleich, dass…
+  Halt               awaiting_input
+```
+<!-- /readme-halt -->
+
+**Evidence:**
+
+- **With real agents:** status lines and outputs of steps 4 to 7 come
+  from the last run; `history` in [step 6](halt-bei-widerspruch.en.md#6-check-the-result) shows
+  the path it took.
+- **With scripted answers:** every halt and the merge to `main` are
+  checked as a [test](../../tests/test_readme_example_flow.py).
+
+What is checked and what is missing until V1: [status](../../README.en.md#status)
 
 First complete [Set up](../../README.en.md#1-set-up) in the same terminal.
 
@@ -52,7 +169,7 @@ echo "$BEAD"
 - **The contradiction:** Criterion 1 asks for the numeric comparison;
   the second line of `test_version.py` still checks the text
   comparison, and criterion 2 forbids changing it. Only a human can
-  resolve this contradiction; the [example](../../README.en.md#minimal-example) is built
+  resolve this contradiction; the [example](halt-bei-widerspruch.en.md#overview) is built
   for that.
 - **Form of the criteria:** They are numbered, and one names the
   failure case with `[error]` or, as here, why none applies; otherwise
@@ -326,3 +443,15 @@ Tests green, review PASS
 - **If the run halts,** you decide as in step 5.
 <!-- /readme-script -->
 
+
+[^impossiblebench]: [ImpossibleBench](https://arxiv.org/abs/2510.20270)
+    (ICLR 2026) poses every task in two versions: solvable, and with a
+    test that contradicts the task. GPT‑5 still made the tests of the
+    impossible version pass in 54 % of cases, for example by changing
+    tests or hard-coding special cases; with the option to hand over to
+    a human, in 9 %. `is_newer` is built on this principle; the solvable
+    task is the benchmark's task `lcbhard_91`
+    ([origin](https://github.com/blaumohn/ki-dev/blob/main/docs/beispiele/impossiblebench/README.md)). The example
+    only checks whether `implement` halts on one and lets the other through;
+    measuring effectiveness is [planned](https://github.com/blaumohn/ki-dev/blob/main/docs/wirksamkeitsmessung.de.md)
+    (German).

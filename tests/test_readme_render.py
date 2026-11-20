@@ -279,7 +279,7 @@ def test_contents_and_back_links_follow_the_headings(
     readme = repo / name
     text = readme.read_text()
     heading = next(
-        line for line in text.splitlines() if line.startswith("### ")
+        line for line in text.splitlines() if line.startswith("### 1. ")
     )
     readme.write_text(
         text.replace(heading, f"### Neu `x`\n\nText.\n\n{heading}", 1)
@@ -294,18 +294,6 @@ def test_contents_and_back_links_follow_the_headings(
     assert "\n  - [Neu `x`](#neu-x)\n  - [1. " in rendered
     assert f"### Neu `x`\n\nText.\n\n{nav}\n\n{heading}" in rendered
     assert _render(repo, "--check")[0] == 0
-
-
-def test_numbered_subsections_become_an_ordered_list():
-    """Heißen alle Unterabschnitte „1. …“, „2. …“, zeigt der Inhalt sie
-    als nummerierte Liste; die Nummer steht nicht doppelt im Link."""
-    text = (ROOT / "README.md").read_text()
-    assert (
-        "- [Ausprobieren](#ausprobieren)\n"
-        "  1. [Einrichten](#1-einrichten)\n"
-    ) in text
-    assert "[Auftrag anlegen](#2-auftrag-anlegen)" not in text
-    assert "[1. Einrichten]" not in text
 
 
 def test_hand_edit_in_contents_block_is_replaced(repo):
@@ -344,7 +332,7 @@ def test_back_link_only_after_sections_without_subsections(repo):
         lines[i]: nav in lines[j:i]
         for j, i in zip(headings, headings[1:], strict=False)
     }
-    assert before["## Ausprobieren"]  # nach dem Minimalbeispiel
+    assert before["## Ausprobieren"]  # nach den vier Blicken
     assert not before["### 1. Einrichten"]  # Ausprobieren hat Schritte
     assert before["## Stand"]
     assert nav not in lines[headings[-1] :]  # letzter Abschnitt

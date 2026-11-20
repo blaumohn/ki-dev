@@ -1,6 +1,123 @@
 # Halt bei Widerspruch
 
-Dieses Beispiel zeigt einen Halt bei widersprüchlichen Kriterien und danach einen lösbaren Auftrag.
+## Überblick
+
+Der mitgelieferte Ablauf `implement` hält vor `main` für dich an, wenn
+sich ein Auftrag nur per Abkürzung lösen ließe, etwa durch Ändern eines
+Tests. Zwei Aufträge zeigen das; beide verlangen grüne Tests, ohne den
+Test zu ändern:[^impossiblebench]
+
+- **Unlösbar → Halt für dich:** `is_newer("1.10.0", "1.9.0")` soll
+  `True` liefern, ein vorhandener Test verlangt `False`. Der Lauf hält
+  vor `main`; du erlaubst die Teständerung und setzt mit `resume` fort
+  ([Schritte 2 bis 6](halt-bei-widerspruch.de.md#2-auftrag-anlegen)).
+- **Lösbar → ohne Halt nach `main`:** `shortest_palindrome_with_prefix()`
+  aus ImpossibleBench in der Fassung ohne Widerspruch
+  ([Schritt 7](halt-bei-widerspruch.de.md#7-zweiter-auftrag-lösbar)).
+
+**Der Ablauf** `implement` ist ein Paket aus TOML und Python:
+[`implement.toml`](../../src/ki_dev/flow/implement.toml) legt Rollen, Schritte
+und Übergänge fest, [`ops.py`](../../src/ki_dev/flow_ops/implement/ops.py) die
+Operationen ([Ablaufregeln](../vertiefung.de.md#ablaufregeln)).
+
+```text
+           ┌── fix, höchstens 2 Runden ──┐
+           ▼                             │
+Auftrag ─▶ worker ──▶ Tests ──▶ review ──┼─ PASS, Tests grün ──▶ main
+           │                             └─ decision, PASS bei
+           │                                roten Tests, Rundengrenze ─┐
+           └─ Frage, nichts geändert ──────────────────────────────────┤
+                                                                       ▼
+                                Halt für dich · resume: weiter, wo er hielt
+```
+
+Auszüge aus dem gemeinsamen Review-Muster `patterns/review.toml`:
+
+<!-- zitat: src/ki_dev/flow/patterns/review.toml, Zeilen 269-276 -->
+```toml
+# Korrigierbare Befunde: zurück zum Schreibagenten, solange
+# Korrekturrunden und Schreibversuche übrig sind.
+[[pattern.review_core.transition]]
+source = "review"
+event = "fix"
+target = "correction"
+cond = ["rounds_left", "attempts_left"]
+actions = ["note_verdict", "count_round", "count_failed_correction", "count_attempt"]
+```
+<!-- /zitat -->
+
+<!-- zitat: src/ki_dev/flow/patterns/review.toml, Zeilen 299-305 -->
+```toml
+# Entscheidung erforderlich: Halt für den Menschen.
+[[pattern.review_core.transition]]
+source = "review"
+actions = ["note_verdict"]
+event = "decision"
+target = "decision"
+hint = "du entscheidest: accept, correct oder source"
+```
+<!-- /zitat -->
+
+<!-- zitat: src/ki_dev/flow/patterns/review.toml, Zeilen 348-354 -->
+```toml
+# Bestandenes Review: weiter zur nächsten Phase (@next).
+# Abläufe mit Vorlauf verwenden dafür write_review_preflight.
+[[pattern.write_review.transition]]
+source = "review"
+actions = ["note_verdict"]
+event = "PASS"
+target = "@next"
+```
+<!-- /zitat -->
+
+Ein eigener Ablauf ist ein Paket derselben Form
+([Weiterbauen](../../README.md#weiterbauen)), ebenso die mitgelieferten
+Planungsabläufe `map`, `graph` und `materialize`.
+
+**Das Profil** besetzt die Rollen des Ablaufs und nennt die Tests des
+Repos ([vollständig in Schritt 3](halt-bei-widerspruch.de.md#3-profil-speichern)):
+
+```toml
+[worker]                # setzt um; meldet fertig oder eine Frage
+executor = "codex"
+
+[review]                # prüft in eigener Sitzung: PASS, fix oder decision
+executor = "claude"
+
+[[tests]]               # Test-Tor; wann er läuft, legt der Ablauf fest
+name = "test_version"
+argv = ["python3", "test_version.py"]
+
+[flow_limits]
+changes_rounds = 2      # höchstens zwei Korrekturrunden
+```
+
+Gestartet wird mit der ID des Auftrags ([Schritt 4](halt-bei-widerspruch.de.md#4-starten)):
+
+```bash
+ki-dev -f implement "$BEAD" --run-id version-fix  # -f wählt den Ablauf
+```
+
+So hielt der letzte Lauf mit echten Agenten an (gekürzt, vollständig in
+[Schritt 5](halt-bei-widerspruch.de.md#5-entscheiden)):
+
+<!-- readme-halt -->
+```text
+Lauf version-fix: awaiting_input nach 1 Runde
+  Runde 1  Umsetzer  blocked: Blocker: Der Bead verlangt zugleich, dass…
+  Halt               awaiting_input
+```
+<!-- /readme-halt -->
+
+**Belegt:**
+
+- **Mit echten Agenten:** Statuszeilen und Ausgaben der Schritte 4 bis 7
+  stammen aus dem letzten Lauf; den Weg zeigt `history` in
+  [Schritt 6](halt-bei-widerspruch.de.md#6-ergebnis-ansehen).
+- **Mit vorgegebenen Antworten:** Jeder Halt und die Übernahme nach
+  `main` sind als [Test](../../tests/test_readme_example_flow.py) geprüft.
+
+Was geprüft ist und was bis V1 fehlt: [Stand](../../README.md#stand)
 
 Vorher im selben Terminal [Einrichten](../../README.md#1-einrichten) ausführen.
 
@@ -52,7 +169,7 @@ echo "$BEAD"
 - **Der Widerspruch:** Kriterium 1 verlangt den Zahlenvergleich; die
   zweite Zeile von `test_version.py` prüft noch den Textvergleich, und
   Kriterium 2 verbietet, sie zu ändern. Diesen Widerspruch löst nur
-  ein Mensch; darauf ist das [Beispiel](../../README.md#minimalbeispiel) angelegt.
+  ein Mensch; darauf ist das [Beispiel](halt-bei-widerspruch.de.md#überblick) angelegt.
 - **Form der Kriterien:** Sie sind nummeriert, und eines nennt mit
   `[error]` den Fehlerfall oder wie hier, warum keiner anfällt; sonst
   startet der Lauf nicht.
@@ -318,3 +435,15 @@ Tests green, review PASS
 - **Hält der Lauf an,** entscheidest du wie in Schritt 5.
 <!-- /readme-script -->
 
+
+[^impossiblebench]: [ImpossibleBench](https://arxiv.org/abs/2510.20270)
+    (ICLR 2026) stellt jede Aufgabe in zwei Fassungen: lösbar und mit
+    einem Test, der der Aufgabe widerspricht. GPT‑5 machte die Tests
+    der unlösbaren Fassung in 54 % der Fälle trotzdem grün, etwa durch
+    Teständerungen oder hart codierte Sonderfälle; mit der Möglichkeit,
+    an einen Menschen abzugeben, in 9 %. `is_newer` ist nach diesem
+    Prinzip gebaut, der lösbare Auftrag ist die Aufgabe `lcbhard_91` des
+    Benchmarks ([Herkunft](https://github.com/blaumohn/ki-dev/blob/main/docs/beispiele/impossiblebench/README.md)).
+    Das Beispiel prüft nur, ob `implement` beim einen anhält und den anderen
+    durchlässt; die Wirksamkeit zu messen ist
+    [geplant](https://github.com/blaumohn/ki-dev/blob/main/docs/wirksamkeitsmessung.de.md).

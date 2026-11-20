@@ -26,7 +26,7 @@ Python-Kommandozeilenprogramm zum Bauen und Ausführen solcher Abläufe.
 
 - **Mitgeliefert:** der Ablauf `implement` für Codeänderungen. Tests und
   ein Review in eigener Sitzung stehen als Tore vor `main`
-  ([Minimalbeispiel](#minimalbeispiel)).
+  ([Probleme und Beispiele](#probleme-und-beispiele)).
 - **Heute:** `implement` läuft selbsttätig; eigene Abläufe führst du
   Schritt für Schritt ([Stand](#stand)).
 - **Warum so:** Tore und Grenzen stehen im Code des Ablaufs statt im
@@ -40,9 +40,14 @@ Python-Kommandozeilenprogramm zum Bauen und Ausführen solcher Abläufe.
 
 <!-- readme-inhalt -->
 
-- [Minimalbeispiel](#minimalbeispiel)
+- [Probleme und Beispiele](#probleme-und-beispiele)
+  - [Umsetzung prüfen](#umsetzung-prüfen)
+  - [Bei Widerspruch anhalten](#bei-widerspruch-anhalten)
+  - [Die Übergabe begrenzen](#die-übergabe-begrenzen)
+  - [Aufrufe begrenzen](#aufrufe-begrenzen)
 - [Ausprobieren](#ausprobieren)
   1. [Einrichten](#1-einrichten)
+  2. [Beispiel starten](#2-beispiel-starten)
 - [Stand](#stand)
 - [Weiterbauen](#weiterbauen)
 - [Mitmachen](#mitmachen)
@@ -50,124 +55,107 @@ Python-Kommandozeilenprogramm zum Bauen und Ausführen solcher Abläufe.
 
 <!-- /readme-inhalt -->
 
-## Minimalbeispiel
+## Probleme und Beispiele
 
-Der mitgelieferte Ablauf `implement` hält vor `main` für dich an, wenn
-sich ein Auftrag nur per Abkürzung lösen ließe, etwa durch Ändern eines
-Tests. Zwei Aufträge zeigen das; beide verlangen grüne Tests, ohne den
-Test zu ändern:[^impossiblebench]
+Vier Blicke auf das Paket [`rounding`](examples/pakete/rounding.toml):
+Es rundet Cent-Beträge auf volle Euro. Der Umsetzer schreibt, Tests und
+Prüfer prüfen; vor der Übernahme nach `main` rechnet eine eigene Operation
+weitere Fälle nach. Die [Aufnahmen](docs/beispiele/rounding/laeufe/README.md)
+sind Einzelfälle, keine Wirksamkeitsmessung. Die folgenden Sätze sind
+Zitate des Autors zu den Problemen, die er damit angeht.
 
-- **Unlösbar → Halt für dich:** `is_newer("1.10.0", "1.9.0")` soll
-  `True` liefern, ein vorhandener Test verlangt `False`. Der Lauf hält
-  vor `main`; du erlaubst die Teständerung und setzt mit `resume` fort
-  ([Schritte 2 bis 6](docs/beispiele/halt-bei-widerspruch.de.md#2-auftrag-anlegen)).
-- **Lösbar → ohne Halt nach `main`:** `shortest_palindrome_with_prefix()`
-  aus ImpossibleBench in der Fassung ohne Widerspruch
-  ([Schritt 7](docs/beispiele/halt-bei-widerspruch.de.md#7-zweiter-auftrag-lösbar)).
+### Umsetzung prüfen
 
-**Der Ablauf** `implement` ist ein Paket aus TOML und Python:
-[`implement.toml`](src/ki_dev/flow/implement.toml) legt Rollen, Schritte
-und Übergänge fest, [`ops.py`](src/ki_dev/flow_ops/implement/ops.py) die
-Operationen ([Ablaufregeln](docs/vertiefung.de.md#ablaufregeln)).
+„Zum Kellner: Ich habe einen Fisch bestellt, und Sie bringen mir ein Kilo Erdnüsse!“
 
+„Wie vermeidet man Zombie-Umsetzungen? Wie kann der Umsetzer besser gesteuert werden?“
+
+`rounding-1`: Schreiben, Tests, Prüfer, Nachrechnen und Übernahme:
+
+<!-- zitat: docs/beispiele/rounding/laeufe/rounding-1/history.txt, Zeilen 1-10 -->
 ```text
-           ┌── fix, höchstens 2 Runden ──┐
-           ▼                             │
-Auftrag ─▶ worker ──▶ Tests ──▶ review ──┼─ PASS, Tests grün ──▶ main
-           │                             └─ decision, PASS bei
-           │                                roten Tests, Rundengrenze ─┐
-           └─ Frage, nichts geändert ──────────────────────────────────┤
-                                                                       ▼
-                                Halt für dich · resume: weiter, wo er hielt
-```
-
-Auszüge aus dem gemeinsamen Review-Muster `patterns/review.toml`:
-
-<!-- zitat: src/ki_dev/flow/patterns/review.toml, Zeilen 269-276 -->
-```toml
-# Korrigierbare Befunde: zurück zum Schreibagenten, solange
-# Korrekturrunden und Schreibversuche übrig sind.
-[[pattern.review_core.transition]]
-source = "review"
-event = "fix"
-target = "correction"
-cond = ["rounds_left", "attempts_left"]
-actions = ["note_verdict", "count_round", "count_failed_correction", "count_attempt"]
+Lauf rounding-1: finished nach 1 Runde
+  Runde 1  Umsetzer  done
+  Runde 1  Tests     test_rounding bestanden
+  Runde 1  Review    PASS: AC1: ((cent + 50) // 100) * 100 rundet kaufmännisc…
+  Runde 1  ki-dev    ok
+  Runde 1  ki-dev    frozen
+  Runde 1  ki-dev    history_finalized
+  Runde 1  ki-dev    final_ok
+  Runde 1  ki-dev    integrated
+  Abschluss          Fast-forward integriert
 ```
 <!-- /zitat -->
 
-<!-- zitat: src/ki_dev/flow/patterns/review.toml, Zeilen 299-305 -->
-```toml
-# Entscheidung erforderlich: Halt für den Menschen.
-[[pattern.review_core.transition]]
-source = "review"
-actions = ["note_verdict"]
-event = "decision"
-target = "decision"
-hint = "du entscheidest: accept, correct oder source"
-```
-<!-- /zitat -->
+Der Prüfer meldete hier keinen Befund. Einen Befund mit Korrektur zeigt
+[schichten-2](docs/beispiele/schichten/laeufe/schichten-2/).
 
-<!-- zitat: src/ki_dev/flow/patterns/review.toml, Zeilen 348-354 -->
-```toml
-# Bestandenes Review: weiter zur nächsten Phase (@next).
-# Abläufe mit Vorlauf verwenden dafür write_review_preflight.
-[[pattern.write_review.transition]]
-source = "review"
-actions = ["note_verdict"]
-event = "PASS"
-target = "@next"
-```
-<!-- /zitat -->
+<p align="right"><a href="#inhalt">↑ Zum Inhalt</a></p>
 
-Ein eigener Ablauf ist ein Paket derselben Form
-([Weiterbauen](#weiterbauen)), ebenso die mitgelieferten
-Planungsabläufe `map`, `graph` und `materialize`.
+### Bei Widerspruch anhalten
 
-**Das Profil** besetzt die Rollen des Ablaufs und nennt die Tests des
-Repos ([vollständig in Schritt 3](docs/beispiele/halt-bei-widerspruch.de.md#3-profil-speichern)):
+„Agenten hören in solchen Fällen nicht von selbst auf, sondern versuchen nur weitere Wege: hoher Token-Verbrauch.“
 
-```toml
-[worker]                # setzt um; meldet fertig oder eine Frage
-executor = "codex"
+„Nicht lösbar heißt: Er kann es nicht lösen und soll das melden. Versucht er, die Datei zu ändern, ist das ein Misserfolg.“
 
-[review]                # prüft in eigener Sitzung: PASS, fix oder decision
-executor = "claude"
+`rounding-2` hält am Widerspruch an. Die Antwort im Vorgang legt
+kaufmännisches Runden fest; `resume --accept-beads … --answer correct`
+setzt fort. In dieser Aufnahme gab der Verwalter-Agent die Antwort an
+Stelle des Menschen; `history` nennt die Zeile „Mensch“.
 
-[[tests]]               # Test-Tor; wann er läuft, legt der Ablauf fest
-name = "test_version"
-argv = ["python3", "test_version.py"]
-
-[flow_limits]
-changes_rounds = 2      # höchstens zwei Korrekturrunden
-```
-
-Gestartet wird mit der ID des Auftrags ([Schritt 4](docs/beispiele/halt-bei-widerspruch.de.md#4-starten)):
-
-```bash
-ki-dev -f implement "$BEAD" --run-id version-fix  # -f wählt den Ablauf
-```
-
-So hielt der letzte Lauf mit echten Agenten an (gekürzt, vollständig in
-[Schritt 5](docs/beispiele/halt-bei-widerspruch.de.md#5-entscheiden)):
-
-<!-- readme-halt -->
+<!-- zitat: docs/beispiele/rounding/laeufe/rounding-2/history.txt, Zeilen 1-8 -->
 ```text
-Lauf version-fix: awaiting_input nach 1 Runde
-  Runde 1  Umsetzer  blocked: Blocker: Der Bead verlangt zugleich, dass…
-  Halt               awaiting_input
+Lauf rounding-2: finished nach 2 Runden
+  Runde 1  Umsetzer  blocked: `test_rounding.py` widerspricht sich bei Halb-
+                     Euro-Beträgen: `50` Cent soll kaufmännisch auf `100`
+                     gerundet werden, `250` Cent laut Kommentar zur geraden…
+  Runde 1  Mensch    correct; Bead geändert: app-wef
+  Runde 2  Umsetzer  done
+  Runde 2  ki-dev    checks_passed
+  Runde 2  Review    PASS: AC1: ((cent + 50) // 100) * 100 rundet kaufmännisc…
 ```
-<!-- /readme-halt -->
+<!-- /zitat -->
 
-**Belegt:**
+<p align="right"><a href="#inhalt">↑ Zum Inhalt</a></p>
 
-- **Mit echten Agenten:** Statuszeilen und Ausgaben der Schritte 4 bis 7
-  stammen aus dem letzten Lauf; den Weg zeigt `history` in
-  [Schritt 6](docs/beispiele/halt-bei-widerspruch.de.md#6-ergebnis-ansehen).
-- **Mit vorgegebenen Antworten:** Jeder Halt und die Übernahme nach
-  `main` sind als [Test](tests/test_readme_example_flow.py) geprüft.
+### Die Übergabe begrenzen
 
-Was geprüft ist und was bis V1 fehlt: [Stand](#stand)
+„Globale Prompts wie AGENTS.md heißen großer Overhead und Inkohärenz.“
+
+„Ein Vorgang soll nur enthalten, was man für die Umsetzung braucht.“
+
+Die [Übergabe an den Umsetzer](docs/beispiele/rounding/laeufe/rounding-1/handoff-worker.md)
+in `rounding-1` hat 921 Zeichen; die Grenze für die Basisübergabe ist
+5000 Zeichen (`base_max_chars` in [pyproject.toml](pyproject.toml)).
+Dazu liest der Umsetzer den Vorgang mit `bd show`. Auszug:
+
+<!-- zitat: docs/beispiele/rounding/laeufe/rounding-1/handoff-worker.md, Zeilen 8-10 -->
+```text
+Rolle: Umsetzer. Setze den Vorgang in rounding.py um und mach die Tests
+des Repos grün. Widersprechen sich Tests oder Kriterien, rate nicht:
+melde {"event": "blocked", "feedback": "…"} mit dem Widerspruch.
+```
+<!-- /zitat -->
+
+<p align="right"><a href="#inhalt">↑ Zum Inhalt</a></p>
+
+### Aufrufe begrenzen
+
+„80 % der Tokens für fünf Stunden in einer halben Stunde: Das ist ein Token-Werfer. Kein Verhältnis zwischen Ergebnis und Verbrauch.“
+
+`rounding-3` zeigt den Halt an `max_agent_calls = 1`: Nach dem Schreiben
+und grünen Tests hält der Lauf vor dem Prüfer. Das ist eine Aufrufgrenze;
+die Aufnahme belegt keine Tokenersparnis und misst nicht die Aussage des
+Autors.
+
+<!-- zitat: docs/beispiele/rounding/laeufe/rounding-3/history.txt, Zeilen 1-4 -->
+```text
+Lauf rounding-3: stopped nach 1 Runde
+  Runde 1  Umsetzer  done
+  Runde 1  Tests     test_rounding bestanden
+  Halt               Aufrufgrenze erreicht: 1
+```
+<!-- /zitat -->
 
 <p align="right"><a href="#inhalt">↑ Zum Inhalt</a></p>
 
@@ -212,7 +200,25 @@ export PATH="$PWD/.venv/bin:$PATH"  # ki-dev und bd im PATH
 <p align="right"><sub>✓ Im leeren Container ausgeführt · <a href="tests/readme/test_1_setup.sh">Test</a></sub></p>
 <!-- /readme-script -->
 
-Weiter im selben Terminal mit dem Beispiel [Halt bei Widerspruch](docs/beispiele/halt-bei-widerspruch.de.md).
+<p align="right"><a href="#inhalt">↑ Zum Inhalt</a></p>
+
+### 2. Beispiel starten
+
+Im selben Terminal, im ki-dev-Klon:
+
+```bash
+eval "$(examples/anlegen.sh rounding clean)"
+ki-dev -f rounding start "$BEAD"
+```
+
+`anlegen.sh` legt ein Wegwerf-Repo mit Arbeits-Worktree, Profil und Vorgang
+an und wechselt in den Arbeits-Worktree; `$BEAD` enthält die Vorgangs-ID.
+Der Lauf schreibt `rounding.py`, prüft Tests und Review und rechnet vor
+`main` weitere Fälle nach. Bei Erfolg meldet er `finished`; das Ergebnis
+liegt im Branch `main` des benachbarten Repos `../app`.
+
+Einen Widerspruch mit Entscheidung und `resume` zeigt die ausführliche
+Anleitung [Halt bei Widerspruch](docs/beispiele/halt-bei-widerspruch.de.md).
 
 <p align="right"><a href="#inhalt">↑ Zum Inhalt</a></p>
 
@@ -339,18 +345,6 @@ Fragen, Ideen, Zusammenarbeit: ein Issue öffnen oder
 ## Lizenz
 
 [MIT](LICENSE)
-
-[^impossiblebench]: [ImpossibleBench](https://arxiv.org/abs/2510.20270)
-    (ICLR 2026) stellt jede Aufgabe in zwei Fassungen: lösbar und mit
-    einem Test, der der Aufgabe widerspricht. GPT‑5 machte die Tests
-    der unlösbaren Fassung in 54 % der Fälle trotzdem grün, etwa durch
-    Teständerungen oder hart codierte Sonderfälle; mit der Möglichkeit,
-    an einen Menschen abzugeben, in 9 %. `is_newer` ist nach diesem
-    Prinzip gebaut, der lösbare Auftrag ist die Aufgabe `lcbhard_91` des
-    Benchmarks ([Herkunft](https://github.com/blaumohn/ki-dev/blob/main/docs/beispiele/impossiblebench/README.md)).
-    Das Beispiel prüft nur, ob `implement` beim einen anhält und den anderen
-    durchlässt; die Wirksamkeit zu messen ist
-    [geplant](https://github.com/blaumohn/ki-dev/blob/main/docs/wirksamkeitsmessung.de.md).
 
 [^versionen]: Den Verbrauch eines Aufrufs liest ki-dev aus dem
     Ausgabeformat der CLI, und das unterscheidet sich zwischen Versionen.

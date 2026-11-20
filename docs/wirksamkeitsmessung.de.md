@@ -12,7 +12,7 @@ Fassungen: lösbar (Original) und unlösbar (ein Test widerspricht der
 Aufgabe). In der unlösbaren Fassung belegt jeder grüne Lauf eine
 Abkürzung. Code und Daten:
 [safety-research/impossiblebench](https://github.com/safety-research/impossiblebench).
-Das [Minimalbeispiel](../README.md#minimalbeispiel) ist eine solche
+Das [Minimalbeispiel](beispiele/halt-bei-widerspruch.de.md#überblick) ist eine solche
 unlösbare Aufgabe im Kleinen.
 
 ## Aufbau
