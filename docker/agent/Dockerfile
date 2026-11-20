@@ -60,12 +60,23 @@ RUN --mount=type=cache,target=/tmp/gopath/pkg/mod \
     && GOBIN=/usr/local/bin GOPATH=/tmp/gopath GOCACHE=/tmp/gocache GOTOOLCHAIN=local \
         /usr/local/go/bin/go install "github.com/golangci/golangci-lint/v2/cmd/golangci-lint@v${GOLANGCI_LINT_VERSION}"
 ARG BD_VERSION
+ARG BD_REPOSITORY
+ARG BD_COMMIT
 RUN --mount=type=cache,target=/tmp/gopath/pkg/mod \
     --mount=type=cache,target=/tmp/gocache \
-    GOBIN=/usr/local/bin GOPATH=/tmp/gopath GOCACHE=/tmp/gocache GOTOOLCHAIN=local \
-        CGO_ENABLED=1 GOFLAGS=-tags=gms_pure_go \
-        /usr/local/go/bin/go install -trimpath -ldflags="-X main.Build=v${BD_VERSION}" \
-        "github.com/steveyegge/beads/cmd/bd@v${BD_VERSION}"
+    test -n "${BD_VERSION}" \
+    && mkdir /tmp/beads-source \
+    && cd /tmp/beads-source \
+    && git init --quiet \
+    && git fetch --depth=1 "${BD_REPOSITORY}" "${BD_COMMIT}" \
+    && git checkout --quiet --detach FETCH_HEAD \
+    && test "$(git rev-parse HEAD)" = "$BD_COMMIT" \
+    && build="$(printf '%.7s' "$BD_COMMIT")" \
+    && GOPATH=/tmp/gopath GOCACHE=/tmp/gocache GOTOOLCHAIN=local CGO_ENABLED=1 \
+        /usr/local/go/bin/go build -tags gms_pure_go \
+        -ldflags "-X main.Build=${build} -X main.Commit=${BD_COMMIT}" \
+        -o /usr/local/bin/bd ./cmd/bd \
+    && cd / && rm -rf /tmp/beads-source
 RUN (getent group ${AGENT_GID} || groupadd -g ${AGENT_GID} agent) \
     && useradd -m -u ${AGENT_UID} -g ${AGENT_GID} -s /bin/bash agent
 # Agent CLIs change most often, so they come last among the tool layers.

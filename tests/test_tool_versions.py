@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import re
 import sys
 from pathlib import Path
 
@@ -20,11 +21,16 @@ def test_image_tag_uses_only_canonical_build_arguments(monkeypatch):
     expected = tool_versions.image_tag()
     values = dict(reversed(list(values.items())))
     values["CODEX_LOW_COST_MODEL"] = "other-model"
-    values["BD_COMMIT"] = "f" * 40
-    values["BD_REPOSITORY"] = "https://github.com/other/beads"
     assert tool_versions.image_tag() == expected
-    values["GO_VERSION"] = "999.0.0"
-    assert tool_versions.image_tag() != expected
+    for key, value in (
+        ("BD_COMMIT", "f" * 40),
+        ("BD_REPOSITORY", "https://github.com/other/beads"),
+        ("GO_VERSION", "999.0.0"),
+    ):
+        original = values[key]
+        values[key] = value
+        assert tool_versions.image_tag() != expected
+        values[key] = original
 
 
 def test_build_arguments_cover_dockerfile_pins():
@@ -42,7 +48,14 @@ def test_build_arguments_cover_dockerfile_pins():
     assert output[::2] == ["--build-arg"] * (len(output) // 2)
     arguments = dict(line.split("=", 1) for line in output[1::2])
     assert arguments == tool_versions.build_args()
+    assert {"BD_REPOSITORY", "BD_COMMIT"} <= arguments.keys()
     dockerfile = (root / "docker/agent/Dockerfile").read_text()
+    declared = set(
+        re.findall(r"^ARG ([A-Z][A-Z0-9_]*)", dockerfile, re.M)
+    )
+    # TARGETARCH wird von BuildKit bereitgestellt und ist kein Pin.
+    non_pins = {"AGENT_UID", "AGENT_GID", "TARGETARCH"}
+    assert declared - non_pins == set(arguments)
     for key in arguments:
         assert f"ARG {key}\n" in dockerfile
         assert f"${{{key}}}" in dockerfile

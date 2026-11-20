@@ -377,8 +377,8 @@ add_beads_mount() {
   require_local_bd "$beads_home"
 }
 
-# lint.max-chars exists only in the local bd build (ki-dev-ablauf-qdg); the
-# image's bd would ignore it silently. Drop this check once BD_VERSION has it.
+# Keep requiring the local build for configurations using lint.max-chars
+# (ki-dev-ablauf-qdg), including when an older agent image is selected.
 require_local_bd() {
   local config="$1/.beads/config.yaml"
   if ! grep -Eq '^[^#]*max-chars' "$config" 2>/dev/null; then return; fi
