@@ -22,8 +22,8 @@ class HandoffBaseTooLongError(ValueError):
     """Gerenderte Basisübergabe überschreitet die Grenze (Exit 2).
 
     ``fields`` sind die veränderlichen Anteile (Feldname, Zeichenzahl)
-    ohne Rohtexte; feste Rollen- und Gemeinsamtexte zählen mit, stehen
-    aber nicht darin.
+    ohne Rohtexte. Der übrige feste Text wird, sofern bestimmbar,
+    als eigener Anteil in der Diagnose aufgeführt.
     """
 
     def __init__(
@@ -47,7 +47,8 @@ class HandoffBaseTooLongError(ValueError):
         )
         tail = f" {note}" if note else ""
         budget = MAX_DIAGNOSIS_CHARS - len(head) - len(tail)
-        return head + _share_text(self.fields, budget) + tail
+        shares = _share_text(self.fields, self.actual, budget)
+        return head + shares + tail
 
 
 def check_base_length(
@@ -59,9 +60,15 @@ def check_base_length(
         raise HandoffBaseTooLongError(actual, limit, fields)
 
 
-def _share_text(fields: Sequence[tuple[str, int]], budget: int) -> str:
+def _share_text(
+    fields: Sequence[tuple[str, int]], actual: int, budget: int
+) -> str:
     """Größte Anteile zuerst, soweit sie ins Budget passen."""
-    ranked = [f"{name} {size}" for name, size in _largest_first(fields)]
+    shares = list(fields)
+    fixed = actual - sum(size for _, size in fields)
+    if fields and fixed > 0:
+        shares.append(("fester Text", fixed))
+    ranked = [f"{name} {size}" for name, size in _largest_first(shares)]
     for count in range(len(ranked), 0, -1):
         text = _share_line(ranked, count)
         if len(text) <= budget:
