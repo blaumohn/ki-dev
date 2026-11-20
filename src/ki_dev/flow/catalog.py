@@ -17,3 +17,35 @@ def merge_shared(left: object, right: object, path: str) -> object:
     if left == right:
         return left
     raise FlowError(f"pattern_catalog: {path}: widersprüchlich")
+
+
+def require_patterns(library: dict, resource: object) -> None:
+    """Ein Musterkatalog trägt ``[pattern]``; sonst nennt der
+    Ladefehler Datei und Schlüssel."""
+    if "pattern" not in library:
+        raise FlowError(
+            f"pattern_catalog: {resource}: Schlüssel [pattern] fehlt"
+        )
+
+
+def merge_vocabulary(
+    shared: dict, own: object, catalog: str
+) -> dict:
+    """Vokabular des Katalogs um eigene Namen des Ablaufs ergänzen.
+    Ein Name, den der Katalog schon führt, ist ein Ladefehler: der
+    Ablauf überschreibt keinen gemeinsamen Teil."""
+    if not isinstance(own, dict):
+        raise FlowError("vocabulary: kein Abschnitt")
+    result = {key: list(value) for key, value in shared.items()}
+    for key, names in own.items():
+        if not isinstance(names, list):
+            raise FlowError(f"vocabulary.{key}: keine Liste")
+        known = result.setdefault(key, [])
+        for name in names:
+            if name in known:
+                raise FlowError(
+                    f"vocabulary.{key}: {name} steht schon in "
+                    f"pattern_catalog {catalog}"
+                )
+            known.append(name)
+    return result

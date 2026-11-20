@@ -12,7 +12,11 @@ from typing import cast
 from jsonschema import Draft202012Validator
 
 from ki_dev.flow.binding import parse_bindings
-from ki_dev.flow.catalog import merge_shared
+from ki_dev.flow.catalog import (
+    merge_shared,
+    merge_vocabulary,
+    require_patterns,
+)
 from ki_dev.flow.contract import (
     FINAL_KIND,
     HISTORY,
@@ -110,7 +114,7 @@ def parse_flow(raw: object, root: Traversable = SHIPPED) -> Flow:
     ``root`` ist das Verzeichnis der Ablaufdatei."""
     if isinstance(raw, dict) and "statechart" in raw:
         return _parse_statechart(raw, root)
-    raw = with_pattern_catalog(raw, root)
+    raw, pattern_ops = _merge_catalogs(raw, root)
     _check_schema(raw, _PATTERN_VALIDATOR)
     feedback = load_phase_feedback(cast(dict, raw), Path.cwd())
     where = f"{cast(dict, raw).get('name')}.toml"
@@ -122,6 +126,7 @@ def parse_flow(raw: object, root: Traversable = SHIPPED) -> Flow:
         _flow(table, where, root),
         phases=tuple(phase["id"] for phase in raw.get("phase", ())),
         phase_feedback=feedback,
+        pattern_ops=pattern_ops,
     )
 
 
@@ -142,10 +147,21 @@ def with_pattern_catalog(
     Listen (``state``, ``transition``) werden angehängt, alles andere
     darf der Ablauf nicht überschreiben. Ausnahme: ``ops`` kann das
     Katalogmodul durch ein Paketmodul mit zusätzlichen CLI-Befehlen
-    ergänzen; dieses stellt auch ``package_ops(flow)`` bereit."""
+    ergänzen. ``vocabulary`` ergänzt der Ablauf um eigene Namen
+    (:func:`~ki_dev.flow.catalog.merge_vocabulary`)."""
+    return _merge_catalogs(raw, root)[0]
+
+
+def _merge_catalogs(
+    raw: object, root: Traversable
+) -> tuple[object, str | None]:
+    """Wie :func:`with_pattern_catalog`, dazu das Ops-Modul der
+    Kataloge, wenn der Ablauf ein eigenes ``ops`` nennt (Grundlage des
+    Standard-Paketvertrags, :mod:`ki_dev.step.default_ops`)."""
     if not isinstance(raw, dict) or "pattern_catalog" not in raw:
-        return raw
+        return raw, None
     raw = dict(raw)
+    own_ops = "ops" in raw
     _check_schema(
         raw["pattern_catalog"],
         Draft202012Validator(
@@ -173,6 +189,7 @@ def with_pattern_catalog(
             raise FlowError(
                 f"pattern_catalog: {name} fehlt ({resource})"
             ) from exc
+        require_patterns(library, resource)
         _check_schema(library, _PATTERN_VALIDATOR)
         for key, value in library.pop("pattern").items():
             if key in patterns:
@@ -187,6 +204,10 @@ def with_pattern_catalog(
             elif key == "ops" and key in raw:
                 shared[key] = value
                 continue
+            elif key == "vocabulary" and key in raw:
+                shared[key] = raw[key] = merge_vocabulary(
+                    value, raw[key], name
+                )
             elif key in raw:
                 raise FlowError(
                     f"{key}: überschreibt gemeinsamen Teil aus "
@@ -202,7 +223,7 @@ def with_pattern_catalog(
     return {
         **{k: v for k, v in raw.items() if k != "pattern_catalog"},
         "pattern": {**patterns, **local},
-    }
+    }, cast(str | None, shared.get("ops") if own_ops else None)
 
 
 _SHARED_LISTS = ("state", "transition")

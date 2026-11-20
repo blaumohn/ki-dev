@@ -1,0 +1,3 @@
+Auftrag ${bead}
+
+Antwort: {"event": "done"}

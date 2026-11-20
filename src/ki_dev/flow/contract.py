@@ -174,6 +174,9 @@ class Flow:
         default_factory=dict
     )
     bindings: Mapping[str, Binding] = field(default_factory=dict)
+    pattern_ops: str | None = None
+    """Ops-Modul der Musterkataloge, wenn der Ablauf ein eigenes
+    ``ops`` nennt; Grundlage des Standard-Paketvertrags."""
 
     write_events: Mapping[str, Mapping[str, str]] = field(
         default_factory=dict

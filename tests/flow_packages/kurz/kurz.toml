@@ -1,0 +1,43 @@
+name = "kurz"
+ops = "./kurz"
+start = "count"
+final = ["finished"]
+
+[roles.reader]
+beads = "none"
+worktree = "read"
+
+[vocabulary]
+kinds = ["machine", "work", "final"]
+events = ["counted", "done"]
+operations = ["count", "turn"]
+
+[op.count]
+do = "count_lines"
+input = []
+output = { lines = ["lines"] }
+events = ["counted"]
+
+[[state]]
+id = "count"
+kind = "machine"
+operation = [{ do = "count" }]
+
+[[state]]
+id = "read"
+kind = "work"
+operation = [{ do = "turn", template = "read", role = "reader" }]
+
+[[state]]
+id = "finished"
+kind = "final"
+
+[[transition]]
+source = "count"
+event = "counted"
+target = "read"
+
+[[transition]]
+source = "read"
+event = "done"
+target = "finished"

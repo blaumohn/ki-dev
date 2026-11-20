@@ -21,6 +21,7 @@ from ki_dev.flow.package import find_flow
 from ki_dev.flow_cli import app as flow_app
 from ki_dev.flow_ops import load_ops
 from ki_dev.planning_cli import app as planning_app
+from ki_dev.runner.cli import commands as framework_commands
 from ki_dev.session_cli import app as session_app
 from ki_dev.step.cli import step_app, step_forms
 
@@ -87,7 +88,9 @@ def run_flow(args: list[str]) -> None:
         if rest[:1] == [STEP]:
             step = typer.main.get_command(step_app(flow, path))
         else:
-            command = typer.main.get_command(load_ops(flow, path))
+            command = typer.main.get_command(
+                load_ops(flow, path, framework_commands)
+            )
     except FlowError as exc:
         _abort(f"Ablauffehler: {exc}")
     errors.print(Text(f"Ablauf: {path}", style="dim"))

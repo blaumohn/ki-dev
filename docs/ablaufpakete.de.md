@@ -186,9 +186,9 @@ Die Suchreihenfolge ist lokale Ablaufdatei, `KI_DEV_FLOW_PATH`, Gerüst.
 Fehlt ein Ablauf mit einem ausschließlich im Paket vorhandenen Namen,
 meldet die CLI „Ablauf NAME nicht gefunden“.
 
-Ein Paket mit eigenem Python liefert im Ops-Verzeichnis
-(`ops = "./zaehlen"`) neben `commands` aus `ki_dev.runner.cli` die
-Funktion `package_ops(flow)`. `tests/test_flow_package_own_ops.py`
+Bestimmt ein Paket Deutung und Übergaben selbst, liefert es im
+Ops-Verzeichnis (`ops = "./zaehlen"`) neben `commands` aus
+`ki_dev.runner.cli` die Funktion `package_ops(flow)`. `tests/test_flow_package_own_ops.py`
 fährt so ein Paket mit eigenen Zuständen ohne Muster bis `finished`:
 Die Rolle `reader` bearbeitet drei Aufträge nacheinander, `read` prüft
 die Antwort am Antwortschema des Pakets, `subject` setzt den
@@ -222,6 +222,90 @@ def package_ops(_flow):
 Im Agent-Container setzt Compose den Pfad (`docker/agent/README.md`).
 Die Abläufe unter `src/ki_dev/flow/` und `flow_ops/implement/` sind bis
 `ki-dev-ablauf-cak.7` Übergangsbestand.
+
+### Paket mit eigener Operation
+
+Das Paket-Modul enthält nur Funktionen; `[op.NAME] do = "FUNKTION"`
+zeigt auf eine davon. Fehlt `package_ops` im Modul, liefert das Gerüst
+den Rest: die Befehle `start`, `resume`, `status` und `history`, das
+Laufmodell, leere Ablaufgrenzen und die Standard-Deutung einer Antwort
+(JSON-Objekt mit `event`, einem Ereignis, das aus dem Zustand
+hinausführt). Ein Paket, das `package_ops(flow)` selbst liefert, bleibt
+dabei unverändert.
+
+Die Funktion erhält einen Kontext mit `workdir` (Arbeitsordner des
+Laufs) und `inputs` (die Eingaben ihrer Bindung nach Namen). Sie gibt
+den Namen eines Ereignisses zurück oder ein Objekt mit `event` und
+weiteren Laufdaten. Ein `do` ohne Punkt nennt eine Funktion des Moduls;
+ein `do` mit Punkt nennt eine Katalogoperation des Musterkatalogs
+(z. B. `checks.preflight`). Fehlt die Funktion, endet das Laden mit
+Paketpfad und Name.
+
+Neben einem Muster des Gerüsts (`pattern_catalog = ["ki_dev:review"]`)
+ergänzt `[vocabulary]` des Ablaufs das Vokabular des Musters um eigene
+Namen (etwa die Zustandsart `machine` für einen eigenen Zustand). Ein
+Name, den das Muster schon führt, ist ein Ladefehler.
+
+`tests/test_flow_package_short_ops.py` fährt das Paket
+`tests/flow_packages/kurz` mit dem Executor `mock` bis `finished`. Das
+Modul `kurz.py`:
+
+```python
+"""Paket kurz: eine eigene Operation zählt die Zeilen von notiz.txt."""
+
+
+def count_lines(ctx):
+    text = (ctx.workdir / "notiz.txt").read_text(encoding="utf-8")
+    return {"event": "counted", "lines": len(text.splitlines())}
+```
+
+Der Ablauf `kurz.toml`:
+
+```toml
+name = "kurz"
+ops = "./kurz"
+start = "count"
+final = ["finished"]
+
+[roles.reader]
+beads = "none"
+worktree = "read"
+
+[vocabulary]
+kinds = ["machine", "work", "final"]
+events = ["counted", "done"]
+operations = ["count", "turn"]
+
+[op.count]
+do = "count_lines"
+input = []
+output = { lines = ["lines"] }
+events = ["counted"]
+
+[[state]]
+id = "count"
+kind = "machine"
+operation = [{ do = "count" }]
+
+[[state]]
+id = "read"
+kind = "work"
+operation = [{ do = "turn", template = "read", role = "reader" }]
+
+[[state]]
+id = "finished"
+kind = "final"
+
+[[transition]]
+source = "count"
+event = "counted"
+target = "read"
+
+[[transition]]
+source = "read"
+event = "done"
+target = "finished"
+```
 
 ## Parametrisierte Übergaben
 

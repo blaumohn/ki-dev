@@ -5,7 +5,9 @@ Ein Ablauf nennt in ``ops`` das Modul, das seine Operationen umsetzt:
 einen Modulnamen.
 Das Modul stellt ``commands(flow, path)`` bereit: eine Typer-Anwendung
 mit den Befehlen des Pakets. Der erste Befehl ist der Standard
-(``ki-dev -f implement BEAD`` = ``… start BEAD``).
+(``ki-dev -f implement BEAD`` = ``… start BEAD``). Ein Modul nur mit
+Funktionen (weder ``commands`` noch ``package_ops``) erhält die
+Befehle des Gerüsts (Standard-Paketvertrag).
 
 Diese Schicht liegt über Ausführer, Ops-Bausteinen und Adaptern; sie
 steckt zusammen, was ein Paket braucht.
@@ -13,6 +15,7 @@ steckt zusammen, was ein Paket braucht.
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from pathlib import Path
 from typing import Protocol
 
@@ -26,8 +29,16 @@ class FlowOps(Protocol):
     def commands(self, flow: Flow, path: Path) -> typer.Typer: ...
 
 
-def load_ops(flow: Flow, path: Path) -> typer.Typer:
-    """Befehle des Pakets; ein Ablauf ohne ``ops`` ist nur Daten."""
+def load_ops(
+    flow: Flow,
+    path: Path,
+    default: Callable[[Flow, Path], typer.Typer] | None = None,
+) -> typer.Typer:
+    """Befehle des Pakets; ein Ablauf ohne ``ops`` ist nur Daten.
+    ``default`` sind die Befehle des Gerüsts für ein Modul nur mit
+    Funktionen; der Aufrufer steckt sie ein (kein Importzyklus über
+    ``ki_dev.runner.cli``). Ohne ``default`` braucht ein Modul
+    ``commands``."""
     if flow.ops is None:
         raise FlowError(
             f"{path}: kein ops-Modul; der Ablauf ist nur Daten "
@@ -35,6 +46,11 @@ def load_ops(flow: Flow, path: Path) -> typer.Typer:
         )
     module = import_ops(flow)
     commands = getattr(module, "commands", None)
+    # Ein nicht aufrufbares package_ops meldet der Paketlader
+    # (ki_dev.step.package) mit Datei und Namen.
+    factory = getattr(module, "package_ops", None)
+    if commands is None and not callable(factory):
+        commands = default
     if not callable(commands):
         raise FlowError(
             f"{path}: ops-Modul {flow.ops} ohne commands(flow, path); "
