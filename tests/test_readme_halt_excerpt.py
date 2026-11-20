@@ -15,7 +15,8 @@ import sys
 from pathlib import Path
 
 import pytest
-from plumbum import local
+
+from tests.readme_renderer_repo import initialize_renderer_repo
 
 ROOT = Path(__file__).resolve().parents[1]
 LEADS = {
@@ -65,6 +66,7 @@ def repo(tmp_path):
         "docs/beispiele/halt-bei-widerspruch.en.md",
         "scripts/render-readme.py",
         "scripts/readme_results.py", "scripts/readme_zitate.py",
+        "scripts/readme_selbst.py",
         "src/ki_dev/flow/patterns/review.toml",
         "docs/beispiele/rounding/laeufe/rounding-1/history.txt",
         "docs/beispiele/rounding/laeufe/rounding-2/history.txt",
@@ -78,9 +80,7 @@ def repo(tmp_path):
         "readme-scripts", "tests/readme", "docs/beispiele/echtlauf"
     ):
         shutil.copytree(ROOT / name, tmp_path / name)
-    local["git"].run(
-        args=["-C", tmp_path, "init", "-q"], retcode=0, timeout=10
-    )
+    initialize_renderer_repo(tmp_path)
     return tmp_path
 
 

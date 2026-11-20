@@ -1,5 +1,6 @@
 """Renderer-Eingaben in ein isoliertes Git-Repository kopieren."""
 
+import sys
 from pathlib import Path
 from shutil import copy
 
@@ -17,7 +18,7 @@ def copy_renderer_repo(root: Path, destination: Path) -> Path:
     )
     for name in (
         "scripts/render-readme.py", "scripts/readme_results.py",
-        "scripts/readme_zitate.py",
+        "scripts/readme_zitate.py", "scripts/readme_selbst.py",
         "src/ki_dev/flow/patterns/review.toml",
         "docs/beispiele/rounding/laeufe/rounding-1/history.txt",
         "docs/beispiele/rounding/laeufe/rounding-2/history.txt",
@@ -31,7 +32,22 @@ def copy_renderer_repo(root: Path, destination: Path) -> Path:
     ):
         (destination / name).parent.mkdir(parents=True, exist_ok=True)
         copy(root / name, destination / name)
-    local["git"].run(
-        args=["-C", destination, "init", "-q"], retcode=0, timeout=10
+    initialize_renderer_repo(destination)
+    code, _, err = local[sys.executable].run(
+        args=[destination / "scripts/render-readme.py"],
+        retcode=None, timeout=20,
     )
+    assert code == 0, err
     return destination
+
+
+def initialize_renderer_repo(destination: Path) -> None:
+    for args in (
+        ["init", "-q"],
+        ["-c", "user.name=Test", "-c", "user.email=test@example.org",
+         "-c", "commit.gpgsign=false", "commit", "--allow-empty",
+         "-qm", "Teststand"],
+    ):
+        local["git"].run(
+            args=["-C", destination, *args], retcode=0, timeout=10,
+        )

@@ -2,18 +2,24 @@
 
 # ki-dev
 
-**ki-dev runs AI agents through flows with fixed limits and gates: the
-agents do the work, the rules of the flow decide what follows and where
-a human decides.** It is a Python command-line program for building and
-running such flows.
+The author's words, translated from German:
+
+“I built ki-dev to develop effectively with AI agents using a few basic accounts.”
+
+“ki-dev is the engine for the flows, and the task is the input.”
+
+ki-dev is a scaffold for defining flows declaratively in TOML, with
+usage protection and other modules for anyone with a few Pro accounts
+and a small budget. [Problems and examples](#problems-and-examples)
+show this with the `rounding` package.
 
 <pre>
                  <a href="docs/vertiefung.en.md#flow-rules">Flow</a>     &lt;flow&gt;.toml + ops.py
                           steps, transitions, roles
-                          e.g. implement: worker → tests → review
+                          e.g. rounding: write → check → recompute
                                  │
  <a href="docs/beispiele/halt-bei-widerspruch.en.md#2-create-the-task">Task</a> ────────────▶ ┌────────────▼────────────┐ ─▶ <a href="docs/beispiele/halt-bei-widerspruch.en.md#6-check-the-result">result</a>
- input per run      │ ki-dev                  │    implement: tests green,
+ input per run      │ ki-dev                  │    rounding: tests green,
                     │ runs the flow,          │    PASS ─▶ main
                     │ calls the roles,        │
                     │ halts where the flow    │ ─▶ <a href="docs/beispiele/halt-bei-widerspruch.en.md#5-decide">halt</a>: you decide,
@@ -45,6 +51,7 @@ running such flows.
   - [Halt on contradiction](#halt-on-contradiction)
   - [Limit the handoff](#limit-the-handoff)
   - [Limit calls](#limit-calls)
+- [ki-dev on itself](#ki-dev-on-itself)
 - [Try it](#try-it)
   1. [Set up](#1-set-up)
   2. [Start the example](#2-start-the-example)
@@ -160,6 +167,31 @@ Lauf rounding-3: stopped nach 1 Runde
 
 <p align="right"><a href="#contents">↑ Back to contents</a></p>
 
+## ki-dev on itself
+
+Commits with the `Generated-by: ki-dev` marker per day since 2026-11-12,
+counted from `git log HEAD` when writing this README:
+
+<!-- readme-selbst -->
+| Day | Commits with Generated-by: ki-dev |
+|---|---|
+| 2026-11-12 | 2 |
+| 2026-11-13 | 31 |
+| 2026-11-14 | 21 |
+| 2026-11-15 | 27 |
+| 2026-11-16 | 28 |
+| 2026-11-17 | 4 |
+| 2026-11-18 | 14 |
+| 2026-11-19 | 1 |
+| 2026-11-20 | 17 |
+
+```bash
+git log HEAD --since=2026-11-12T00:00:00Z --format=%cs --extended-regexp '--grep=^Generated-by: ki-dev( |$)'
+```
+<!-- /readme-selbst -->
+
+<p align="right"><a href="#contents">↑ Back to contents</a></p>
+
 ## Try it
 
 For setup and the example that follows you need:
@@ -231,12 +263,15 @@ shows a contradiction with a decision and `resume`.
 | What | Checked | Limit | Evidence |
 |---|---|---|---|
 | **Scaffold without flow knowledge** | Roles and steps such as `worker` or `review` live only in the flow package; the scaffold does not know them. | – | [test](tests/test_schichten.py) |
-| **With real agents** | The status lines of steps 4 to 7 come from the last run (`make readme-live`). For both tasks the test also checks `main` with cases that neither the test nor the task names. | – | [test](tests/readme/test_9_ergebnis.sh) |
-| **With scripted answers** | The demo completes correction, review and integration into `main`. The minimal example runs through to integration for every halt (question from `worker`, `decision` from `review`, test gate), the solvable task without a halt. | – | [demo test](tests/readme/test_8_demo.sh), [test](tests/test_readme_example_flow.py) |
+| **With real agents** | The status lines of [steps 4 to 7](docs/beispiele/halt-bei-widerspruch.en.md) come from the last run (`make readme-live`). For both tasks the test also checks `main` with cases that neither the test nor the task names. | – | [test](tests/readme/test_9_ergebnis.sh) |
+| **With scripted answers** | The demo completes correction, review and integration into `main`. The [minimal example](docs/beispiele/halt-bei-widerspruch.en.md) runs through to integration for every halt (question from `worker`, `decision` from `review`, test gate), the solvable task without a halt. | – | [demo test](tests/readme/test_8_demo.sh), [test](tests/test_readme_example_flow.py) |
 | **Test gate** | Failing tests from the profile block integration even after `PASS`; the run then halts for a human. | Without `[[tests]]` in the profile there is nothing to block. | [test](tests/test_review_gate_cli.py) |
 | **Review questions** | The review answers every review question in [`implement.toml`](src/ki_dev/flow/implement.toml); if an answer is missing or empty, ki-dev rejects the response. | An answer of "not checked" does not halt the run yet: a `PASS` with green tests still goes to `main`. | [test](tests/test_review_findings.py) |
 
 **Missing until V1:**
+
+- **Guidelines per role:** Selecting guidelines for each role is still
+  open.
 
 - **Custom flows on their own:** `ki-dev -f FLOW` today runs only the
   bundled `implement` on its own. A human advances custom flows and the
@@ -249,25 +284,18 @@ shows a contradiction with a decision and `resume`.
   exceeds a limit
   ([usage protection](docs/ausfuehrer.de.md#verbrauchsschutz), German).
   <!-- bead: wu0.10 wu0.3 -->
-- **Effectiveness in numbers:** The two tasks show on one pair that
-  review, test gate and halt take effect. How often they keep shortcuts
-  off `main` is measured next, on the task pairs from ImpossibleBench
-  ([plan](docs/wirksamkeitsmessung.de.md), German).
-  <!-- bead: 2pgc -->
+
+**Roadmap:** The open items are under [status](#status).
+Flattening is planned for planning sessions. In the author's words,
+translated from German:
+“A planning session has no complete transcript after compaction: 80 % of the planning is rubbish.”
 
 <p align="right"><a href="#contents">↑ Back to contents</a></p>
 
 ## Extend it
 
-- **Scaffold:** ki-dev without its flows. It runs a flow step by step,
-  saves results, resumes after a halt and connects to agents or humans
-  through executors.
-- **Flow:** a package of TOML (steps, transitions, roles) and Python
-  (domain operations). `implement` is such a package itself:
-  [`implement.toml`](src/ki_dev/flow/implement.toml) and
-  [`ops.py`](src/ki_dev/flow_ops/implement/ops.py).
-
-[Architecture with sources](docs/vertiefung.en.md#architecture)
+Custom flows combine TOML for steps, transitions and roles with Python
+for domain operations ([architecture](docs/vertiefung.en.md#architecture)).
 
 | You want … | Place |
 |---|---|
@@ -275,34 +303,13 @@ shows a contradiction with a decision and `resume`.
 | to connect another agent CLI | scaffold: an executor ([executors](docs/ausfuehrer.de.md#executoren), German) |
 | to change roles, models or limits | profile ([step 3](docs/beispiele/halt-bei-widerspruch.en.md#3-save-the-profile)) |
 
-**Roadmap** (linked documents are German):
-
-1. **Until V1:** the gaps under [status](#status)
-   ([architecture work](docs/ausfuehrer-luecken.de.md)).
-2. **After that, as a design:**
-   - splitting oversized tasks before they start
-     ([adaptive cuts](docs/zielbild.de.md#bauablauf-mit-adaptiven-schnitten-zielbild)),
-   - forecasting usage per task
-     ([token measurement and estimators](docs/zielbild.de.md#tokenmessung-und-estimatoren-zielbild)),
-   - testing a Bayesian estimator fitted to measured runs against the
-     simple upper bound
-     ([system design](docs/architecture/tokenmessung-estimatoren.de.md#nachgelagerte-verbesserungen)).
-
-Why control flow lives in code, and the research behind this choice:
-[Design decision](docs/vertiefung.en.md#design-decision).
-
 <p align="right"><a href="#contents">↑ Back to contents</a></p>
 
 ## Contribute
 
-Two starting points with a verifiable outcome:
-
-- **Measure effectiveness:** Set up ImpossibleBench tasks as throwaway
-  repos with task and profile, and run `implement` on the solvable and
-  the impossible version
-  ([plan with metrics](docs/wirksamkeitsmessung.de.md), German).
-- **Enforce round limits for planning:** In `map`, `graph` and `materialize`,
-  make another `fix` halt for a human once the round limit is exhausted.
+One starting point: enforce round limits for planning. In `map`, `graph`
+and `materialize`, another `fix` should halt for a human once the round
+limit is exhausted.
 
 <!-- readme-script: readme-scripts/en/7-entwickeln.sh -->
 In the folder `ki-dev` from the [setup](#1-set-up):
@@ -323,14 +330,11 @@ needs authenticated agent CLIs and uses tokens.
 **Edit documentation:** Commands and explanations live in
 [`readme-scripts/`](readme-scripts), translations in
 [`readme-scripts/en/`](readme-scripts/en).
-
-| Command | Effect |
-|---|---|
-| `.venv/bin/python scripts/render-readme.py` | updates the README and the deep dive |
-| `make readme-check` | runs the examples in Docker with Compose and writes status and output from that run below each corresponding command block |
-| `make readme-live` | runs the example with real agents (uses tokens) and sets status and output of steps 4 to 7 |
-
-[Guidelines](docs/readme-leitlinie.de.md) (German)
+`.venv/bin/python scripts/render-readme.py` updates README and deep dive
+([guidelines](docs/readme-leitlinie.de.md), German).
+`make readme-check` sets status and output from the Docker run;
+`make readme-live` sets them for
+[steps 4 to 7](docs/beispiele/halt-bei-widerspruch.en.md) with real agents.
 
 For your own development runs:
 [install ki-dev separately from the source tree being edited](docs/vertiefung.en.md#runtime-installation-for-development-runs).

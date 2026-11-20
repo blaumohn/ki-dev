@@ -14,6 +14,8 @@ from pathlib import Path
 import pytest
 from plumbum import local
 
+from tests.readme_renderer_repo import initialize_renderer_repo
+
 ROOT = Path(__file__).resolve().parents[1]
 COPY = (
     "Makefile",
@@ -26,6 +28,7 @@ COPY = (
     "src/ki_dev/tool-versions.json",
     "scripts/render-readme.py",
     "scripts/readme_results.py", "scripts/readme_zitate.py",
+    "scripts/readme_selbst.py",
     "src/ki_dev/flow/patterns/review.toml",
     "docs/beispiele/rounding/laeufe/rounding-1/history.txt",
     "docs/beispiele/rounding/laeufe/rounding-2/history.txt",
@@ -55,12 +58,10 @@ def repo(tmp_path):
         (repo / name).parent.mkdir(parents=True, exist_ok=True)
         shutil.copy(ROOT / name, repo / name)
     shutil.copytree(ROOT / "readme-scripts", repo / "readme-scripts")
+    initialize_renderer_repo(repo)
     # Das venv dieses Testlaufs: Ein Git-Worktree hat kein eigenes .venv
     # (ki-dev-ablauf-55cu), ein toter Link ließe make ein neues anlegen.
     (repo / ".venv").symlink_to(sys.prefix)
-    local["git"].run(
-        args=["-C", repo, "init", "-q"], retcode=0, timeout=10
-    )
     return repo
 
 

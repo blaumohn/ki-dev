@@ -164,7 +164,8 @@ def test_missing_source_at_reference_is_an_error(repo):
 def cli_repo(repo):
     for name in (
         "scripts/render-readme.py", "scripts/readme_results.py",
-        "scripts/readme_zitate.py", "README.md", "README.en.md",
+        "scripts/readme_zitate.py", "scripts/readme_selbst.py",
+        "README.md", "README.en.md",
         "docs/vertiefung.de.md", "docs/vertiefung.en.md",
         "docs/beispiele/halt-bei-widerspruch.de.md",
         "docs/beispiele/halt-bei-widerspruch.en.md",

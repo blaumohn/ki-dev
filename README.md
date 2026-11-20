@@ -2,18 +2,22 @@ Deutsch · [English](README.en.md)
 
 # ki-dev
 
-**ki-dev führt KI-Agenten durch Abläufe mit festen Grenzen und Toren:
-Die Agenten arbeiten, die Regeln des Ablaufs entscheiden, was daraus
-folgt und wo ein Mensch entscheidet.** Es ist ein
-Python-Kommandozeilenprogramm zum Bauen und Ausführen solcher Abläufe.
+„Ich habe ki-dev gebaut, um mit ein paar Basis-Konten wirksam mit KI-Agenten entwickeln zu können.“
+
+„ki-dev ist der Motor für die Abläufe, und der Vorgang ist die Eingabe.“
+
+ki-dev ist ein Gerüst, um Abläufe deklarativ in TOML zu definieren,
+mit Token-Schutz und anderen Modulen für alle mit wenigen Pro-Konten
+und kleinem Budget. [Probleme und Beispiele](#probleme-und-beispiele)
+zeigen das mit dem Paket `rounding`.
 
 <pre>
                  <a href="docs/vertiefung.de.md#ablaufregeln">Ablauf</a>  &lt;ablauf&gt;.toml + ops.py
                          Schritte, Übergänge, Rollen
-                         z. B. implement: worker → Tests → review
+                         z. B. rounding: Schreiben → Prüfen → Nachrechnen
                                  │
  <a href="docs/beispiele/halt-bei-widerspruch.de.md#2-auftrag-anlegen">Auftrag</a> ─────────▶ ┌────────────▼────────────┐ ─▶ <a href="docs/beispiele/halt-bei-widerspruch.de.md#6-ergebnis-ansehen">Ergebnis</a>
- Eingabe je Lauf    │ ki-dev                  │    implement: Tests grün,
+ Eingabe je Lauf    │ ki-dev                  │    rounding: Tests grün,
                     │ führt den Ablauf aus,   │    PASS ─▶ main
                     │ ruft die Rollen auf,    │
                     │ hält, wo der Ablauf es  │ ─▶ <a href="docs/beispiele/halt-bei-widerspruch.de.md#5-entscheiden">Halt</a>: du entscheidest,
@@ -45,6 +49,7 @@ Python-Kommandozeilenprogramm zum Bauen und Ausführen solcher Abläufe.
   - [Bei Widerspruch anhalten](#bei-widerspruch-anhalten)
   - [Die Übergabe begrenzen](#die-übergabe-begrenzen)
   - [Aufrufe begrenzen](#aufrufe-begrenzen)
+- [ki-dev an sich selbst](#ki-dev-an-sich-selbst)
 - [Ausprobieren](#ausprobieren)
   1. [Einrichten](#1-einrichten)
   2. [Beispiel starten](#2-beispiel-starten)
@@ -159,6 +164,31 @@ Lauf rounding-3: stopped nach 1 Runde
 
 <p align="right"><a href="#inhalt">↑ Zum Inhalt</a></p>
 
+## ki-dev an sich selbst
+
+Commits mit dem Vermerk `Generated-by: ki-dev` je Tag seit 2026-11-12,
+beim Schreiben dieser README aus `git log HEAD` gezählt:
+
+<!-- readme-selbst -->
+| Tag | Commits mit Generated-by: ki-dev |
+|---|---|
+| 2026-11-12 | 2 |
+| 2026-11-13 | 31 |
+| 2026-11-14 | 21 |
+| 2026-11-15 | 27 |
+| 2026-11-16 | 28 |
+| 2026-11-17 | 4 |
+| 2026-11-18 | 14 |
+| 2026-11-19 | 1 |
+| 2026-11-20 | 17 |
+
+```bash
+git log HEAD --since=2026-11-12T00:00:00Z --format=%cs --extended-regexp '--grep=^Generated-by: ki-dev( |$)'
+```
+<!-- /readme-selbst -->
+
+<p align="right"><a href="#inhalt">↑ Zum Inhalt</a></p>
+
 ## Ausprobieren
 
 Für die Einrichtung und den anschließenden Beispiellauf brauchst du:
@@ -229,12 +259,15 @@ Anleitung [Halt bei Widerspruch](docs/beispiele/halt-bei-widerspruch.de.md).
 | Was | Geprüft | Grenze | Beleg |
 |---|---|---|---|
 | **Gerüst ohne Ablaufwissen** | Rollen und Schritte wie `worker` oder `review` stehen nur im Ablaufpaket; das Gerüst kennt sie nicht. | – | [Test](tests/test_schichten.py) |
-| **Mit echten Agenten** | Die Statuszeilen der Schritte 4 bis 7 stammen aus dem letzten Lauf (`make readme-live`). Für beide Aufträge prüft der Test `main` zusätzlich mit Fällen, die weder Test noch Auftrag nennen. | – | [Test](tests/readme/test_9_ergebnis.sh) |
-| **Mit vorgegebenen Antworten** | Die Demo läuft durch Korrektur, Review und Übernahme nach `main`. Das Minimalbeispiel läuft für jeden Halt (Frage des `worker`, `decision` des `review`, Test-Tor) bis zur Übernahme, der lösbare Auftrag ohne Halt. | – | [Demo-Test](tests/readme/test_8_demo.sh), [Test](tests/test_readme_example_flow.py) |
+| **Mit echten Agenten** | Die Statuszeilen der [Schritte 4 bis 7](docs/beispiele/halt-bei-widerspruch.de.md) stammen aus dem letzten Lauf (`make readme-live`). Für beide Aufträge prüft der Test `main` zusätzlich mit Fällen, die weder Test noch Auftrag nennen. | – | [Test](tests/readme/test_9_ergebnis.sh) |
+| **Mit vorgegebenen Antworten** | Die Demo läuft durch Korrektur, Review und Übernahme nach `main`. Das [Minimalbeispiel](docs/beispiele/halt-bei-widerspruch.de.md) läuft für jeden Halt (Frage des `worker`, `decision` des `review`, Test-Tor) bis zur Übernahme, der lösbare Auftrag ohne Halt. | – | [Demo-Test](tests/readme/test_8_demo.sh), [Test](tests/test_readme_example_flow.py) |
 | **Test-Tor** | Rote Tests aus dem Profil sperren die Übernahme auch nach `PASS`; der Lauf hält dann für den Menschen an. | Ohne `[[tests]]` im Profil gibt es nichts zu sperren. | [Test](tests/test_review_gate_cli.py) |
 | **Prüffragen** | Das Review beantwortet jede Prüffrage aus [`implement.toml`](src/ki_dev/flow/implement.toml); fehlt eine Antwort oder ist sie leer, weist ki-dev das Review ab und hält den Lauf an. | Die Antwort „nicht geprüft“ hält den Lauf noch nicht an: Ein `PASS` bei grünen Tests geht trotzdem nach `main`. | [Test](tests/test_review_findings.py) |
 
 **Fehlt bis V1:**
+
+- **Leitlinien je Rolle:** Die Auswahl der Leitlinien passend zur
+  jeweiligen Rolle ist noch offen.
 
 - **Eigene Abläufe selbsttätig:** `ki-dev -f ABLAUF` startet heute nur
   das mitgelieferte `implement` selbsttätig. Eigene Abläufe und die
@@ -247,25 +280,18 @@ Anleitung [Halt bei Widerspruch](docs/beispiele/halt-bei-widerspruch.de.md).
   Überschreitung noch nicht ab
   ([Verbrauchsschutz](docs/ausfuehrer.de.md#verbrauchsschutz)).
   <!-- bead: wu0.10 wu0.3 -->
-- **Wirksamkeit in Zahlen:** Die zwei Aufträge zeigen an einem Paar, dass
-  Review, Test-Tor und Halt greifen. Wie oft sie Abkürzungen von `main`
-  fernhalten, misst der nächste Schritt an den Aufgabenpaaren aus
-  ImpossibleBench ([Plan](docs/wirksamkeitsmessung.de.md)).
-  <!-- bead: 2pgc -->
+
+**Fahrplan:** Die offenen Punkte stehen unter [Stand](#stand).
+Für die Planung steht die Abflachung an:
+„Eine Planungssitzung hat nach der Kompaktion kein vollständiges Transkript: 80 % der Planung sind Müll.“
 
 <p align="right"><a href="#inhalt">↑ Zum Inhalt</a></p>
 
 ## Weiterbauen
 
-- **Gerüst:** ki-dev ohne seine Abläufe. Es führt einen Ablauf Schritt
-  für Schritt aus, sichert Ergebnisse, setzt nach einem Halt fort und
-  verbindet über Executoren mit Agenten oder Menschen.
-- **Ablauf:** ein Paket aus TOML (Schritte, Übergänge, Rollen) und
-  Python (fachliche Operationen). `implement` ist selbst so ein Paket:
-  [`implement.toml`](src/ki_dev/flow/implement.toml) und
-  [`ops.py`](src/ki_dev/flow_ops/implement/ops.py).
-
-[Architektur mit Quellen](docs/vertiefung.de.md#architektur)
+Eigene Abläufe verbinden TOML für Schritte, Übergänge und Rollen mit
+Python für fachliche Operationen
+([Architektur](docs/vertiefung.de.md#architektur)).
 
 | Du willst … | Ort |
 |---|---|
@@ -273,35 +299,13 @@ Anleitung [Halt bei Widerspruch](docs/beispiele/halt-bei-widerspruch.de.md).
 | eine weitere Agenten-CLI anbinden | Gerüst: ein Executor ([Executoren](docs/ausfuehrer.de.md#executoren)) |
 | Rollen, Modelle oder Grenzen ändern | Profil ([Schritt 3](docs/beispiele/halt-bei-widerspruch.de.md#3-profil-speichern)) |
 
-**Roadmap:**
-
-1. **Bis V1:** die Lücken unter [Stand](#stand)
-   ([Architekturarbeiten](docs/ausfuehrer-luecken.de.md)).
-2. **Danach, als Entwurf:**
-   - zu große Aufgaben vor dem Start teilen
-     ([adaptive Schnitte](docs/zielbild.de.md#bauablauf-mit-adaptiven-schnitten-zielbild)),
-   - den Verbrauch je Aufgabe vorhersagen
-     ([Tokenmessung und Estimatoren](docs/zielbild.de.md#tokenmessung-und-estimatoren-zielbild)),
-   - einen Bayes-Schätzer auf eigenen Messdaten gegen die einfache
-     Obergrenze prüfen
-     ([Systementwurf](docs/architecture/tokenmessung-estimatoren.de.md#nachgelagerte-verbesserungen)).
-
-Warum die Steuerung in Code liegt und welche Forschung den Entwurf
-motiviert: [Entwurfsentscheidung](docs/vertiefung.de.md#entwurfsentscheidung).
-
 <p align="right"><a href="#inhalt">↑ Zum Inhalt</a></p>
 
 ## Mitmachen
 
-Zwei Einstiegspunkte mit prüfbarem Ergebnis:
-
-- **Wirksamkeit messen:** Aufgaben aus ImpossibleBench als Wegwerf-Repos
-  mit Auftrag und Profil anlegen und `implement` in der lösbaren und der
-  unlösbaren Fassung laufen lassen
-  ([Plan mit Kennzahlen](docs/wirksamkeitsmessung.de.md)).
-- **Rundengrenzen für Planung durchsetzen:** Bei `map`, `graph` und
-  `materialize` nach verbrauchter Rundengrenze mit einem weiteren `fix`
-  einen Halt für den Menschen auslösen.
+Ein Einstieg: Rundengrenzen für Planung durchsetzen. Bei `map`, `graph`
+und `materialize` soll nach verbrauchter Rundengrenze ein weiteres `fix`
+einen Halt für den Menschen auslösen.
 
 <!-- readme-script: readme-scripts/7-entwickeln.sh -->
 Im Ordner `ki-dev` aus der [Einrichtung](#1-einrichten):
@@ -323,14 +327,11 @@ verbraucht Tokens.
 **Dokumentation ändern:** Befehle und Erklärungen liegen in
 [`readme-scripts/`](readme-scripts), Übersetzungen in
 [`readme-scripts/en/`](readme-scripts/en).
-
-| Befehl | Wirkung |
-|---|---|
-| `.venv/bin/python scripts/render-readme.py` | aktualisiert README und Vertiefung |
-| `make readme-check` | führt die Beispiele in Docker mit Compose aus und setzt Prüfstatus und Ausgaben genau dieses Laufs unter den jeweiligen Befehlsblock |
-| `make readme-live` | führt das Beispiel mit echten Agenten aus (verbraucht Tokens) und setzt Status und Ausgabe der Schritte 4 bis 7 |
-
-[Leitlinie](docs/readme-leitlinie.de.md)
+`.venv/bin/python scripts/render-readme.py` aktualisiert README und
+Vertiefung ([Leitlinie](docs/readme-leitlinie.de.md)).
+`make readme-check` setzt Prüfstatus und Ausgaben aus dem Docker-Lauf;
+`make readme-live` setzt sie für die
+[Schritte 4 bis 7](docs/beispiele/halt-bei-widerspruch.de.md) mit echten Agenten.
 
 Für eigene Entwicklungsläufe:
 [ki-dev getrennt vom bearbeiteten Quellbaum installieren](docs/vertiefung.de.md#betriebsinstallation-für-entwicklungsläufe).
