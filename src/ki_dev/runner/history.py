@@ -151,6 +151,12 @@ def run_history(store: RunStore) -> list[str]:
         lines.append(_line(
             "Halt", "", status["reason"] or status["status"]
         ))
+    for call in CallLedger(store).usage_report().calls:
+        if call.cost_session_missing:
+            lines += _wrapped(
+                "Verbrauch", "", f"{call.call_id}: "
+                "Sitzung fehlt, Kosten voll gezählt",
+            )
     return [
         f"Lauf {store.run_id}: {status['status']} nach "
         f"{round_id} {'Runde' if round_id == 1 else 'Runden'}",

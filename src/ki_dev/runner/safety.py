@@ -8,7 +8,7 @@ import logging
 import math
 import os
 import tempfile
-from dataclasses import asdict, dataclass, fields
+from dataclasses import asdict, dataclass, fields, replace
 from pathlib import Path
 
 from ki_dev.adapter.executors.contract import TurnResult, TurnStatus
@@ -18,6 +18,7 @@ from ki_dev.run_store import RunStore, RunStoreError
 from ki_dev.runner.limits import limit_reasons
 from ki_dev.usage import CounterScope, UsageEvent
 from ki_dev.usage_accounting import (
+    CallUsage,
     UsageAttribution,
     UsagePurpose,
     UsageReport,
@@ -161,7 +162,6 @@ class CallLedger:
             (self.store.run_dir / "calls").glob("*-start.json")
         )
         gaps: list[str] = []
-        cost = 0.0
         calls = 0
         for path in starts:
             start = self.store._load_json(path)
@@ -194,8 +194,10 @@ class CallLedger:
                     and "cost_usd" not in usage
                 ):
                     gaps.append("Claude-Kostennachweis fehlt")
-                cost += usage.get("cost_usd", 0.0)
         report = self._usage_report()
+        start_ids = {
+            path.name.removesuffix("-start.json") for path in starts
+        }
         for call in report.calls:
             # attribution_missing/start_missing sind fehlende
             # Provenienz, keine widerspruechliche Bilanz -- sie
@@ -213,7 +215,10 @@ class CallLedger:
         return {
             "calls": calls,
             "tokens": report.fresh,
-            "cost_usd": cost,
+            "cost_usd": sum(
+                call.cost_usd for call in report.calls
+                if call.call_id in start_ids
+            ),
             "gaps": list(dict.fromkeys(gaps)),
         }
 
@@ -258,6 +263,12 @@ class CallLedger:
                 ),
                 "duration_s": result.duration_s if result else None,
                 "usage": result.usage if result else None,
+                **(
+                    {"session_cost_usd": result.usage["cost_usd"]}
+                    if result and result.usage
+                    and "cost_usd" in result.usage
+                    and self._is_claude(call_id) else {}
+                ),
                 "error": error or (result.error if result else None),
             })
 
@@ -396,6 +407,7 @@ class CallLedger:
             for path in calls_dir.glob("*-result.json")
         }
         calls = []
+        session_costs: dict[str, float] = {}
         for call_id in sorted(start_ids | result_ids):
             start_path = calls_dir / f"{call_id}-start.json"
             start = (
@@ -421,17 +433,24 @@ class CallLedger:
                 if binding
                 else None
             )
-            calls.append(
-                reconcile_call(
-                    self.store.run_id,
-                    call_id,
-                    start,
-                    result,
-                    self.store.load_usage(call_id),
-                    attribution,
-                )
+            records = self.store.load_usage(call_id)
+            call = reconcile_call(
+                self.store.run_id, call_id, start, result, records,
+                attribution,
             )
+            call = _claude_call_cost(
+                call, start, result, records, session_costs
+            )
+            calls.append(call)
         return UsageReport(tuple(calls))
+
+    def _is_claude(self, call_id: str) -> bool:
+        path = self.store.run_dir / "calls" / f"{call_id}-start.json"
+        return (
+            path.exists()
+            and self.store._load_json(path).get("provider")
+            == "claude-cli"
+        )
 
     def reconcile(self, call_id: str, artifact: object) -> None:
         start = self.store._load_json(
@@ -470,6 +489,35 @@ class CallLedger:
             raise RunStoreError("ungueltiger Aufrufbezug")
         path = self.store.run_dir / "calls" / f"{call_id}-{suffix}.json"
         self.store._write_once(path, value)
+
+
+def _claude_call_cost(
+    call: CallUsage, start: dict | None, result: dict | None,
+    records: list[dict], session_costs: dict[str, float],
+) -> CallUsage:
+    if not start or start.get("provider") != "claude-cli" or not result:
+        return call
+    usage = result.get("usage")
+    if not usage or "cost_usd" not in usage:
+        return call
+    raw = result.get("session_cost_usd", usage["cost_usd"])
+    sessions = {
+        record["event"]["session_id"] for record in records
+        if record["summary"] and record["event"]["session_id"]
+    }
+    session = next(iter(sessions)) if len(sessions) == 1 else None
+    previous = session_costs.get(session, 0.0)
+    if session and raw < previous:
+        raise SafetyStop(
+            f"Lauf {call.run_id}, Sitzung {session}: "
+            f"Claude-Kostensumme gesunken von {previous} auf {raw} USD"
+        )
+    if session:
+        session_costs[session] = raw
+    return replace(
+        call, cost_usd=raw - previous if session else raw,
+        session_cost_usd=raw, cost_session_missing=session is None,
+    )
 
 
 RESETS_AT_JITTER_S = 60

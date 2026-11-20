@@ -196,6 +196,8 @@ class CallUsage:
     evidence_refs: tuple[str, ...]
     reconciliation: str
     difference: dict[str, int] | None
+    session_cost_usd: float | None = None
+    cost_session_missing: bool = False
 
     @property
     def total(self) -> int:
