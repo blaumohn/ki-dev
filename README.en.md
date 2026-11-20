@@ -202,10 +202,10 @@ For setup and the example that follows you need:
   C compiler; Go and C are needed only for this build.[^bd]
 - **Agents:** [Codex CLI](https://github.com/openai/codex) and
   [Claude Code](https://code.claude.com/docs), both signed in.
-  `make setup-agents` installs the
-  [verified versions](src/ki_dev/tool-versions.json) into `.venv/bin`
-  (needs npm); global CLIs and sign-in stay as they are. ki-dev starts no
-  other versions.[^versions]
+  Already installed CLIs suffice if they match the
+  [verified versions](src/ki_dev/tool-versions.json); otherwise
+  `make setup-agents` installs them into `.venv/bin` (needs npm),
+  without changing global CLIs or sign-in.[^versions]
 - **Cost:** The run calls real models and uses tokens; the profile picks
   the cheapest model of each CLI with effort `low`. Without model access,
   `make demo` shows the same flow with scripted answers
@@ -273,9 +273,9 @@ shows a contradiction with a decision and `resume`.
 - **Guidelines per role:** Selecting guidelines for each role is still
   open.
 
-- **Custom flows on their own:** `ki-dev -f FLOW` today runs only the
-  bundled `implement` on its own. A human advances custom flows and the
-  planning flows `map`, `graph` and `materialize` step by step with
+- **Planning flows on their own:** `ki-dev -f FLOW start` runs `implement`,
+  `investigate` and custom flow packages such as `rounding` on their own. A human
+  advances the planning flows `map`, `graph` and `materialize` step by step with
   `ki-dev step`
   ([planning example](docs/vertiefung.en.md#another-example-planning)).
   <!-- bead: ige.6.4.13 5ch.4 cak gna.7.4 -->
@@ -285,7 +285,6 @@ shows a contradiction with a decision and `resume`.
   ([usage protection](docs/ausfuehrer.de.md#verbrauchsschutz), German).
   <!-- bead: wu0.10 wu0.3 -->
 
-**Roadmap:** The open items are under [status](#status).
 Flattening is planned for planning sessions. In the author's words,
 translated from German:
 “A planning session has no complete transcript after compaction: 80 % of the planning is rubbish.”
@@ -299,7 +298,7 @@ for domain operations ([architecture](docs/vertiefung.en.md#architecture)).
 
 | You want … | Place |
 |---|---|
-| a custom flow | package in the search path `KI_DEV_FLOW_PATH` ([create a package](docs/ablaufpakete.de.md#paket-außerhalb-des-gerüsts), German); until V1 with `ki-dev step` |
+| a custom flow | package in the search path `KI_DEV_FLOW_PATH` ([create a package](docs/ablaufpakete.de.md#paket-außerhalb-des-gerüsts), German); run packages with run support on their own with `ki-dev -f FLOW start`, planning flows with `ki-dev step` |
 | to connect another agent CLI | scaffold: an executor ([executors](docs/ausfuehrer.de.md#executoren), German) |
 | to change roles, models or limits | profile ([step 3](docs/beispiele/halt-bei-widerspruch.en.md#3-save-the-profile)) |
 

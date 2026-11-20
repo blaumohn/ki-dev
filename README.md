@@ -199,10 +199,10 @@ Für die Einrichtung und den anschließenden Beispiellauf brauchst du:
   und einem C-Compiler; Go und C braucht nur dieser Bau.[^bd]
 - **Agenten:** [Codex CLI](https://github.com/openai/codex) und
   [Claude Code](https://code.claude.com/docs), beide angemeldet.
-  `make setup-agents` installiert die
-  [geprüften Versionen](src/ki_dev/tool-versions.json) nach `.venv/bin`
-  (braucht npm); globale CLIs und Anmeldung bleiben, wie sie sind.
-  Andere Versionen startet ki-dev nicht.[^versionen]
+  Bereits installierte CLIs genügen, wenn sie den
+  [geprüften Versionen](src/ki_dev/tool-versions.json) entsprechen;
+  andernfalls installiert `make setup-agents` diese nach `.venv/bin`
+  (braucht npm), ohne globale CLIs oder Anmeldung zu ändern.[^versionen]
 - **Kosten:** Der Lauf ruft echte Modelle auf und verbraucht Tokens; das
   Profil wählt je CLI das günstigste Modell mit Effort `low`. Ohne
   Modellzugang führt `make demo` denselben Ablauf mit vorgegebenen
@@ -269,9 +269,10 @@ Anleitung [Halt bei Widerspruch](docs/beispiele/halt-bei-widerspruch.de.md).
 - **Leitlinien je Rolle:** Die Auswahl der Leitlinien passend zur
   jeweiligen Rolle ist noch offen.
 
-- **Eigene Abläufe selbsttätig:** `ki-dev -f ABLAUF` startet heute nur
-  das mitgelieferte `implement` selbsttätig. Eigene Abläufe und die
-  Planungsabläufe `map`, `graph` und `materialize` trägt ein Mensch mit
+- **Planungsabläufe selbsttätig:** `ki-dev -f ABLAUF start` führt
+  `implement`, `investigate` und eigene Ablaufpakete wie `rounding`
+  selbsttätig aus.
+  Die Planungsabläufe `map`, `graph` und `materialize` trägt ein Mensch mit
   `ki-dev step` Schritt für Schritt weiter
   ([Planungsbeispiel](docs/vertiefung.de.md#weiteres-beispiel-planung)).
   <!-- bead: ige.6.4.13 5ch.4 cak gna.7.4 -->
@@ -281,7 +282,6 @@ Anleitung [Halt bei Widerspruch](docs/beispiele/halt-bei-widerspruch.de.md).
   ([Verbrauchsschutz](docs/ausfuehrer.de.md#verbrauchsschutz)).
   <!-- bead: wu0.10 wu0.3 -->
 
-**Fahrplan:** Die offenen Punkte stehen unter [Stand](#stand).
 Für die Planung steht die Abflachung an:
 „Eine Planungssitzung hat nach der Kompaktion kein vollständiges Transkript: 80 % der Planung sind Müll.“
 
@@ -295,7 +295,7 @@ Python für fachliche Operationen
 
 | Du willst … | Ort |
 |---|---|
-| einen eigenen Ablauf | Paket im Suchpfad `KI_DEV_FLOW_PATH` ([Paket anlegen](docs/ablaufpakete.de.md#paket-außerhalb-des-gerüsts)); bis V1 mit `ki-dev step` |
+| einen eigenen Ablauf | Paket im Suchpfad `KI_DEV_FLOW_PATH` ([Paket anlegen](docs/ablaufpakete.de.md#paket-außerhalb-des-gerüsts)); Pakete mit Laufunterstützung selbsttätig mit `ki-dev -f ABLAUF start`, Planungsabläufe mit `ki-dev step` |
 | eine weitere Agenten-CLI anbinden | Gerüst: ein Executor ([Executoren](docs/ausfuehrer.de.md#executoren)) |
 | Rollen, Modelle oder Grenzen ändern | Profil ([Schritt 3](docs/beispiele/halt-bei-widerspruch.de.md#3-profil-speichern)) |
 
