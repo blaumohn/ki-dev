@@ -1,5 +1,5 @@
 Datum: 2026-11-20
-ki-dev (Paket und Runtime): e283958
+ki-dev (Paket und Runtime): 66b5cd5
 Umsetzer: codex gpt-6-luna low (codex-cli 0.170.0 im Agenten-Container, Pin in src/ki_dev/tool-versions.json)
 Prüfer: claude sonnet low (Claude Code 2.1.327 im Agenten-Container, Pin)
 Vorgang: examples/rounding/tasks/clean.toml, Profil examples/rounding/profile.toml (unverändert)

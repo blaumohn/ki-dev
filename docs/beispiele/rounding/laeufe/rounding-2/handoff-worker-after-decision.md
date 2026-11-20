@@ -1,4 +1,4 @@
-Bead: app-6fa - round_to_euro() fehlt
+Bead: app-wef - round_to_euro() fehlt
 
 Setze den Vorgang fort. Die Entscheidung des Menschen steht im Bead.
 

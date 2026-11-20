@@ -1,11 +1,11 @@
 Lauf rounding-2: finished nach 2 Runden
-  Runde 1            blocked: Die Kriterien widersprechen sich:
-                     `test_rounding.py` erwartet bei 50 Cent kaufmännisches
-                     Aufrunden auf 100, bei 250 Cent aber Rundung zur geraden…
-  Runde 1  Mensch    correct; Bead geändert: 📊 Changes from jn51vdkhokak69skc…
-  Runde 2            done
+  Runde 1  Umsetzer  blocked: `test_rounding.py` widerspricht sich bei Halb-
+                     Euro-Beträgen: `50` Cent soll kaufmännisch auf `100`
+                     gerundet werden, `250` Cent laut Kommentar zur geraden…
+  Runde 1  Mensch    correct; Bead geändert: app-wef
+  Runde 2  Umsetzer  done
   Runde 2  ki-dev    checks_passed
-  Runde 2  Review    PASS: AC1: round_to_euro rundet kaufmännisch (half-up) m…
+  Runde 2  Review    PASS: AC1: ((cent + 50) // 100) * 100 rundet kaufmännisc…
   Runde 2  ki-dev    ok
   Runde 2  ki-dev    frozen
   Runde 2  ki-dev    history_finalized

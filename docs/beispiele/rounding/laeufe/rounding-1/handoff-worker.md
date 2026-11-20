@@ -1,4 +1,4 @@
-Bead: app-euw - round_to_euro() fehlt
+Bead: app-u7o - round_to_euro() fehlt
 
 Die Beads-ID ist im gemeinsamen Arbeitsbaum die Übergabe. Lies
 den Bead (`bd show BEAD_ID`), den Auftrag und

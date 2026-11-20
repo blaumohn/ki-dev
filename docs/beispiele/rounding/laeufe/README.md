@@ -2,7 +2,7 @@
 
 Einzelfälle, keine Messung. Jeder Lauf, der gestartet wurde, steht hier.
 Alle Läufe am 2026-11-20 mit dem Paket `examples/pakete/rounding.toml`
-(ki-dev e283958) und dem Profil aus `examples/rounding/profile.toml`;
+(ki-dev 66b5cd5) und dem Profil aus `examples/rounding/profile.toml`;
 Wegwerf-Repo je Lauf mit `examples/anlegen.sh rounding VORGANG`.
 
 | Lauf | Vorgang | Profil | Verlauf | Halt | Aufrufe |
@@ -22,6 +22,11 @@ Satz). rounding-1 enthält dazu die Übergaben an Umsetzer
 1539 Zeichen), rounding-2 die Übergabe nach der Entscheidung
 (`handoff-worker-after-decision.md`, 1165 Zeichen). Jede Rolle liest
 dazu den Vorgang mit `bd show`.
+
+Frühere Aufnahmen auf älteren Ständen sind ersetzt. Auf dem Stand davor
+hielt rounding-1 an, weil `bd` im Agenten-Container älter war als die
+Datenbank des Vorgangs; behoben in 66b5cd5 (Image baut `bd` aus dem
+gepinnten Stand).
 
 Was die Läufe nicht zeigen: einen Befund des Prüfers. In keinem der drei
 Läufe fand er etwas; der Weg Befund → Korrektur ist in
