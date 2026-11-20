@@ -283,6 +283,10 @@ def _human_note(_turn: TurnInput) -> list[str]:
     return ["", text(TEXTS, "human-note")]
 
 
+def _decision_bead(_turn: TurnInput) -> list[str]:
+    return ["", text(TEXTS, "decision-bead")]
+
+
 def _finding(turn: TurnInput) -> list[str]:
     if turn.finding is None:
         raise MissingTurnData("finding")
@@ -318,6 +322,7 @@ BLOCKS: dict[str, Callable[[TurnInput], Sequence[str]]] = {
     "feedback_review": _feedback("feedback-header-review"),
     "feedback_repair": _feedback("feedback-header"),
     "human_note": _human_note,
+    "decision_bead": _decision_bead,
     "finding": _finding,
     "control": _control,
 }

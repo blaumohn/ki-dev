@@ -134,6 +134,15 @@ CASES = [
         ["map.review", "map.review=review.json"],
         {"review.json": _verdict("PASS")},
     ),
+    (
+        "implement-decision-correct",
+        None,
+        "implement",
+        ["implement.decision", "implement.decision=answer.json",
+         "implement.review=review.json"],
+        {"answer.json": '{"event":"correct"}',
+         "review.json": _verdict("decision", answers=True)},
+    ),
     *(
         (
             f"implement-review-{name}",

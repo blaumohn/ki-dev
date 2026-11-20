@@ -124,6 +124,7 @@ Folgebead-IDs trägt der Verwalter nach.
 | `feedback_review` | `blocks.py:_feedback`; Rückmeldung aus `review/answers.py:_done` | vorhanden: `ReviewOps.subject`; Menschenantwort `runner/resume.py` (`feedback`) | – |
 | `feedback_repair` | `blocks.py:_feedback` wie oben | vorhanden: wie `feedback_review` | – |
 | `human_note` | `blocks.py:_human_note` (fester Text) | vorhanden: Muster `review.toml` über `Rendering.text` | – |
+| `decision_bead` | `blocks.py:_decision_bead` (fester Text) | vorhanden: Korrektur nach menschlicher Entscheidung | – |
 | `finding` | `blocks.py:_finding`; Befund aus `review/answers.py:_checks` | vorhanden: `ReviewOps.subject` (`finding`) | – |
 | `control` | `blocks.py:_control`; Vorschlag aus `review/answers.py:ReviewOps._verdict` | vorhanden als Text; Anwendung siehe Prüfsteuerung | – |
 | Basisgrenze `base_max_chars` | `step/projection.py:step_output` (`load_base_max_chars`), `step/turn.py:hand_over` | vorhanden: `runner/cli.py:_runner` (`Rendering(..., load_base_max_chars)`) | – |

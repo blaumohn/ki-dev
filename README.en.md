@@ -108,7 +108,7 @@ hint = "du entscheidest: accept, correct oder source"
 ```
 <!-- /zitat -->
 
-<!-- zitat: src/ki_dev/flow/patterns/review.toml, Zeilen 342-348 -->
+<!-- zitat: src/ki_dev/flow/patterns/review.toml, Zeilen 347-353 -->
 ```toml
 # Bestandenes Review: weiter zur nächsten Phase (@next).
 # Abläufe mit Vorlauf verwenden dafür write_review_preflight.
