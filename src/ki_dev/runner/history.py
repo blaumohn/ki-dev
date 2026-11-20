@@ -11,6 +11,7 @@ Haltegründe werden auf höchstens drei Zeilen umbrochen; Antworten
 des Menschen stehen nach dem Halt, dem ihre Fortsetzung folgt.
 """
 
+import shlex
 from datetime import datetime
 
 from ki_dev.flow.binding import validate
@@ -27,6 +28,7 @@ from ki_dev.runner.history_format import (
 )
 from ki_dev.runner.package_store import _RECORD
 from ki_dev.runner.safety import CallLedger
+from ki_dev.runner.session_handoff import answer_examples
 
 
 def status_document(store: RunStore) -> dict:
@@ -58,6 +60,12 @@ def status_document(store: RunStore) -> dict:
         event = schema.get("properties", {}).get("event", {})
         if "enum" in event:
             hints["answers"] = event["enum"]
+            if "next" in hints:
+                base = shlex.split(hints["next"])
+                hints["commands"] = [
+                    shlex.join([*base[:-1], answer])
+                    for answer in answer_examples(schema)
+                ]
     return {
         "run_id": store.run_id, "status": status, "state": state,
         "reason": reason, "usage": CallLedger(store).totals(),

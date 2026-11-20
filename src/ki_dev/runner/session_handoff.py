@@ -2,10 +2,20 @@
 
 from __future__ import annotations
 
+import json
 import shlex
 from collections.abc import Mapping
 
 from ki_dev.run_store import RunStore
+
+
+def answer_examples(schema: dict) -> list[str]:
+    """Erlaubte Ereignisse als direkt verwendbare JSON-Antworten."""
+    event_schema = schema.get("properties", {}).get("event", {})
+    return [
+        json.dumps({"event": event}, ensure_ascii=True)
+        for event in event_schema.get("enum", [])
+    ]
 
 
 def build_handoff(

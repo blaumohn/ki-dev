@@ -23,7 +23,7 @@ from ki_dev.deltas import (
     build_beads_delta,
     capture_beads_ref,
 )
-from ki_dev.flow.binding import validate
+from ki_dev.flow.binding import BindingError, validate
 from ki_dev.run_store import RunStore, RunStoreError
 from ki_dev.runner.adapter_option import apply
 from ki_dev.runner.adapter_option import resolve as resolve_adapter
@@ -37,6 +37,7 @@ from ki_dev.runner.profile import (
     load_profile,
 )
 from ki_dev.runner.safety import SafetyStop
+from ki_dev.runner.session_handoff import answer_examples
 
 
 class SourceHaltError(ValueError):
@@ -337,10 +338,17 @@ def resume_run(
 
 def _validate_answer(raw: str, schema: dict, state: str) -> None:
     """Antwort vor schreibenden Wirkungen am Paketvertrag prüfen."""
+    examples = answer_examples(schema)
+    hint = ""
+    if examples:
+        hint = "\nErlaubte Antworten: " + ", ".join(examples)
     try:
         value = json.loads(raw, parse_constant=_invalid_constant)
     except ValueError as exc:
         raise ValueError(
-            f"Antwort in {state}.$: ungültiges JSON"
+            f"Antwort in {state}.$: ungültiges JSON{hint}"
         ) from exc
-    validate(value, schema, f"Antwort in {state}")
+    try:
+        validate(value, schema, f"Antwort in {state}")
+    except BindingError as exc:
+        raise BindingError(f"{exc}{hint}") from exc
