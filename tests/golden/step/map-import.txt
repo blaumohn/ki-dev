@@ -4,8 +4,8 @@ Schritt: map
 Bead: t-1 - Quelle: codex-Sitzung …f0001
 
 Die Beads-ID ist im gemeinsamen Arbeitsbaum die Übergabe. Lies
-den Bead selbst (`bd show BEAD_ID`), den geltenden Auftrag und
-den tatsächlichen Arbeitsstand gezielt. Melde konkrete fehlende
+den Bead (`bd show BEAD_ID`), den Auftrag und
+den Arbeitsstand gezielt. Melde fehlende
 Voraussetzungen, statt zu raten.
 
 Rolle: Kartierungsagent.

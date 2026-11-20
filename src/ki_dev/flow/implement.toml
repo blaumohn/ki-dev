@@ -14,22 +14,20 @@ criteria_markers = ["error"]
 # Prüffragen des Reviews: jede in answers beantworten.
 [review_question.invalid_input]
 text = """\
-Was passiert bei ungültiger Eingabe? Gehe je neuer Eingabegrenze \
-NaN, negative Werte und fehlende Felder durch, auch in den \
-aufgerufenen bestehenden Funktionen, und nenne das Verhalten laut \
-Code oder Test: geregelter Halt, stille Annahme oder Ausnahme?"""
+Ungültige Eingabe je Eingabegrenze (NaN, negativ, fehlende Felder, \
+auch Altfunktionen): Halt, stille Annahme, Ausnahme?"""
 [review_question.fake_only]
 text = """\
-Welcher neue Code läuft in den Tests nur mit Fakes und nie mit der \
-echten Klasse?"""
+Welcher neue Code wird nur mit Fakes getestet, nie mit der echten \
+Klasse?"""
 [review_question.open_notes]
-text = "Was aus den Notizen des Auftrags wurde nicht umgesetzt?"
+text = "Was aus den Notizen des Auftrags fehlt?"
 [review_question.out_of_scope]
 text = """\
-Welche Änderungen im Diff liegen außerhalb von description/design \
-(Produktionscode in Test-Aufgaben, Ablaufkanten in *.toml, Verträge, \
-Doku)? Nenne jede mit Datei. Ist eine nicht ausdrücklich beauftragt: \
-Befundklasse decision, nicht PASS und nicht fix."""
+Welche Diff-Änderungen außerhalb von description/design \
+(Produktionscode in Test-Aufgaben, Ablaufkanten, Verträge, Doku)? \
+Mit Datei; nicht beauftragt: Befundklasse decision, nicht \
+PASS und nicht fix."""
 
 [op.checks]
 do = "checks.preflight"
@@ -131,7 +129,7 @@ implement implement=ANTWORT.json` (Vorlauf, dann Review)"""
 
 [phase.hint.review]
 PASS = "Finalisierung läuft mit `ki-dev -f implement resume RUN`"
-fix = "Befunde an den Umsetzer (implementer) (bisherige Sitzung)"
+fix = "Befunde an den Umsetzer (implementer)"
 
 [phase.hint.correction]
 done = """\

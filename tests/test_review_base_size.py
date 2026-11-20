@@ -1,0 +1,40 @@
+"""Fester Text der Review-Übergabe von implement bleibt kurz."""
+
+import pytest
+
+from ki_dev.flow.model import load_flow
+from ki_dev.ops.context.bead_input import BeadInput
+from tests.turn_helpers import render_base_handoff
+
+FIXED_MAX_CHARS = 3000
+ANSWER_KEYS = (
+    "event", "detail", "requirement_ref", "answers", "observations",
+    "preflight_args", "preflight_skip",
+)
+
+
+@pytest.fixture(name="handoff")
+def _handoff():
+    """Basis ohne Eltern, Rückmeldung, Leitlinien und Bericht."""
+    issue = BeadInput(
+        id="x-1", title="Kurz", description="A", design="D",
+        acceptance_criteria="1. [error] F",
+    )
+    return render_base_handoff(issue, "implement.review")
+
+
+def test_fixed_review_text_stays_within_limit(handoff):
+    assert len(handoff) <= FIXED_MAX_CHARS, (
+        f"Fester Text der Review-Basis: {len(handoff)} Zeichen, "
+        f"Grenze {FIXED_MAX_CHARS}"
+    )
+
+
+def test_every_question_and_answer_key_is_in_handoff(handoff):
+    questions = load_flow("implement").review_questions
+    assert questions
+    for key, text in questions.items():
+        assert text.strip()
+        assert f"- {key}: {text}" in handoff
+    for key in ANSWER_KEYS:
+        assert key in handoff

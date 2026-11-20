@@ -9,5 +9,5 @@ Bitte beheben. Melde anschließend nur zurück, was aus Diff und Prüfergebnisse
 Zum Schluss genau ein JSON-Objekt: {} oder {"feedback": "…"} (done); bei fehlender Voraussetzung oder nötigen Änderungen, die der Auftrag nicht nennt: {"event": "blocked", "feedback": "…"} melden und aufhören. feedback nur, was aus Diff und Prüfergebnissen nicht hervorgeht (offene Entscheidungen, Hindernisse); sonst {}. Der Mensch gibt es als Antwort dieses Zustands an ki-dev weiter.
 
 Hinweis für den Menschen: Zustand implement.review; Folgeschritte laut implement.toml (Adapter manual, du trägst sie weiter):
-- fix → implement.correction: Befunde an den Umsetzer (implementer) (bisherige Sitzung)
+- fix → implement.correction: Befunde an den Umsetzer (implementer)
 --- stderr ---
