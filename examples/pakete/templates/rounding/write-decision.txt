@@ -1,0 +1,3 @@
+Bead: ${bead}
+
+Der Umsetzer meldet einen Widerspruch im Vorgang. Entscheidung erforderlich.

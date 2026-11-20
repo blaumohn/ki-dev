@@ -1,0 +1,5 @@
+Bead: ${bead}
+
+Erneute Prüfung nach Korrektur: Prüfe die Korrektur und die betroffenen
+Kriterien am Diff und am Prüfbericht.
+${answer}

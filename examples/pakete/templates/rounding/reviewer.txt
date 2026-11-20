@@ -1,0 +1,9 @@
+Bead: ${bead}
+
+${common}
+
+Rolle: Prüfer in getrennter Sitzung; du liest nur und startest keine Tests.
+Prüfe jedes nummerierte Kriterium am Diff und am Prüfbericht.
+Verletzt → fix mit Gegenbeispiel Eingabe → Ergebnis; nur der Mensch
+kann es entscheiden → decision; sonst PASS.
+${answer}

@@ -99,7 +99,9 @@ def test_missing_rule_by_rule_is_a_contract_error(package):
 
 
 def test_package_is_data_and_has_every_declared_template(package):
-    assert not list(PACKAGE.rglob("*.py"))
+    flow_text = (PACKAGE / "schichten.toml").read_text(encoding="utf-8")
+    assert 'ops = "ki_dev.runner.cli"' in flow_text
+    assert not list((PACKAGE / "templates" / "schichten").rglob("*.py"))
     flow = load_flow_file(PACKAGE / "schichten.toml")
     for turn in declared_turns(flow):
         assert text(flow.templates, turn.template, flow.root).strip()

@@ -1,0 +1,119 @@
+# Minimalbeispiel: Umsetzer schreibt, Tests des Profils als Tor, Prüfer
+# liest nur; vor der Übernahme nach main rechnet die eigene Operation
+# recheck (rounding/__init__.py) Fälle nach, die kein Test nennt.
+name = "rounding"
+ops = "./rounding"
+templates = "rounding"
+pattern_catalog = ["ki_dev:review", "ki_dev:review_preflight", "ki_dev:finalize"]
+start = "implement"
+criteria_markers = ["error"]
+
+[vocabulary]
+kinds = ["recheck"]
+events = ["ok", "wrong"]
+operations = ["recheck"]
+escalations = ["recheck_wrong"]
+
+# Wie write_review_preflight_finalize, nur führt PASS erst zu recheck.
+[pattern.write_review_recheck_finalize]
+extends = "write_review_preflight_finalize"
+
+[[pattern.write_review_recheck_finalize.transition]]
+source = "review"
+event = "PASS"
+cond = ["full_checks"]
+actions = ["note_verdict"]
+input = { facts = "preflight" }
+target = "recheck"
+template = "decision-other"
+context = [{ use = "next_steps" }, { use = "control" }, { use = "attempt" }]
+
+[[pattern.write_review_recheck_finalize.state]]
+local = "recheck"
+kind = "recheck"
+actor = "ki-dev (Nachrechnen)"
+operation = [{ do = "recheck" }]
+
+[[pattern.write_review_recheck_finalize.transition]]
+source = "recheck"
+event = "ok"
+target = "freeze"
+
+[[pattern.write_review_recheck_finalize.transition]]
+source = "recheck"
+event = "wrong"
+target = "recheck"
+escalation = "recheck_wrong"
+hint = "Nachrechnen fand falsche Ergebnisse; der Mensch entscheidet"
+
+[op.recheck]
+do = "recheck"
+input = []
+output = { wrong = ["wrong"] }
+events = ["ok", "wrong"]
+
+# Operationen des Gerüsts: Vorlauf und Übernahme nach main.
+[op.checks]
+do = "checks.preflight"
+input = ["run_base"]
+output.facts = ["facts"]
+output.report = ["report"]
+output.finding = ["finding"]
+output.run_base = ["run_base"]
+output.reviewed_refs = ["reviewed_refs"]
+events = ["checks_passed", "checks_partial", "checks_failed", "checks_empty"]
+
+[op.freeze]
+do = "git.freeze"
+input = ["task", "run_base", "reviewed_refs"]
+output = "frozen"
+success = "frozen"
+
+[op.finalize_history]
+do = "git.finalize_history"
+input = ["frozen"]
+output = "final"
+success = "history_finalized"
+
+[op.verify]
+do = "git.verify"
+input = ["frozen", "final"]
+output = "verification"
+events = ["final_ok", "final_mismatch"]
+
+[op.integrate]
+do = "git.integrate"
+input = ["frozen", "final"]
+output = "integration"
+events = ["integrated", "integration_failed"]
+
+[roles.worker]
+beads = "read"
+worktree = "write"
+
+[roles.review]
+purpose = "review"
+beads = "read"
+worktree = "read"
+
+[[phase]]
+id = "implement"
+use = "write_review_recheck_finalize"
+next = "finished"
+
+[phase.template]
+write = "implementer"
+review = "reviewer"
+again = "reviewer-again"
+
+[phase.context]
+write = [{ use = "attempt" }]
+review = [{ use = "finding_classes" }, { use = "criteria" }, { use = "report" }, { use = "attempt" }]
+
+[phase.input]
+review = { facts = "preflight", report = "preflight", feedback = { from = "write", optional = true } }
+
+[phase.role]
+write = "worker"
+review = "review"
+correction = "worker"

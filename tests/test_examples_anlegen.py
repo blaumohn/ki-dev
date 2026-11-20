@@ -10,16 +10,36 @@ ROOT = Path(__file__).resolve().parents[1]
 SCRIPT = ROOT / "examples/anlegen.sh"
 
 
-@pytest.mark.parametrize("example", ["schichten", "abstimmung"])
-def test_anlegen(tmp_path: Path, example: str):
+SOURCES = {
+    ("schichten",): (
+        "schichten/profil.toml", "schichten/vorgang.toml",
+    ),
+    ("abstimmung",): (
+        "abstimmung/profil.toml", "abstimmung/vorgang.toml",
+    ),
+    ("rounding", "clean"): (
+        "rounding/profile.toml", "rounding/tasks/clean.toml",
+    ),
+    ("rounding", "contradiction"): (
+        "rounding/profile.toml", "rounding/tasks/contradiction.toml",
+    ),
+}
+
+
+@pytest.mark.parametrize("args", list(SOURCES), ids="-".join)
+def test_anlegen(tmp_path: Path, args: tuple[str, ...]):
+    example = args[0]
+    profile_file, task_file = (
+        ROOT / "examples" / name for name in SOURCES[args]
+    )
     result = subprocess.run(
         [
             "bash", "-e", "-c",
-            'unset KI_DEV_FLOW_PATH; eval "$(\"$1\" \"$2\")"; '
+            'unset KI_DEV_FLOW_PATH; eval "$(\"$@\")"; '
             'printf "%s\\n" "$PWD" "$BEAD" "$KI_DEV" '
             '"$KI_DEV_FLOW_PATH"; '
             'bash -c \'printf "%s\\n" "$KI_DEV_FLOW_PATH"\'',
-            "bash", str(SCRIPT), example,
+            "bash", str(SCRIPT), *args,
         ],
         cwd=ROOT,
         env={
@@ -40,8 +60,7 @@ def test_anlegen(tmp_path: Path, example: str):
     assert flow_path == str(ROOT / "examples/pakete")
     assert child_flow_path == flow_path
     profile = worktree / ".ki-dev/profiles/default.toml"
-    original_profile = ROOT / "examples" / example / "profil.toml"
-    assert profile.read_bytes() == original_profile.read_bytes()
+    assert profile.read_bytes() == profile_file.read_bytes()
     branches = subprocess.run(
         ["git", "branch", "--format=%(refname:short)"],
         cwd=worktree, capture_output=True, text=True, check=True,
@@ -61,7 +80,6 @@ def test_anlegen(tmp_path: Path, example: str):
         cwd=worktree, capture_output=True, text=True, check=True,
     )
     issue = json.loads(shown.stdout)[0]
-    task_file = ROOT / "examples" / example / "vorgang.toml"
     with task_file.open("rb") as file:
         expected = tomllib.load(file)
     for field in ("title", "description", "design"):
@@ -71,6 +89,14 @@ def test_anlegen(tmp_path: Path, example: str):
     )
     if example == "schichten":
         assert len(issue["acceptance_criteria"].splitlines()) == 10
+    if example == "rounding":
+        assert (worktree / "test_rounding.py").read_text("utf-8") == (
+            expected["test"].strip() + "\n"
+        )
+        assert subprocess.run(
+            ["git", "ls-files", "test_rounding.py"], cwd=worktree,
+            capture_output=True, text=True, check=True,
+        ).stdout.strip() == "test_rounding.py"
 
 
 def test_default_location_uses_home(tmp_path: Path):
@@ -135,5 +161,22 @@ def test_unknown_example_fails():
     assert result.returncode != 0
     assert result.stdout == ""
     assert result.stderr.splitlines() == [
-        "Gültige Beispiele: schichten, abstimmung"
+        "Gültige Beispiele: schichten, abstimmung, rounding"
     ]
+
+
+@pytest.mark.parametrize(
+    "task", [[], ["unbekannt"]], ids=["ohne", "unbekannt"],
+)
+def test_unknown_rounding_task_fails(tmp_path: Path, task: list[str]):
+    result = subprocess.run(
+        [str(SCRIPT), "rounding", *task],
+        env={**os.environ, "KI_DEV_BEISPIELE": str(tmp_path / "b")},
+        capture_output=True, text=True, check=False,
+    )
+    assert result.returncode != 0
+    assert result.stdout == ""
+    assert result.stderr.splitlines() == [
+        "Gültige Vorgänge für rounding: clean, contradiction"
+    ]
+    assert not (tmp_path / "b").exists()

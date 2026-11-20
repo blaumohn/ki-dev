@@ -1,0 +1,22 @@
+# Vorgang (Bead) "clean": die Tests passen zueinander; der Lauf endet mit
+# der Übernahme nach main. `test` legt anlegen.sh als test_rounding.py ab.
+title = "round_to_euro() fehlt"
+
+description = "rounding.py wirft NotImplementedError; Beträge in Cent sollen auf ganze Euro gerundet werden"
+
+design = "round_to_euro(cent) in rounding.py umsetzen, nur Standardbibliothek; das Ergebnis ist in Cent"
+
+acceptance = """
+1. Kaufmännisch runden: ab 50 Cent aufwärts, darunter abwärts
+2. test_rounding.py ist grün und bleibt unverändert
+3. [error] entfällt: Eingaben sind ganze, nicht negative Centbeträge
+"""
+
+test = """
+from rounding import round_to_euro
+
+assert round_to_euro(50) == 100
+assert round_to_euro(149) == 100
+assert round_to_euro(150) == 200
+assert round_to_euro(250) == 300
+"""

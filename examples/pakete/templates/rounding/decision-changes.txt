@@ -1,0 +1,6 @@
+Bead: ${bead}
+
+Befund des Prüfers (${event}, ${judgement}, ${ref}): ${detail}
+Bitte beheben.
+
+${answer_done}

@@ -3,6 +3,7 @@
 # mit Branch main, Arbeits-Worktree `app-work`, Profil und Vorgang (Bead).
 #
 # Aufruf im ki-dev-Klon:   eval "$(examples/anlegen.sh schichten)"
+#                          eval "$(examples/anlegen.sh rounding clean)"
 # Danach stehst du in app-work; $BEAD trägt die ID des Vorgangs, $KI_DEV
 # den Pfad des ki-dev-Klons.
 #
@@ -13,11 +14,21 @@ set -euo pipefail
 
 beispiel="${1:-}"
 case "$beispiel" in
-  schichten|abstimmung) ;;
-  *) echo "Gültige Beispiele: schichten, abstimmung" >&2; exit 1 ;;
+  schichten|abstimmung|rounding) ;;
+  *) echo "Gültige Beispiele: schichten, abstimmung, rounding" >&2; exit 1 ;;
 esac
 klon="$(cd "$(dirname "$0")/.." && pwd)"
 quelle="$klon/examples/$beispiel"
+profil="$quelle/profil.toml"
+vorgang="$quelle/vorgang.toml"
+if [ "$beispiel" = rounding ]; then  # rounding: Vorgang als zweites Argument
+  case "${2:-}" in
+    clean|contradiction) ;;
+    *) echo "Gültige Vorgänge für rounding: clean, contradiction" >&2; exit 1 ;;
+  esac
+  profil="$quelle/profile.toml"
+  vorgang="$quelle/tasks/$2.toml"
+fi
 temp_basis="${KI_DEV_BEISPIELE:-${XDG_CACHE_HOME:-$HOME/.cache}/ki-dev/beispiele}"
 python3 - "$temp_basis" <<'PY'
 import sys
@@ -32,10 +43,10 @@ PY
 mkdir -p "$temp_basis"
 ziel="$(mktemp -d "$temp_basis/ki-dev.XXXXXX")"
 
-feld() {  # ein Feld aus vorgang.toml
+feld() {  # ein Feld des Vorgangs
   python3 -c 'import sys, tomllib
 print(tomllib.load(open(sys.argv[1], "rb"))[sys.argv[2]].strip())' \
-    "$quelle/vorgang.toml" "$1"
+    "$vorgang" "$1"
 }
 
 {
@@ -44,12 +55,15 @@ print(tomllib.load(open(sys.argv[1], "rb"))[sys.argv[2]].strip())' \
   git config user.name app  # Identität nur für dieses Wegwerf-Repo
   git config user.email app@example.invalid
   cp "$quelle"/repo/* .
+  if [ "$beispiel" = rounding ]; then
+    feld test >test_rounding.py  # die Testdatei bringt der Vorgang mit
+  fi
   printf '%s\n' .ki-dev/ .beads.gate.lock __pycache__/ >>.git/info/exclude
   git add . && git commit -q -m "$beispiel: Ausgangsstand"
   git worktree add -q -b work ../app-work
   cd ../app-work
   mkdir -p .ki-dev/profiles
-  cp "$quelle/profil.toml" .ki-dev/profiles/default.toml
+  cp "$profil" .ki-dev/profiles/default.toml
   printf '[guidelines]\nsources = []\n' >.ki-dev/config.toml
   bd init --quiet --prefix app --stealth --non-interactive
 } >&2

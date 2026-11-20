@@ -1,0 +1,5 @@
+Bead: ${bead}
+
+Die Tests sind rot; bitte beheben. Rückmeldung höchstens ${limit} Zeichen.
+
+${answer_done}

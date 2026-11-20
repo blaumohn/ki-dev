@@ -1,0 +1,5 @@
+Bead: ${bead}
+
+Setze den Vorgang fort. Die Entscheidung des Menschen steht im Bead.
+
+${answer_done}
