@@ -186,6 +186,39 @@ Die Suchreihenfolge ist lokale Ablaufdatei, `KI_DEV_FLOW_PATH`, Gerüst.
 Fehlt ein Ablauf mit einem ausschließlich im Paket vorhandenen Namen,
 meldet die CLI „Ablauf NAME nicht gefunden“.
 
+Ein Paket mit eigenem Python liefert im Ops-Verzeichnis
+(`ops = "./zaehlen"`) neben `commands` aus `ki_dev.runner.cli` die
+Funktion `package_ops(flow)`. `tests/test_flow_package_own_ops.py`
+fährt so ein Paket mit eigenen Zuständen ohne Muster bis `finished`:
+Die Rolle `reader` bearbeitet drei Aufträge nacheinander, `read` prüft
+die Antwort am Antwortschema des Pakets, `subject` setzt den
+Auftragstext der Übergabe, die Katalogoperation `count.advance` wählt
+das Ereignis `open` (nächster Auftrag) oder `done`:
+
+```python
+    def read(self, _call, handoff, raw):
+        answer = json.loads(raw)
+        if not Draft202012Validator(ANSWER).is_valid(answer):
+            raise AnswerError(f"Antwort in {handoff.state} ungültig")
+        values = [*handoff.data.get("values", []), answer["wert"]]
+        return {"values": values}, "answered"
+
+    def subject(self, base, data, _path):
+        task = data["tasks"][len(data.get("values", []))]
+        return replace(base, reading_hint=task)
+
+    def review(self, _state):
+        return False
+
+
+def _advance(tasks, values):
+    return {"event": "open" if len(values) < len(tasks) else "done"}
+
+
+def package_ops(_flow):
+    return CountOps()
+```
+
 Im Agent-Container setzt Compose den Pfad (`docker/agent/README.md`).
 Die Abläufe unter `src/ki_dev/flow/` und `flow_ops/implement/` sind bis
 `ki-dev-ablauf-cak.7` Übergangsbestand.

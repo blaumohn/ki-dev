@@ -110,9 +110,12 @@ def load_package_ops(flow: Flow) -> PackageOps:
     module = import_ops(flow)
     factory = getattr(module, "package_ops", None)
     if not callable(factory):
+        # Der Ort des geladenen Moduls: ``./PAKET`` sagt nicht, welches
+        # Paket gemeint ist, wenn mehrere Orte es anbieten.
         raise FlowError(
-            f"{flow.name}.toml: ops-Modul {flow.ops} ohne "
-            "package_ops(flow)"
+            f"{flow.name}.toml: ops-Modul {flow.ops} "
+            f"({getattr(module, '__file__', None) or module.__name__}) "
+            "ohne package_ops(flow)"
         )
     ops = factory(flow)
     try:
