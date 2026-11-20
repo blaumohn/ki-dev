@@ -89,7 +89,7 @@ def test_freeze_halt_and_confirmed_resume(
         return ask(agent, request)
 
     monkeypatch.setattr(MockAnswers, "ask", answer)
-    path = profile(tmp_path, project)
+    path = profile(tmp_path, project, review_count=2 if own_bead else 1)
     if interrupt_at is None:
         document = start(tmp_path, path)
         assert document["status"] == "stopped"

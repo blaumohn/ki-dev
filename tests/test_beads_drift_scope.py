@@ -94,6 +94,7 @@ def test_drift_uses_start_scope_and_records_foreign_ids(
     monkeypatch.setattr(MockAnswers, "ask", answer)
     path = profile(
         tmp_path, project, bound=1 if change_at == "resume" else 6,
+        review_count=2 if change_at == "freeze" else 1,
     )
     document = start(tmp_path, path)
     expected = ["foreign-5", "x-1", "x-2", "x-3", "x-4"]

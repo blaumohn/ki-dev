@@ -36,7 +36,8 @@ from tests.executor_specs import LOCAL
 from tests.test_runner_dispatch import FLOW, _answer, _catalog, _read
 
 ALL = ExecutorSpec(
-    "claude", "claude-cli", frozenset(Measure)
+    "claude", "claude-cli",
+    frozenset({Measure.CONTEXT, Measure.QUOTA, Measure.BUDGET}),
 )
 FAR = 4_000_000_000
 USAGE = {
@@ -197,8 +198,6 @@ def test_measurement_values(tmp_path):
     again = Meter(store, {"review": worker}).measure("review")
     assert again["quota_left"] == 5.0
     assert again["quota_delta"] == 3.0
-    mock = MockAnswers(LOCAL, [])
-    assert Meter(store, {"review": mock}).measure("review") is None
 
 
 def test_pending_quota_is_not_measured(tmp_path):

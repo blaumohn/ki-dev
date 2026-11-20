@@ -58,6 +58,10 @@ class Meter:
             totals = CallLedger(self.store).totals()
             gaps.extend(cast(list[str], totals.pop("gaps")))
             result.update(totals)
+        elif Measure.CALLS in measures:
+            totals = CallLedger(self.store).totals()
+            result["calls"] = totals["calls"]
+            gaps.extend(cast(list[str], totals["gaps"]))
         result["gaps"] = gaps
         return result
 

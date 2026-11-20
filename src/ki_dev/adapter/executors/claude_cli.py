@@ -65,7 +65,9 @@ class ClaudeCliAdapter(CliAdapter):
     """
 
     name = "claude-cli"
-    capabilities = frozenset(Measure)
+    capabilities = frozenset({
+        Measure.CONTEXT, Measure.QUOTA, Measure.BUDGET,
+    })
     cli_version_pin = CLI_VERSION
 
     @property

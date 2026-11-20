@@ -293,8 +293,15 @@ def _executor(
     process: ProcessRunner | None,
 ) -> TurnExecutor:
     if spec.transport == mock.NAME:
+        directory = store.run_dir / "mock" / role
+        position = len(list(directory.glob("*.json")))
         return mock.MockAnswers(
-            spec, list(value.get("answers", [])), file=value.get("file")
+            spec, list(value.get("answers", [])),
+            file=value.get("file"),
+            position=position, run_id=store.run_id,
+            save_position=lambda index: store._write_once(
+                directory / f"{index:08d}.json", {"position": index}
+            ),
         )
     if spec.transport in (manual.CONSOLE, manual.INBOX):
         transport = (

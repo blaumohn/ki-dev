@@ -41,6 +41,7 @@ def test_exhausted_mock_stops_without_traceback(tmp_path, project):
     document = json.loads(result.stdout)
     assert document["status"] == "paused_interactive"
     assert "mock: keine Antwort mehr vorgegeben" in document["reason"]
+    assert "Lauf exhausted, 0 Antworten" in document["reason"]
     assert "Traceback" not in result.stderr
 
 

@@ -106,7 +106,7 @@ def test_timeout_refresh_reaches_executor_and_is_persisted(
         return agents
 
     monkeypatch.setattr(cli, "executors", factory)
-    path = profile(tmp_path, project)
+    path = profile(tmp_path, project, bound=10)
     path.write_text(path.read_text().replace(
         '[worker]\n', '[worker]\ntimeout_s=1200\n'
     ))

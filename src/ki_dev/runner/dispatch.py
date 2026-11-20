@@ -89,7 +89,7 @@ class Dispatch:
         gebucht wird. Erlaubt ist der Aufruf erst, wenn der Wächter
         ``within_limits`` der Lauf-Maschine das sagt."""
         executor = self._executor(handoff)
-        if Measure.BUDGET not in executor.spec.measures:
+        if not executor.spec.measures & {Measure.BUDGET, Measure.CALLS}:
             return None
         if self.ledger is None:
             raise RunStoreError(
@@ -99,7 +99,7 @@ class Dispatch:
         self.ledger.reserve(
             call_id,
             str(handoff.operation),
-            True,
+            Measure.BUDGET in executor.spec.measures,
             executor.spec.transport,
             attribution=self._attribution(handoff, executor),
         )

@@ -58,14 +58,14 @@ def project(tmp_path, monkeypatch):
     return work
 
 
-def profile(tmp_path, project, *, bound=6, review=None):
+def profile(tmp_path, project, *, bound=6, review=None, review_count=1):
     if review is None:
         review = [{
             "event": "PASS", "detail": "", "requirement_ref": None,
             "answers": dict.fromkeys(
                 load_flow("implement").review_questions, "geprüft"
             ), "observations": [],
-        }]
+        }] * review_count
     path = tmp_path / "profile.toml"
     path.write_text(
         f'workdir = {json.dumps(str(project))}\n'

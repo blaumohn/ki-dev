@@ -47,6 +47,7 @@ class Measure(StrEnum):
     CONTEXT = "context"
     QUOTA = "quota"
     BUDGET = "budget"
+    CALLS = "calls"
 
 
 @dataclass(frozen=True)

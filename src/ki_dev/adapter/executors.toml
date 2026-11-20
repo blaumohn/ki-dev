@@ -22,4 +22,4 @@ measures = []
 
 [executor.mock]
 transport = "mock"
-measures = []
+measures = ["calls"]

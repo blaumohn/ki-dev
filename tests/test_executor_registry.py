@@ -20,12 +20,13 @@ def test_shipped_declarations_load():
     specs = executor_specs()
 
     assert specs["claude"] == ExecutorSpec(
-        "claude", "claude-cli", frozenset(Measure)
+        "claude", "claude-cli",
+        frozenset({Measure.CONTEXT, Measure.QUOTA, Measure.BUDGET}),
     )
     assert specs["codex"].measures == {Measure.QUOTA, Measure.BUDGET}
     assert specs["manual"].transport == "console"
     assert specs["inbox"].transport == "inbox"
-    assert specs["mock"].measures == frozenset()
+    assert specs["mock"].measures == {Measure.CALLS}
 
 
 def test_measure_beyond_transport_capability_is_rejected():
