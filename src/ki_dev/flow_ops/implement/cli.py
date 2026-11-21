@@ -319,16 +319,16 @@ def _usage_task(config: dict[str, object]) -> dict[str, str] | None:
 
     ``None`` heisst: keine Bindung konfiguriert (die Zurechnung bleibt
     dann sichtbar unvollstaendig). Ist ``usage_task`` gesetzt, verlangt
-    der Vertrag (v1-safety-contract.de.md, A) bead_id, task_revision,
+    die Aufgabenbindung bead_id, task_revision,
     family_id und family_revision; parent_bead_id ist optional. Die
     Werte landen unveraendert im write-once-Manifest (Leser:
     ``RunRuntime._usage_attribution``); Resume liest sie von dort und
-    behaelt damit Revisionen und Laufbilanz. Entscheidung B (Vertrag
-    A/C): ein geaenderter Auftrag ist ein ausdruecklich freigegebener
-    neuer Lauf mit eigener run_id, eigenem Budget und frischen
-    Sitzungen; ``family_id`` verbindet die Laeufe im kumulativen
-    Familienbericht. Es gibt weder einen Revisionswechsel ueber
-    ``resume_run`` noch eine Revisionshistorie im Manifest.
+    behaelt damit Revisionen und Laufbilanz. Entscheidung B
+    (bd:wu0.3.7): ein geaenderter Auftrag ist ein ausdruecklich
+    freigegebener neuer Lauf mit eigener run_id, eigenem Budget und
+    frischen Sitzungen; ``family_id`` verbindet die Laeufe im
+    kumulativen Familienbericht. Es gibt weder einen Revisionswechsel
+    ueber ``resume_run`` noch eine Revisionshistorie im Manifest.
     """
     if "usage_task" not in config:
         return None

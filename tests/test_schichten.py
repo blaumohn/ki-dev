@@ -140,26 +140,12 @@ def test_no_module_is_named_after_a_loop():
     assert [m for m in MODULES if "loop" in m.rsplit(".", 1)[-1]] == []
 
 
-@pytest.mark.parametrize("parked", ["ki_dev.safety_profile"])
-def test_parked_packages_are_not_wired_yet(parked):
-    """Abgelegte Pakete künftiger Features (wu0.15): das übrige
-    Paket nutzt sie noch nicht; die Anbindung ist eigene Arbeit."""
-    users = sorted(
-        module
-        for module in MODULES
-        if not _within(module, parked)
-        and any(_within(target, parked) for target in _direct(module))
-    )
-    assert users == []
-
-
 _LAYERS = (
     "ki_dev.flow_ops",
     "ki_dev.runner",
     "ki_dev.step",
     "ki_dev.flow",
     "ki_dev.adapter",
-    "ki_dev.safety_profile",
     "ki_dev.beads_journal",
 )
 _TOP = {"ki_dev", "ki_dev.cli", "ki_dev.config_cli"}

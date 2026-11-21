@@ -9,10 +9,7 @@ Estimatoren, bestandenen manuellen Tests oder nachgewiesene Einsparung.
 
 ## Normativer V1-Entwicklungsvertrag (2026-09-20)
 
-Für den V1-Schnitt gilt jetzt der [normative Vertrag](v1-safety-contract.de.md)
-mit [Typ-Stubs](v1/contracts.pyi) und [Tabellen/Offline-Prüffällen](v1/decisions.json).
-Er ersetzt widersprechende Empfehlungen und noch als offen bezeichnete
-Entwurfsfragen dieses Zielbilds. Die vier Entscheidungen stehen unter wu0.3.7;
+Die vier Entscheidungen zum V1-Schnitt stehen unter wu0.3.7;
 kleine Implementierungsblätter und Betriebsnachweise unter wu0.10 sowie den
 verknüpften wu0.3/.4.1-Aufträgen. Zahlenwerte bleiben bis zur evidenzbasierten
 Profilfreigabe REQUIRED_NO_DEFAULT. Installationsabhängige Einschaltbelege
