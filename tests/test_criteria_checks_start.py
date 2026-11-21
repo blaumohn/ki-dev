@@ -182,7 +182,7 @@ def test_missing_pyproject_leaves_every_command_unchecked(
     assert not calls
 
 
-def test_overflowing_timeout_is_left_to_preflight(
+def test_overflowing_timeout_stops_start(
     tmp_path, project, monkeypatch
 ):
     calls = writing_mock(monkeypatch)
@@ -194,5 +194,8 @@ def test_overflowing_timeout_is_left_to_preflight(
         f"timeout_s = 1{'0' * 309}\n",
     )
     assert calls, result.output
-    assert isinstance(result.exception, OverflowError)
+    assert result.exception is None
+    document = json.loads(result.stdout)
+    assert document["status"] == "stopped"
+    assert "timeout_s" in document["reason"]
 

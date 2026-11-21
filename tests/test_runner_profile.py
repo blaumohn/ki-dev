@@ -25,6 +25,7 @@ from ki_dev.runner.profile import (
     limits,
     load_profile,
 )
+from tests import test_runner_cli_resume as resume_tests
 
 BASE = '''\
 workdir = "/tmp/project"
@@ -295,3 +296,47 @@ def test_complete_usage_task_with_optional_parent(tmp_path, parent):
         f'{key} = "{value}"\n' for key, value in binding.items()
     )
     assert profile(tmp_path, text).usage_task == binding
+
+
+@pytest.mark.parametrize(("table", "field"), [
+    ('[[tests]]\nname = "unit"\nargv = ["true"]\n',
+     "tests.0.timeout_s"),
+    ('[recheck]\nargv = ["true"]\n', "recheck.timeout_s"),
+])
+def test_overflowing_command_timeout_is_profile_error(
+    tmp_path, table, field
+):
+    with pytest.raises(ProfileError, match=field.replace(".", r"\.")):
+        profile(tmp_path, BASE + table + f"timeout_s = {10**400}\n")
+
+
+@pytest.fixture
+def resume_project(tmp_path, monkeypatch):
+    return resume_tests.project_fixture.__wrapped__(
+        tmp_path, monkeypatch
+    )
+
+
+@pytest.mark.parametrize("field", ["tests", "recheck"])
+def test_resume_rejects_overflowing_stored_timeout(
+    tmp_path, resume_project, monkeypatch, field,
+):
+    calls = resume_tests.writing_mock(monkeypatch, metered=True)
+    path = resume_tests.profile(tmp_path, resume_project, bound=1)
+    assert resume_tests.start(tmp_path, path)["status"] == "stopped"
+    record = resume_tests.store(tmp_path).load_record()
+    command = {"argv": ["true"], "timeout_s": 10**400}
+    if field == "tests":
+        record["data"]["profile"][field] = [{"name": "unit", **command}]
+        expected = "tests.0.timeout_s"
+    else:
+        record["data"]["profile"][field] = command
+        expected = "recheck.timeout_s"
+    resume_tests.store(tmp_path).save_record(record)
+    before = resume_tests.store(tmp_path).record_path.read_bytes()
+    result = resume_tests.invoke(tmp_path, "resume", "r7")
+    assert result.exit_code == 2, result.output
+    assert expected in result.output
+    assert len(calls) == 1
+    assert (resume_tests.store(tmp_path).record_path.read_bytes()
+            == before)

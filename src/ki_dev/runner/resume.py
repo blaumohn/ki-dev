@@ -33,6 +33,7 @@ from ki_dev.runner.limits import ROLE_DEFAULTS, resolve
 from ki_dev.runner.profile import (
     Profile,
     ProfileError,
+    check_command_timeouts,
     limits,
     load_profile,
 )
@@ -68,6 +69,7 @@ def _stored(store: RunStore, record: dict) -> Profile:
     values = record["data"].get("profile")
     if values is not None:
         values = deepcopy(values)
+        check_command_timeouts(values["tests"], values.get("recheck"))
         for name in ("path", "workdir"):
             values[name] = Path(values[name])
         return Profile(**values)

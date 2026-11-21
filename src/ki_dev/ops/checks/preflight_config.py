@@ -318,7 +318,12 @@ def _command(item: dict, label: str) -> CommandSpec:
     problem = argv_character_problem(argv)
     if problem:
         raise PreflightConfigError(f"{label}.argv {problem}")
-    timeout_s = float(item["timeout_s"])
+    try:
+        timeout_s = float(item["timeout_s"])
+    except OverflowError as exc:
+        raise PreflightConfigError(
+            f"{label} ({item['name']}).timeout_s muss endlich sein"
+        ) from exc
     _check_timeout_finite(timeout_s, label)
     return CommandSpec(item["name"], argv, timeout_s)
 

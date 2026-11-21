@@ -229,6 +229,26 @@ def _validate(raw: dict, schema: dict) -> None:
     raise ProfileError(f"{path}: {error.validator}")
 
 
+def check_command_timeouts(
+    tests: list[dict], recheck: dict | None
+) -> None:
+    """Zeitgrenzen geladener und wiederhergestellter Befehle prüfen."""
+    commands = [
+        (f"tests.{index}.timeout_s", item)
+        for index, item in enumerate(tests)
+    ]
+    if recheck is not None:
+        commands.append(("recheck.timeout_s", recheck))
+    for path, command in commands:
+        if "timeout_s" in command:
+            try:
+                finite = math.isfinite(command["timeout_s"])
+            except OverflowError:
+                finite = False
+            if not finite:
+                raise ProfileError(f"{path}: finite")
+
+
 def load_profile(path: Path) -> Profile:
     """TOML lesen, prüfen und Grenzen des Gerüsts vervollständigen."""
     path = Path(path)
@@ -241,6 +261,7 @@ def load_profile(path: Path) -> Profile:
         raise ProfileError("$: TOML") from None
     schema = profile_schema()
     _validate(raw, schema)
+    check_command_timeouts(raw.get("tests", []), raw.get("recheck"))
     if "container" in raw and "references" in raw["container"]:
         raw["container"]["references"] = [
             str(Path(value).expanduser().resolve())
