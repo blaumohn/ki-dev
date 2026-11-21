@@ -300,8 +300,10 @@ das Label `ki-dev.repo=<NAME>`; für npm-Verzeichnisse siehe
 | `~/.cache/go-build` | Host-Ordner `go-build` | anonymes Volume |
 | `~/.npm`, `~/.cache/pip`, `~/go/pkg/mod` | Host-Ordner, geteilt | Host-Ordner, geteilt |
 
-`<key>` ist eine Prüfsumme des Checkout-Pfads, je Worktree also eigene
-Volumes. Der Dev-Modus verhält sich wie eine lokale Entwicklungsumgebung:
+`<key>` ist eine Prüfsumme des Checkout-Pfads des installierten Launchers.
+Im Dev-Modus teilen alle Läufe desselben installierten Launchers dessen Home-
+und venv-Volume, auch im Worktree-Modus. Der Dev-Modus verhält sich wie eine
+lokale Entwicklungsumgebung:
 Home, venv und `node_modules` bleiben zwischen Läufen erhalten. Mit
 `--fresh` läuft der Container wie in der CI; alles außer den Download-Caches
 ist temporär und verschwindet mit dem Container (`run --rm`). Der lokale
@@ -410,7 +412,8 @@ Keine Schlüssel ins Image schreiben.
   Repositorypfad (siehe „Dev- und Testmodus“).
   Die macOS-`.venv` wird überdeckt und nicht überschrieben.
 - Der Container läuft als Benutzer mit UID/GID des Build-Benutzers.
-- Python lädt über `PYTHONPATH=/workspace/src` den aktuellen Repo-Code.
+- Python lädt über `PYTHONPATH=/workspace/src` den aktuellen Repo-Code;
+  im Worktree-Modus mit `src/` gilt `PYTHONPATH=<workdir>/src`.
   Bei geänderten Abhängigkeiten Image neu bauen und die Dev-Volumes mit
   `./scripts/agent-container reset` erneuern.
 - Die Launcher setzen die Container-Defaults aus A (uneingeschränkte

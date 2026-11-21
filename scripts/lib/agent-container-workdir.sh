@@ -32,6 +32,9 @@ validate_readonly_workdir() {
 add_workdir_args() {
   compose_files+=(-f "$repo_dir/compose.workdir.yaml")
   run_args+=(-w "$workdir")
+  if [[ -d "$workdir/src" ]]; then
+    run_args+=(-e "PYTHONPATH=$workdir/src")
+  fi
   if [[ "$workdir_readonly" == true ]]; then
     bind_ro "$workdir"
     bind_ro "$git_common"
