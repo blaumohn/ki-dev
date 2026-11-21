@@ -71,7 +71,7 @@ timeout_s = 60
 # Fehlalarme werden hier behoben, es gibt keine Ausnahmeliste.
 [tool.ki-dev.source_citations]
 paths = ["docs", "README.md", "README.en.md"]
-exclude = ["docs/architecture/urq6-run/"]
+exclude = []
 transcripts = ".local/var/transcripts"
 documents = ".local/share/doc"
 

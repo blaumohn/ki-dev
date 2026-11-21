@@ -36,6 +36,12 @@ def test_root_help_names_flow_option_and_no_run_command():
     assert "loop" not in result.output
 
 
+def test_removed_planning_command_is_unknown(capsys):
+    code, _, err = _main(capsys, "planning")
+    assert code != 0
+    assert "No such command 'planning'" in err
+
+
 def test_flow_help_lists_package_commands(capsys):
     code, out, err = _main(capsys, "-f", "implement", "--help")
     assert code == 0

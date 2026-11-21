@@ -20,7 +20,6 @@ from ki_dev.flow.model import FlowError, load_flow_file
 from ki_dev.flow.package import find_flow
 from ki_dev.flow_cli import app as flow_app
 from ki_dev.flow_ops import load_ops
-from ki_dev.planning_cli import app as planning_app
 from ki_dev.runner.cli import commands as framework_commands
 from ki_dev.session_cli import app as session_app
 from ki_dev.step.cli import step_app, step_forms
@@ -47,7 +46,6 @@ app = typer.Typer(
     add_completion=False,
 )
 app.add_typer(flow_app, name="flow")
-app.add_typer(planning_app, name="planning")
 app.add_typer(session_app, name="session")
 app.command("step")(step_forms)
 

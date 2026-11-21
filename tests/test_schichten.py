@@ -140,11 +140,9 @@ def test_no_module_is_named_after_a_loop():
     assert [m for m in MODULES if "loop" in m.rsplit(".", 1)[-1]] == []
 
 
-@pytest.mark.parametrize(
-    "parked", ["ki_dev.pilot", "ki_dev.safety_profile"]
-)
+@pytest.mark.parametrize("parked", ["ki_dev.safety_profile"])
 def test_parked_packages_are_not_wired_yet(parked):
-    """Abgelegte Pakete künftiger Features (urq, wu0.10.5): das übrige
+    """Abgelegte Pakete künftiger Features (wu0.15): das übrige
     Paket nutzt sie noch nicht; die Anbindung ist eigene Arbeit."""
     users = sorted(
         module
@@ -161,7 +159,6 @@ _LAYERS = (
     "ki_dev.step",
     "ki_dev.flow",
     "ki_dev.adapter",
-    "ki_dev.pilot",
     "ki_dev.safety_profile",
     "ki_dev.beads_journal",
 )
