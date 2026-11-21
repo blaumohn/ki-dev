@@ -1,4 +1,5 @@
 """Fehler am Review-Checkpoint halten den Lauf fortsetzbar an."""
+# ruff: noqa: F811
 
 import json
 from types import SimpleNamespace
@@ -11,8 +12,7 @@ from ki_dev.flow_ops.review import answers
 from ki_dev.ops.git.finalizer import RepositoryFinalizer
 from ki_dev.run_store import RunStore
 from tests.test_runner_cli_package import invoke
-
-pytest_plugins = ["tests.test_runner_run_base_worktree"]
+from tests.test_runner_run_base_worktree import worktree  # noqa: F401
 
 
 def test_invalid_bd_status_halts_and_resume_succeeds(

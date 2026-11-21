@@ -1,13 +1,12 @@
 """Python-Importpfad im Worktree-Modus des Agent-Containers."""
+# ruff: noqa: F811
 
 import sys
 
 import pytest
 from plumbum import local
 
-from tests.test_agent_container import _worktree
-
-pytest_plugins = ["tests.test_agent_container"]
+from tests.test_agent_container import _worktree, sandbox  # noqa: F401
 
 
 @pytest.mark.parametrize("has_src", [True, False])

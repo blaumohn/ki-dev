@@ -1,4 +1,5 @@
 """Versuchskennung in Übergaben des Paket-Runners."""
+# ruff: noqa: F811
 
 import re
 
@@ -6,10 +7,9 @@ from ki_dev.step.rendering import Rendering
 from tests.test_runner_cli_package import (
     invoke,
     profile,
+    project,  # noqa: F401
     writing_mock,
 )
-
-pytest_plugins = ["tests.test_runner_cli_package"]
 
 
 def test_mock_handoff_contains_attempt(tmp_path, project, monkeypatch):
