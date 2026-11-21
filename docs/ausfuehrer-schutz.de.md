@@ -73,8 +73,7 @@ Betriebsvorgaben, keine aus dem Abo abgeleiteten Werte. Ein CLI-Aufruf
 kann viele interne Modellanfragen enthalten, und diese Zähler bilden
 weder das verbleibende Kontokontingent noch dessen Anteil ab. Ein
 früherer Lauf hat trotz greifender Zähler das tatsächliche
-Fünfstundenkontingent erreicht (`rate_limit`/HTTP 429/`five_hour`,
-siehe [uar-2-02-verbrauch.md](ki-dev/uar-2-02-verbrauch.md)).
+Fünfstundenkontingent erreicht (`rate_limit`/HTTP 429/`five_hour`).
 
 **Prozentgrößen:** `max_usage_delta_percentage_points` und
 `min_remaining_percent` sind deshalb keine weiteren Tokenzähler, sondern

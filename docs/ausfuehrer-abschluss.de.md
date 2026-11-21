@@ -75,8 +75,8 @@ Was die laufbezogene Bilanz abdeckt:
 - **Nicht Teil der Bilanz:** andere Läufe oder manuelle Sitzungen desselben
   Kontos.
 
-Der konkrete Anlass und die Messmethode stehen in der
-[Verbrauchsanalyse zu uar-2-02](ki-dev/uar-2-02-verbrauch.md).
+Die laufbezogene Bilanz erfasst den Verbrauch anhand der tatsächlichen
+Agentenaufrufe und wird an CLI-Schrittgrenzen geprüft.
 
 ## Geprüfter Abschluss
 
