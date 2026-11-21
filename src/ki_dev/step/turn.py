@@ -44,6 +44,7 @@ def require_valid(
     flow: Flow,
     state: str,
     checks: Sequence[CommandSpec] | None = None,
+    missing_recheck: bool = False,
 ) -> None:
     """Formal unvollständige Beads lehnt jede erste Übergabe ab: der
     Ablauf nennt am Zustand die Bead-Felder (``require``), der
@@ -60,6 +61,11 @@ def require_valid(
         problems = criteria_form(issue, flow.criteria_markers)
     if not problems and checks is not None:
         problems = criteria_without_checks(issue, checks)
+    if missing_recheck:
+        problems = (
+            *problems,
+            "Ablauf nutzt checks.recheck, Profil ohne [recheck]",
+        )
     if problems:
         raise BeadInputInvalidError(problems)
 

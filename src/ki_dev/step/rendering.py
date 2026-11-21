@@ -42,6 +42,7 @@ class Rendering:
     limit: int | None = None
     subject: TurnInput | None = None
     checks: Sequence[CommandSpec] | None = None
+    missing_recheck: bool = False
 
     def text(
         self,
@@ -61,9 +62,11 @@ class Rendering:
         missing_input(f"Übergabe in {state}", inputs, data)
         if handoff_operation(self.flow, state) is not None:
             require_valid(
-                self.issue, self.flow, state, self.checks
+                self.issue, self.flow, state, self.checks,
+                self.missing_recheck,
             )
             self.checks = None  # nur die erste Übergabe eines Laufs
+            self.missing_recheck = False
         base = TurnInput(
             self.issue,
             self.flow,

@@ -49,7 +49,7 @@ from ki_dev.ops.checks.preflight_config import (
     read_toml,
 )
 from ki_dev.ops.checks.preflight_output import _exit_detail
-from ki_dev.ops.checks.recheck import Recheck
+from ki_dev.ops.checks.recheck import RECHECK, Recheck
 from ki_dev.ops.context.bead_input import BeadInputInvalidError
 from ki_dev.ops.context.beads_reader import BeadsReadError, read_issue
 from ki_dev.ops.context.beads_scope import read_set
@@ -85,6 +85,7 @@ from ki_dev.runner.resume import (
     snapshot,
 )
 from ki_dev.runner.safety import CallLedger
+from ki_dev.runner.start_checks import criteria_checks, missing_recheck
 from ki_dev.runner.turns import recorded_turn_path
 from ki_dev.step.boundary import guideline_choice
 from ki_dev.step.options import (
@@ -284,7 +285,14 @@ def _runner(
     rendering = Rendering(
         issue, flow, ops, guideline_choice(flow),
         load_base_max_chars(Path.cwd()),
-        checks=_criteria_checks(flow, call) if vet else None,
+        checks=criteria_checks(
+            flow, call.checks, operation=PREFLIGHT,
+            config_file=CONFIG_FILE, config_table=CONFIG_TABLE,
+            load_config=load_preflight_config,
+            read_toml=read_toml, config_error=PreflightConfigError,
+        ) if vet else None,
+        missing_recheck=missing_recheck(flow, call.recheck, RECHECK)
+        if vet else False,
     )
     agents = executors(profile, store, process=None)
     agents[None] = manual.ManualRelay(
@@ -316,38 +324,6 @@ def _runner(
         flow_limits=ops.flow_limits,
         flow_limits_schema=ops.flow_limits_schema,
     )
-
-
-def _criteria_checks(
-    flow: Flow, call: Call
-) -> tuple[CommandSpec, ...] | None:
-    """Wirksame Prüfbefehle für die Startprüfung der Kriterien;
-    ``None`` bei Abläufen ohne Vorlauf. Fehlt die Projekttabelle, hat
-    kein Befehl einen Eintrag. Ungültige Konfiguration meldet der
-    Vorlauf wie bisher."""
-    if not any(b.do == PREFLIGHT for b in flow.bindings.values()):
-        return None
-    if call.checks is not None:
-        return call.checks
-    root = Path.cwd()
-    try:
-        (root / CONFIG_FILE).stat()
-        if not _has_preflight_table(root):
-            return ()
-        return load_preflight_config(root).checks
-    except FileNotFoundError:
-        return ()
-    except (OSError, OverflowError, PreflightConfigError):
-        return None
-
-
-def _has_preflight_table(root: Path) -> bool:
-    table: object = read_toml(root / CONFIG_FILE)
-    for key in CONFIG_TABLE.split("."):
-        if not isinstance(table, dict) or key not in table:
-            return False
-        table = table[key]
-    return True
 
 
 def _check(process, root: Path, spec: CommandSpec) -> CommandResult:
