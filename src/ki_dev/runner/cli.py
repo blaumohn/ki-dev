@@ -49,6 +49,7 @@ from ki_dev.ops.checks.preflight_config import (
     read_toml,
 )
 from ki_dev.ops.checks.preflight_output import _exit_detail
+from ki_dev.ops.checks.recheck import Recheck
 from ki_dev.ops.context.bead_input import BeadInputInvalidError
 from ki_dev.ops.context.beads_reader import BeadsReadError, read_issue
 from ki_dev.ops.context.beads_scope import read_set
@@ -70,6 +71,7 @@ from ki_dev.runner.history import run_history, status_document
 from ki_dev.runner.meter import Meter
 from ki_dev.runner.package import PackageRunner
 from ki_dev.runner.profile import (
+    DEFAULT_CHECK_TIMEOUT_S,
     Profile,
     ProfileError,
     executors,
@@ -262,9 +264,11 @@ def _runner(
     call = Call(
         issue, preflight=preflight,
         command_runner=(partial(_check, process) if process else None),
+        recheck=Recheck.from_profile(
+            profile.recheck, Path.cwd(), process),
         checks=tuple(
             CommandSpec(item["name"], tuple(item["argv"]),
-                        item.get("timeout_s", 360.0))
+                        item.get("timeout_s", DEFAULT_CHECK_TIMEOUT_S))
             for item in profile.tests
         ) if profile.tests else None,
     )

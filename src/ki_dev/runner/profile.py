@@ -42,6 +42,8 @@ from ki_dev.runner.limits import (
 )
 from ki_dev.usage_accounting import metadata
 
+DEFAULT_CHECK_TIMEOUT_S = 360.0
+
 
 class ProfileError(ValueError):
     """Ungültiges Profil; Diagnosen nennen Feldpfade, keine Werte."""
@@ -69,6 +71,7 @@ class Profile:
     finalization: dict
     tests: list[dict]
     usage_task: dict[str, str] | None = None
+    recheck: dict | None = None
 
 
 _TEXT = {"type": "string", "pattern": r"\S"}
@@ -88,15 +91,21 @@ _FINALIZATION = {
         _TEXT,
     ),
 }
+_COMMAND_FIELDS = {
+    "argv": {**_TEXTS, "minItems": 1},
+    "timeout_s": _POSITIVE,
+}
 _CHECK = {
     "type": "object",
     "additionalProperties": False,
     "required": ["name", "argv"],
-    "properties": {
-        "name": _TEXT,
-        "argv": {**_TEXTS, "minItems": 1},
-        "timeout_s": _POSITIVE,
-    },
+    "properties": {"name": _TEXT, **_COMMAND_FIELDS},
+}
+_RECHECK = {
+    "type": "object",
+    "additionalProperties": False,
+    "required": ["argv"],
+    "properties": {**_COMMAND_FIELDS, "stdin_file": _TEXT},
 }
 
 
@@ -166,6 +175,7 @@ def profile_schema() -> dict:
             "container": _CONTAINER,
             "finalization": _FINALIZATION,
             "tests": {"type": "array", "items": _CHECK},
+            "recheck": _RECHECK,
             "usage_task": {
                 "type": "object",
                 "additionalProperties": False,
@@ -264,6 +274,10 @@ def load_profile(path: Path) -> Profile:
         finalization=raw["finalization"],
         tests=raw.get("tests", []),
         usage_task=_usage_task(raw.get("usage_task")),
+        recheck=(
+            {"timeout_s": DEFAULT_CHECK_TIMEOUT_S, **raw["recheck"]}
+            if "recheck" in raw else None
+        ),
     )
 
 

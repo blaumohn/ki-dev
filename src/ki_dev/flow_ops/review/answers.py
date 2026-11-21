@@ -50,6 +50,7 @@ from ki_dev.ops.checks.preflight import (
     report_data,
     report_of,
 )
+from ki_dev.ops.checks.recheck import RECHECK, recheck_spec
 from ki_dev.ops.checks.run import run_checks
 from ki_dev.ops.context.bead_input import criteria_with_refs
 from ki_dev.ops.context.blocks import TurnInput
@@ -130,6 +131,7 @@ class ReviewOps:
             }
         return {
             **{k: v for k, v in git.items() if self.flow.binds(k)},
+            RECHECK: recheck_spec(call.recheck),
             PREFLIGHT: OperationSpec(
                 partial(_checks, call, self.flow.binds("git.freeze")),
                 {"type": "array"},

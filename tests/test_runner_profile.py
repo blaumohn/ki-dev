@@ -61,6 +61,10 @@ launcher = "/tmp/launcher"
 name = "unit"
 argv = ["pytest", "tests/test_unit.py"]
 timeout_s = 30
+[recheck]
+argv = ["python3", "-"]
+timeout_s = 15
+stdin_file = "../cases.py"
 '''
     loaded = profile(tmp_path, text)
     assert loaded.path == tmp_path / "profile.toml"
@@ -76,6 +80,12 @@ timeout_s = 30
     }
     assert loaded.container == {"launcher": "/tmp/launcher"}
     assert loaded.tests[0]["argv"] == ["pytest", "tests/test_unit.py"]
+    assert loaded.recheck == {
+        "argv": ["python3", "-"],
+        "timeout_s": 15,
+        "stdin_file": "../cases.py",
+    }
+    assert "recheck" not in loaded.roles
     assert loaded.finalization["target_ref"] == "main"
 
 
@@ -98,6 +108,11 @@ max_stagnant_changes = 4
     assert loaded.limits["run"]["max_agent_calls"] == 6
 
 
+def test_recheck_without_optional_fields_uses_check_timeout(tmp_path):
+    loaded = profile(tmp_path, BASE + '[recheck]\nargv = ["python3"]\n')
+    assert loaded.recheck == {"argv": ["python3"], "timeout_s": 360.0}
+
+
 def test_omitted_flow_limits_use_package_defaults(tmp_path):
     loaded = profile(tmp_path)
     ops = ReviewOps(ReviewFlow(load_flow("implement")))
@@ -108,6 +123,7 @@ def test_omitted_flow_limits_use_package_defaults(tmp_path):
     assert resolved["flow"] == ops.flow_limits
     assert loaded.container is None
     assert loaded.tests == []
+    assert loaded.recheck is None
     assert loaded.usage_task is None
 
 
@@ -143,6 +159,9 @@ def test_omitted_flow_limits_use_package_defaults(tmp_path):
          "review.max_context_tokens", None),
         (BASE + '[flow_limits]\nchanges_rounds = "secret-count"\n',
          "flow_limits.changes_rounds", "secret-count"),
+        (BASE + '[recheck]\nargv = ["python3"]\nextra = "secret"\n',
+         "recheck.extra", "secret"),
+        (BASE + "[recheck]\nargv = []\n", "recheck.argv", None),
     ],
 )
 def test_invalid_profile_reports_path_without_value(
