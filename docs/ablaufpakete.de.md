@@ -307,6 +307,60 @@ event = "done"
 target = "finished"
 ```
 
+## Prüfbefehl mit `checks.recheck`
+
+Eine Paketfunktion führt Code des Agenten nie im ki-dev-Prozess aus.
+Für eine erneute Prüfung bindet das Paket stattdessen die Katalogoperation
+`checks.recheck` ein. Ein Paket mit eigenem Funktionsmodul lädt dafür
+`pattern_catalog = ["ki_dev:review"]`. Das folgende Beispiel setzt ein
+Paket voraus, das diesen Katalog bereits eingebunden hat. Es ergänzt
+`recheck` in `[vocabulary].operations`, `ok` und `wrong` in
+`[vocabulary].events` und `machine` in `[vocabulary].kinds`. Die
+Bindung und ein aufrufender Zustand sind:
+
+```toml
+[op.recheck]
+do = "checks.recheck"
+input = []
+output = { wrong = ["wrong"] }
+events = ["ok", "wrong"]
+
+[[state]]
+id = "recheck"
+kind = "machine"
+operation = [{ do = "recheck" }]
+```
+
+Bei Exitstatus 0 liefert die Operation `ok` und eine leere Liste `wrong`.
+Bei anderem Exitstatus liefert sie `wrong` mit höchstens 20 bereinigten
+stdout-Zeilen; Startfehler, Zeitüberschreitung und Fehler beim Lesen der
+Eingabe liefern ebenfalls `wrong` mit einer Diagnose. Der Ablauf braucht
+für beide Ereignisse eine Kante.
+
+Der Befehl steht im Laufprofil, zum Beispiel:
+
+```toml
+[recheck]
+argv = ["python", "-"]
+timeout_s = 60
+stdin_file = "../pruefung.py"
+```
+
+`argv` ist eine nichtleere Liste nichtleerer Argumente. `timeout_s` ist
+optional, muss positiv sein und beträgt standardmäßig 360 Sekunden.
+`stdin_file` ist optional; ohne Datei ist stdin leer. Der Pfad muss relativ
+zum Arbeitsordner sein und außerhalb davon liegen; die Datei muss lesbares
+UTF-8 enthalten. Eine ungültige Tabelle ist ein Profilfehler. Nutzt der
+Ablauf `checks.recheck` und fehlt `[recheck]`, hält `start` bei der
+ersten Übergabe an; bei `resume` findet diese Übergabeprüfung nicht statt.
+Erreicht der Lauf die Operation ohne vorherige Übergabe, liefert sie bei
+fehlender Tabelle das Ereignis `wrong`.
+
+Vor dem Umsetzer verborgen ist die Datei nur mit `[container]`: Die Prüfung
+schützt den Arbeitsordner, das gemeinsame Git-Verzeichnis und die Ordner
+in `[container].references`, auch bei Symlinks. Weitere Mounts des Launchers,
+zum Beispiel `/beads`, kennt ki-dev nicht und schützt sie nicht.
+
 ## Parametrisierte Übergaben
 
 Eine Übergabe an eine Sitzung (Agent oder Mensch als Bote) entsteht aus

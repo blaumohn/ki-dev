@@ -93,3 +93,55 @@ source = "read"
 event = "done"
 target = "finished"
 ```
+
+## Running a check with `checks.recheck`
+
+A package function never runs agent code inside the ki-dev process. To
+recheck that code, the package binds the catalogue operation instead. A
+package with its own function module loads it through
+`pattern_catalog = ["ki_dev:review"]`. The example below assumes a
+package that already loads this catalogue. Add `recheck` to
+`[vocabulary].operations`, `ok` and `wrong` to `[vocabulary].events`,
+and `machine` to `[vocabulary].kinds`. The binding and a state that calls
+it are:
+
+```toml
+[op.recheck]
+do = "checks.recheck"
+input = []
+output = { wrong = ["wrong"] }
+events = ["ok", "wrong"]
+
+[[state]]
+id = "recheck"
+kind = "machine"
+operation = [{ do = "recheck" }]
+```
+
+Exit status 0 produces `ok` and an empty `wrong` list. Any other exit
+status produces `wrong` with at most 20 sanitized stdout lines; a start
+failure, timeout or input read error also produces `wrong` with a diagnostic.
+The flow needs a transition for each event.
+
+The command belongs in the run profile, for example:
+
+```toml
+[recheck]
+argv = ["python", "-"]
+timeout_s = 60
+stdin_file = "../check.py"
+```
+
+`argv` is a nonempty list of nonblank arguments. `timeout_s` is optional,
+must be positive and defaults to 360 seconds. `stdin_file` is optional;
+without it stdin is empty. Its path must be relative to the working
+directory and outside it; the file must contain readable UTF-8. An invalid
+table is a profile error. If the flow uses `checks.recheck` without
+`[recheck]`, `start` stops at the first handoff; `resume` does not run
+this handoff check. If the run reaches the operation before any handoff,
+the operation returns the `wrong` event when the table is missing.
+
+The file is hidden from the implementer only with `[container]`: the check
+protects the working directory, the shared Git directory and the directories
+in `[container].references`, including through symlinks. ki-dev does not
+know or protect other launcher mounts, such as `/beads`.
