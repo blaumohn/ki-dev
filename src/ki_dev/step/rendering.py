@@ -6,6 +6,7 @@ from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
 
 from ki_dev.flow.model import Flow, Operation, Transition, Turn
+from ki_dev.ops.checks.preflight_config import CommandSpec
 from ki_dev.ops.context.bead_input import BeadInput
 from ki_dev.ops.context.blocks import MissingTurnData, TurnInput
 from ki_dev.ops.context.guidelines import GuidelineSection
@@ -40,6 +41,7 @@ class Rendering:
     guidelines: Guidelines
     limit: int | None = None
     subject: TurnInput | None = None
+    checks: Sequence[CommandSpec] | None = None
 
     def text(
         self,
@@ -58,7 +60,10 @@ class Rendering:
         turn, inputs = declared
         missing_input(f"Übergabe in {state}", inputs, data)
         if handoff_operation(self.flow, state) is not None:
-            require_valid(self.issue, self.flow, state)
+            require_valid(
+                self.issue, self.flow, state, self.checks
+            )
+            self.checks = None  # nur die erste Übergabe eines Laufs
         base = TurnInput(
             self.issue,
             self.flow,

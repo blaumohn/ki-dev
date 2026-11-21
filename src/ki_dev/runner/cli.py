@@ -42,7 +42,12 @@ from ki_dev.ops.checks.preflight import (
     PreflightConfigError,
     load_preflight_config,
 )
-from ki_dev.ops.checks.preflight_config import CommandResult
+from ki_dev.ops.checks.preflight_config import (
+    CONFIG_FILE,
+    CONFIG_TABLE,
+    CommandResult,
+    read_toml,
+)
 from ki_dev.ops.checks.preflight_output import _exit_detail
 from ki_dev.ops.context.bead_input import BeadInputInvalidError
 from ki_dev.ops.context.beads_reader import BeadsReadError, read_issue
@@ -162,7 +167,7 @@ def commands(flow: Flow, path: Path) -> typer.Typer:
                 flow, RunStore(
                     (runs_dir or default_runs_dir()).resolve(), run_id
                 ), profile, answer, accept_beads, reconcile_result,
-                build=_runner, adapter=adapter,
+                build=partial(_runner, vet=False), adapter=adapter,
                 read_issue=read_issue,
                 next_step_lines=next_step_lines,
                 extra=preflight.extra, skip=preflight.skip,
@@ -246,9 +251,11 @@ def start_run(
 def _runner(
     flow: Flow, profile: Profile, store: RunStore, issue,
     *, extra: Mapping[str, tuple[str, ...]] | None = None,
-    skip: Mapping[str, str] | None = None,
+    skip: Mapping[str, str] | None = None, vet: bool = True,
 ) -> PackageRunner:
-    """Gemeinsame Zusammenstellung für Start und Fortsetzung."""
+    """Gemeinsame Zusammenstellung für Start und Fortsetzung; die
+    Fortsetzung übergibt ``vet=False``: nur der Start prüft die
+    Befehle der Kriterien."""
     preflight = PreflightRequest(dict(extra or {}), dict(skip or {}))
     process = container_process(profile.container)
     ops = load_package_ops(flow)
@@ -273,6 +280,7 @@ def _runner(
     rendering = Rendering(
         issue, flow, ops, guideline_choice(flow),
         load_base_max_chars(Path.cwd()),
+        checks=_criteria_checks(flow, call) if vet else None,
     )
     agents = executors(profile, store, process=None)
     agents[None] = manual.ManualRelay(
@@ -304,6 +312,38 @@ def _runner(
         flow_limits=ops.flow_limits,
         flow_limits_schema=ops.flow_limits_schema,
     )
+
+
+def _criteria_checks(
+    flow: Flow, call: Call
+) -> tuple[CommandSpec, ...] | None:
+    """Wirksame Prüfbefehle für die Startprüfung der Kriterien;
+    ``None`` bei Abläufen ohne Vorlauf. Fehlt die Projekttabelle, hat
+    kein Befehl einen Eintrag. Ungültige Konfiguration meldet der
+    Vorlauf wie bisher."""
+    if not any(b.do == PREFLIGHT for b in flow.bindings.values()):
+        return None
+    if call.checks is not None:
+        return call.checks
+    root = Path.cwd()
+    try:
+        (root / CONFIG_FILE).stat()
+        if not _has_preflight_table(root):
+            return ()
+        return load_preflight_config(root).checks
+    except FileNotFoundError:
+        return ()
+    except (OSError, OverflowError, PreflightConfigError):
+        return None
+
+
+def _has_preflight_table(root: Path) -> bool:
+    table: object = read_toml(root / CONFIG_FILE)
+    for key in CONFIG_TABLE.split("."):
+        if not isinstance(table, dict) or key not in table:
+            return False
+        table = table[key]
+    return True
 
 
 def _check(process, root: Path, spec: CommandSpec) -> CommandResult:

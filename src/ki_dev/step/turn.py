@@ -4,8 +4,11 @@ und prüft die Basisgrenze."""
 
 from __future__ import annotations
 
+from collections.abc import Sequence
+
 from ki_dev.flow.model import Flow, FlowError, Operation, Turn
 from ki_dev.handoff_limit import check_base_length
+from ki_dev.ops.checks.preflight_config import CommandSpec
 from ki_dev.ops.context.bead_input import (
     BeadInput,
     BeadInputInvalidError,
@@ -19,6 +22,7 @@ from ki_dev.ops.context.blocks import (
     TurnInput,
     base_fields,
 )
+from ki_dev.ops.context.criteria_checks import criteria_without_checks
 from ki_dev.runner.turns import Plug, bind_turns, render_turn
 
 PLUG = Plug(FIELDS, BLOCKS)
@@ -36,11 +40,16 @@ def bind_flow(flow: Flow) -> None:
 
 
 def require_valid(
-    issue: BeadInput, flow: Flow, state: str
+    issue: BeadInput,
+    flow: Flow,
+    state: str,
+    checks: Sequence[CommandSpec] | None = None,
 ) -> None:
     """Formal unvollständige Beads lehnt jede erste Übergabe ab: der
     Ablauf nennt am Zustand die Bead-Felder (``require``), der
-    Baustein ``criteria`` verlangt zerlegbare Abnahmekriterien."""
+    Baustein ``criteria`` verlangt zerlegbare Abnahmekriterien.
+    Mit ``checks`` (``None``: nicht prüfen) braucht zudem jeder
+    Befehl in den Kriterien einen passenden Prüfeintrag."""
     operation = _turn_operation(flow, state)
     problems = validate_bead_input(
         issue,
@@ -49,6 +58,8 @@ def require_valid(
     )
     if not problems and flow.criteria_markers:
         problems = criteria_form(issue, flow.criteria_markers)
+    if not problems and checks is not None:
+        problems = criteria_without_checks(issue, checks)
     if problems:
         raise BeadInputInvalidError(problems)
 
