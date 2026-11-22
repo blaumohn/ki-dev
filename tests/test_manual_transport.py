@@ -1,11 +1,8 @@
-"""Transport des Boten (ki-dev-ablauf-qu7.4, Entscheidung A): ``run``
-und ``step`` übergeben über dieselbe Adapterfunktion; nur die
-Transportart unterscheidet sich."""
+"""Transport der manuellen Adapter über Konsole und Inbox."""
 
 from __future__ import annotations
 
 import io
-import json
 
 import pytest
 
@@ -18,11 +15,6 @@ from ki_dev.adapter.manual import (
     TransportReadError,
 )
 from ki_dev.adapter.registry import executor_specs
-from ki_dev.step import cli as step_cli
-from tests.fake_bd_command import BdScript
-from tests.guideline_fixtures import write_guidelines
-from tests.step_cli_fixtures import FULL
-from tests.turn_helpers import flow_step
 
 SPECS = executor_specs()
 
@@ -31,44 +23,26 @@ def _relay(console: Console) -> ManualRelay:
     return ManualRelay(console, "worker", SPECS["manual"])
 
 
-def test_step_binds_the_very_same_send_function():
-    assert step_cli.send is manual.send
-
-
-def test_run_and_step_hand_over_through_the_same_function(
-    monkeypatch, tmp_path, tmp_path_factory
-):
+def test_inbox_relay_uses_send(monkeypatch, tmp_path):
     calls = []
     original = manual.send
 
     def spy(transport, key, prompt):
-        calls.append((type(transport).__name__, key, prompt))
+        calls.append((transport, prompt))
         original(transport, key, prompt)
 
     monkeypatch.setattr(manual, "send", spy)
-    monkeypatch.setattr(step_cli, "send", spy)
 
     task = RunTask(
         "run-1", "Auftrag", (), tmp_path, "write",
         acceptance_criteria=("K",),
     )
-    relay = ManualRelay(
-        Inbox(tmp_path / "inbox"), "worker", SPECS["inbox"]
-    )
+    inbox = Inbox(tmp_path / "inbox")
+    relay = ManualRelay(inbox, "worker", SPECS["inbox"])
     with pytest.raises(AnswerPending):
         relay.work(WorkRequest(task, 1, "Bauauftrag", "a-1"))
 
-    BdScript(
-        tmp_path_factory.mktemp("bd"), stdout=json.dumps([FULL])
-    ).install(monkeypatch)
-    write_guidelines(tmp_path)
-    monkeypatch.chdir(tmp_path)
-    result = flow_step("implement", "x-1", "implement")
-    assert result.exit_code == 0, result.stderr
-
-    assert [name for name, _, _ in calls] == ["Inbox", "Console"]
-    assert calls[0][2] == "Bauauftrag"
-    assert calls[1][2] == result.stdout
+    assert calls == [(inbox, "Bauauftrag")]
 
 
 def test_console_writes_and_reads_bounded(tmp_path):

@@ -16,10 +16,11 @@ from ki_dev.ops.checks.findings import empty_finding
 from ki_dev.ops.checks.options import PreflightOptionError
 from ki_dev.ops.checks.preflight import PreflightConfigError
 from ki_dev.ops.checks.run import run_checks
+from ki_dev.step.options import PreflightRequest
 from tests.checks_empty_fixtures import git, project
 from tests.fake_bd_command import BdScript
 from tests.step_cli_fixtures import FULL, _command
-from tests.turn_helpers import flow_step
+from tests.turn_helpers import project_turn, write_done
 
 
 def checks(repo, run_base=None):
@@ -134,31 +135,32 @@ def test_manual_correction_uses_run_base_from_preflight_answer(
     BdScript(
         tmp_path_factory.mktemp("bd"), stdout=json.dumps([FULL]),
     ).install(monkeypatch)
-    (tmp_path / "done.json").write_text(
-        '{"feedback": "Ergebnis liegt bereits vor"}'
-    )
-    (tmp_path / "preflight.json").write_text(json.dumps({
+    done = '{"feedback": "Ergebnis liegt bereits vor"}'
+    preflight = json.dumps({
         "event": "checks_passed",
         "facts": ["full_checks"],
         "report": None,
         "finding": None,
         "run_base": base,
-    }))
+    })
     monkeypatch.chdir(tmp_path)
-    result = flow_step(
-        "implement", "x-1", "implement.correction",
-        "implement.correction=done.json",
-        "implement.preflight=preflight.json",
+    result = project_turn(
+        "implement",
+        "implement.correction",
+        (
+            ("implement.correction", done),
+            ("implement.preflight", preflight),
+        ),
     )
-    assert result.exit_code == (0 if has_result else 1), result.stderr
+    assert result.exit_code == (0 if has_result else 1), result.text
     if has_result:
-        assert "Zustand implement.review" in result.stdout
-        assert "Ergebnis liegt bereits vor" in result.stdout
-        assert "- tests: PASS" in result.stdout
-        assert empty_finding() not in result.stdout
+        assert "Zustand implement.review" in result.text
+        assert "Ergebnis liegt bereits vor" in result.text
+        assert "- tests: PASS" in result.text
+        assert empty_finding() not in result.text
     else:
-        assert "Zustand implement.correction" in result.stdout
-        assert empty_finding() in result.stdout
+        assert "Zustand implement.correction" in result.text
+        assert empty_finding() in result.text
 
 
 
@@ -177,7 +179,7 @@ def test_empty_run_does_not_run_a_correction_command(tmp_path):
 @pytest.mark.parametrize("first_event", [
     "checks_passed", "checks_partial", "checks_failed",
 ])
-def test_cli_preserves_first_preflight_base_after_commit(
+def test_projection_preserves_first_preflight_base_after_commit(
     tmp_path, tmp_path_factory, monkeypatch, first_event,
 ):
     from ki_dev.run_store import RunStore
@@ -187,7 +189,6 @@ def test_cli_preserves_first_preflight_base_after_commit(
     BdScript(
         tmp_path_factory.mktemp("bd"), stdout=json.dumps([FULL]),
     ).install(monkeypatch)
-    (tmp_path / "done.json").write_text("{}")
     artifacts = []
     original = RunStore.write_artifact
 
@@ -199,41 +200,39 @@ def test_cli_preserves_first_preflight_base_after_commit(
 
     monkeypatch.setattr(RunStore, "write_artifact", capture)
     monkeypatch.chdir(tmp_path)
-    options = []
+    skip = {}
     if first_event == "checks_partial":
-        options = ["--preflight-skip", "tests=nur Doku"]
+        skip = {"tests": "nur Doku"}
     elif first_event == "checks_failed":
         (tmp_path / "pyproject.toml").write_text(
             "[tool.ki-dev.handoff.preflight]\nchecks = ["
             + _command("tests", "raise SystemExit(1)") + "]\n"
         )
-    first = flow_step(
-        "implement", "x-1", "implement",
-        "implement=done.json", *options,
+    first = write_done(
+        "implement", preflight=PreflightRequest({}, skip)
     )
     assert first.exit_code == (
         1 if first_event == "checks_failed" else 0
-    ), first.stderr
+    ), first.text
     first_preflight, = artifacts
     assert first_preflight["event"] == first_event
     assert first_preflight["run_base"] == base
-    (tmp_path / "preflight.json").write_text(
-        json.dumps(first_preflight)
-    )
     git(tmp_path, "add", "result.txt")
     git(tmp_path, "commit", "-qm", "result")
     if first_event == "checks_failed":
         git(tmp_path, "restore", "pyproject.toml")
     assert git(tmp_path, "diff", base)
     assert not git(tmp_path, "diff", "HEAD")
-    second = flow_step(
-        "implement", "x-1", "implement.correction",
-        "implement.correction=done.json",
-        "implement.preflight=preflight.json",
+    second = project_turn(
+        "implement", "implement.correction",
+        (
+            ("implement.correction", "{}"),
+            ("implement.preflight", json.dumps(first_preflight)),
+        ),
     )
-    assert second.exit_code == 0, second.stderr
-    assert "Zustand implement.review" in second.stdout
-    assert empty_finding() not in second.stdout
+    assert second.exit_code == 0, second.text
+    assert "Zustand implement.review" in second.text
+    assert empty_finding() not in second.text
     assert artifacts[-1]["event"] == "checks_passed"
     assert artifacts[-1]["run_base"] == base
 
@@ -247,29 +246,25 @@ def test_first_handoff_fixes_base_before_manual_writing(
         tmp_path_factory.mktemp("bd"), stdout=json.dumps([FULL]),
     ).install(monkeypatch)
     monkeypatch.chdir(tmp_path)
-    first = flow_step("implement", "x-1", "implement")
-    assert first.exit_code == 0, first.stderr
-    assert "Zustand implement" in first.stdout
+    first = project_turn('implement', 'implement')
+    assert first.exit_code == 0, first.text
+    assert "Zustand implement" in first.text
     if change != "none":
         (tmp_path / "result.txt").write_text("result\n")
     if change == "commit":
         git(tmp_path, "commit", "-qam", "result")
         assert not git(tmp_path, "diff", "HEAD")
         assert git(tmp_path, "diff", base)
-    (tmp_path / "done.json").write_text("{}")
-    result = flow_step(
-        "implement", "x-1", "implement",
-        "implement=done.json",
-    )
+    result = write_done("implement")
     if change == "none":
-        assert result.exit_code == 1, result.stderr
-        assert "Zustand implement.correction" in result.stdout
-        assert empty_finding() in result.stdout
+        assert result.exit_code == 1, result.text
+        assert "Zustand implement.correction" in result.text
+        assert empty_finding() in result.text
     else:
-        assert result.exit_code == 0, result.stderr
-        assert "Zustand implement.review" in result.stdout
-        assert "- tests: PASS" in result.stdout
-        assert empty_finding() not in result.stdout
+        assert result.exit_code == 0, result.text
+        assert "Zustand implement.review" in result.text
+        assert "- tests: PASS" in result.text
+        assert empty_finding() not in result.text
 
 
 def test_new_initial_handoff_starts_with_a_fresh_manual_base(
@@ -280,23 +275,12 @@ def test_new_initial_handoff_starts_with_a_fresh_manual_base(
         tmp_path_factory.mktemp("bd"), stdout=json.dumps([FULL]),
     ).install(monkeypatch)
     monkeypatch.chdir(tmp_path)
-    (tmp_path / "done.json").write_text("{}")
-    assert flow_step(
-        "implement", "x-1", "implement"
-    ).exit_code == 0
+    assert project_turn('implement', 'implement').exit_code == 0
     (tmp_path / "result.txt").write_text("result\n")
     git(tmp_path, "commit", "-qam", "result")
-    assert flow_step(
-        "implement", "x-1", "implement",
-        "implement=done.json",
-    ).exit_code == 0
-    assert flow_step(
-        "implement", "x-1", "implement"
-    ).exit_code == 0
-    empty_result = flow_step(
-        "implement", "x-1", "implement",
-        "implement=done.json",
-    )
-    assert empty_result.exit_code == 1, empty_result.stderr
-    assert "Zustand implement.correction" in empty_result.stdout
-    assert empty_finding() in empty_result.stdout
+    assert write_done("implement").exit_code == 0
+    assert project_turn('implement', 'implement').exit_code == 0
+    empty_result = write_done("implement")
+    assert empty_result.exit_code == 1, empty_result.text
+    assert "Zustand implement.correction" in empty_result.text
+    assert empty_finding() in empty_result.text

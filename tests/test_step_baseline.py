@@ -1,17 +1,18 @@
-"""Gespeicherte manuelle Laufgrenzen: ungültig heißt Exit 2."""
+"""Validierung gespeicherter manueller Laufgrenzen."""
 
 import json
 
 import pytest
 
 from ki_dev.flow_ops.review import baseline
+from ki_dev.ops.checks.preflight import PreflightConfigError
 from ki_dev.ops.context.bead_input import BeadInput
 from ki_dev.run_paths import default_runs_dir
 from ki_dev.step.package import Call
 from tests.checks_empty_fixtures import git, project
 from tests.fake_bd_command import BdScript
 from tests.step_cli_fixtures import FULL
-from tests.turn_helpers import flow_step
+from tests.turn_helpers import project_turn, write_done
 
 
 @pytest.fixture
@@ -21,8 +22,8 @@ def saved_base(tmp_path, tmp_path_factory, monkeypatch):
         tmp_path_factory.mktemp("bd"), stdout=json.dumps([FULL]),
     ).install(monkeypatch)
     monkeypatch.chdir(tmp_path)
-    result = flow_step("implement", "x-1", "implement")
-    assert result.exit_code == 0, result.stderr
+    result = project_turn('implement', 'implement')
+    assert result.exit_code == 0, result.text
     path, = (default_runs_dir(tmp_path) / "manual-baselines").glob(
         "*.json"
     )
@@ -39,7 +40,7 @@ def saved_base(tmp_path, tmp_path_factory, monkeypatch):
     {"git": "abc", "beads": {"value": []}},
     {"git": {"medium": "beads", "value": "abc"}, "beads": "def"},
 ])
-def test_invalid_saved_base_exits_2_without_head_fallback(
+def test_invalid_saved_base_is_rejected_without_head_fallback(
     saved_base, monkeypatch, value,
 ):
     root, path, original_base = saved_base
@@ -48,20 +49,15 @@ def test_invalid_saved_base_exits_2_without_head_fallback(
     assert not git(root, "diff", "HEAD")
     assert git(root, "diff", original_base)
     path.write_text(json.dumps(value))
-    (root / "done.json").write_text("{}")
 
     def forbidden(*args):
         raise AssertionError("Keine Ersatzbasis aus HEAD erfassen")
 
     monkeypatch.setattr(baseline, "resolve_run_base", forbidden)
-    result = flow_step(
-        "implement", "x-1", "implement",
-        "implement=done.json",
-    )
-    assert result.exit_code == 2, result.stderr
-    assert "Ungültige gespeicherte Laufbasis" in result.stderr
-    assert str(path) in result.stderr
-    assert result.stdout == ""
+    with pytest.raises(PreflightConfigError) as caught:
+        write_done("implement")
+    assert "Ungültige gespeicherte Laufbasis" in str(caught.value)
+    assert str(path) in str(caught.value)
     assert not (root / "checked").exists()
     assert json.loads(path.read_text()) == value
 

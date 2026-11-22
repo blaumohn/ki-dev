@@ -1,6 +1,4 @@
-"""``ki-dev -f ABLAUF step`` auf dem Review-Muster
-(ki-dev-ablauf-ige.9): zustandslos, die Antworten je Zustand im
-Aufruf, Deutung durch die Ops des Pakets, Eingaben mit Herkunft."""
+"""Projektion des Review-Musters mit Antworten je Zustand."""
 
 from __future__ import annotations
 
@@ -8,10 +6,12 @@ import json
 
 import pytest
 
+from ki_dev.step.package import AnswerError
+from ki_dev.step.rendering import InputMissingError
 from tests.fake_bd_command import BdScript
 from tests.guideline_fixtures import write_guidelines
 from tests.step_cli_fixtures import FULL, _command, _preflight_project
-from tests.turn_helpers import flow_step
+from tests.turn_helpers import project_turn
 
 REVIEW_FINDINGS = {
     "answers": dict.fromkeys(
@@ -39,12 +39,6 @@ def project(monkeypatch, tmp_path, tmp_path_factory):
     return tmp_path
 
 
-def _file(project, name: str, value: object) -> str:
-    text = value if isinstance(value, str) else json.dumps(value)
-    (project / name).write_text(text, encoding="utf-8")
-    return name
-
-
 def _verdict(event: str, ref: str | None = None, **extra) -> dict:
     return {
         "event": event,
@@ -58,57 +52,56 @@ def _verdict(event: str, ref: str | None = None, **extra) -> dict:
 
 
 def test_map_review_fix_hands_the_finding_to_the_writer(project):
-    _file(project, "review.json", _verdict("fix", "AC1"))
-    result = flow_step(
-        "map", "x-1", "map.review", "map.review=review.json"
+    review = json.dumps(_verdict("fix", "AC1"))
+    result = project_turn(
+        "map", "map.review", (("map.review", review),)
     )
-    assert result.exit_code == 0, result.stderr
-    assert result.stdout.startswith("Empfänger: Umsetzer")
-    assert "Review-Befund (fix, CHANGES, AC1): Befund" in result.stdout
-    assert "- fix → map.correction" in result.stdout
+    assert result.exit_code == 0, result.text
+    assert result.text.startswith("Empfänger: Umsetzer")
+    assert "Review-Befund (fix, CHANGES, AC1): Befund" in result.text
+    assert "- fix → map.correction" in result.text
 
 
 def test_map_review_pass_ends_with_the_next_flow(project):
-    _file(project, "review.json", _verdict("PASS"))
-    result = flow_step(
-        "map", "x-1", "map.review", "map.review=review.json"
+    review = json.dumps(_verdict("PASS"))
+    result = project_turn(
+        "map", "map.review", (("map.review", review),)
     )
-    assert result.exit_code == 0, result.stderr
-    assert "Review-Urteil PASS (PASS)" in result.stdout
-    assert "`ki-dev -f graph step x-1 graph`" in result.stdout
+    assert result.exit_code == 0, result.text
+    assert "Review-Urteil PASS (PASS)" in result.text
+    assert "`ki-dev -f graph step x-1 graph`" in result.text
 
 
 def test_same_answer_gives_same_output_and_stores_nothing(project):
-    _file(project, "review.json", _verdict("fix", "AC1"))
+    review = json.dumps(_verdict("fix", "AC1"))
     before = sorted(p.name for p in project.iterdir())
-    args = ("map", "x-1", "map.review", "map.review=review.json")
-    assert flow_step(*args).stdout == flow_step(*args).stdout
+    args = ("map", "map.review", (("map.review", review),))
+    assert project_turn(*args).text == project_turn(*args).text
     assert sorted(p.name for p in project.iterdir()) == before
 
 
 def test_correction_needs_the_verdict_from_the_review(project):
-    result = flow_step("map", "x-1", "map.correction")
-    assert result.exit_code == 2
-    assert result.stdout == ""
-    assert "map.correction braucht verdict (aus map.review" in (
-        result.stderr
+    with pytest.raises(InputMissingError) as caught:
+        project_turn("map", "map.correction")
+    assert "map.correction braucht verdict (aus map.review" in str(
+        caught.value
     )
-    _file(project, "review.json", _verdict("fix", "AC1"))
-    supplied = flow_step(
-        "map", "x-1", "map.correction", "map.review=review.json"
+    review = json.dumps(_verdict("fix", "AC1"))
+    supplied = project_turn(
+        "map", "map.correction", (("map.review", review),)
     )
-    assert supplied.exit_code == 0, supplied.stderr
-    assert "Review-Befund (fix" in supplied.stdout
+    assert supplied.exit_code == 0, supplied.text
+    assert "Review-Befund (fix" in supplied.text
 
 
 def test_correction_done_sends_the_follow_up_with_feedback(project):
-    _file(project, "done.json", {"feedback": "Abschnitt ergänzt"})
-    result = flow_step(
-        "map", "x-1", "map.correction", "map.correction=done.json"
+    done = json.dumps({"feedback": "Abschnitt ergänzt"})
+    result = project_turn(
+        "map", "map.correction", (("map.correction", done),)
     )
-    assert result.exit_code == 0, result.stderr
-    assert "Erneute Prüfung nach Korrekturen" in result.stdout
-    assert "| Abschnitt ergänzt" in result.stdout
+    assert result.exit_code == 0, result.text
+    assert "Erneute Prüfung nach Korrekturen" in result.text
+    assert "| Abschnitt ergänzt" in result.text
 
 
 @pytest.mark.parametrize(
@@ -120,153 +113,155 @@ def test_correction_done_sends_the_follow_up_with_feedback(project):
         ({"anders": 1}, "additionalProperties"),
     ],
 )
-def test_invalid_done_answer_exits_2(project, answer, message):
-    _file(project, "done.json", answer)
-    result = flow_step(
-        "map", "x-1", "map.correction", "map.correction=done.json"
-    )
-    assert result.exit_code == 2
-    assert message in result.stderr
-    assert "xxx" not in result.stderr
+def test_invalid_done_answer_is_rejected(project, answer, message):
+    done = answer if isinstance(answer, str) else json.dumps(answer)
+    with pytest.raises(AnswerError) as caught:
+        project_turn(
+            "map", "map.correction", (("map.correction", done),)
+        )
+    assert message in str(caught.value)
+    assert "xxx" not in str(caught.value)
 
 
-def test_invalid_review_answer_exits_2_without_raw_value(project):
-    _file(project, "review.json", {"event": "GEHEIM", "detail": ""})
-    result = flow_step(
-        "map", "x-1", "map.review", "map.review=review.json"
-    )
-    assert result.exit_code == 2
-    assert result.stdout == ""
-    assert "Review-Antwort ungültig" in result.stderr
-    assert "GEHEIM" not in result.stderr
+def test_invalid_review_answer_hides_raw_value(project):
+    review = json.dumps({"event": "GEHEIM", "detail": ""})
+    with pytest.raises(
+        AnswerError, match=r"Review-Antwort ungültig"
+    ) as caught:
+        project_turn("map", "map.review", (("map.review", review),))
+    assert "GEHEIM" not in str(caught.value)
 
 
 def test_human_decision_takes_its_edge(project):
-    _file(project, "entscheidung.json", {"event": "correct"})
-    _file(project, "review.json", _verdict("decision"))
-    result = flow_step(
+    entscheidung = json.dumps({"event": "correct"})
+    review = json.dumps(_verdict("decision"))
+    result = project_turn(
         "map",
-        "x-1",
         "map.decision",
-        "map.decision=entscheidung.json",
-        "map.review=review.json",
+        (
+            ("map.decision", entscheidung),
+            ("map.review", review),
+        ),
     )
-    assert result.exit_code == 0, result.stderr
-    assert result.stdout.startswith("Empfänger: Umsetzer")
-    bad = _file(project, "falsch.json", {"event": "PASS"})
-    refused = flow_step(
-        "map", "x-1", "map.decision", f"map.decision={bad}"
-    )
-    assert refused.exit_code == 2
-    assert "Antwort in map.decision ungültig" in refused.stderr
+    assert result.exit_code == 0, result.text
+    assert result.text.startswith("Empfänger: Umsetzer")
+    with pytest.raises(
+        AnswerError, match="Antwort in map.decision ungültig"
+    ):
+        project_turn(
+            "map",
+            "map.decision",
+            (("map.decision", '{"event": "PASS"}'),),
+        )
 
 
 # --- implement: Vorlauf, Wächter, Eingaben -------------------
 
 
 def test_pass_needs_the_preflight_facts_as_input(project):
-    _file(project, "review.json", _verdict("PASS", **REVIEW_FINDINGS))
-    result = flow_step(
-        "implement",
-        "x-1",
-        "implement.review",
-        "implement.review=review.json",
-    )
-    assert result.exit_code == 2
-    assert (
-        "implement.review --PASS--> braucht facts "
-        "(aus implement.preflight" in result.stderr
-    )
+    review = json.dumps(_verdict("PASS", **REVIEW_FINDINGS))
+    with pytest.raises(
+        InputMissingError,
+        match=(
+            r"implement\.review --PASS--> braucht facts "
+            r"\(aus implement\.preflight"
+        ),
+    ):
+        project_turn(
+            "implement",
+            "implement.review",
+            (("implement.review", review),),
+        )
 
 
 def test_pass_with_preflight_answer_finishes(project):
-    _file(project, "review.json", _verdict("PASS", **REVIEW_FINDINGS))
-    _file(project, "vorlauf.json", PREFLIGHT)
-    result = flow_step(
+    review = json.dumps(_verdict("PASS", **REVIEW_FINDINGS))
+    vorlauf = json.dumps(PREFLIGHT)
+    result = project_turn(
         "implement",
-        "x-1",
         "implement.review",
-        "implement.review=review.json",
-        "implement.preflight=vorlauf.json",
+        (
+            ("implement.review", review),
+            ("implement.preflight", vorlauf),
+        ),
     )
-    assert result.exit_code == 0, result.stderr
-    assert "Review-Urteil PASS" in result.stdout
+    assert result.exit_code == 0, result.text
+    assert "Review-Urteil PASS" in result.text
     assert not (project / ".local").exists()
 
 
 def test_pass_after_partial_run_is_refused_by_the_guard(project):
-    _file(project, "review.json", _verdict("PASS", **REVIEW_FINDINGS))
-    _file(project, "vorlauf.json", PREFLIGHT | {"facts": []})
-    result = flow_step(
-        "implement",
-        "x-1",
-        "implement.review",
-        "implement.review=review.json",
-        "implement.preflight=vorlauf.json",
-    )
-    assert result.exit_code == 2
-    assert "Ereignis PASS nicht erlaubt (Wächter full_checks)" in (
-        result.stderr
-    )
+    review = json.dumps(_verdict("PASS", **REVIEW_FINDINGS))
+    vorlauf = json.dumps(PREFLIGHT | {"facts": []})
+    with pytest.raises(
+        AnswerError,
+        match=r"Ereignis PASS nicht erlaubt \(Wächter full_checks\)",
+    ):
+        project_turn(
+            "implement",
+            "implement.review",
+            (
+                ("implement.review", review),
+                ("implement.preflight", vorlauf),
+            ),
+        )
 
 
-def test_invalid_preflight_answer_exits_2(project):
-    _file(project, "review.json", _verdict("PASS"))
-    _file(project, "vorlauf.json", {"event": "checks_passed"})
-    result = flow_step(
-        "implement",
-        "x-1",
-        "implement.review",
-        "implement.review=review.json",
-        "implement.preflight=vorlauf.json",
-    )
-    assert result.exit_code == 2
-    assert "Antwort von implement.preflight ungültig" in result.stderr
+def test_invalid_preflight_answer_is_rejected(project):
+    review = json.dumps(_verdict("PASS"))
+    vorlauf = json.dumps({"event": "checks_passed"})
+    with pytest.raises(
+        AnswerError, match="Antwort von implement.preflight ungültig"
+    ):
+        project_turn(
+            "implement",
+            "implement.review",
+            (
+                ("implement.review", review),
+                ("implement.preflight", vorlauf),
+            ),
+        )
 
 
 def test_review_handoff_needs_the_preflight_data(project):
-    result = flow_step("implement", "x-1", "implement.review")
-    assert result.exit_code == 2
-    assert "braucht facts (aus implement.preflight" in result.stderr
+    with pytest.raises(
+        InputMissingError,
+        match=r"braucht facts \(aus implement\.preflight",
+    ):
+        project_turn("implement", "implement.review")
 
 
-def test_written_answer_runs_the_preflight_into_the_review(project):
+def test_written_answer_runs_the_preflight_into_the_review(
+    project, capsys
+):
     _preflight_project(
         project, checks=f"[{_command('tests', 'print(1)')}]"
     )
-    _file(project, "done.json", {})
-    result = flow_step(
-        "implement", "x-1", "implement", "implement=done.json"
+    result = project_turn(
+        "implement", "implement", (("implement", "{}"),)
     )
-    assert result.exit_code == 0, result.stderr
-    assert result.stdout.startswith("Schritt: review\n")
-    assert "- tests: PASS" in result.stdout
-    assert "Vorlauf: tests läuft" in result.stderr
+    assert result.exit_code == 0, result.text
+    assert result.text.startswith("Schritt: review\n")
+    assert "- tests: PASS" in result.text
+    assert "Vorlauf: tests läuft" in capsys.readouterr().err
 
 
 def test_review_control_becomes_options_for_the_next_call(project):
-    _file(
-        project,
-        "review.json",
-        _verdict(
-            "fix", "AC1", preflight_skip={"tests": "nur Doku"},
-            **REVIEW_FINDINGS,
-        ),
-    )
+    review = json.dumps(_verdict(
+        "fix", "AC1", preflight_skip={"tests": "nur Doku"},
+        **REVIEW_FINDINGS,
+    ))
     (project / "pyproject.toml").write_text(
         "[tool.ki-dev.handoff.preflight]\n"
         "corrections = []\n"
         f"checks = [{_command('tests', 'print(1)')}]\n"
     )
-    result = flow_step(
-        "implement",
-        "x-1",
-        "implement.review",
-        "implement.review=review.json",
+    result = project_turn(
+        "implement", "implement.review", (("implement.review", review),)
     )
-    assert result.exit_code == 0, result.stderr
-    assert "an den step-Aufruf mit Vorlauf anhängen" in result.stdout
-    assert "--preflight-skip 'tests=nur Doku'" in result.stdout
+    assert result.exit_code == 0, result.text
+    assert "an den step-Aufruf mit Vorlauf anhängen" in result.text
+    assert "--preflight-skip 'tests=nur Doku'" in result.text
 
 
 # --- Antwortformat in Schreib- und Korrekturübergaben ---------------
@@ -275,38 +270,36 @@ DONE_FORMAT = 'genau ein JSON-Objekt: {} oder {"feedback": "…"}'
 
 
 def test_write_handoff_names_the_done_format(project):
-    result = flow_step("implement", "x-1", "implement")
-    assert result.exit_code == 0, result.stderr
-    assert DONE_FORMAT in result.stdout
+    result = project_turn('implement', 'implement')
+    assert result.exit_code == 0, result.text
+    assert DONE_FORMAT in result.text
 
 
 def test_correction_handoff_names_the_done_format(project):
-    _file(project, "review.json", _verdict(
-        "fix", "AC1", **REVIEW_FINDINGS
-    ))
-    _file(project, "vorlauf.json", PREFLIGHT)
-    result = flow_step(
+    review = json.dumps(_verdict("fix", "AC1", **REVIEW_FINDINGS))
+    vorlauf = json.dumps(PREFLIGHT)
+    result = project_turn(
         "implement",
-        "x-1",
         "implement.review",
-        "implement.review=review.json",
-        "implement.preflight=vorlauf.json",
+        (
+            ("implement.review", review),
+            ("implement.preflight", vorlauf),
+        ),
     )
-    assert result.exit_code == 0, result.stderr
-    assert result.stdout.startswith("Empfänger: Umsetzer")
-    assert DONE_FORMAT in result.stdout
+    assert result.exit_code == 0, result.text
+    assert result.text.startswith("Empfänger: Umsetzer")
+    assert DONE_FORMAT in result.text
 
 
 def test_review_handoff_keeps_its_verdict_format(project):
-    _file(project, "vorlauf.json", PREFLIGHT)
-    result = flow_step(
+    vorlauf = json.dumps(PREFLIGHT)
+    result = project_turn(
         "implement",
-        "x-1",
         "implement.review",
-        "implement.preflight=vorlauf.json",
+        (("implement.preflight", vorlauf),),
     )
-    assert result.exit_code == 0, result.stderr
-    assert DONE_FORMAT not in result.stdout
+    assert result.exit_code == 0, result.text
+    assert DONE_FORMAT not in result.text
 
 
 def test_manual_fix_at_round_limit_halts_without_handoff(
@@ -323,15 +316,15 @@ def test_manual_fix_at_round_limit_halts_without_handoff(
             model.limits["flow"]["max_failed_corrections"] = 10
 
     monkeypatch.setattr(ReviewModel, "__init__", at_limit)
-    _file(project, "review.json", _verdict("fix", "AC1"))
-    result = flow_step(
-        "map", "x-1", "map.review", "map.review=review.json"
+    review = json.dumps(_verdict("fix", "AC1"))
+    result = project_turn(
+        "map", "map.review", (("map.review", review),)
     )
-    assert result.exit_code == 1, result.stderr
-    assert result.stdout == (
+    assert result.exit_code == 1, result.text
+    assert result.text == (
         "Halt: escalation.changes_rounds_exhausted\n"
     )
-    assert "Empfänger" not in result.stdout
+    assert "Empfänger" not in result.text
     assert not (project / ".local").exists()
 
 
@@ -343,7 +336,7 @@ def test_manual_fix_at_round_limit_halts_without_handoff(
         (["AC1", "AC1"], 2, "AC1", "changes_refused"),
     ],
 )
-def test_step_uses_same_review_guards(
+def test_projection_uses_same_review_guards(
     project, monkeypatch, refs, rounds, ref, cause
 ):
     from ki_dev.flow_ops.review.model import ReviewModel
@@ -366,16 +359,16 @@ def test_step_uses_same_review_guards(
             )
 
     monkeypatch.setattr(ReviewModel, "__init__", seeded)
-    _file(project, "review.json", _verdict("fix", ref))
-    result = flow_step(
-        "map", "x-1", "map.review", "map.review=review.json"
+    review = json.dumps(_verdict("fix", ref))
+    result = project_turn(
+        "map", "map.review", (("map.review", review),)
     )
     if cause:
-        assert result.exit_code == 1, result.stderr
-        assert result.stdout.startswith(f"Halt: escalation.{cause}\n")
-        assert "Ursache/Lösungsansatz" in result.stdout
-        assert "Empfänger" not in result.stdout
+        assert result.exit_code == 1, result.text
+        assert result.text.startswith(f"Halt: escalation.{cause}\n")
+        assert "Ursache/Lösungsansatz" in result.text
+        assert "Empfänger" not in result.text
     else:
-        assert result.exit_code == 0, result.stderr
-        assert result.stdout.startswith("Empfänger: Umsetzer")
+        assert result.exit_code == 0, result.text
+        assert result.text.startswith("Empfänger: Umsetzer")
     assert not (project / ".local").exists()

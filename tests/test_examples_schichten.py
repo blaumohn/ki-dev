@@ -13,6 +13,7 @@ from ki_dev.ops.context.bead_input import BeadInput
 from ki_dev.review_decision import ReviewContractError, parse_verdict
 from ki_dev.runner.turns import declared_turns
 from ki_dev.step import projection
+from tests.turn_helpers import project_turn
 
 REPO = Path(__file__).resolve().parents[1]
 PACKAGE = REPO / "examples" / "pakete"
@@ -45,9 +46,8 @@ def invoke(capsys, *args, code=0):
     return out, err
 
 
-def test_step_uses_package_implementer_template(package, capsys):
-    out, err = invoke(capsys, "step", "x-1", "implement")
-    assert "examples/pakete/schichten.toml" in err
+def test_projection_uses_package_implementer_template(package):
+    out = project_turn("schichten", "implement").text
     assert out.startswith("Schritt: implement\nBead: x-1")
     assert "Rolle: Umsetzer." in out
     assert "ki-dev -f schichten step x-1 implement" in out
@@ -56,19 +56,17 @@ def test_step_uses_package_implementer_template(package, capsys):
     )[1].split("${answer_done}")[0] in out
 
 
-def test_review_handoff_contains_rule_by_rule(
-    package, capsys,
-):
-    preflight = package / "preflight.json"
-    preflight.write_text(json.dumps({
+def test_review_handoff_contains_rule_by_rule(package):
+    preflight = json.dumps({
         "event": "checks_passed", "facts": ["full_checks"],
         "report": None, "finding": None,
-    }), encoding="utf-8")
-    args = [f"implement.preflight={preflight}"]
-    position = "implement.review"
-    out, err = invoke(capsys, "step", "x-1", position, *args)
+    })
+    out = project_turn(
+        "schichten",
+        "implement.review",
+        (("implement.preflight", preflight),),
+    ).text
     flow = load_flow_file(PACKAGE / "schichten.toml")
-    assert "examples/pakete/schichten.toml" in err
     assert flow.review_questions["rule_by_rule"] in out
     assert '"rule_by_rule"' in out
     assert "requirement_ref = Nummer" in out

@@ -1,8 +1,4 @@
-"""step zustandslos und ablaufneutral (ki-dev-ablauf-ige.9): ein
-Testablauf ohne Review-Muster mit drei Rollen läuft mit
-``ki-dev -f ABLAUF step``; was Antworten bedeuten, sagen die Ops
-seines Pakets (dieses Modul), was eine Übergabe von weiter vorn
-braucht, deklariert der Ablauf."""
+"""Projektion eines eigenen Ablaufpakets mit drei Rollen."""
 
 from __future__ import annotations
 
@@ -11,19 +7,16 @@ from dataclasses import dataclass
 from typing import ClassVar
 
 import pytest
-from typer.testing import CliRunner
 
-from ki_dev.cli import main
 from ki_dev.flow.model import FlowError, load_flow_file
 from ki_dev.flow.templates import text
 from ki_dev.ops.context.bead_input import BeadInput
 from ki_dev.runner.limits import EMPTY_FLOW_SCHEMA
 from ki_dev.runner.protocol import RunModel
 from ki_dev.step import projection
-from ki_dev.step.cli import step_app
 from ki_dev.step.package import AnswerError, load_package_ops
-
-runner = CliRunner()
+from ki_dev.step.rendering import InputMissingError
+from tests.turn_helpers import project_turn
 
 # Drei Rollen: work schreibt einen Bericht, summary fasst ihn
 # zusammen (braucht report aus work), check prüft.
@@ -141,112 +134,73 @@ def flow_file(tmp_path, monkeypatch):
         (templates / f"{name}.txt").write_text(
             text("review", name), encoding="utf-8"
         )
-    (tmp_path / "work.json").write_text('{"report": "R"}')
-    (tmp_path / "summary.json").write_text("{}")
-    (tmp_path / "check.json").write_text("{}")
     return path
 
 
-def _step(path, *args):
-    app = step_app(load_flow_file(path), path)
-    return runner.invoke(app, list(args))
-
-
 def test_without_answer_prints_the_handoff_of_the_state(flow_file):
-    result = _step(flow_file, "x-1", "work")
-    assert result.exit_code == 0, result.output
-    assert result.stdout.startswith("Schritt: local")
+    result = project_turn(str(flow_file), "work")
+    assert result.exit_code == 0, result.text
+    assert result.text.startswith("Schritt: local")
 
 
 def test_answer_takes_the_edge_and_prints_the_next_handoff(flow_file):
-    result = _step(flow_file, "x-1", "work", "work=work.json")
-    assert result.exit_code == 0, result.output
-    assert result.stdout.startswith("Schritt: map")
+    result = project_turn(
+        str(flow_file), "work", (("work", '{"report": "R"}'),)
+    )
+    assert result.exit_code == 0, result.text
+    assert result.text.startswith("Schritt: map")
 
 
 def test_missing_declared_input_names_name_and_origin(flow_file):
-    result = _step(flow_file, "x-1", "summary")
-    assert result.exit_code == 2
-    assert result.stdout == ""
-    assert "summary braucht report (aus work" in result.stderr
-    assert "work=DATEI.json" in result.stderr
+    with pytest.raises(InputMissingError) as caught:
+        project_turn(str(flow_file), "summary")
+    assert "summary braucht report (aus work" in str(caught.value)
+    assert "work=DATEI.json" in str(caught.value)
 
 
 def test_earlier_answer_supplies_the_declared_input(flow_file):
-    alone = _step(flow_file, "x-1", "summary", "work=work.json")
-    assert alone.exit_code == 0, alone.output
-    assert alone.stdout.startswith("Schritt: map")
-    answered = _step(
-        flow_file,
-        "x-1",
-        "summary",
-        "summary=summary.json",
-        "work=work.json",
+    alone = project_turn(
+        str(flow_file), "summary", (("work", '{"report": "R"}'),)
     )
-    assert answered.exit_code == 0, answered.output
-    assert answered.stdout.startswith("Schritt: graph")
+    assert alone.exit_code == 0, alone.text
+    assert alone.text.startswith("Schritt: map")
+    answered = project_turn(
+        str(flow_file), "summary",
+        (("summary", "{}"), ("work", '{"report": "R"}')),
+    )
+    assert answered.exit_code == 0, answered.text
+    assert answered.text.startswith("Schritt: graph")
 
 
 def test_answer_needs_no_input_of_its_own_handoff(flow_file):
     """Die Eingabe gilt für die Übergabe von summary, nicht für ihre
     Antwort: die gab ein früherer Aufruf aus."""
-    result = _step(flow_file, "x-1", "summary", "summary=summary.json")
-    assert result.exit_code == 0, result.output
-    assert result.stdout.startswith("Schritt: graph")
+    result = project_turn(
+        str(flow_file), "summary", (("summary", "{}"),)
+    )
+    assert result.exit_code == 0, result.text
+    assert result.text.startswith("Schritt: graph")
 
 
 def test_last_answer_ends_the_flow(flow_file):
-    result = _step(flow_file, "x-1", "check", "check=check.json")
-    assert result.exit_code == 0, result.output
-    assert result.stdout == "Ende: finished (keine weitere Übergabe)\n"
+    result = project_turn(str(flow_file), "check", (("check", "{}"),))
+    assert result.exit_code == 0, result.text
+    assert result.text == "Ende: finished (keine weitere Übergabe)\n"
 
 
 def test_same_input_gives_same_output_and_nothing_is_stored(
     flow_file, tmp_path
 ):
     before = sorted(p.name for p in tmp_path.iterdir())
-    args = ("x-1", "summary", "work=work.json")
-    first = _step(flow_file, *args)
-    assert _step(flow_file, *args).stdout == first.stdout
+    args = (str(flow_file), "summary", (("work", '{"report": "R"}'),))
+    first = project_turn(*args)
+    assert project_turn(*args).text == first.text
     assert sorted(p.name for p in tmp_path.iterdir()) == before
 
 
-@pytest.mark.parametrize(
-    ("args", "message"),
-    [
-        (("x-1", "finished"), "finished hat keine Übergabe"),
-        (("x-1", "nix"), "nix ist kein Zustand"),
-        (("x-1", "work", "work"), "erwartet ZUSTAND=DATEI"),
-        (("x-1", "work", "nix=a.json"), "nix: kein Zustand"),
-        (("x-1", "work", "finished=a.json"), "antwortet nie"),
-        (
-            ("x-1", "work", "work=work.json", "work=work.json"),
-            "doppelt",
-        ),
-        (("x-1", "work", "work=-", "check=-"), "stdin (-)"),
-        (("x-1", "work", "--preflight-skip", "a=b"), "Vorlauf"),
-    ],
-)
-def test_invalid_call_exits_2(flow_file, args, message):
-    result = _step(flow_file, *args)
-    assert result.exit_code == 2
-    assert message in result.stderr
-
-
-def test_invalid_answer_exits_2(flow_file, tmp_path):
-    (tmp_path / "bad.json").write_text("[]")
-    result = _step(flow_file, "x-1", "work", "work=bad.json")
-    assert result.exit_code == 2
-    assert "kein Objekt" in result.stderr
-
-
-def test_flow_option_routes_step_by_path(flow_file, capsys):
-    with pytest.raises(SystemExit) as raised:
-        main(["-f", "./entwurf.toml", "step", "x-1", "work"])
-    out, err = capsys.readouterr()
-    assert raised.value.code == 0
-    assert out.startswith("Schritt: local")
-    assert "entwurf.toml" in err
+def test_invalid_answer_is_rejected(flow_file):
+    with pytest.raises(AnswerError, match="kein Objekt"):
+        project_turn(str(flow_file), "work", (("work", "[]"),))
 
 
 def test_flow_without_ops_has_no_step_package(flow_file):

@@ -16,13 +16,14 @@ from ki_dev.ops.git.finalizer import StaticFinalizer
 from ki_dev.run_store import RunStore
 from ki_dev.runner import cli
 from ki_dev.step import projection
+from ki_dev.step.rendering import InputMissingError
 from tests.guideline_fixtures import (
     REPO,
     SOURCES,
     write_guideline_config,
 )
 from tests.step_cli_fixtures import _preflight_project
-from tests.turn_helpers import flow_step
+from tests.turn_helpers import project_turn
 
 RESULT = (
     "Belegt: evidence.txt:1. Vermutung: Ursache offen. "
@@ -142,7 +143,7 @@ def test_mock_investigation_returns_result_to_review_and_finishes(
     assert set(project.rglob("*")) == before
 
 
-def test_step_passes_answer_to_review(tmp_path, monkeypatch):
+def test_projection_passes_answer_to_review(tmp_path, monkeypatch):
     write_guidelines(tmp_path)
     issue = BeadInput(
         id="x-1",
@@ -154,22 +155,16 @@ def test_step_passes_answer_to_review(tmp_path, monkeypatch):
     )
     monkeypatch.setattr(projection, "read_issue", lambda *_: issue)
     monkeypatch.chdir(tmp_path)
-    answer = tmp_path / "answer.json"
-    answer.write_text(
-        json.dumps({"feedback": RESULT}), encoding="utf-8"
+    answer = json.dumps({"feedback": RESULT})
+    result = project_turn(
+        "investigate", "investigate.review", (("investigate", answer),),
     )
-    result = flow_step(
-        "investigate",
-        "x-1",
-        "investigate.review",
-        f"investigate={answer}",
-    )
-    assert result.exit_code == 0, result.stderr
-    assert "Reviewziel: investigate" in result.stdout
-    assert RESULT in result.stdout
+    assert result.exit_code == 0, result.text
+    assert "Reviewziel: investigate" in result.text
+    assert RESULT in result.text
 
 
-def test_step_review_requires_investigation_answer(
+def test_projection_review_requires_investigation_answer(
     tmp_path, monkeypatch
 ):
     write_guidelines(tmp_path)
@@ -183,9 +178,10 @@ def test_step_review_requires_investigation_answer(
     )
     monkeypatch.setattr(projection, "read_issue", lambda *_: issue)
     monkeypatch.chdir(tmp_path)
-    result = flow_step("investigate", "x-1", "investigate.review")
-    assert result.exit_code == 2
-    assert "braucht feedback (aus investigate;" in result.stderr
+    with pytest.raises(
+        InputMissingError, match=r"braucht feedback \(aus investigate;"
+    ):
+        project_turn("investigate", "investigate.review")
 
 
 def test_cli_offers_start_and_resume_like_implement():

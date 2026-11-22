@@ -200,9 +200,6 @@ def test_generic_package_runner_knows_no_roles_or_catalog():
 # Leitlinienquelle; source und finished sind Zustände des gemeinsamen
 # Katalogs.
 _FRAMEWORK_WORDS = {"review", "source", "finished"}
-# Bedienvorgabe der CLI mit Begründung (``ki_dev.step``): die Form
-# ``ki-dev step map --agent`` des Sitzungsimports.
-_ALLOWED = {("ki_dev.step.forms", "map")}
 
 
 def _package_words() -> set[str]:
@@ -275,7 +272,7 @@ def test_framework_knows_no_package_names(layer):
         for value in _literals(module)
         if value in words or value.partition(".")[0] in words
     }
-    assert found - _ALLOWED == set()
+    assert not found
 
 
 def test_package_words_cover_phases_roles_and_flows():

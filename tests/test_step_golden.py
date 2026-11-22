@@ -1,8 +1,9 @@
-"""Charakterisierungsnetz für ``ki-dev step``: exakte Ausgaben.
+"""Charakterisierungsnetz für die Projektion: exakte Ausgaben.
 
-Jede Variante vergleicht stdout, stderr und Exit-Code mit einer Datei
-unter ``tests/golden/step/``. Zeitstempel, temporäre Pfade und der
-Python-Pfad werden vor dem Vergleich ersetzt. Eine gewollte Änderung
+Jede Variante vergleicht Übergabetext, Fortschrittsmeldungen und
+Exitcode mit einer Datei unter ``tests/golden/step/``. Zeitstempel,
+temporäre Pfade und der Python-Pfad werden vor dem Vergleich ersetzt.
+Eine gewollte Änderung
 wird mit ``UPDATE_GOLDEN=1`` neu geschrieben und im Diff begründet;
 ohne den Schalter ist jede Abweichung ein Fehler.
 """
@@ -16,24 +17,18 @@ import sys
 from pathlib import Path
 
 import pytest
-from typer.testing import CliRunner
 
-from ki_dev.cli import app
 from ki_dev.ops.checks import preflight_output
-from tests import codex_session_fixtures as codex
+from ki_dev.step.options import PreflightRequest
 from tests.checks_empty_fixtures import commit_project
-from tests.fake_bd import FakeBd
 from tests.fake_bd_command import BdScript
 from tests.guideline_fixtures import write_guidelines
 from tests.step_cli_fixtures import FULL, _command, _preflight_project
-from tests.turn_helpers import flow_step
+from tests.turn_helpers import project_turn
 
 GOLDEN = Path(__file__).parent / "golden" / "step"
-runner = CliRunner()
 
 FAIL = "import sys; sys.exit(1)"
-SID = "0199aaaa-bbbb-cccc-dddd-eeeeffff0001"
-DONE = ("{}", None)
 PREFLIGHT = {
     "event": "checks_passed",
     "facts": ["full_checks"],
@@ -61,101 +56,90 @@ def _verdict(
     return json.dumps(value)
 
 
-# (Name, Vorlauf-Prüfung oder None, Ablauf, Argumente nach x-1,
-# Antwortdateien: Name → Inhalt)
+# (Name, Vorlauf-Prüfung oder None, Ablauf, Zustand, Antworten)
 CASES = [
     *(
-        (f"step-{phase}", None, phase, [phase], {})
+        (f"step-{phase}", None, phase, phase, {})
         for phase in ("map", "graph", "materialize")
     ),
-    ("step-implement", None, "implement", ["implement"], {}),
+    ("step-implement", None, "implement", "implement", {}),
     *(
-        (f"{phase}-review", None, phase, [f"{phase}.review"], {})
+        (f"{phase}-review", None, phase, f"{phase}.review", {})
         for phase in ("map", "graph", "materialize")
     ),
     (
         "implement-empty",
         "print(1)",
         "implement",
-        ["implement", "implement=done.json"],
-        {"done.json": "{}"},
+        "implement",
+        {"implement": "{}"},
     ),
     (
         "implement-written",
         "print(1)",
         "implement",
-        ["implement", "implement=done.json"],
-        {"done.json": '{"feedback": "Test bestanden"}'},
+        "implement",
+        {"implement": '{"feedback": "Test bestanden"}'},
     ),
     (
         "implement-corrected",
         "print(1)",
         "implement",
-        ["implement.correction", "implement.correction=done.json"],
-        {"done.json": '{"feedback": "Test ergänzt"}'},
+        "implement.correction",
+        {"implement.correction": '{"feedback": "Test ergänzt"}'},
     ),
     (
         "implement-corrected-red",
         FAIL,
         "implement",
-        ["implement.correction", "implement.correction=done.json"],
-        {"done.json": "{}"},
+        "implement.correction",
+        {"implement.correction": "{}"},
     ),
     (
         "implement-corrected-partial",
         "print(1)",
         "implement",
-        [
-            "implement.correction",
-            "implement.correction=done.json",
-            "--preflight-skip",
-            "tests=nur Doku",
-        ],
-        {"done.json": "{}"},
+        "implement.correction",
+        {"implement.correction": "{}"},
     ),
     (
         "map-corrected",
         None,
         "map",
-        ["map.correction", "map.correction=done.json"],
-        {"done.json": "{}"},
+        "map.correction",
+        {"map.correction": "{}"},
     ),
     (
         "map-review-fix",
         None,
         "map",
-        ["map.review", "map.review=review.json"],
-        {"review.json": _verdict("fix", "AC1")},
+        "map.review",
+        {"map.review": _verdict("fix", "AC1")},
     ),
     (
         "map-review-pass",
         None,
         "map",
-        ["map.review", "map.review=review.json"],
-        {"review.json": _verdict("PASS")},
+        "map.review",
+        {"map.review": _verdict("PASS")},
     ),
     (
         "implement-decision-correct",
         None,
         "implement",
-        ["implement.decision", "implement.decision=answer.json",
-         "implement.review=review.json"],
-        {"answer.json": '{"event":"correct"}',
-         "review.json": _verdict("decision", answers=True)},
+        "implement.decision",
+        {"implement.decision": '{"event":"correct"}',
+         "implement.review": _verdict("decision", answers=True)},
     ),
     *(
         (
             f"implement-review-{name}",
             None,
             "implement",
-            [
-                "implement.review",
-                "implement.review=review.json",
-                "implement.preflight=vorlauf.json",
-            ],
+            "implement.review",
             {
-                "review.json": verdict,
-                "vorlauf.json": json.dumps(PREFLIGHT),
+                "implement.review": verdict,
+                "implement.preflight": json.dumps(PREFLIGHT),
             },
         )
         for name, verdict in (
@@ -165,13 +149,6 @@ CASES = [
             ("source", _verdict("source", answers=True)),
             ("decision", _verdict("decision", answers=True)),
         )
-    ),
-    (
-        "implement-review-pass-without-preflight",
-        None,
-        "implement",
-        ["implement.review", "implement.review=review.json"],
-        {"review.json": _verdict("PASS", answers=True)},
     ),
 ]
 
@@ -188,12 +165,12 @@ def bd(monkeypatch, tmp_path_factory):
 
 
 @pytest.mark.parametrize(
-    ("name", "check", "flow", "args", "files"),
+    ("name", "check", "flow", "state", "answers"),
     CASES,
     ids=[c[0] for c in CASES],
 )
-def test_step_output_matches_golden(
-    name, check, flow, args, files, bd, tmp_path, monkeypatch
+def test_projection_output_matches_golden(
+    name, check, flow, state, answers, bd, tmp_path, monkeypatch, capsys
 ):
     if check is not None:
         # Die argv-Kürzung hinge sonst vom Pfad des venv ab;
@@ -205,54 +182,24 @@ def test_step_output_matches_golden(
             tmp_path, checks=f"[{_command('tests', check)}]"
         )
     write_guidelines(tmp_path)
-    for file, content in files.items():
-        (tmp_path / file).write_text(content, encoding="utf-8")
     if name == "implement-empty":
         commit_project(tmp_path)
     monkeypatch.chdir(tmp_path)
-    _compare(name, flow_step(flow, "x-1", *args), tmp_path)
-
-
-def test_local_matches_golden(tmp_path, monkeypatch):
-    write_guidelines(tmp_path)
-    monkeypatch.chdir(tmp_path)
-    monkeypatch.setenv("PATH", "")
-    _compare("local", runner.invoke(app, ["step", "local"]), tmp_path)
-
-
-def test_map_import_matches_golden(tmp_path, monkeypatch):
-    sessions = tmp_path / "sessions"
-    work = tmp_path / "work"
-    sessions.mkdir()
-    work.mkdir()
-    write_guidelines(work)
-    FakeBd(tmp_path, codex.SECRET).install(monkeypatch)
-    monkeypatch.setenv("KI_DEV_CODEX_SESSIONS_DIR", str(sessions))
-    monkeypatch.delenv("CODEX_HOME", raising=False)
-    monkeypatch.chdir(work)
-    rows = [codex.session_meta(SID), *codex.dialog(2)]
-    codex.write_session(sessions, SID, rows, day="2026/09/17")
-    result = runner.invoke(
-        app,
-        [
-            "step",
-            "map",
-            "--agent",
-            "codex",
-            "--session",
-            SID,
-            "--title",
-            "Test-Import",
-        ],
+    preflight = PreflightRequest(
+        {}, {"tests": "nur Doku"}
+        if name == "implement-corrected-partial" else {},
     )
-    _compare("map-import", result, tmp_path)
+    result = project_turn(
+        flow, state, tuple(answers.items()), preflight=preflight
+    )
+    _compare(name, result, capsys.readouterr().err, tmp_path)
 
 
-def _compare(name: str, result, tmp_path: Path) -> None:
+def _compare(name: str, result, stderr: str, tmp_path: Path) -> None:
     actual = _normalized(
         f"exit: {result.exit_code}\n"
-        f"--- stdout ---\n{result.stdout}"
-        f"--- stderr ---\n{result.stderr}",
+        f"--- stdout ---\n{result.text}"
+        f"--- stderr ---\n{stderr}",
         tmp_path,
     )
     path = GOLDEN / f"{name}.txt"

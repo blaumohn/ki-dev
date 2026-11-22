@@ -267,9 +267,8 @@ def test_answer_violating_the_schema_is_a_protocol_error(
     assert len(rejected) == 2
 
 
-@pytest.mark.parametrize("command", ["start", "step"])
 def test_package_without_package_ops_is_a_load_error(
-    package, tmp_path, capsys, command,
+    package, tmp_path, capsys,
 ):
     ops = package / "zaehlen" / "__init__.py"
     ops.write_text(
@@ -277,10 +276,7 @@ def test_package_without_package_ops_is_a_load_error(
         encoding="utf-8",
     )
     profile = write_profile(tmp_path, ANSWERS)
-    args = (
-        ["start", "x-1", "--profile", str(profile)]
-        if command == "start" else ["step", "x-1", "read"]
-    )
+    args = ["start", "x-1", "--profile", str(profile)]
     _, err = invoke(capsys, "-f", "zaehlen", *args, code=2)
     line = next(
         line for line in err.splitlines() if "package_ops" in line

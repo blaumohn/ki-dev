@@ -13,6 +13,7 @@ from ki_dev.ops.git.finalizer import StaticFinalizer
 from ki_dev.run_store import RunStore
 from ki_dev.runner import cli
 from ki_dev.step import projection
+from tests.turn_helpers import project_turn
 
 FLOW = '''\
 name = "implement"
@@ -86,13 +87,10 @@ def invoke(capsys, *args, code=0):
     return out, err
 
 
-def test_step_uses_external_template_and_answer_format(
-    external_package, capsys,
+def test_projection_uses_external_template_and_answer_format(
+    external_package,
 ):
-    out, err = invoke(
-        capsys, "-f", "implement", "step", "x-1", "implement"
-    )
-    assert str(external_package / "implement.toml") in err
+    out = project_turn("implement", "implement").text
     assert out.startswith("Paketvorlage außerhalb des Gerüsts: x-1")
     assert out.rstrip().endswith(text("turns", "answer-done"))
 
@@ -142,25 +140,21 @@ def test_mock_run_finishes_with_the_external_package(
     )
 
 
-@pytest.mark.parametrize("command", ["step", "start"])
 def test_missing_external_flow_is_reported(
-    external_package, capsys, command,
+    external_package, capsys,
 ):
     path = external_package / "external_only.toml"
     path.write_text(
         FLOW.replace('name = "implement"', 'name = "external_only"'),
         encoding="utf-8",
     )
-    out, err = invoke(
-        capsys, "-f", "external_only", "step", "x-1", "implement"
-    )
-    assert str(path) in err
+    out = project_turn("external_only", "implement").text
     assert out.startswith("Paketvorlage außerhalb des Gerüsts: x-1")
     # Der eigene Name existiert nur im Paket, nie im Gerüst.
     path.unlink()
     (external_package / "implement.toml").unlink()
     out, err = invoke(
-        capsys, "-f", "external_only", command, "x-1", code=2,
+        capsys, "-f", "external_only", "start", "x-1", code=2,
     )
     assert not out
     assert "Ablauf external_only nicht gefunden" in err

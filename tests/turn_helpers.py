@@ -1,16 +1,11 @@
-"""Übergaben für Tests: dieselbe Kette wie ``ki-dev step``, aber ohne
-Ausführer-Lauf. Die Vorlage wählt der Ablauf wie am Halt: die der
-Kante, die die Übergabe bestimmt, sonst die Operation des Zustands."""
+"""Übergaben und Projektionen für Tests über die Modulgrenzen."""
 
 from __future__ import annotations
 
-import json
 import os
 from collections.abc import Sequence
 from dataclasses import replace
 from pathlib import Path
-
-from typer.testing import CliRunner, Result
 
 from ki_dev.flow.model import Turn, load_flow_file
 from ki_dev.flow.package import find_flow
@@ -27,7 +22,10 @@ from ki_dev.ops.context.guidelines import (
     GuidelineSection,
     select_guidelines,
 )
-from ki_dev.step.cli import step_app
+from ki_dev.step.boundary import guideline_choice
+from ki_dev.step.options import NO_PREFLIGHT_OPTIONS, PreflightRequest
+from ki_dev.step.package import load_package_ops
+from ki_dev.step.projection import Output, Request, step_output
 from ki_dev.step.turn import hand_over, require_valid
 
 # Pflichtfelder der Review-Antwort von ``-f implement`` ohne Befund.
@@ -59,7 +57,7 @@ def phase_flow(state: str) -> ReviewFlow:
 
 
 def validate_for(issue: BeadInput, state: str) -> tuple[str, ...]:
-    """Formale Prüfung wie step: ``require`` und Baustein ``criteria``
+    """Formale Prüfung: ``require`` und Baustein ``criteria``
     der Übergabe aus dem mitgelieferten Ablauf."""
     (operation,) = phase_flow(state).flow.state(state).operations
     return validate_bead_input(
@@ -95,7 +93,7 @@ def render_handoff(
     reading_hint: str | None = None,
     report: PreflightReport | None = None,
 ) -> str:
-    """Übergabe des Zustands (validiert wie step); ohne ``flow`` der
+    """Übergabe des validierten Zustands. Ohne ``flow`` der
     mitgelieferte Ablauf des Zustands."""
     flow = flow or phase_flow(state)
     require_valid(issue, flow.flow, state)
@@ -188,65 +186,32 @@ def render_repair_turn(
     return hand_over(flow.flow, turn, subject)
 
 
-def flow_step(name: str, *args: str, **kwargs) -> Result:
-    """``ki-dev -f NAME step ARGS`` über den Befehl des Gerüsts, wie
-    ``ki-dev -f`` ihn baut (ohne die Zeile ``Ablauf: …`` auf
-    stderr)."""
+def project_turn(
+    name: str,
+    state: str,
+    answers: Sequence[tuple[str, str]] = (),
+    *,
+    bead: str = "x-1",
+    preflight: PreflightRequest = NO_PREFLIGHT_OPTIONS,
+) -> Output:
+    """Ablauf und Leitlinien laden, dann die Projektion aufrufen."""
     path = find_flow(name, Path.cwd(), os.environ)
-    app = step_app(load_flow_file(path), path)
-    return CliRunner().invoke(app, list(args), **kwargs)
+    flow = load_flow_file(path)
+    return step_output(
+        Request(bead, state, answers, preflight),
+        flow, load_package_ops(flow), guideline_choice(flow),
+    )
 
 
-def handoff_of(
-    state: str, *options: str, bead: str = "x-1", **kwargs
-) -> Result:
+def handoff_of(state: str) -> Output:
     """Übergabe eines Zustands ohne Antwort."""
-    return flow_step(flow_name(state), bead, state, *options, **kwargs)
+    return project_turn(flow_name(state), state)
 
 
 def write_done(
-    phase: str, *options: str, bead: str = "x-1", **kwargs
-) -> Result:
-    """Schreiben erledigt (Antwort ``{}``): der Ablauf geht ins
-    Review, bei implement über den Vorlauf."""
-    return _answered(phase, "{}", options, bead, kwargs)
-
-
-def correction_done(
-    phase: str,
-    *options: str,
-    feedback: str | None = None,
-    bead: str = "x-1",
-    **kwargs,
-) -> Result:
-    """Korrektur erledigt, wahlweise mit Rückmeldung des
-    Schreibagenten."""
-    answer = (
-        "{}" if feedback is None else json.dumps({"feedback": feedback})
-    )
-    state = f"{phase}.correction"
-    return _answered(state, answer, options, bead, kwargs)
-
-
-def review_answer(
-    phase: str, source: str, *more: str, bead: str = "x-1", **kwargs
-) -> Result:
-    """Antwort des Reviews aus ``source`` (Datei oder ``-``); ``more``
-    sind weitere Antworten oder Optionen."""
-    state = f"{phase}.review"
-    answer = f"{state}={source}"
-    return flow_step(
-        flow_name(state), bead, state, answer, *more, **kwargs
-    )
-
-
-def _answered(state, answer, options, bead, kwargs) -> Result:
-    return flow_step(
-        flow_name(state),
-        bead,
-        state,
-        f"{state}=-",
-        *options,
-        input=answer,
-        **kwargs,
+    phase: str, *, preflight: PreflightRequest = NO_PREFLIGHT_OPTIONS
+) -> Output:
+    """Die Schreibantwort an die Projektion geben."""
+    return project_turn(
+        flow_name(phase), phase, ((phase, "{}"),), preflight=preflight,
     )

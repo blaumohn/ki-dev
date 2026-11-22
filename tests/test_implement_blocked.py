@@ -31,7 +31,7 @@ from tests.executor_specs import LOCAL
 from tests.finalize_helpers import finalization_catalog
 from tests.step_cli_fixtures import bd as bd
 from tests.test_runner_dispatch import Inbox
-from tests.turn_helpers import flow_step
+from tests.turn_helpers import project_turn
 
 SRC = Path(__file__).resolve().parents[1] / "src/ki_dev"
 BLOCKED = {"event": "blocked", "feedback": "Voraussetzung fehlt"}
@@ -204,18 +204,16 @@ def test_write_rules_and_outgoing_events_come_from_flow_data():
     "phase", ["implement", "graph", "map", "materialize"]
 )
 @pytest.mark.parametrize("correction", [False, True])
-def test_step_renders_decision_without_review_verdict(
+def test_projection_renders_decision_without_review_verdict(
     bd, phase, correction
 ):
     state = f"{phase}.correction" if correction else phase
-    result = flow_step(
-        phase, "x-1", state, f"{state}=-", input=json.dumps(BLOCKED)
-    )
-    assert result.exit_code == 0, result.output
-    assert "Empfänger: Mensch" in result.stdout
-    assert "Voraussetzung fehlt" in result.stdout
-    assert f"{phase}.blocked" in result.stdout
-    assert "accept" in result.stdout and "correct" in result.stdout
+    result = project_turn(phase, state, ((state, json.dumps(BLOCKED)),))
+    assert result.exit_code == 0, result.text
+    assert "Empfänger: Mensch" in result.text
+    assert "Voraussetzung fehlt" in result.text
+    assert f"{phase}.blocked" in result.text
+    assert "accept" in result.text and "correct" in result.text
 
 
 def test_patterns_remain_small_and_ops_do_not_name_the_event():

@@ -53,7 +53,6 @@ def load_ops(
         commands = default
     if not callable(commands):
         raise FlowError(
-            f"{path}: ops-Modul {flow.ops} ohne commands(flow, path); "
-            "seine Ops gelten nur für `ki-dev -f NAME step`"
+            f"{path}: ops-Modul {flow.ops} ohne commands(flow, path)"
         )
     return commands(flow, path)

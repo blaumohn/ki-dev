@@ -29,7 +29,7 @@ from ki_dev.flow.pattern import expand
 from ki_dev.flow.review_flow import ReviewFlow, load_review_flow
 from ki_dev.ops.context.bead_input import BeadInput
 from ki_dev.ops.context.blocks import next_step_lines
-from ki_dev.step import projection
+from ki_dev.runner import cli
 from tests.turn_helpers import (
     HANDOFF_STATES,
     REVIEW_STATES,
@@ -352,11 +352,11 @@ def test_cli_reports_invalid_table_at_its_boundary(
     raw.write_text('name = "kaputt"\n', encoding="utf-8")
     monkeypatch.chdir(tmp_path)
     monkeypatch.setattr(
-        projection,
+        cli,
         "read_issue",
         lambda *_: pytest.fail("Bead gelesen trotz ungültiger Tabelle"),
     )
     with pytest.raises(SystemExit) as raised:
-        main(["-f", "./kaputt.toml", "step", "x-1", "kaputt"])
+        main(["-f", "./kaputt.toml", "start", "x-1"])
     assert raised.value.code == 2
     assert "Ablauffehler" in capsys.readouterr().err

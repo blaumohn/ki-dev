@@ -18,6 +18,7 @@ from ki_dev.ops.git.finalizer import StaticFinalizer
 from ki_dev.run_store import RunStore
 from ki_dev.runner import cli
 from ki_dev.step import projection
+from tests.turn_helpers import project_turn
 
 SHORT = Path(__file__).parent / "flow_packages" / "kurz"
 
@@ -189,9 +190,8 @@ def test_answer_without_event_is_a_protocol_error(
     assert len(list((store.run_dir / "rejected").glob("*.json"))) == 2
 
 
-def test_step_prints_the_handoff_of_the_short_package(root, capsys):
-    out, _ = invoke(capsys, "-f", "kurz", "step", "x-1", "read")
-    assert out.startswith("Auftrag x-1")
+def test_projection_renders_the_handoff_of_the_short_package(root):
+    assert project_turn("kurz", "read").text.startswith("Auftrag x-1")
 
 
 def test_pattern_with_own_state_and_function_finishes(
@@ -238,9 +238,8 @@ def test_catalog_without_pattern_names_file_and_key(tmp_path):
     assert "[pattern]" in message
 
 
-@pytest.mark.parametrize("command", ["start", "step"])
 def test_missing_function_names_package_path_and_name(
-    root, tmp_path, capsys, command,
+    root, tmp_path, capsys,
 ):
     module = root / "kurz.py"
     module.write_text(
@@ -249,11 +248,10 @@ def test_missing_function_names_package_path_and_name(
         ),
         encoding="utf-8",
     )
-    args = (
-        ["start", "x-1", "--profile",
-         str(profile(tmp_path, {"reader": []}))]
-        if command == "start" else ["step", "x-1", "read"]
-    )
+    args = [
+        "start", "x-1", "--profile",
+        str(profile(tmp_path, {"reader": []})),
+    ]
     _, err = invoke(capsys, "-f", "kurz", *args, code=2)
     line = next(
         line for line in err.splitlines() if "count_lines" in line
@@ -263,9 +261,8 @@ def test_missing_function_names_package_path_and_name(
 
 
 @pytest.mark.parametrize("value", ["7", "None"])
-@pytest.mark.parametrize("command", ["start", "step"])
 def test_package_ops_that_is_not_callable_is_a_load_error(
-    root, tmp_path, capsys, command, value,
+    root, tmp_path, capsys, value,
 ):
     module = root / "kurz.py"
     module.write_text(
@@ -273,11 +270,10 @@ def test_package_ops_that_is_not_callable_is_a_load_error(
         + f"\npackage_ops = {value}\n",
         encoding="utf-8",
     )
-    args = (
-        ["start", "x-1", "--profile",
-         str(profile(tmp_path, {"reader": []}))]
-        if command == "start" else ["step", "x-1", "read"]
-    )
+    args = [
+        "start", "x-1", "--profile",
+        str(profile(tmp_path, {"reader": []})),
+    ]
     _, err = invoke(capsys, "-f", "kurz", *args, code=2)
     line = next(
         line for line in err.splitlines() if "nicht aufrufbar" in line

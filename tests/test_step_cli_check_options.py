@@ -1,9 +1,14 @@
 from pathlib import Path
 
 import pytest
-from typer.testing import CliRunner
+from typer import Exit
 
-from ki_dev.cli import app
+from ki_dev.ops.checks.options import PreflightOptionError
+from ki_dev.step.options import (
+    PreflightRequest,
+    PreflightValues,
+    preflight_request,
+)
 from tests.step_cli_fixtures import (
     _command,
     _preflight_project,
@@ -15,12 +20,8 @@ from tests.step_cli_fixtures import (
     guideline_sources as guideline_sources,
 )
 from tests.turn_helpers import (
-    handoff_of,
     write_done,
 )
-
-runner = CliRunner()
-
 
 _NEEDS_SKIP = (
     "import sys; sys.exit(0 if sys.argv[1:] == ['--skip'] else 1)"
@@ -39,10 +40,13 @@ def test_review_preflight_args_are_appended_and_marked(
         tmp_path, checks=f"[{_command('tests', _NEEDS_SKIP)}]"
     )
     monkeypatch.chdir(tmp_path)
-    result = write_done("implement", '--preflight-args', 'tests=--skip')
-    assert result.exit_code == 0, result.stderr
-    assert "- tests: PASS" in result.stdout
-    assert "[ergänzt per --preflight-args]" in result.stdout
+    result = write_done(
+        "implement",
+        preflight=PreflightRequest({"tests": ("--skip",)}, {}),
+    )
+    assert result.exit_code == 0, result.text
+    assert "- tests: PASS" in result.text
+    assert "[ergänzt per --preflight-args]" in result.text
 
 
 def test_review_without_preflight_args_still_fails_the_same_check(
@@ -57,53 +61,26 @@ def test_review_without_preflight_args_still_fails_the_same_check(
 
 
 @pytest.mark.parametrize(
-    "value", ["tset=--skip", "tests", "tests=", "tests=-k 'offen"]
+    "value", ["tests", "tests=", "tests=-k 'offen"]
 )
-def test_review_invalid_preflight_args_exit_2_before_any_write(
-    bd, tmp_path, monkeypatch, value
+def test_invalid_preflight_args_are_rejected(
+    capsys, value,
 ):
-    _preflight_project(
-        tmp_path, checks=f"[{_command('tests', 'pass')}]"
+    with pytest.raises(Exit) as caught:
+        preflight_request(PreflightValues([value], []), preflight=True)
+    assert caught.value.exit_code == 2
+    assert capsys.readouterr().err.startswith(
+        "Aufruf ungültig: --preflight-args"
     )
-    monkeypatch.chdir(tmp_path)
-    result = write_done("implement", '--preflight-args', value)
-    assert result.exit_code == 2
-    assert result.stdout == ""
-    assert result.stderr.startswith("Aufruf ungültig: --preflight-args")
-    assert "Vorlauf:" not in result.stderr
-    assert _preflight_artifacts(tmp_path) == []
 
 
-@pytest.mark.parametrize(
-    "state", ["map", "map.review", "materialize.review"]
-)
-def test_preflight_args_outside_a_preflight_flow_is_call_error(
-    bd, tmp_path, monkeypatch, state
-):
-    _preflight_project(
-        tmp_path, checks=f"[{_command('tests', 'pass')}]"
-    )
-    monkeypatch.chdir(tmp_path)
-    result = handoff_of(state, "--preflight-args", "tests=-x")
-    assert result.exit_code == 2
-    assert "nur für einen Ablauf mit Vorlauf" in result.stderr
-    assert bd.calls == []
-    assert _preflight_artifacts(tmp_path) == []
-
-
-def test_preflight_args_with_map_form_is_call_error(
-    tmp_path, monkeypatch
-):
-    monkeypatch.chdir(tmp_path)
-    result = runner.invoke(
-        app,
-        [
-            "step", "map", "--agent", "codex", "--session", "s",
-            "--preflight-args", "tests=-x",
-        ],
-    )
-    assert result.exit_code == 2
-    assert "--preflight-args" in result.stderr
+def test_preflight_args_outside_a_preflight_flow_is_rejected(capsys):
+    with pytest.raises(Exit) as caught:
+        preflight_request(
+            PreflightValues(["tests=-x"], []), preflight=False,
+        )
+    assert caught.value.exit_code == 2
+    assert "nur für einen Ablauf mit Vorlauf" in capsys.readouterr().err
 
 
 def test_repair_finding_names_config_and_preflight_args_way_out(
@@ -121,10 +98,10 @@ def test_repair_finding_names_config_and_preflight_args_way_out(
     assert result.exit_code == 1
     assert (
         "Konfiguration: pyproject.toml [tool.ki-dev.handoff.preflight]"
-        in result.stdout
+        in result.text
     )
     hint = "Einmalig ergänzen: --preflight-args tests=ARGS"
-    assert hint in result.stdout
+    assert hint in result.text
 
 
 def test_repair_finding_after_correction_failure_has_no_hint(
@@ -140,15 +117,8 @@ def test_repair_finding_after_correction_failure_has_no_hint(
     monkeypatch.chdir(tmp_path)
     result = write_done("implement")
     assert result.exit_code == 1
-    assert "Konfiguration: pyproject.toml" in result.stdout
-    assert "Einmalig ergänzen" not in result.stdout
-
-
-def test_former_check_args_option_is_gone(bd, tmp_path, monkeypatch):
-    monkeypatch.chdir(tmp_path)
-    result = write_done("implement", '--check-args', 'tests=-x')
-    assert result.exit_code == 2
-    assert bd.calls == []
+    assert "Konfiguration: pyproject.toml" in result.text
+    assert "Einmalig ergänzen" not in result.text
 
 
 def test_review_preflight_skip_is_a_partial_run_without_pass(
@@ -161,15 +131,16 @@ def test_review_preflight_skip_is_a_partial_run_without_pass(
     )
     monkeypatch.chdir(tmp_path)
     result = write_done(
-        "implement", "--preflight-skip", "lint=nur Doku geändert"
+        "implement",
+        preflight=PreflightRequest({}, {"lint": "nur Doku geändert"}),
     )
-    assert result.exit_code == 0, result.stderr
+    assert result.exit_code == 0, result.text
     assert not marker.exists()
-    assert "- tests: PASS" in result.stdout
+    assert "- tests: PASS" in result.text
     skipped = "- lint: SKIPPED ausgelassen per --preflight-skip: nur"
-    assert skipped in result.stdout
-    assert "TEILLAUF:" in result.stdout
-    assert "ist PASS ausgeschlossen" in result.stdout
+    assert skipped in result.text
+    assert "TEILLAUF:" in result.text
+    assert "ist PASS ausgeschlossen" in result.text
 
 
 def test_full_review_run_keeps_pass_without_partial_note(
@@ -180,41 +151,46 @@ def test_full_review_run_keeps_pass_without_partial_note(
     )
     monkeypatch.chdir(tmp_path)
     result = write_done("implement")
-    assert result.exit_code == 0, result.stderr
-    assert "TEILLAUF:" not in result.stdout
-    assert "PASS oder die stärkste Befundklasse" in result.stdout
+    assert result.exit_code == 0, result.text
+    assert "TEILLAUF:" not in result.text
+    assert "PASS oder die stärkste Befundklasse" in result.text
+
+
+def test_blank_preflight_skip_reason_is_rejected(capsys):
+    with pytest.raises(Exit) as caught:
+        preflight_request(
+            PreflightValues([], ["lint="]), preflight=True
+        )
+    assert caught.value.exit_code == 2
+    assert "einzeilig, nichtleer" in capsys.readouterr().err
 
 
 @pytest.mark.parametrize(
-    ("options", "message"),
+    ("preflight", "message"),
     [
-        (["--preflight-skip", "fmt=x"], "keine konfigurierte Prüfung"),
-        (["--preflight-skip", "lint="], "einzeilig, nichtleer"),
+        (PreflightRequest({"tset": ("--skip",)}, {}), "tset"),
         (
-            [
-                "--preflight-args", "tests=-x",
-                "--preflight-skip", "tests=x",
-            ],
+            PreflightRequest({}, {"fmt": "x"}),
+            "keine konfigurierte Prüfung",
+        ),
+        (
+            PreflightRequest({"tests": ("-x",)}, {"tests": "x"}),
             "zugleich",
         ),
     ],
 )
-def test_invalid_preflight_skip_exit_2_before_any_command(
-    bd, tmp_path, monkeypatch, options, message
+def test_invalid_preflight_request_fails_before_any_command(
+    bd, tmp_path, monkeypatch, capsys, preflight, message,
 ):
     _preflight_project(
         tmp_path,
         corrections=f"[{_command('fmt', 'pass')}]",
         checks=(
-            f"[{_command('tests', 'pass')}, "
-            f"{_command('lint', 'pass')}]"
+            f"[{_command('tests', 'pass')}, {_command('lint', 'pass')}]"
         ),
     )
     monkeypatch.chdir(tmp_path)
-    result = write_done("implement", *options)
-    assert result.exit_code == 2
-    assert message in result.stderr
-    assert "Vorlauf:" not in result.stderr
+    with pytest.raises(PreflightOptionError, match=message):
+        write_done("implement", preflight=preflight)
+    assert "Vorlauf:" not in capsys.readouterr().err
     assert _preflight_artifacts(tmp_path) == []
-
-

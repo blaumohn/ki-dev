@@ -4,21 +4,18 @@ from dataclasses import replace
 from pathlib import PurePosixPath
 
 import pytest
-from typer.testing import CliRunner
+from typer import Exit
 
-from ki_dev.cli import app
 from ki_dev.flow.model import load_flow
 from ki_dev.ops.context.guideline_config import (
     GuidelineConfigError,
     guideline_sources_from,
     load_guideline_sources,
 )
-from ki_dev.ops.context.guidelines_source import load_guidelines
 from ki_dev.runner.turns import declared_turns
 from ki_dev.step.boundary import guideline_choice
 from tests.test_runner_cli_package import profile, writing_mock
 from tests.test_runner_guidelines_golden import _start, project
-from tests.turn_helpers import handoff_of
 
 __all__ = ["project"]
 NOTICE = "LEITLINIEN: keine (Repo deklariert keine Quellen)"
@@ -86,14 +83,18 @@ def test_parse_errors_are_sanitized(tmp_path, raw):
 
 
 @pytest.mark.parametrize("text", [None, "[other]\nx = 1\n"])
-def test_step_missing_config_exits_1(tmp_path, monkeypatch, text):
+def test_guideline_boundary_missing_config_exits_1(
+    tmp_path, monkeypatch, capsys, text,
+):
     if text is not None:
         _config(tmp_path, text)
     monkeypatch.chdir(tmp_path)
-    result = handoff_of("implement")
-    assert result.exit_code == 1
-    assert ".ki-dev/config.toml" in result.output
-    assert "[guidelines]\nsources = []" in result.output
+    with pytest.raises(Exit) as caught:
+        guideline_choice(load_flow("implement"))
+    assert caught.value.exit_code == 1
+    err = capsys.readouterr().err
+    assert ".ki-dev/config.toml" in err
+    assert "[guidelines]\nsources = []" in err
 
 
 @pytest.mark.parametrize("text", [None, "[other]\nx = 1\n"])
@@ -128,15 +129,6 @@ def test_empty_sources_are_explicit_in_both_runner_roles(
     for request in calls:
         assert NOTICE in request.prompt
         assert "docs/policies" not in request.prompt
-
-
-def test_empty_sources_in_local_handoff(tmp_path, monkeypatch):
-    _config(tmp_path, "[guidelines]\nsources = []\n")
-    monkeypatch.chdir(tmp_path)
-    assert load_guidelines(tmp_path) == ()
-    result = CliRunner().invoke(app, ["step", "local"])
-    assert result.exit_code == 0, result.output
-    assert NOTICE in result.stdout
 
 
 def test_without_guideline_block_does_not_read_config(

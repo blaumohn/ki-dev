@@ -4,7 +4,10 @@ import json
 
 import pytest
 
-from ki_dev.ops.context.bead_input import BeadInput
+from ki_dev.ops.context.bead_input import (
+    BeadInput,
+    BeadInputInvalidError,
+)
 from ki_dev.runner import cli
 from tests.step_cli_fixtures import FULL
 from tests.step_cli_fixtures import bd as bd
@@ -39,16 +42,15 @@ def test_invalid_criteria_block_first_handoff(bd, criteria, message):
     bd.state["stdout"] = json.dumps([
         FULL | {"acceptance_criteria": criteria}
     ])
-    result = handoff_of("implement")
-    assert result.exit_code == 2
-    assert result.stdout == ""
-    assert message in result.stderr
+    with pytest.raises(BeadInputInvalidError) as caught:
+        handoff_of("implement")
+    assert message in str(caught.value)
 
 
 def test_valid_criteria_allow_first_handoff(bd):
     result = handoff_of("implement")
-    assert result.exit_code == 0, result.stderr
-    assert result.stdout.startswith("Schritt: implement\n")
+    assert result.exit_code == 0, result.text
+    assert result.text.startswith("Schritt: implement\n")
 
 
 def test_missing_marker_blocks_before_agent(

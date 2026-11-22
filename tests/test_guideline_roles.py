@@ -6,6 +6,7 @@ from dataclasses import replace
 from pathlib import Path
 
 import pytest
+from typer import Exit
 
 from ki_dev.flow.model import load_flow, parse_flow, read_raw
 from ki_dev.ops.context.blocks import state_turn
@@ -26,7 +27,7 @@ from tests.guideline_fixtures import (
     write_guideline_config,
     write_guidelines,
 )
-from tests.turn_helpers import WRITE_STATES, flow_step, select_for
+from tests.turn_helpers import WRITE_STATES, select_for
 
 REPO = Path(__file__).resolve().parents[1]
 SOURCE = SOURCES[0]
@@ -173,8 +174,8 @@ def test_unknown_turn_is_contract_error_with_path():
     )
 
 
-def test_unknown_turn_exits_2_before_reading_beads(
-    tmp_path, monkeypatch
+def test_unknown_turn_at_the_guideline_boundary(
+    tmp_path, monkeypatch, capsys,
 ):
     write_guidelines(tmp_path)
     data = guideline_data("Q0")
@@ -182,11 +183,13 @@ def test_unknown_turn_exits_2_before_reading_beads(
     data["sections"][0]["text"] = "GEHEIMER REGELTEXT"
     (tmp_path / SOURCE.path).write_text(json.dumps(data))
     monkeypatch.chdir(tmp_path)
-    result = flow_step("implement", "x-1", "implement")
-    assert result.exit_code == 2
-    assert str(SOURCE.path) in result.output
-    assert "roles.implement.missing" in result.output
-    assert "GEHEIMER" not in result.output
+    with pytest.raises(Exit) as caught:
+        guideline_choice(load_flow("implement"))
+    assert caught.value.exit_code == 2
+    err = capsys.readouterr().err
+    assert str(SOURCE.path) in err
+    assert "roles.implement.missing" in err
+    assert "GEHEIMER" not in err
 
 
 def test_declared_keys_include_edge_turns():
@@ -239,7 +242,9 @@ def test_roles_follow_each_phase_and_template_key(
 
 
 @pytest.mark.parametrize("review", [False, True])
-def test_step_cli_preserves_former_block(tmp_path, monkeypatch, review):
+def test_projection_preserves_former_block(
+    tmp_path, monkeypatch, review
+):
     from shutil import copyfile
 
     from tests.fake_bd_command import BdScript
@@ -266,9 +271,9 @@ def test_step_cli_preserves_former_block(tmp_path, monkeypatch, review):
     result = (
         write_done("implement") if review else handoff_of("implement")
     )
-    assert result.exit_code == 0, result.output
-    start = result.stdout.index("\nLEITLINIEN")
-    block = result.stdout[start:]
+    assert result.exit_code == 0, result.text
+    start = result.text.index("\nLEITLINIEN")
+    block = result.text[start:]
     assert hashlib.sha256(block.encode()).hexdigest() == BLOCK_SHA256
 
 
