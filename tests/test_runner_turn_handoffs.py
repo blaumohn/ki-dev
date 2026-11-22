@@ -7,7 +7,7 @@ import pytest
 
 from ki_dev.adapter.mock import MockAnswers
 from ki_dev.run_store import RunStore, RunStoreError
-from ki_dev.runner.safety import CallLedger
+from ki_dev.runner.call_ledger import CallLedger
 from tests.executor_specs import LOCAL
 from tests.test_runner_dispatch import Inbox, _answer, _runner
 from tests.test_runner_dispatch_budget import Booked, _booked_runner

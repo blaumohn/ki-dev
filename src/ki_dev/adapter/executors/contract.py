@@ -80,7 +80,8 @@ class TurnBudget:
 
     ``max_usage_delta_percentage_points`` ist die einzige Ausnahme:
     das erlaubte Wachstum des beobachteten Fuenfstundenkontingents
-    dieser Rolle seit ihrer Baseline (``runner.safety.QuotaBaseline``),
+    dieser Rolle seit ihrer Baseline
+    (``runner.quota_baseline.QuotaBaseline``),
     in Prozentpunkten -- ein kontoweiter, konservativer Naeherungswert
     fuer den Verbrauch dieser Aufgabe, keine exakte Zurechnung (siehe
     ``flow_ops.implement.runtime._quota_guard``, ki-dev-ablauf-dqv).
@@ -267,8 +268,8 @@ class QuotaMeasurement:
     verbraucht hat (0..100), nicht ein aus Tokenzahlen geschaetzter
     Wert. ``resets_at`` (Unix-Sekunden) identifiziert das Fenster
     dieses Messwerts und macht einen Fensterrollover erkennbar (siehe
-    ``runner.safety.QuotaBaseline``). Nur ``MEASURED`` traegt beide
-    Felder; ein veralteter Messwert (``resets_at`` in der
+    ``runner.quota_baseline.QuotaBaseline``). Nur ``MEASURED`` traegt
+    beide Felder; ein veralteter Messwert (``resets_at`` in der
     Vergangenheit) zaehlt nicht als ``MEASURED`` mit ``0``, sondern als
     ``PENDING``: gemessen wird wieder mit der naechsten Antwort (siehe
     Adapterimplementierung).

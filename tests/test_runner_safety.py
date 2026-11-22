@@ -9,9 +9,10 @@ from ki_dev.adapter.contract import AgentTurnError
 from ki_dev.adapter.executors.contract import TurnResult, TurnStatus
 from ki_dev.adapter.mock import MockAnswers
 from ki_dev.run_store import RunStore
+from ki_dev.runner.call_ledger import CallLedger
 from ki_dev.runner.events import check_conformance
 from ki_dev.runner.protocol import RUN_DOC
-from ki_dev.runner.safety import CallLedger, SafetyLimits, SafetyStop
+from ki_dev.runner.safety import SafetyLimits, SafetyStop
 from ki_dev.usage import (
     CounterScope,
     TokenCounts,

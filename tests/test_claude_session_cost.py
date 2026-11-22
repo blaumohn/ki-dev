@@ -5,8 +5,9 @@ import pytest
 from ki_dev.adapter.executors.contract import TurnResult, TurnStatus
 from ki_dev.run_store import RunStore
 from ki_dev.runner import history
+from ki_dev.runner.call_ledger import CallLedger
 from ki_dev.runner.limits import limit_reasons
-from ki_dev.runner.safety import CallLedger, SafetyLimits, SafetyStop
+from ki_dev.runner.safety import SafetyLimits, SafetyStop
 from ki_dev.usage import normalize_claude_cli_result
 
 

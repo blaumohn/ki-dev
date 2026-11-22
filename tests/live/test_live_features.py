@@ -10,7 +10,7 @@ import re
 
 import pytest
 
-from ki_dev.runner.safety import CallLedger
+from ki_dev.runner.call_ledger import CallLedger
 from tests.live import feature_support
 from tests.live.feature_support import (
     FEEDBACK,

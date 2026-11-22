@@ -18,7 +18,7 @@ from ki_dev.adapter.contract import (
 )
 from ki_dev.flow.model import Verdict
 from ki_dev.run_store import RunStore
-from ki_dev.runner.safety import recorded_usage
+from ki_dev.runner.call_ledger import recorded_usage
 
 
 def build_handoff(

@@ -2,12 +2,12 @@
 
 import pytest
 
+from ki_dev.runner.call_ledger import CallLedger
 from ki_dev.runner.profile import (
     ProfileError,
     _validate,
     profile_schema,
 )
-from ki_dev.runner.safety import CallLedger
 from tests.usage_runner_helpers import (
     BINDING,
     connect_runner,

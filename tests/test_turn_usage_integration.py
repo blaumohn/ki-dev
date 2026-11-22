@@ -25,7 +25,8 @@ from ki_dev.adapter.executors.contract import (
 )
 from ki_dev.adapter.mock import MockAnswers
 from ki_dev.run_store import RunStore
-from ki_dev.runner.safety import CallLedger, SafetyLimits, SafetyStop
+from ki_dev.runner.call_ledger import CallLedger
+from ki_dev.runner.safety import SafetyLimits, SafetyStop
 from ki_dev.usage import CounterScope, TokenCounts, UsageStatus
 from tests.agent_session_factory import agent_session
 from tests.executor_specs import LOCAL, spec_for

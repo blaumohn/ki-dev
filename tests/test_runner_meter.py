@@ -26,11 +26,12 @@ from ki_dev.adapter.mock import MockAnswers
 from ki_dev.flow_ops.review.model import FinalizationModel
 from ki_dev.run_store import RunStore
 from ki_dev.runner.bound import BoundOperations
+from ki_dev.runner.call_ledger import CallLedger
 from ki_dev.runner.dispatch import Dispatch
 from ki_dev.runner.limits import limit_reasons
 from ki_dev.runner.meter import Meter
 from ki_dev.runner.package import PackageRunner
-from ki_dev.runner.safety import CallLedger, SafetyLimits, SafetyStop
+from ki_dev.runner.safety import SafetyLimits, SafetyStop
 from tests.agent_session_factory import agent_session
 from tests.executor_specs import LOCAL
 from tests.test_runner_dispatch import FLOW, _answer, _catalog, _read
@@ -67,9 +68,7 @@ class Measuring:
     def measure_quota(self):
         if self.used is None:
             return QuotaMeasurement(QuotaStatus.PENDING)
-        return QuotaMeasurement(
-            QuotaStatus.MEASURED, self.used, FAR
-        )
+        return QuotaMeasurement(QuotaStatus.MEASURED, self.used, FAR)
 
     def ask(self, request):
         self.asked += 1

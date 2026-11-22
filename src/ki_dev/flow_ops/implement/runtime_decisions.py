@@ -34,7 +34,7 @@ from ki_dev.flow_ops.implement.runtime_data import (
     _halted_by_guard,
     _task,
 )
-from ki_dev.runner.safety import stagnation_reason
+from ki_dev.runner.stagnation import stagnation_reason
 
 
 class Decisions:

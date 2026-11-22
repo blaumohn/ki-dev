@@ -65,6 +65,7 @@ from ki_dev.runner.adapter_option import (
     resolve,
 )
 from ki_dev.runner.beads import BeadsMount
+from ki_dev.runner.call_ledger import CallLedger
 from ki_dev.runner.container import container_process
 from ki_dev.runner.dispatch import Dispatch, role_of
 from ki_dev.runner.history import run_history, status_document
@@ -84,7 +85,6 @@ from ki_dev.runner.resume import (
     resume_run,
     snapshot,
 )
-from ki_dev.runner.safety import CallLedger
 from ki_dev.runner.start_checks import criteria_checks, missing_recheck
 from ki_dev.runner.turns import recorded_turn_path
 from ki_dev.step.boundary import guideline_choice

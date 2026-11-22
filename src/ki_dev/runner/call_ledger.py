@@ -1,0 +1,328 @@
+"""Aufrufe reservieren, abschließen und gegen Laufgrenzen prüfen."""
+
+from __future__ import annotations
+
+import logging
+from dataclasses import asdict, fields, replace
+from pathlib import Path
+
+from ki_dev.adapter.executors.contract import TurnResult, TurnStatus
+from ki_dev.run_store import RunStore, RunStoreError
+from ki_dev.runner import call_usage
+from ki_dev.runner.limits import limit_reasons
+from ki_dev.runner.safety import (
+    SafetyLimits,
+    SafetyStop,
+    validate_usage,
+)
+from ki_dev.usage import UsageEvent
+from ki_dev.usage_accounting import (
+    CallUsage,
+    UsageAttribution,
+    UsageReport,
+    started,
+)
+
+# Fortschritt fuer ``ki-dev -f implement --verbose``.
+_log = logging.getLogger("ki_dev.run")
+
+
+class CallLedger:
+    def __init__(self, store: RunStore) -> None:
+        self.store = store
+
+    def limits(self) -> SafetyLimits:
+        config = self.store.load_manifest().get("safety_limits")
+        if not isinstance(config, dict):
+            raise SafetyStop(
+                "Altlauf ohne Verbrauchsbilanz: kein automatischer "
+                "Neustart; bisherigen Verbrauch und Grenzen klaeren"
+            )
+        if set(config) != {
+            field.name for field in fields(SafetyLimits)
+        }:
+            raise SafetyStop(
+                "Persistierte Verbrauchsgrenzen unvollstaendig"
+            )
+        try:
+            return SafetyLimits(**config)
+        except (TypeError, ValueError) as exc:
+            raise SafetyStop(
+                f"Ungueltige Verbrauchsgrenzen: {exc}"
+            ) from exc
+
+    def reserve(
+        self,
+        call_id: str,
+        operation: str,
+        metered: bool,
+        provider: str | None = None,
+        *,
+        attribution: UsageAttribution | None = None,
+        limits: SafetyLimits | None = None,
+    ) -> None:
+        """Reservierung eines Aufrufs (Wirkung vor ``start``).
+
+        Schreibt nur. Die Entscheidung trifft der Wächter
+        ``within_limits`` der Lauf-Maschine mit ``totals()``.
+        ``limits`` ist nur für den alten Ausführer gesetzt, der
+        dieselbe Prüfung unter dem Sperrschloss selbst vornimmt.
+        """
+        _log.info(
+            "Aufruf %s startet (%s)", operation, provider or "lokal"
+        )
+        directory = self.store.run_dir / "calls"
+        directory.mkdir(parents=True, exist_ok=True)
+        with self.store.usage_lock():
+            if limits is not None:
+                self._admit(operation, limits)
+            self._write(
+                call_id,
+                "start",
+                {
+                    "operation": operation,
+                    "metered": metered,
+                    "provider": provider,
+                    "attribution": (
+                        asdict(attribution) if attribution else None
+                    ),
+                },
+            )
+
+    def totals(self) -> dict[str, object]:
+        """Summen des Laufs: ``calls``, ``tokens``, ``cost_usd`` und
+        ``gaps`` (ungeklärte Reservierung, unbekannter oder
+        unvollständiger Verbrauch). Misst nur, vergleicht nichts
+        (Regel 4); die Grenzen prüft der Wächter des Laufs."""
+        starts = sorted(
+            (self.store.run_dir / "calls").glob("*-start.json")
+        )
+        gaps: list[str] = []
+        calls = 0
+        for path in starts:
+            start = self.store._load_json(path)
+            result_path = path.with_name(
+                path.name.replace("-start.json", "-result.json")
+            )
+            if not result_path.exists():
+                calls += 1
+                gaps.append(
+                    "Verbrauch eines begonnenen Aufrufs ist ungeklaert"
+                )
+                continue
+            result = self.store._load_json(result_path)
+            if started(result):
+                calls += 1
+            usage = result.get("usage")
+            if start["metered"] and usage is None and started(result):
+                gaps.append(
+                    "Verbrauch eines Agentenaufrufs unbekannt; "
+                    "kein weiterer Aufruf ohne Abgleich"
+                )
+            if usage:
+                try:
+                    validate_usage(usage)
+                except SafetyStop as exc:
+                    gaps.append(str(exc))
+                    continue
+                if (
+                    start.get("provider") == "claude-cli"
+                    and "cost_usd" not in usage
+                ):
+                    gaps.append("Claude-Kostennachweis fehlt")
+        report = self._usage_report()
+        start_ids = {
+            path.name.removesuffix("-start.json") for path in starts
+        }
+        for call in report.calls:
+            # attribution_missing/start_missing sind fehlende
+            # Provenienz, keine widerspruechliche Bilanz -- sie
+            # bleiben im Bericht sichtbar, sperren aber keine
+            # weitere Reservierung.
+            blocking = set(call.gaps) - {
+                "attribution_missing",
+                "start_missing",
+            }
+            if blocking:
+                gaps.append(
+                    "Verbrauchsabgleich unvollstaendig: "
+                    + ", ".join(sorted(blocking))
+                )
+        return {
+            "calls": calls,
+            "tokens": report.fresh,
+            "cost_usd": sum(
+                call.cost_usd for call in report.calls
+                if call.call_id in start_ids
+            ),
+            "gaps": list(dict.fromkeys(gaps)),
+        }
+
+    def _admit(self, operation: str, limits: SafetyLimits) -> None:
+        totals = self.totals()
+        reasons = limit_reasons(
+            {"role": operation, **totals},
+            {"run": asdict(limits), "role": {}},
+        )
+        if reasons:
+            raise SafetyStop("; ".join(reasons))
+
+    def finish(
+        self,
+        call_id: str,
+        result: TurnResult | None,
+        error: str | None,
+    ) -> None:
+        if result is not None:
+            # Ein ungültiger Beleg wird unverändert gespeichert:
+            # ``totals()`` macht daraus eine Lücke und hält an.
+            usage = result.usage or {}
+            _log.info(
+                "Aufruf %s: %s, %.0f s, Runden %s, %s USD%s",
+                call_id.split("-")[1],
+                result.status.value,
+                result.duration_s,
+                usage.get("num_turns", "?"),
+                usage.get("cost_usd", "?"),
+                f", {(error or result.error)[:200]}"
+                if error or result.error
+                else "",
+            )
+        with self.store.usage_lock():
+            self._write(call_id, "result", {
+                "status": result.status.value if result else "local",
+                # Ohne Prozessstart (Startfehler, Ablehnung vor dem
+                # Turn) ist kein Verbrauch entstanden.
+                "started": (
+                    result is None
+                    or result.status is not TurnStatus.START_ERROR
+                ),
+                "duration_s": result.duration_s if result else None,
+                "usage": result.usage if result else None,
+                **(
+                    {"session_cost_usd": result.usage["cost_usd"]}
+                    if result and result.usage
+                    and "cost_usd" in result.usage
+                    and self._is_claude(call_id) else {}
+                ),
+                "error": error or (result.error if result else None),
+            })
+
+    def record_usage(
+        self,
+        call_id: str,
+        event: UsageEvent,
+        evidence_ref: str,
+        *,
+        summary: bool = False,
+        baseline: UsageEvent | None = None,
+    ) -> None:
+        """Attach compact evidence without resolving an unknown
+        external effect.
+
+        Kumulative Zähler brauchen eine belegte Basis derselben Sitzung.
+        Codex-CLI-Summen erhalten sie aus vorher persistierten Belegen.
+        Sie beschreiben das Aufrufintervall, keine Einzelrequests.
+        """
+        call_usage.record_usage(
+            self.store, call_id, event, evidence_ref,
+            summary=summary, baseline=baseline,
+        )
+
+    def usage_report(
+        self,
+        *,
+        family_id: str | None = None,
+        family_revision: str | None = None,
+    ) -> UsageReport:
+        """Read one consistent projection; family reports include all
+        local runs."""
+        return call_usage.usage_report(
+            self.store, _claude_call_cost, family_id=family_id,
+            family_revision=family_revision,
+        )
+
+    def _usage_report(self) -> UsageReport:
+        return call_usage.load_report(self.store, _claude_call_cost)
+
+    def _is_claude(self, call_id: str) -> bool:
+        return call_usage.is_claude(self.store, call_id)
+
+    def reconcile(self, call_id: str, artifact: object) -> None:
+        start = self.store._load_json(
+            self.store.run_dir / "calls" / f"{call_id}-start.json"
+        )
+        if not start["metered"]:
+            self.finish(call_id, None, None)
+            return
+        usage = (
+            artifact.get("usage")
+            if isinstance(artifact, dict)
+            else None
+        )
+        validate_usage(usage)
+        if (
+            start.get("provider") == "claude-cli"
+            and "cost_usd" not in usage
+        ):
+            raise SafetyStop("Claude-Abgleich braucht cost_usd")
+        self.finish(
+            call_id,
+            TurnResult(
+                TurnStatus.OK,
+                None,
+                "",
+                "",
+                (),
+                0.0,
+                usage=usage,
+            ),
+            None,
+        )
+
+    def _write(self, call_id: str, suffix: str, value: object) -> None:
+        if not call_id or Path(call_id).name != call_id:
+            raise RunStoreError("ungueltiger Aufrufbezug")
+        path = self.store.run_dir / "calls" / f"{call_id}-{suffix}.json"
+        self.store._write_once(path, value)
+
+
+def _claude_call_cost(
+    call: CallUsage, start: dict | None, result: dict | None,
+    records: list[dict], session_costs: dict[str, float],
+) -> CallUsage:
+    if not start or start.get("provider") != "claude-cli" or not result:
+        return call
+    usage = result.get("usage")
+    if not usage or "cost_usd" not in usage:
+        return call
+    raw = result.get("session_cost_usd", usage["cost_usd"])
+    sessions = {
+        record["event"]["session_id"] for record in records
+        if record["summary"] and record["event"]["session_id"]
+    }
+    session = next(iter(sessions)) if len(sessions) == 1 else None
+    previous = session_costs.get(session, 0.0)
+    if session and raw < previous:
+        raise SafetyStop(
+            f"Lauf {call.run_id}, Sitzung {session}: "
+            f"Claude-Kostensumme gesunken von {previous} auf {raw} USD"
+        )
+    if session:
+        session_costs[session] = raw
+    return replace(
+        call, cost_usd=raw - previous if session else raw,
+        session_cost_usd=raw, cost_session_missing=session is None,
+    )
+
+
+def recorded_usage(store: RunStore) -> tuple[int, float]:
+    """Bereits abgeschlossener Verbrauch als Beleg fuer eine Eskalation.
+
+    Rein informativ: die verbindliche Freigabepruefung bleibt
+    ``within_limits`` (Ablauf) bzw. ``CallLedger._admit`` (alter
+    Ausfuehrer); hier zaehlt nur bereits abgeschlossener,
+    gueltiger Verbrauch, ohne unvollstaendige Aufrufe zu beanstanden.
+    """
+    report = CallLedger(store).usage_report()
+    return report.total, sum(call.cost_usd for call in report.calls)

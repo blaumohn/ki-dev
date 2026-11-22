@@ -18,11 +18,9 @@ from ki_dev.adapter.executors.contract import (
 )
 from ki_dev.flow_ops.implement.machine import Limits
 from ki_dev.run_store import RunStore
-from ki_dev.runner.safety import (
-    CallLedger,
-    SafetyLimits,
-    stagnation_reason,
-)
+from ki_dev.runner.call_ledger import CallLedger
+from ki_dev.runner.safety import SafetyLimits
+from ki_dev.runner.stagnation import stagnation_reason
 from ki_dev.usage import (
     CounterScope,
     TokenCounts,

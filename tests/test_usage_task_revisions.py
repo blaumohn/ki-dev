@@ -8,8 +8,8 @@ import pytest
 from ki_dev.adapter.mock import MockAnswers
 from ki_dev.run_store import RunStoreError
 from ki_dev.runner import cli
+from ki_dev.runner.call_ledger import CallLedger
 from ki_dev.runner.profile import ProfileError
-from ki_dev.runner.safety import CallLedger
 from tests.executor_specs import LOCAL
 from tests.test_runner_dispatch import FLOW, _answer
 from tests.usage_runner_helpers import (

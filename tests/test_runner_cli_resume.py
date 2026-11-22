@@ -17,7 +17,7 @@ from ki_dev.deltas import ChangeMedium, VcsRef
 from ki_dev.flow.model import load_flow
 from ki_dev.run_store import RunStore
 from ki_dev.runner import cli, resume
-from ki_dev.runner.safety import QuotaBaseline
+from ki_dev.runner.quota_baseline import QuotaBaseline
 from tests.executor_specs import BOOKED
 from tests.test_runner_cli_package import (  # noqa: F401
     invoke,

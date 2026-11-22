@@ -16,6 +16,7 @@ from datetime import datetime
 
 from ki_dev.flow.binding import validate
 from ki_dev.run_store import RunStore, RunStoreError
+from ki_dev.runner.call_ledger import CallLedger
 from ki_dev.runner.events import ABLAUF
 from ki_dev.runner.history_format import (
     _REVIEW_HALTS,
@@ -27,7 +28,6 @@ from ki_dev.runner.history_format import (
     _wrapped,
 )
 from ki_dev.runner.package_store import _RECORD
-from ki_dev.runner.safety import CallLedger
 from ki_dev.runner.session_handoff import answer_examples
 
 
