@@ -1,11 +1,11 @@
-Bead: app-u7o - round_to_euro() fehlt
+Bead: app-8pg - round_to_euro() fehlt
 
 Die Beads-ID ist im gemeinsamen Arbeitsbaum die Übergabe. Lies
 den Bead (`bd show BEAD_ID`), den Auftrag und
 den Arbeitsstand gezielt. Melde fehlende
 Voraussetzungen, statt zu raten.
 
-Rolle: Umsetzer. Setze den Vorgang in rounding.py um und mach die Tests
+Rolle: Umsetzer. Setze den Vorgang um und mach die Tests
 des Repos grün. Widersprechen sich Tests oder Kriterien, rate nicht:
 melde {"event": "blocked", "feedback": "…"} mit dem Widerspruch.
 

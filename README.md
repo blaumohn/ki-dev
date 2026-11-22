@@ -82,7 +82,7 @@ Zitate des Autors zu den Problemen, die er damit angeht.
 Lauf rounding-1: finished nach 1 Runde
   Runde 1  Umsetzer  done
   Runde 1  Tests     test_rounding bestanden
-  Runde 1  Review    PASS: AC1: ((cent + 50) // 100) * 100 rundet kaufmännisc…
+  Runde 1  Review    PASS: AC1: `((cent + 50) // 100) * 100` rundet 49 → 0 un…
   Runde 1  ki-dev    ok
   Runde 1  ki-dev    frozen
   Runde 1  ki-dev    history_finalized
@@ -130,13 +130,13 @@ Lauf rounding-2: finished nach 2 Runden
 „Ein Vorgang soll nur enthalten, was man für die Umsetzung braucht.“
 
 Die [Übergabe an den Umsetzer](docs/beispiele/rounding/laeufe/rounding-1/handoff-worker.md)
-in `rounding-1` hat 921 Zeichen; die Grenze für die Basisübergabe ist
+in `rounding-1` hat 906 Zeichen; die Grenze für die Basisübergabe ist
 5000 Zeichen (`base_max_chars` in [pyproject.toml](pyproject.toml)).
 Dazu liest der Umsetzer den Vorgang mit `bd show`. Auszug:
 
 <!-- zitat: docs/beispiele/rounding/laeufe/rounding-1/handoff-worker.md, Zeilen 8-10 -->
 ```text
-Rolle: Umsetzer. Setze den Vorgang in rounding.py um und mach die Tests
+Rolle: Umsetzer. Setze den Vorgang um und mach die Tests
 des Repos grün. Widersprechen sich Tests oder Kriterien, rate nicht:
 melde {"event": "blocked", "feedback": "…"} mit dem Widerspruch.
 ```
@@ -181,6 +181,8 @@ beim Schreiben dieser README aus `git log HEAD` gezählt:
 | 2026-11-18 | 14 |
 | 2026-11-19 | 1 |
 | 2026-11-20 | 19 |
+| 2026-11-21 | 11 |
+| 2026-11-22 | 3 |
 
 ```bash
 git log HEAD --since=2026-11-12T00:00:00Z --format=%cs --extended-regexp '--grep=^Generated-by: ki-dev( |$)'

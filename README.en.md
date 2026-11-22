@@ -85,7 +85,7 @@ excerpts remain in German.
 Lauf rounding-1: finished nach 1 Runde
   Runde 1  Umsetzer  done
   Runde 1  Tests     test_rounding bestanden
-  Runde 1  Review    PASS: AC1: ((cent + 50) // 100) * 100 rundet kaufmännisc…
+  Runde 1  Review    PASS: AC1: `((cent + 50) // 100) * 100` rundet 49 → 0 un…
   Runde 1  ki-dev    ok
   Runde 1  ki-dev    frozen
   Runde 1  ki-dev    history_finalized
@@ -133,13 +133,13 @@ Lauf rounding-2: finished nach 2 Runden
 “A task should contain only what is needed for implementation.”
 
 The [handoff to the implementer](docs/beispiele/rounding/laeufe/rounding-1/handoff-worker.md)
-in `rounding-1` has 921 characters; the limit for the base handoff is
+in `rounding-1` has 906 characters; the limit for the base handoff is
 5000 characters (`base_max_chars` in [pyproject.toml](pyproject.toml)).
 The implementer also reads the task with `bd show`. Excerpt:
 
 <!-- zitat: docs/beispiele/rounding/laeufe/rounding-1/handoff-worker.md, Zeilen 8-10 -->
 ```text
-Rolle: Umsetzer. Setze den Vorgang in rounding.py um und mach die Tests
+Rolle: Umsetzer. Setze den Vorgang um und mach die Tests
 des Repos grün. Widersprechen sich Tests oder Kriterien, rate nicht:
 melde {"event": "blocked", "feedback": "…"} mit dem Widerspruch.
 ```
@@ -184,6 +184,8 @@ counted from `git log HEAD` when writing this README:
 | 2026-11-18 | 14 |
 | 2026-11-19 | 1 |
 | 2026-11-20 | 19 |
+| 2026-11-21 | 11 |
+| 2026-11-22 | 3 |
 
 ```bash
 git log HEAD --since=2026-11-12T00:00:00Z --format=%cs --extended-regexp '--grep=^Generated-by: ki-dev( |$)'

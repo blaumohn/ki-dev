@@ -1,7 +1,8 @@
-Datum: 2026-11-20
-ki-dev (Paket und Runtime): 66b5cd5
+Datum: 2026-11-22
+ki-dev (Paket und Runtime): dec805d
+Befehl: ki-dev -f implement_recheck start "$BEAD" --run-id rounding-1 (Paket examples/pakete/implement_recheck.toml)
 Umsetzer: codex gpt-6-luna low (codex-cli 0.170.0 im Agenten-Container, Pin in src/ki_dev/tool-versions.json)
 Prüfer: claude sonnet low (Claude Code 2.1.327 im Agenten-Container, Pin)
 Vorgang: examples/rounding/tasks/clean.toml, Profil examples/rounding/profile.toml (unverändert)
-Ablauf: Umsetzer done → Tests grün → Prüfer PASS → recheck ok → main. Aufrufe: 2.
-Übergaben: handoff-worker.md (921 Zeichen), handoff-review.md (1539 Zeichen); dazu liest jede Rolle den Vorgang mit bd show.
+Ablauf: Umsetzer done → Tests grün → Prüfer PASS → recheck ok (Fälle aus ../recheck_cases.py, außerhalb von app-work) → main. Aufrufe: 2, 0,10 USD.
+Übergaben: handoff-worker.md (906 Zeichen), handoff-review.md (1539 Zeichen); dazu liest jede Rolle den Vorgang mit bd show.

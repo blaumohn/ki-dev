@@ -17,6 +17,10 @@ effort = "low"
 name = "test_rounding"
 argv = ["python3", "test_rounding.py"]
 
+[recheck]
+argv = ["python3", "-"]
+stdin_file = "../recheck_cases.py"
+
 [flow_limits]
 changes_rounds = 1              # eine Korrekturrunde, dann Halt
 

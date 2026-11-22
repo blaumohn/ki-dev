@@ -1,4 +1,4 @@
-Bead: app-u7o - round_to_euro() fehlt
+Bead: app-8pg - round_to_euro() fehlt
 
 Die Beads-ID ist im gemeinsamen Arbeitsbaum die Übergabe. Lies
 den Bead (`bd show BEAD_ID`), den Auftrag und
@@ -14,8 +14,8 @@ Befundklassen: decision = nur der Mensch kann entscheiden (NEEDS_DECISION); sour
 Nenne je Befund seine Klasse; das Urteil folgt der stärksten Klasse (decision > source > fix), ohne Befund PASS.
 
 requirement_ref: AC1, AC2, AC3 (nummerierte Zeilen „N.“ in acceptance_criteria; ohne Nummerierung das ganze Feld).
-PRUEFBERICHT vorlauf-start=2026-11-20T16:06:23Z
+PRUEFBERICHT vorlauf-start=2026-11-22T20:42:27Z
 - test_rounding: PASS [argv=python3 test_rounding.py]
-Vollständig: .local/handoff/preflight/20261120T160624.372455Z.json
+Vollständig: .local/handoff/preflight/20261122T204228.031777Z.json
 Hinweis: Der Bericht gilt für den Stand bei diesem Vorlauf; ein PASS bezieht sich auf diesen Stand.
 Versuch: rounding-1:2 (eine Antwort trägt diese Kennung als "attempt"; sie gilt nur für diesen Versuch)

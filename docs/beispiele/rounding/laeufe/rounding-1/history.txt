@@ -1,7 +1,7 @@
 Lauf rounding-1: finished nach 1 Runde
   Runde 1  Umsetzer  done
   Runde 1  Tests     test_rounding bestanden
-  Runde 1  Review    PASS: AC1: ((cent + 50) // 100) * 100 rundet kaufmännisc…
+  Runde 1  Review    PASS: AC1: `((cent + 50) // 100) * 100` rundet 49 → 0 un…
   Runde 1  ki-dev    ok
   Runde 1  ki-dev    frozen
   Runde 1  ki-dev    history_finalized
