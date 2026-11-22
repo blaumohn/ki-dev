@@ -9,12 +9,12 @@ Deutsch · [English](README.en.md)
 ki-dev ist ein Gerüst, um Abläufe deklarativ in TOML zu definieren,
 mit Token-Schutz und anderen Modulen für alle mit wenigen Pro-Konten
 und kleinem Budget. [Probleme und Beispiele](#probleme-und-beispiele)
-zeigen das mit dem Paket `rounding`.
+zeigen das mit dem Paket `implement_recheck` und dem Beispiel `rounding`.
 
 <pre>
-                 <a href="docs/vertiefung.de.md#ablaufregeln">Ablauf</a>  &lt;ablauf&gt;.toml + ops.py
+                 <a href="docs/vertiefung.de.md#ablaufregeln">Ablauf</a>  &lt;ablauf&gt;.toml
                          Schritte, Übergänge, Rollen
-                         z. B. rounding: Schreiben → Prüfen → Nachrechnen
+                         z. B. implement_recheck: Schreiben → Prüfen → Nachrechnen
                                  │
  <a href="docs/beispiele/halt-bei-widerspruch.de.md#2-auftrag-anlegen">Auftrag</a> ─────────▶ ┌────────────▼────────────┐ ─▶ <a href="docs/beispiele/halt-bei-widerspruch.de.md#6-ergebnis-ansehen">Ergebnis</a>
  Eingabe je Lauf    │ ki-dev                  │    rounding: Tests grün,
@@ -62,10 +62,18 @@ zeigen das mit dem Paket `rounding`.
 
 ## Probleme und Beispiele
 
-Vier Blicke auf das Paket [`implement_recheck`](examples/pakete/implement_recheck.toml):
-Es rundet Cent-Beträge auf volle Euro. Der Umsetzer schreibt, Tests und
-Prüfer prüfen; vor der Übernahme nach `main` rechnet eine eigene Operation
-weitere Fälle nach. Die [Aufnahmen](docs/beispiele/rounding/laeufe/README.md)
+Das Beispiel steht in drei Schichten an je einer Datei. Der Ablauf
+[`implement_recheck.toml`](examples/pakete/implement_recheck.toml) kennt
+keine Aufgabe: Der Umsetzer schreibt, Tests und Prüfer prüfen; vor der
+Übernahme nach `main` rechnet die vom Ablauf eingebundene Operation
+`checks.recheck` des Gerüsts weitere Fälle nach. Das Profil
+[`profile.toml`](examples/rounding/profile.toml) legt Agenten und Tests
+fest und unter `[recheck]` den Prüfbefehl und dessen Eingabedatei.
+Der Vorgang
+([`tasks/*.toml`](examples/rounding/tasks/)) verlangt, Cent-Beträge auf
+volle Euro zu runden. Die Fälle der Nachprüfung stehen in
+[`recheck_cases.py`](examples/rounding/recheck_cases.py), außerhalb des
+Arbeitsordners des Umsetzers. Die [Aufnahmen](docs/beispiele/rounding/laeufe/README.md)
 sind Einzelfälle, keine Wirksamkeitsmessung. Die folgenden Sätze sind
 Zitate des Autors zu den Problemen, die er damit angeht.
 
@@ -271,7 +279,7 @@ Anleitung [Halt bei Widerspruch](docs/beispiele/halt-bei-widerspruch.de.md).
   jeweiligen Rolle ist noch offen.
 
 - **Planungsabläufe selbsttätig:** `ki-dev -f ABLAUF start` führt
-  `implement`, `investigate` und eigene Ablaufpakete wie `rounding`
+  `implement`, `investigate` und eigene Ablaufpakete wie `implement_recheck`
   selbsttätig aus.
   Die Planungsabläufe `map`, `graph` und `materialize` trägt ein Mensch mit
   `ki-dev step` Schritt für Schritt weiter

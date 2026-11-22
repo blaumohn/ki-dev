@@ -11,12 +11,12 @@ The author's words, translated from German:
 ki-dev is a scaffold for defining flows declaratively in TOML, with
 usage protection and other modules for anyone with a few Pro accounts
 and a small budget. [Problems and examples](#problems-and-examples)
-show this with the `rounding` package.
+show this with the `implement_recheck` package and the `rounding` example.
 
 <pre>
-                 <a href="docs/vertiefung.en.md#flow-rules">Flow</a>     &lt;flow&gt;.toml + ops.py
+                 <a href="docs/vertiefung.en.md#flow-rules">Flow</a>     &lt;flow&gt;.toml
                           steps, transitions, roles
-                          e.g. rounding: write → check → recompute
+                          e.g. implement_recheck: write → check → recompute
                                  │
  <a href="docs/beispiele/halt-bei-widerspruch.en.md#2-create-the-task">Task</a> ────────────▶ ┌────────────▼────────────┐ ─▶ <a href="docs/beispiele/halt-bei-widerspruch.en.md#6-check-the-result">result</a>
  input per run      │ ki-dev                  │    rounding: tests green,
@@ -64,10 +64,17 @@ show this with the `rounding` package.
 
 ## Problems and examples
 
-Four views of the [`implement_recheck`](examples/pakete/implement_recheck.toml) package:
-it rounds amounts in cents to whole euros. The implementer writes, tests
-and a reviewer check; a custom operation computes further cases before
-integration into `main`. The [recordings](docs/beispiele/rounding/laeufe/README.md)
+The example consists of three layers, one file each. The flow
+[`implement_recheck.toml`](examples/pakete/implement_recheck.toml) knows
+no task: the implementer writes, tests and a reviewer check; before
+integration into `main`, the scaffold operation `checks.recheck`, which
+the flow includes, computes further cases. The profile
+[`profile.toml`](examples/rounding/profile.toml) sets agents and tests
+and, under `[recheck]`, the check command and its input file. The task
+([`tasks/*.toml`](examples/rounding/tasks/)) asks to round amounts in
+cents to whole euros. The recheck cases are in
+[`recheck_cases.py`](examples/rounding/recheck_cases.py), outside the
+implementer's working folder. The [recordings](docs/beispiele/rounding/laeufe/README.md)
 are individual cases, not a measurement of effectiveness. The following
 quotations are the author's words, translated from German; the recorded
 excerpts remain in German.
@@ -274,7 +281,7 @@ shows a contradiction with a decision and `resume`.
   open.
 
 - **Planning flows on their own:** `ki-dev -f FLOW start` runs `implement`,
-  `investigate` and custom flow packages such as `rounding` on their own. A human
+  `investigate` and custom flow packages such as `implement_recheck` on their own. A human
   advances the planning flows `map`, `graph` and `materialize` step by step with
   `ki-dev step`
   ([planning example](docs/vertiefung.en.md#another-example-planning)).
