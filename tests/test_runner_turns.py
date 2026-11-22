@@ -16,12 +16,12 @@ import pytest
 from ki_dev.adapter.mock import MockAnswers
 from ki_dev.flow.model import FlowError, parse_flow
 from ki_dev.flow.review_flow import load_review_flow
+from ki_dev.handoff import turn as step_turn
 from ki_dev.ops.context.bead_input import BeadInput
 from ki_dev.ops.context.blocks import BLOCKS, TurnInput, state_turn
 from ki_dev.ops.context.guidelines import GuidelineSection
 from ki_dev.runner import turns
 from ki_dev.runner.turns import Plug, bind_turns, render_turn
-from ki_dev.step import turn as step_turn
 from tests.executor_specs import LOCAL
 from tests.test_runner_dispatch import _answer
 from tests.test_runner_dispatch_budget import Booked, _booked_runner
@@ -204,7 +204,7 @@ def test_turns_knows_no_flow():
     assert not {
         name
         for name in imports
-        if name.startswith(("ki_dev.step", "ki_dev.ops"))
+        if name.startswith(("ki_dev.handoff", "ki_dev.ops"))
     }
     names: set[str] = set()
     for flow in REVIEW_FLOWS:

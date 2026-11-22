@@ -8,8 +8,7 @@ Profil, der Ausführer fährt den Ablauf bis zum nächsten Halt.
 
 ``--adapter manual`` ersetzt die Agentensitzung durch den Menschen als
 Boten: die Eingabe geht auf stdout, die formale Antwort kommt von
-stdin. ``ki-dev -f ABLAUF step`` gibt dagegen zustandslos einzelne
-Übergaben aus; den Befehl hat jedes Paket (Gerüst).
+stdin.
 """
 
 from __future__ import annotations
@@ -96,7 +95,7 @@ def commands(flow: Flow, path: Path) -> typer.Typer:
     """Befehle des Pakets; der Ausführer bindet bisher genau den
     mitgelieferten Ablauf, eine abweichende Datei wird abgewiesen.
     Bis ige.6.4.13 fahren diese Befehle den separaten Altvertrag;
-    package_ops liefert die Review-Ops für step."""
+    package_ops liefert die Review-Ops für den Paketausführer."""
     if flow != replace(IMPLEMENT, root=flow.root):
         raise FlowError(
             f"{path}: weicht vom mitgelieferten implement.toml ab; "

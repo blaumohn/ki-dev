@@ -7,13 +7,13 @@ import pytest
 from typer import Exit
 
 from ki_dev.flow.model import load_flow
+from ki_dev.handoff.boundary import guideline_choice
 from ki_dev.ops.context.guideline_config import (
     GuidelineConfigError,
     guideline_sources_from,
     load_guideline_sources,
 )
 from ki_dev.runner.turns import declared_turns
-from ki_dev.step.boundary import guideline_choice
 from tests.test_runner_cli_package import profile, writing_mock
 from tests.test_runner_guidelines_golden import _start, project
 

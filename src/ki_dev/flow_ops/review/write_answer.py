@@ -6,8 +6,8 @@ from typing import cast
 from jsonschema import Draft202012Validator
 
 from ki_dev.flow.model import Flow
-from ki_dev.step.boundary import feedback_limit
-from ki_dev.step.package import AnswerError
+from ki_dev.handoff.boundary import feedback_limit
+from ki_dev.handoff.package import AnswerError
 
 
 def phase_feedback_limit(flow: Flow, state: str) -> int:

@@ -15,13 +15,13 @@
 # (P.review --fix--> P.correction --done--> P.review), keine eigene
 # Ebene. Ein Review endet mit PASS oder mit der stärksten Befundklasse
 # nach `priority`; das Urteil (CHANGES/NEEDS_DECISION) folgt aus der
-# Klasse. `hint` ist die Übergabe an den Menschen als Boten
-# (Adapter manual, `ki-dev -f ABLAUF step`); {bead} setzt ki-dev ein.
-# `input` nennt Laufdaten einer Übergabe oder Kante mit dem Zustand,
-# der sie liefert (z. B. verdict aus review); fehlen sie in einem
-# step-Aufruf, nennt step Name und Herkunft (Exit 2).
-# Ops des Musters: Zustandsarten für `ki-dev -f NAME step`
-# (Executor manual), Vorlauf und Deutung der Antworten.
+# Klasse. `hint` beschreibt den Folgeschritt für den Menschen.
+# Der Ausführer setzt {bead} als Bead-ID in den Hinweis ein.
+# `input` nennt Laufdaten einer Übergabe oder Kante und den Zustand,
+# der sie liefert (z. B. verdict aus review).
+# Fehlen Pflichtdaten, nennt die Diagnose den Namen und die Herkunft.
+# Die Ops des Musters stellen die Operationen für den Vorlauf bereit
+# und deuten die Antworten der Sitzungen.
 ops = "ki_dev.flow_ops.review"
 final = ["finished"]
 priority = ["decision", "source", "fix"]
@@ -113,7 +113,7 @@ source = "source"
 event = "imported"
 target = "finished"
 hint = """\
-`ki-dev step map --agent AGENT --session SITZUNG --title TITEL`; \
+`ki-dev -f map start KARTE`; \
 bestehende Karte ergänzen, keine zweite"""
 
 # --- Muster: Schreiben, getrenntes Review, Korrektur, Entscheidung ----

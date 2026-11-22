@@ -157,7 +157,8 @@ def _merge_catalogs(
 ) -> tuple[object, str | None]:
     """Wie :func:`with_pattern_catalog`, dazu das Ops-Modul der
     Kataloge, wenn der Ablauf ein eigenes ``ops`` nennt (Grundlage des
-    Standard-Paketvertrags, :mod:`ki_dev.step.default_ops`)."""
+    Standard-Paketvertrags,
+    :func:`ki_dev.handoff.package.load_package_ops`)."""
     if not isinstance(raw, dict) or "pattern_catalog" not in raw:
         return raw, None
     raw = dict(raw)

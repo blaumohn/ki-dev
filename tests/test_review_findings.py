@@ -11,6 +11,8 @@ from jsonschema import Draft202012Validator
 from ki_dev.flow.model import FlowError, load_flow, parse_flow
 from ki_dev.flow.review_flow import ReviewFlow
 from ki_dev.flow_ops.review.answers import ReviewOps
+from ki_dev.handoff.package import AnswerError, Call
+from ki_dev.handoff.turn import require_valid
 from ki_dev.ops.context.bead_input import (
     BeadInput,
     BeadInputInvalidError,
@@ -28,8 +30,6 @@ from ki_dev.review_decision import (
     review_schema,
 )
 from ki_dev.runner.handoff import Handoff
-from ki_dev.step.package import AnswerError, Call
-from ki_dev.step.turn import require_valid
 from tests.fake_bd_command import BdScript
 
 IMPLEMENT = load_flow("implement")

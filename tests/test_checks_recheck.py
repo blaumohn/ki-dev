@@ -16,6 +16,7 @@ from ki_dev.flow.binding import Binding
 from ki_dev.flow.model import load_flow, parse_flow
 from ki_dev.flow.review_flow import ReviewFlow
 from ki_dev.flow_ops.review.answers import ReviewOps
+from ki_dev.handoff.package import Call
 from ki_dev.ops.checks.recheck import Recheck
 from ki_dev.ops.context.bead_input import BeadInput
 from ki_dev.run_store import RunStore
@@ -23,8 +24,7 @@ from ki_dev.runner import cli
 from ki_dev.runner.bound import BoundOperations
 from ki_dev.runner.container import container_process
 from ki_dev.runner.protocol import RunModel
-from ki_dev.step.package import Call
-from tests.step_cli_fixtures import _git, _preflight_project
+from tests.handoff_fixtures import _git, _preflight_project
 
 
 @pytest.fixture

@@ -10,7 +10,7 @@ from ki_dev.flow_ops.implement.review_output import (
     parse_review_decision,
 )
 from ki_dev.flow_ops.review.answers import ReviewOps
-from ki_dev.step.package import AnswerError
+from ki_dev.handoff.package import AnswerError
 from tests.test_review_control_cli import FLOW, ISSUE, _answer
 from tests.test_runner_cli_package import (
     invoke,

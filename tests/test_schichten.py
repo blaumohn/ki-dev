@@ -12,22 +12,21 @@ Umweg über ein Hilfsmodul ist ebenso eine Abhängigkeit.
   Paket-Ops, Kontext, Katalog und Executoren zusammen. Nur dieses
   Modul darf diese Schichten importieren; die übrigen Runner-Module
   hängen nie von diesem Einstieg ab.
-- ``ki_dev.step`` ist die Projektion des Ausführers mit dem Adapter
-  manual: es nutzt ``ki_dev.runner`` (den einen Ausführer), der
-  Ausführer kennt step nie. Katalog, Deutung der Antworten und
-  Eingaben der Übergaben lädt step als Ops des Pakets (``ops`` des
-  Ablaufs, :mod:`ki_dev.step.package`); es importiert sie nie.
+- ``ki_dev.handoff`` verbindet Ausführer und Paket-Ops. Es nutzt
+  ``ki_dev.runner`` und lädt die Ops des Pakets über die Deklaration
+  ``ops`` des Ablaufs (:mod:`ki_dev.handoff.package`). Der Ausführer
+  und die Paket-Ops bleiben durch die Schnittstelle getrennt.
 - ``ki_dev.ops`` setzt deklarierte Operationen um (``checks``) und
   liefert Kontextquellen (``context``: Bead-Eingabe, Leitlinien,
   Grenzen, Beads-Leser); es kennt weder Ausführer noch Adapter noch
-  step: eingesteckt wird es von außen.
+  Übergabeanbindung: eingesteckt wird es von außen.
 - ``ki_dev.flow_ops`` setzt die Ablaufpakete zusammen (``ops`` eines
   Ablaufs): es nutzt Ausführer, Ops-Bausteine, Adapter und die
-  Schnittstelle von step; keine andere Schicht und kein Kernmodul
+  Übergabeschnittstelle; keine andere Schicht und kein Kernmodul
   kennt es.
 - Kernmodule außerhalb der Schichten (Deltas, Verbrauch, Nachweise)
-  kennen weder Ausführer noch ``step`` noch die Kommandozeile; ein
-  Modul, das nur eine Schicht nutzt, liegt in dieser Schicht.
+  kennen weder Ausführer noch Übergabeanbindung noch Kommandozeile.
+  Ein Modul, das nur eine Schicht nutzt, liegt in dieser Schicht.
 - Kein Importzyklus, auch nicht über ``TYPE_CHECKING`` oder lokale
   Importe (die AST-Analyse sieht beide).
 """
@@ -36,11 +35,13 @@ from __future__ import annotations
 
 import ast
 from functools import cache
+from importlib import import_module
 from pathlib import Path
 
 import pytest
 
 SRC = Path(__file__).parent.parent / "src"
+REMOVED_PACKAGE = ".".join(("ki_dev", "step"))
 
 
 def _module_name(path: Path) -> str:
@@ -53,6 +54,26 @@ def _module_name(path: Path) -> str:
 MODULES = {
     _module_name(path): path for path in (SRC / "ki_dev").rglob("*.py")
 }
+
+
+def test_removed_package_has_no_source_or_references():
+    path_name = REMOVED_PACKAGE.replace(".", "/")
+    assert not (SRC / path_name).exists()
+    old_names = (REMOVED_PACKAGE.encode(), path_name.encode())
+    found = []
+    for root in (SRC, SRC.parent / "tests"):
+        for path in root.rglob("*"):
+            if path.is_file() and "__pycache__" not in path.parts:
+                content = path.read_bytes()
+                if any(name in content for name in old_names):
+                    found.append(path.relative_to(SRC.parent))
+    assert sorted(found) == []
+
+
+def test_removed_package_cannot_be_imported():
+    with pytest.raises(ModuleNotFoundError) as error:
+        import_module(REMOVED_PACKAGE)
+    assert error.value.name == REMOVED_PACKAGE
 
 
 @cache
@@ -111,12 +132,12 @@ def _layer(prefix: str) -> list[str]:
         ("ki_dev.adapter", ("ki_dev.runner", "ki_dev.flow")),
         (
             "ki_dev.runner",
-            ("ki_dev.step", "ki_dev.ops", "ki_dev.flow_ops"),
+            ("ki_dev.handoff", "ki_dev.ops", "ki_dev.flow_ops"),
         ),
         (
             "ki_dev.ops",
             (
-                "ki_dev.runner", "ki_dev.adapter", "ki_dev.step",
+                "ki_dev.runner", "ki_dev.adapter", "ki_dev.handoff",
                 "ki_dev.flow_ops",
             ),
         ),
@@ -143,7 +164,7 @@ def test_no_module_is_named_after_a_loop():
 _LAYERS = (
     "ki_dev.flow_ops",
     "ki_dev.runner",
-    "ki_dev.step",
+    "ki_dev.handoff",
     "ki_dev.flow",
     "ki_dev.adapter",
     "ki_dev.beads_journal",
@@ -152,13 +173,13 @@ _TOP = {"ki_dev", "ki_dev.cli", "ki_dev.config_cli"}
 _UPPER = (
     "ki_dev.flow_ops",
     "ki_dev.runner",
-    "ki_dev.step",
+    "ki_dev.handoff",
     "ki_dev.cli",
     "ki_dev.config_cli",
 )
 
 
-def test_core_modules_never_import_runner_step_or_cli():
+def test_core_modules_never_import_runner_handoff_or_cli():
     core = [
         m
         for m in MODULES
@@ -260,7 +281,7 @@ def _literals(module: str) -> set[str]:
 
 
 @pytest.mark.parametrize(
-    "layer", ["ki_dev.runner", "ki_dev.ops", "ki_dev.step"]
+    "layer", ["ki_dev.runner", "ki_dev.ops", "ki_dev.handoff"]
 )
 def test_framework_knows_no_package_names(layer):
     """Das Gerüst kennt keine Rollen- und Phasennamen; sie stehen nur
@@ -284,7 +305,7 @@ def test_package_words_cover_phases_roles_and_flows():
     assert not words & _FRAMEWORK_WORDS
 
 
-# --- step ohne Musterwissen (ige.8) -----------------------------------
+# --- Übergaben ohne Musterwissen (ige.8) ------------------------------
 
 
 def _pattern_words() -> set[str]:
@@ -301,23 +322,22 @@ def _pattern_words() -> set[str]:
     return words - _FRAMEWORK_WORDS
 
 
-def test_step_knows_no_pattern_vocabulary():
+def test_handoff_knows_no_pattern_vocabulary():
     """Zustandsarten (``correction``, ``machine``) und Ereignisse
-    (``done``) eines Musters deuten seine Ops, nicht step."""
+    (``done``) eines Musters deuten seine Ops."""
     words = _pattern_words()
     found = {
         (module, value)
-        for module in _layer("ki_dev.step")
+        for module in _layer("ki_dev.handoff")
         for value in _literals(module)
         if value in words
     }
     assert found == set()
 
 
-def test_step_leaves_verdicts_and_checks_to_the_package():
-    """Urteilsdeutung, Wächter und Vorlauf importiert step nicht
-    (Fehlerarten für Exitcodes ausgenommen); es lädt die Ops des
-    Pakets über ``ops`` des Ablaufs."""
+def test_handoff_leaves_verdicts_and_checks_to_the_package():
+    """Die Übergabeanbindung lädt die Ops des Pakets über ``ops`` des
+    Ablaufs. Sie importiert nur Fehlerarten für Exitcodes."""
     forbidden = (
         "ki_dev.flow_ops",
         "ki_dev.review_decision",
@@ -326,7 +346,7 @@ def test_step_leaves_verdicts_and_checks_to_the_package():
     )
     found = {
         (module, target)
-        for module in _layer("ki_dev.step")
+        for module in _layer("ki_dev.handoff")
         for target in _direct(module)
         if _within(target, forbidden)
     }
@@ -347,7 +367,7 @@ def test_package_cli_never_imports_legacy_implementation():
 def test_guideline_selection_knows_no_role_or_phase_literals():
     forbidden = {"write", "review", "implement", "materialize", "map"}
     modules = (
-        "ki_dev.step.boundary", "ki_dev.runner.turns",
+        "ki_dev.handoff.boundary", "ki_dev.runner.turns",
         "ki_dev.ops.context.guidelines",
     )
     for module in modules:

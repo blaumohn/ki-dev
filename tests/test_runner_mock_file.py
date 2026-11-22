@@ -8,7 +8,7 @@ from ki_dev.ops.context.bead_input import BeadInput
 from ki_dev.ops.git import finalizer
 from ki_dev.runner import cli
 from tests.guideline_fixtures import write_guidelines
-from tests.step_cli_fixtures import _command, _preflight_project
+from tests.handoff_fixtures import _command, _preflight_project
 from tests.test_runner_cli_package import invoke, profile
 from tests.test_runner_cli_package import project as project
 

@@ -9,18 +9,17 @@ import pytest
 from typer import Exit
 
 from ki_dev.flow.model import load_flow, parse_flow, read_raw
+from ki_dev.handoff.boundary import guideline_choice
 from ki_dev.ops.context.blocks import state_turn
 from ki_dev.ops.context.guidelines import (
     GuidelineContractError,
     parse_guideline_document,
     render_guideline_block,
-    select_common_guidelines,
     select_guidelines,
     validate_guideline_roles,
 )
 from ki_dev.ops.context.guidelines_source import load_guidelines
 from ki_dev.runner.turns import declared_turns
-from ki_dev.step.boundary import guideline_choice
 from tests.guideline_fixtures import (
     SOURCES,
     guideline_data,
@@ -81,16 +80,12 @@ def test_role_common_replaces_source_common():
         select_for(documents, "map.review")
     ) == ["shared", "map-task", "map-review"]
 
-def test_role_common_leaves_other_steps_and_local_unchanged():
+def test_role_common_leaves_other_steps_unchanged():
     documents = (_with_map_common([]),)
     assert _ids(select_for(documents, "graph")) == [
         "common",
         "shared",
         "graph-task",
-    ]
-    assert _ids(select_common_guidelines(documents)) == [
-        "common",
-        "shared",
     ]
 
 def test_role_common_with_unknown_id_is_reference_problem():
@@ -300,9 +295,9 @@ def test_mixed_unknown_field_keys_are_contract_diagnoses():
 
 
 def test_edge_turn_selects_its_own_role(tmp_path, monkeypatch):
+    from ki_dev.handoff.package import load_package_ops
+    from ki_dev.handoff.rendering import Rendering
     from ki_dev.ops.context.bead_input import BeadInput
-    from ki_dev.step.package import load_package_ops
-    from ki_dev.step.rendering import Rendering
 
     flow = _flow_with_edge_guidelines("graph")
     edge = flow.candidates("graph.correction", "done")[0]
@@ -356,9 +351,9 @@ def _flow_with_edge_guidelines(name):
     ],
 )
 def test_again_keeps_former_review_block(monkeypatch, phase, sha256):
+    from ki_dev.handoff.package import load_package_ops
+    from ki_dev.handoff.rendering import Rendering
     from ki_dev.ops.context.bead_input import BeadInput
-    from ki_dev.step.package import load_package_ops
-    from ki_dev.step.rendering import Rendering
 
     monkeypatch.chdir(REPO)
     flow = _flow_with_edge_guidelines(phase)

@@ -84,7 +84,7 @@ def test_every_state_reaches_the_end_exhaustively(name):
 def test_new_source_starts_again_at_the_existing_map(name):
     (transition,) = FLOWS[name].outgoing("source")
     assert transition.target == "finished"
-    assert "ki-dev step map" in transition.hint
+    assert "ki-dev -f map start KARTE" in transition.hint
     assert "keine zweite" in transition.hint
 
 
@@ -126,7 +126,7 @@ def test_hint_inserts_bead_and_lists_session_answers():
     assert len(lines) == 5  # PASS und die drei Befundklassen
     assert "answer →" not in "\n".join(lines)
     assert "fix → graph.review" not in "\n".join(lines)
-    assert "`ki-dev -f materialize step b-7 materialize`" in "\n".join(
+    assert "`ki-dev -f materialize start b-7`" in "\n".join(
         lines
     )
     assert "{bead}" not in "\n".join(lines)

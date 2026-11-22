@@ -14,7 +14,7 @@ from ki_dev.flow import model
 from ki_dev.flow.model import FlowError, load_flow_file
 from ki_dev.flow.package import import_ops
 from ki_dev.runner.digest import flow_digest
-from tests.test_step_package import _FLOW
+from tests.test_package_projection import _FLOW
 
 SHIPPED = Path(model.__file__).parent
 OPS = """\
@@ -27,7 +27,7 @@ def package_ops(flow):
 
 
 def _package(root: Path, *, ops: str = "./paket") -> Path:
-    """Testablauf aus test_step_package als Paket mit eigenen
+    """Testablauf aus test_package_projection als Paket mit eigenen
     Vorlagen und eigenem Ops-Paket."""
     shutil.copytree(
         SHIPPED / "templates" / "review", root / "templates" / "review"
@@ -35,7 +35,7 @@ def _package(root: Path, *, ops: str = "./paket") -> Path:
     flow = root / "entwurf.toml"
     flow.write_text(
         _FLOW.replace(
-            'ops = "tests.test_step_package"', f'ops = "{ops}"'
+            'ops = "tests.test_package_projection"', f'ops = "{ops}"'
         ),
         encoding="utf-8",
     )

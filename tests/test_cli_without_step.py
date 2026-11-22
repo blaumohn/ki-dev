@@ -1,8 +1,6 @@
-"""Der entfernte Befehl fehlt im CLI und in den Importen."""
+"""Der entfernte Befehl fehlt im CLI und in den Begleittexten."""
 
-import ast
 import re
-from importlib.util import resolve_name
 from pathlib import Path
 
 import pytest
@@ -10,11 +8,11 @@ import pytest
 from ki_dev.cli import main
 
 SOURCE = Path(__file__).resolve().parents[1] / "src" / "ki_dev"
-REMOVED = {
-    f"ki_dev.step.{name}" for name in (
-        "cli", "forms", "help", "local", "map", "source", "beads_source"
-    )
-}
+COMMAND_REFERENCE = re.compile(
+    r"\bki-dev(?:\s+(?:-f|--file)\s+\S+)?\s+step\b"
+    r"|\bstep(?:-Aufruf|\s+\((?:Vorlauf|Rückmeldung)\))"
+    r"|\bfür step\b"
+)
 
 
 @pytest.mark.parametrize(
@@ -44,31 +42,13 @@ def test_removed_command_fails_without_traceback(
     assert "Traceback" not in out + err
 
 
-def test_removed_modules_are_absent_and_have_no_importers():
-    for module in REMOVED:
-        assert not (
-            SOURCE / "step" / f"{module.split('.')[-1]}.py"
-        ).exists()
-    for path in SOURCE.parent.rglob("*.py"):
-        package = ".".join(path.parent.relative_to(SOURCE.parent).parts)
-        tree = ast.parse(path.read_bytes(), filename=str(path))
-        for node in ast.walk(tree):
-            imports = _import_names(node, package)
-            assert not REMOVED.intersection(imports), (
-                path,
-                node.lineno,
-            )
-
-
-def _import_names(node: ast.AST, package: str) -> set[str]:
-    if isinstance(node, ast.Import):
-        return {alias.name for alias in node.names}
-    if isinstance(node, ast.ImportFrom):
-        module = resolve_name(
-            "." * node.level + (node.module or ""), package
-        )
-        return {
-            module,
-            *(f"{module}.{alias.name}" for alias in node.names),
-        }
-    return set()
+def test_source_texts_do_not_refer_to_removed_command():
+    hits = []
+    for path in SOURCE.rglob("*"):
+        if path.suffix in {".md", ".py", ".toml", ".txt"}:
+            for line_no, line in enumerate(
+                path.read_text(encoding="utf-8").splitlines(), 1
+            ):
+                if COMMAND_REFERENCE.search(line):
+                    hits.append((path.relative_to(SOURCE), line_no))
+    assert sorted(hits) == []

@@ -60,8 +60,7 @@ class PackageRunner(PackageStore):
     ) -> None:
         """Ablaufgrenzen aus dem Modell, explizit überschreibbar.
 
-        ``input_errors`` reicht Aufruffehler unverändert weiter; step
-        nutzt dies für seine zustandslose Argumentprüfung.
+        ``input_errors`` reicht Aufruffehler unverändert weiter.
         """
         validate(
             max_steps, {"type": "integer", "minimum": 1}, "max_steps"

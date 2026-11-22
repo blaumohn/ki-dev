@@ -1,6 +1,5 @@
 """Datierte JSONL-Snapshots: Metadatenkopf, dann Nachrichten.
 
-Standalone-Export und ``step map`` teilen Serializer und Speicher.
 Identität: (agent, session_id, source_digest, parser_version).
 """
 

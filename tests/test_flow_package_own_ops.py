@@ -100,7 +100,7 @@ from ki_dev.flow.binding import OperationSpec
 from ki_dev.runner.cli import commands
 from ki_dev.runner.limits import EMPTY_FLOW_SCHEMA
 from ki_dev.runner.protocol import RunModel
-from ki_dev.step.package import AnswerError
+from ki_dev.handoff.package import AnswerError
 
 TASKS = ["Zähle die Äpfel.", "Zähle die Birnen.", "Zähle die Kirschen."]
 ANSWER = {

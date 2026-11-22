@@ -9,9 +9,9 @@ import pytest
 from ki_dev.flow.model import load_flow
 from ki_dev.flow.review_flow import ReviewFlow
 from ki_dev.flow_ops.review.answers import ReviewOps
+from ki_dev.handoff.package import AnswerError
 from ki_dev.ops.checks.preflight_config import CommandSpec
 from ki_dev.ops.context.bead_input import BeadInput
-from ki_dev.step.package import AnswerError
 from tests.test_package_runner import review_runner
 
 REVIEW = "implement.review"

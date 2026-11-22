@@ -1,0 +1,223 @@
+"""Einheiten für die Grenze der Rückmeldung, den begrenzten Leser der
+Antworten (Konsole des Boten) und die Folgevorlagen."""
+
+import io
+
+import pytest
+
+from ki_dev.adapter.manual import Console, TransportReadError
+from ki_dev.ops.context.bead_input import BeadInput
+from ki_dev.ops.context.feedback import (
+    DEFAULT_FEEDBACK_MAX_CHARS as DEFAULT_MAX,
+)
+from ki_dev.ops.context.feedback import (
+    FeedbackConfigError,
+    load_feedback_max_chars,
+)
+from tests.turn_helpers import render_repair_turn, render_review_turn
+
+ISSUE = BeadInput(
+    id="x-1",
+    title="Titel",
+    description="d",
+    design="g",
+    acceptance_criteria="1. a\n2. [error] Fehlerfall",
+    source_refs=["a.md#L1"],
+)
+
+
+def _no_stdin() -> io.BytesIO:
+    raise AssertionError("stdin wurde angefordert")
+
+
+def _console(stdin) -> Console:
+    return Console(lambda _text: None, stdin)
+
+
+_CONSOLE = _console(_no_stdin)
+
+
+def _write(path, text):
+    path.write_text(text, encoding="utf-8")
+    return path
+
+
+@pytest.mark.parametrize(
+    "toml",
+    [
+        None,
+        "",
+        "[tool.ki-dev]\nx = 1\n",
+        "[tool.ki-dev.handoff]\n",
+        "[tool.ki-dev.handoff.preflight]\nchecks = []\n",
+    ],
+)
+def test_missing_limit_is_default(tmp_path, toml):
+    if toml is not None:
+        _write(tmp_path / "pyproject.toml", toml)
+    assert load_feedback_max_chars(tmp_path) == DEFAULT_MAX
+    assert DEFAULT_MAX == 600
+
+
+def test_configured_limit_is_used(tmp_path):
+    _write(
+        tmp_path / "pyproject.toml",
+        "[tool.ki-dev.handoff]\nfeedback_max_chars = 42\n",
+    )
+    assert load_feedback_max_chars(tmp_path) == 42
+
+
+@pytest.mark.parametrize(
+    "value", ["0", "-5", '"600"', "true", "1.5", "600.0", "{}", "[]"]
+)
+def test_invalid_limit_is_rejected_without_raw_value(tmp_path, value):
+    _write(
+        tmp_path / "pyproject.toml",
+        f"[tool.ki-dev.handoff]\nfeedback_max_chars = {value}\n",
+    )
+    with pytest.raises(FeedbackConfigError) as error:
+        load_feedback_max_chars(tmp_path)
+    assert "tool.ki-dev.handoff.feedback_max_chars" in str(error.value)
+    assert "positive ganze Zahl" in str(error.value)
+
+
+def test_invalid_toml_is_rejected(tmp_path):
+    _write(tmp_path / "pyproject.toml", "kaputt = [")
+    with pytest.raises(FeedbackConfigError, match="TOML"):
+        load_feedback_max_chars(tmp_path)
+
+
+@pytest.mark.parametrize(
+    ("toml", "field"),
+    [
+        ("[tool]\nki-dev = 7\n", "tool.ki-dev"),
+        ("[tool.ki-dev]\nhandoff = 7\n", "tool.ki-dev.handoff"),
+        ("tool = 1\n", "tool"),
+    ],
+)
+def test_wrong_table_type_is_rejected_with_field_path(
+    tmp_path, toml, field
+):
+    _write(tmp_path / "pyproject.toml", toml)
+    with pytest.raises(FeedbackConfigError) as error:
+        load_feedback_max_chars(tmp_path)
+    assert f"{field} muss eine Tabelle sein" in str(error.value)
+    assert "7" not in str(error.value).replace(field, "")
+
+
+def _read(source, limit, console=_CONSOLE) -> str:
+    return console.receive(source, limit, "Antwort")
+
+
+def test_reads_file_exactly_and_never_truncates(tmp_path):
+    path = _write(tmp_path / "f.txt", "ä😀 \r\nx")
+    assert _read(str(path), 6) == "ä😀 \r\nx"
+    # Überlänge bleibt sichtbar: ein Zeichen mehr als die Grenze.
+    assert _read(str(path), 4) == "ä😀 \r\n"
+
+
+def test_reads_stdin_through_the_same_path(tmp_path):
+    data = io.BytesIO("ä😀 \r\nx".encode())
+    assert _read("-", 6, _console(lambda: data)) == "ä😀 \r\nx"
+    # Der Strom bleibt offen: stdin wird nicht geschlossen.
+    assert not data.closed
+
+
+class _CountingStream(io.BytesIO):
+    """Zählt die tatsächlich angeforderten und gelieferten Bytes."""
+
+    def __init__(self, data: bytes) -> None:
+        super().__init__(data)
+        self.delivered = 0
+
+    def read(self, size=-1):
+        assert size is not None and size >= 0, "unbegrenztes Lesen"
+        chunk = super().read(size)
+        self.delivered += len(chunk)
+        return chunk
+
+
+@pytest.mark.parametrize(
+    ("char", "width"), [("a", 1), ("ä", 2), ("✓", 3), ("😀", 4)]
+)
+def test_reads_no_byte_beyond_limit_plus_one_characters(char, width):
+    stream = _CountingStream((char * 200_000).encode())
+    assert len(_read("-", 10, _console(lambda: stream))) == 11
+    assert stream.delivered == 11 * width
+
+
+@pytest.mark.parametrize("char", ["a", "ä", "😀"])
+def test_invalid_utf8_behind_limit_is_overlength_not_read_error(char):
+    data = (char * 11).encode() + b"\xff\xfe" + b"x" * 50
+    stream = _CountingStream(data)
+    assert _read("-", 10, _console(lambda: stream)) == char * 11
+
+
+def test_invalid_utf8_within_limit_is_read_error():
+    data = b"a" * 5 + b"\xff" + b"a" * 3
+    with pytest.raises(TransportReadError, match="UTF-8"):
+        _read("-", 10, _console(lambda: io.BytesIO(data)))
+
+
+def test_truncated_utf8_at_end_is_read_error():
+    data = b"ab" + "ä".encode()[:1]
+    with pytest.raises(TransportReadError, match="UTF-8"):
+        _read("-", 10, _console(lambda: io.BytesIO(data)))
+
+
+def test_file_is_read_without_overlength_decoding(tmp_path):
+    path = tmp_path / "f.txt"
+    path.write_bytes(b"a" * 11 + b"\xff" * 100_000)
+    assert _read(str(path), 10) == "a" * 11
+
+
+def test_read_errors_name_no_content(tmp_path):
+    bad = tmp_path / "f.txt"
+    bad.write_bytes(b"GEHEIM\xff")
+    with pytest.raises(TransportReadError, match="UTF-8") as utf8:
+        _read(str(bad), 100)
+    assert "GEHEIM" not in str(utf8.value)
+    with pytest.raises(TransportReadError, match="nicht lesbar"):
+        _read(str(tmp_path / "fehlt"), 100)
+    with pytest.raises(TransportReadError, match="nicht lesbar"):
+        _read(str(tmp_path), 100)
+
+
+def test_repair_turn_names_recipient_request_limit_and_finding():
+    finding = "- tests: FAIL [argv=x]"
+    text = render_repair_turn(ISSUE, finding, 600, None)
+    assert text.startswith("Empfänger: Umsetzer")
+    assert "Bead: x-1 - Titel" in text
+    assert "Bitte die gemeldeten Fehler beheben." in text
+    assert "höchstens 600 Zeichen" in text
+    assert finding in text
+    assert "Rückmeldung des Schreibagenten" not in text
+    assert text.endswith("\n")
+
+
+def test_review_turn_has_phase_specific_focus_per_target():
+    texts = {
+        target: render_review_turn(
+            ISSUE, target, None, None, pass_allowed=True
+        )
+        for target in ("map", "graph", "materialize")
+    }
+    assert len(set(texts.values())) == 3
+    assert "Quellenabdeckung" in texts["map"]
+    assert "Abhängigkeiten" in texts["graph"]
+    assert "Abnahmekriterien" in texts["materialize"]
+
+
+def test_feedback_block_is_single_line_quoted_and_sanitized():
+    raw = "a\n\x1b[1mb\x1b[0m\r\n\u2028c\x00"
+    text = render_repair_turn(ISSUE, "x", 600, raw)
+    assert "\n| a\n| [1mb[0m\n|\n| c\n" in text
+    assert "\x1b" not in text
+    assert "\x00" not in text
+
+
+def test_feedback_quote_keeps_inner_spacing_and_drops_controls():
+    """Nutzertext bleibt erkennbar: innere Leerzeichen bleiben, nur
+    Steuerzeichen (auch ANSI-Escapes) und Ränder entfallen."""
+    text = render_repair_turn(ISSUE, "x", 600, "  a  b\x1b[31m  \n\tc")
+    assert "\n| a  b[31m\n| c\n" in text

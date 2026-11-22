@@ -12,7 +12,7 @@ from ki_dev.ops.git.finalizer import StaticFinalizer
 from ki_dev.runner import cli
 from tests import test_runner_cli_package as base
 from tests.guideline_fixtures import REPO, write_guideline_config
-from tests.step_cli_fixtures import _preflight_project
+from tests.handoff_fixtures import _preflight_project
 from tests.test_runner_cli_package import invoke, profile, writing_mock
 
 runner = CliRunner()

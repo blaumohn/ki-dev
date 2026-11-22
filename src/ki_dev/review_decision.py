@@ -1,4 +1,4 @@
-"""Gemeinsamer Antwortvertrag für Reviews (step und run).
+"""Gemeinsamer Antwortvertrag für Reviews.
 
 Kern ist ein JSON-Objekt ``{event, detail, requirement_ref}``. ``event``
 ist ein Review-Ereignis des Ablaufs: ``PASS`` oder eine seiner
@@ -8,10 +8,8 @@ der Antwort. So gibt es genau ein Vokabular: das des Ablaufs.
 
 Alle Feldregeln stehen im JSON Schema (Draft202012Validator), auch die
 zwei Regeln zwischen den Feldern (``if``/``then``); das erlaubte
-``event``-enum entsteht aus dem Ablauf. ``ki-dev -f implement`` legt
-eine Identitätshülle (run_id, round_id) um denselben Kern; step hat
-keine (kein Laufspeicher) und bindet die Antwort über die
-Abnahmekriterien des Beads (AC1..ACn).
+``event``-enum entsteht aus dem Ablauf. Der separate Altvertrag des
+Ausführers ergänzt Lauf- und Rundenkennung (run_id, round_id).
 
 Ein Ablauf mit Prüffragen (``Flow.review_questions``) verlangt zwei
 weitere Felder: ``answers`` beantwortet jede Frage,
@@ -94,7 +92,7 @@ def parse_verdict(
 ) -> ReviewVerdict:
     """Kern gegen das Review-Vokabular von ``flow`` prüfen.
     ``extra_properties`` erlaubt einem Aufrufer zusätzliche, optionale
-    Felder mit eigenem Schema (step: 5we)."""
+    Felder mit eigenem Schema."""
     _check_schema(value, flow, extra_properties or {})
     event = cast(str, value["event"])
     detail = cast(str, value["detail"])

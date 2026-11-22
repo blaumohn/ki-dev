@@ -8,8 +8,8 @@ from jsonschema import Draft202012Validator
 
 from ki_dev.flow.model import load_flow
 from ki_dev.flow_ops.review.cli_form import strict_violations
+from ki_dev.handoff.package import AnswerError, load_package_ops
 from ki_dev.review_decision import cli_schema
-from ki_dev.step.package import AnswerError, load_package_ops
 
 
 @pytest.fixture

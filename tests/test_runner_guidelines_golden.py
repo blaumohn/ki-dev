@@ -18,6 +18,7 @@ from ki_dev.ops.context.guidelines import (
 )
 from ki_dev.ops.context.guidelines_source import load_guidelines
 from tests.guideline_fixtures import SOURCES
+from tests.test_handoff_golden import _normalized
 from tests.test_runner_cli_package import (
     profile,
     writing_mock,
@@ -25,7 +26,6 @@ from tests.test_runner_cli_package import (
 from tests.test_runner_cli_package import (
     project as project_fixture,
 )
-from tests.test_step_golden import _normalized
 
 GOLDEN = Path(__file__).parent / "golden" / "runner"
 # Gemessene Fixture-Blöcke: worker 1043, review 1377; + 10 %.

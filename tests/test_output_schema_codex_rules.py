@@ -6,7 +6,7 @@ import pytest
 
 from ki_dev.flow.model import load_flow
 from ki_dev.flow_ops.review.write_answer import read_write, write_schema
-from ki_dev.step.package import AnswerError, load_package_ops
+from ki_dev.handoff.package import AnswerError, load_package_ops
 
 FLOW_DIR = Path(__file__).resolve().parents[1] / "src/ki_dev/flow"
 FORBIDDEN = ("oneOf", "anyOf", "allOf", "enum", "not")

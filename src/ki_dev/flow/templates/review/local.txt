@@ -10,4 +10,4 @@ Es ist keine Rolle eines Handoff-Schritts gewählt: Beads-Status
 nur lesen. Lesebefehle und Rollenrechte stehen im Block unten.
 
 Hinweis für den Menschen: Für einen Beads-Auftrag stattdessen
-`ki-dev -f ABLAUF step BEAD_ID ZUSTAND` verwenden.
+`ki-dev -f ABLAUF start BEAD_ID` verwenden.

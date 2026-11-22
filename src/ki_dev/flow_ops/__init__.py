@@ -47,7 +47,7 @@ def load_ops(
     module = import_ops(flow)
     commands = getattr(module, "commands", None)
     # Ein nicht aufrufbares package_ops meldet der Paketlader
-    # (ki_dev.step.package) mit Datei und Namen.
+    # (ki_dev.handoff.package) mit Datei und Namen.
     factory = getattr(module, "package_ops", None)
     if commands is None and not callable(factory):
         commands = default

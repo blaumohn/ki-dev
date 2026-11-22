@@ -37,6 +37,11 @@ from ki_dev.flow_ops.review.write_answer import (
     reject_null_characters,
     write_schema,
 )
+from ki_dev.handoff.boundary import (
+    progress,
+    project_preflight_config,
+)
+from ki_dev.handoff.package import AnswerError, Call
 from ki_dev.ops.checks import PREFLIGHT
 from ki_dev.ops.checks.options import (
     CONTROL_SCHEMA,
@@ -69,11 +74,6 @@ from ki_dev.runner.review_output import (
     PlanningAnswer,
     parse_planning_answer,
 )
-from ki_dev.step.boundary import (
-    progress,
-    project_preflight_config,
-)
-from ki_dev.step.package import AnswerError, Call
 
 REVIEW_KIND = "review"
 MACHINE_KIND = "machine"
@@ -91,8 +91,8 @@ OBSERVATIONS = "observations"
 
 @dataclass(frozen=True)
 class ReviewOps:
-    """Ops des Review-Musters für step
-    (:class:`~ki_dev.step.package.PackageOps`)."""
+    """Ops des Review-Musters
+    (:class:`~ki_dev.handoff.package.PackageOps`)."""
 
     flow: ReviewFlow
     flow_limits: ClassVar[Mapping[str, object]] = FLOW_LIMITS

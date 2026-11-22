@@ -4,6 +4,7 @@ import pytest
 
 from ki_dev.flow.model import load_flow
 from ki_dev.flow_ops.review import package_ops
+from ki_dev.handoff.package import Call
 from ki_dev.ops.checks.findings import empty_finding
 from ki_dev.ops.context.bead_input import BeadInput
 from ki_dev.run_store import RunStore
@@ -11,7 +12,6 @@ from ki_dev.runner.bound import BoundOperations
 from ki_dev.runner.events import check_conformance
 from ki_dev.runner.package import PackageRunner
 from ki_dev.runner.protocol import RUN_DOC, AwaitingAnswer
-from ki_dev.step.package import Call
 from tests.checks_empty_fixtures import git, project
 from tests.finalize_helpers import finalization_catalog
 

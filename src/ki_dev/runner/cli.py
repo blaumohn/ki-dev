@@ -30,6 +30,15 @@ from ki_dev.deltas.beads_changes import beads_store_exists
 from ki_dev.flow.binding import BindingError
 from ki_dev.flow.model import Flow, FlowError
 from ki_dev.flow_ops.review import package_ops as package_ops
+from ki_dev.handoff.boundary import guideline_choice
+from ki_dev.handoff.options import (
+    PreflightRequest,
+    PreflightValues,
+    preflight_request,
+)
+from ki_dev.handoff.package import Call, load_package_ops
+from ki_dev.handoff.projection import Package
+from ki_dev.handoff.rendering import Rendering
 from ki_dev.handoff_limit_config import load_base_max_chars
 from ki_dev.ops.checks import PREFLIGHT
 from ki_dev.ops.checks.options import (
@@ -87,15 +96,6 @@ from ki_dev.runner.resume import (
 )
 from ki_dev.runner.start_checks import criteria_checks, missing_recheck
 from ki_dev.runner.turns import recorded_turn_path
-from ki_dev.step.boundary import guideline_choice
-from ki_dev.step.options import (
-    PreflightRequest,
-    PreflightValues,
-    preflight_request,
-)
-from ki_dev.step.package import Call, load_package_ops
-from ki_dev.step.projection import Package
-from ki_dev.step.rendering import Rendering
 
 RUNS = Annotated[Path | None, typer.Option("--runs-dir")]
 _ERRORS = (ValueError, OSError, BeadsReadError, BeadInputInvalidError,

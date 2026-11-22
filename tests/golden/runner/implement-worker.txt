@@ -26,7 +26,7 @@ Zum Schluss genau ein JSON-Objekt: {} oder {"feedback": "…"} (done); bei fehle
 
 Hinweis für den Menschen: Zustand implement; Folgeschritte laut implement.toml (Adapter manual, du trägst sie weiter):
 - blocked → implement.blocked: Fehlende Voraussetzung oder Auftragswiderspruch: Entscheidung erforderlich
-- done → implement.preflight: `ki-dev -f implement step x-1 implement implement=ANTWORT.json` (Vorlauf, dann Review)
+- done → implement.preflight: Bei manuellem Halt mit `ki-dev -f implement resume RUN --answer ANTWORT_JSON` fortsetzen (Vorlauf, dann Review).
 
 LEITLINIEN (mitgeliefert; gesonderter Block nach der Übergabe)
 Diese Regeltexte gelten für diesen Schritt. Wende sie direkt

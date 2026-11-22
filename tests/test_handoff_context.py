@@ -1,0 +1,89 @@
+"""Kontext der Übergabe als Ablaufdaten (ki-dev-ablauf-twa).
+
+Jeder Review-Ablauf deklariert je Übergabezustand Rollenvorlage und
+Kontextbausteine; step setzt die Bausteine unter ihrem Namen um.
+"""
+
+from __future__ import annotations
+
+import copy
+
+import pytest
+
+from ki_dev.flow.model import FlowError, parse_flow, read_raw
+from ki_dev.flow.review_flow import ReviewFlow, load_review_flow
+from ki_dev.handoff.turn import bind_flow
+from ki_dev.ops.context import bead_input
+from ki_dev.ops.context.blocks import BLOCKS
+from tests.turn_helpers import (
+    HANDOFF_STATES,
+    phase_flow,
+    render_handoff,
+)
+
+FLOW = load_review_flow("implement")
+
+
+def test_caller_implements_exactly_the_declared_context():
+    bind_flow(FLOW.flow)
+    assert set(BLOCKS) == set(FLOW.flow.vocabulary.context)
+
+
+def test_missing_block_is_named(monkeypatch):
+    monkeypatch.delitem(BLOCKS, "criteria")
+    with pytest.raises(FlowError, match="Aufrufer: criteria"):
+        bind_flow(FLOW.flow)
+
+
+def test_unknown_context_name_is_rejected_at_load():
+    raw = copy.deepcopy(read_raw("implement"))
+    raw["phase"][0]["context"]["write"].append({"use": "orakel"})
+    with pytest.raises(FlowError, match="unbekannte Kontextbausteine"):
+        parse_flow(raw)
+
+
+def test_missing_template_file_is_rejected_at_load():
+    raw = copy.deepcopy(read_raw("implement"))
+    raw["phase"][0]["template"]["write"] = "role-fehlt"
+    with pytest.raises(FlowError, match="role-fehlt.txt fehlt"):
+        parse_flow(raw)
+
+
+def test_context_on_unknown_local_state_is_rejected():
+    raw = copy.deepcopy(read_raw("implement"))
+    raw["phase"][0]["context"]["nirgends"] = [{"use": "criteria"}]
+    with pytest.raises(FlowError, match="context.nirgends: unbekannt"):
+        parse_flow(raw)
+
+
+@pytest.mark.parametrize("state", HANDOFF_STATES)
+def test_validation_rules_match_the_declared_context(state):
+    """Pflichtfeld-Verträge der Validierung und deklarierter Kontext
+    sind dieselbe Aussage: ein Test hält sie deckungsgleich."""
+    (operation,) = phase_flow(state).flow.state(state).operations
+    assert ("source_refs" in operation.require) is (
+        "source_refs" in operation.context
+    )
+    assert set(operation.require) <= set(bead_input.REQUIRABLE)
+
+
+def test_declared_order_drives_the_rendered_order():
+    """Eine andere Reihenfolge im Ablauf ändert die Übergabe ohne
+    Codeänderung."""
+    raw = copy.deepcopy(read_raw("implement"))
+    (implement,) = raw["phase"]
+    implement["context"]["review"] = [
+        {"use": "criteria"},
+        {"use": "finding_classes"},
+    ]
+    other = ReviewFlow(parse_flow(raw))
+    issue = bead_input.BeadInput(
+        id="x-1",
+        title="T",
+        description="D",
+        design="E",
+        acceptance_criteria="1. a\n2. [error] b",
+        source_refs=["a.md"],
+    )
+    text = render_handoff(issue, "implement.review", flow=other)
+    assert text.index("requirement_ref:") < text.index("Befundklassen:")

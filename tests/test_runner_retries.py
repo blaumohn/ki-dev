@@ -3,9 +3,9 @@
 import pytest
 
 from ki_dev.adapter.mock import MockAnswers
+from ki_dev.handoff.package import AnswerError
 from ki_dev.runner.events import check_conformance
 from ki_dev.runner.protocol import RUN_DOC, RunModel
-from ki_dev.step.package import AnswerError
 from tests.executor_specs import LOCAL
 from tests.test_runner_dispatch import FLOW, _answer, _runner
 

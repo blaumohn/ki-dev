@@ -1,0 +1,285 @@
+"""Basisgrenze bei der Projektion von Übergaben."""
+
+import json
+import re
+import sys
+from pathlib import Path
+
+import pytest
+from typer import Exit
+
+from ki_dev.handoff.boundary import base_limit
+from ki_dev.handoff_limit import (
+    MAX_DIAGNOSIS_CHARS,
+    HandoffBaseTooLongError,
+)
+from ki_dev.handoff_limit_config import LimitConfigInvalidError
+from ki_dev.ops.context.guidelines import (
+    render_guideline_block,
+)
+from ki_dev.ops.context.guidelines_source import load_guidelines
+from tests.fake_bd_command import BdScript
+from tests.guideline_fixtures import write_guidelines
+from tests.turn_helpers import handoff_of, select_for, write_done
+
+TITLE = "Titel GEHEIMER-TITELTEXT"
+TABLE = "[tool.ki-dev.handoff]\n"
+FULL = {
+    "id": "x-1",
+    "title": TITLE,
+    "description": "Beschreibung",
+    "design": "Design",
+    "acceptance_criteria": "1. [error] AC",
+    "metadata": {"handoff": {"source_refs": ["a.md#L1-L2"]}},
+}
+
+
+def _config(root: Path, text: str) -> None:
+    (root / "pyproject.toml").write_text(text, encoding="utf-8")
+
+
+def _limit(root: Path, value) -> None:
+    _config(root, f"{TABLE}base_max_chars = {value}\n")
+
+
+@pytest.fixture(autouse=True)
+def project(tmp_path, monkeypatch):
+    write_guidelines(tmp_path)
+    monkeypatch.chdir(tmp_path)
+    return tmp_path
+
+
+@pytest.fixture
+def bd(monkeypatch, tmp_path_factory):
+    fake = BdScript(
+        tmp_path_factory.mktemp("bd"), stdout=json.dumps([FULL])
+    )
+    fake.install(monkeypatch)
+    return fake
+
+
+def _handoff(state: str):
+    return handoff_of(state)
+
+
+def _measured_base(project, state: str) -> int:
+    """Zeichenzahl der Basis aus der Diagnose einer Übergröße."""
+    _limit(project, 1)
+    with pytest.raises(HandoffBaseTooLongError) as caught:
+        _handoff(state)
+    return int(
+        re.search(r"(\d+) Zeichen, Grenze", str(caught.value))[1]
+    )
+
+
+# --- Bead-Form ------------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    "state",
+    [
+        "map",
+        "graph",
+        "materialize",
+        "implement",
+        "map.review",
+        "materialize.review",
+    ],
+)
+def test_overlong_base_is_rejected(bd, project, state):
+    _limit(project, 1)
+    with pytest.raises(HandoffBaseTooLongError) as caught:
+        _handoff(state)
+    diagnosis = str(caught.value)
+    assert re.search(r"\d+ Zeichen, Grenze 1 ", diagnosis)
+    assert "base_max_chars" in diagnosis
+    assert len(diagnosis) <= MAX_DIAGNOSIS_CHARS + 1
+    assert "GEHEIMER-TITELTEXT" not in diagnosis
+
+
+def test_boundary_equal_is_allowed_and_one_less_is_rejected(
+    bd, project
+):
+    size = _measured_base(project, "implement")
+    _limit(project, size)
+    ok = _handoff("implement")
+    assert ok.exit_code == 0
+    assert ok.text.index("\nLEITLINIEN") == size
+    _limit(project, size - 1)
+    with pytest.raises(HandoffBaseTooLongError):
+        _handoff("implement")
+
+
+def test_guidelines_do_not_count_to_the_base(bd, project):
+    size = _measured_base(project, "implement")
+    _limit(project, size)
+    text = _handoff("implement").text
+    assert text.startswith("Schritt: implement\n")
+    assert len(text) > size
+
+
+def test_default_5000_applies_without_configuration(bd, project):
+    assert not (project / "pyproject.toml").exists()
+    assert _handoff("implement").exit_code == 0
+    bd.state["stdout"] = json.dumps([FULL | {"title": "T" * 6000}])
+    with pytest.raises(HandoffBaseTooLongError):
+        _handoff("implement")
+
+
+def test_epic_hint_counts_and_is_named_by_index(bd, project):
+    epic = {
+        "id": "ep",
+        "title": "E",
+        "description": "D",
+        "issue_type": "epic",
+        "metadata": {"handoff": {"epic_context": "Epic-Text " * 50}},
+    }
+    child = FULL | {
+        "dependencies": [
+            {"id": "ep", "dependency_type": "parent-child"}
+        ]
+    }
+    bd.state["graph"] = {"x-1": child, "ep": epic}
+    bd.state["stdout"] = ""
+    _limit(project, 1)
+    with pytest.raises(HandoffBaseTooLongError) as caught:
+        _handoff("implement")
+    assert "epic_context[0]" in str(caught.value)
+    assert "Epic-Text" not in str(caught.value)
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "base_max_chars = 0",
+        "base_max_chars = -3",
+        "base_max_chars = true",
+        "base_max_chars = 5000.0",
+        'base_max_chars = "5000"',
+        "base_max_chars = [1]",
+    ],
+)
+def test_invalid_value_fails_before_reading_beads(bd, project, text):
+    _config(project, f"{TABLE}{text}\n")
+    with pytest.raises(LimitConfigInvalidError) as caught:
+        _handoff("implement")
+    assert "tool.ki-dev.handoff.base_max_chars" in str(caught.value)
+    assert bd.calls == []
+
+
+@pytest.mark.parametrize(
+    "text", ["tool = 7\n", "[tool.ki-dev]\nhandoff = 1\n", "[kaputt\n"]
+)
+def test_wrong_table_or_defective_toml_is_rejected(project, text):
+    _config(project, text)
+    with pytest.raises(Exit) as caught:
+        base_limit()
+    assert caught.value.exit_code == 2
+
+
+def test_unreadable_configuration_is_reported(project):
+    (project / "pyproject.toml").mkdir()
+    with pytest.raises(Exit) as caught:
+        base_limit()
+    assert caught.value.exit_code == 1
+
+
+def test_non_default_valid_value_is_effective(bd, project):
+    _limit(project, 9999)
+    bd.state["stdout"] = json.dumps([FULL | {"title": "T" * 6000}])
+    assert _handoff("implement").exit_code == 0
+
+
+# --- Build-Review: Grenze vor dem Vorlauf ---------------------------
+
+
+def _review_project(project: Path, limit: int | str) -> Path:
+    marker = project / "vorlauf-lief"
+    code = f"open({str(marker)!r}, 'w').close()"
+    argv = json.dumps([sys.executable, "-c", code])
+    _config(
+        project,
+        f"{TABLE}base_max_chars = {limit}\n"
+        "[tool.ki-dev.handoff.preflight]\n"
+        "corrections = []\n"
+        "[[tool.ki-dev.handoff.preflight.checks]]\n"
+        f'name = "marker"\nargv = {argv}\ntimeout_s = 10\n',
+    )
+    return marker
+
+
+def test_review_over_limit_fails_after_the_preflight(bd, project):
+    """Welche Übergabe ein beantworteter Zustand auslöst, zeigt erst
+    der Ablauf: die Grenze greift an der ausgegebenen Übergabe."""
+    marker = _review_project(project, 1)
+    with pytest.raises(
+        HandoffBaseTooLongError, match="Zeichen, Grenze 1"
+    ):
+        write_done("implement")
+    assert marker.exists()
+
+
+def test_review_report_is_not_counted_and_guidelines_follow(
+    bd, project
+):
+    marker = _review_project(project, 100000)
+    full = write_done("implement").text
+    size = full.index("PRUEFBERICHT")
+    marker.unlink()
+    _review_project(project, size)
+    ok = write_done("implement")
+    assert ok.exit_code == 0
+    assert marker.exists()
+    assert len(ok.text) > size
+    _review_project(project, size - 1)
+    with pytest.raises(HandoffBaseTooLongError):
+        write_done("implement")
+
+
+def _enlarge_guidelines(project: Path, filler: str) -> None:
+    for path in (project / "docs" / "policies").glob("*.de.yaml"):
+        data = json.loads(path.read_text(encoding="utf-8"))
+        for section in data["sections"]:
+            section["text"] += "\n" + filler
+        path.write_text(json.dumps(data), encoding="utf-8")
+
+
+def test_review_base_at_limit_keeps_large_report_and_guidelines(
+    bd, project
+):
+    """AC2: Basis exakt 5000, Bericht und mehr als 17000 Zeichen
+    Leitlinien vollständig und nicht mitgezählt."""
+    filler = "F" * 6000
+    _enlarge_guidelines(project, filler)
+    _review_project(project, 5000)
+    bd.state["stdout"] = json.dumps([FULL | {"title": "x"}])
+    short = write_done("implement").text.index("PRUEFBERICHT")
+    title = "x" + "ä" * (5000 - short)
+    bd.state["stdout"] = json.dumps([FULL | {"title": title}])
+    result = write_done("implement")
+    assert result.exit_code == 0, result.text
+    out = result.text
+    assert out.index("PRUEFBERICHT") == 5000
+    for line in (
+        "PRUEFBERICHT vorlauf-start=",
+        "- marker: PASS",
+        "Vollständig: .local/handoff/preflight/",
+        "Hinweis: Der Bericht gilt für den Stand",
+    ):
+        assert line in out[5000:]
+    sections = select_for(load_guidelines(project), "implement.review")
+    block = render_guideline_block(sections)
+    assert out.endswith(block)
+    assert out.count(filler) == len(sections)
+    assert all(section.text in out for section in sections)
+    assert sum(len(section.text) for section in sections) >= 17000
+
+
+def test_review_invalid_configuration_blocks_before_preflight(
+    bd, project
+):
+    marker = _review_project(project, "0")
+    with pytest.raises(LimitConfigInvalidError):
+        write_done("implement")
+    assert not marker.exists()
+    assert bd.calls == []

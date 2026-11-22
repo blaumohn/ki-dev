@@ -9,11 +9,11 @@ from ki_dev.flow.binding import Binding, OperationFailure
 from ki_dev.flow.model import load_flow
 from ki_dev.flow.review_flow import ReviewFlow
 from ki_dev.flow_ops.review.answers import ReviewOps
+from ki_dev.handoff.package import Call
 from ki_dev.ops.context.bead_input import BeadInput
 from ki_dev.ops.git import catalog
 from ki_dev.ops.git.finalizer import StaticFinalizer
 from ki_dev.runner.bound import BoundOperations
-from ki_dev.step.package import Call
 
 
 @pytest.mark.parametrize("scope", [None, ["x-1", "x-2"]])

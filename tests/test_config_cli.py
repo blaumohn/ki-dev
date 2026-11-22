@@ -12,7 +12,7 @@ from ki_dev.config_cli import SOURCES
 from ki_dev.flow import package
 from ki_dev.flow_ops.implement import cli as runner_cli
 from ki_dev.ops.checks import preflight
-from ki_dev.step import feedback
+from ki_dev.ops.context import feedback
 
 runner = CliRunner()
 

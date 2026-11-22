@@ -11,18 +11,18 @@ from ki_dev.adapter.executors import Access
 from ki_dev.adapter.mock import MockAnswers
 from ki_dev.flow.model import load_flow
 from ki_dev.flow_ops import load_ops
+from ki_dev.handoff import projection
+from ki_dev.handoff.rendering import InputMissingError
 from ki_dev.ops.context.bead_input import BeadInput
 from ki_dev.ops.git.finalizer import StaticFinalizer
 from ki_dev.run_store import RunStore
 from ki_dev.runner import cli
-from ki_dev.step import projection
-from ki_dev.step.rendering import InputMissingError
 from tests.guideline_fixtures import (
     REPO,
     SOURCES,
     write_guideline_config,
 )
-from tests.step_cli_fixtures import _preflight_project
+from tests.handoff_fixtures import _preflight_project
 from tests.turn_helpers import project_turn
 
 RESULT = (
@@ -179,7 +179,7 @@ def test_projection_review_requires_investigation_answer(
     monkeypatch.setattr(projection, "read_issue", lambda *_: issue)
     monkeypatch.chdir(tmp_path)
     with pytest.raises(
-        InputMissingError, match=r"braucht feedback \(aus investigate;"
+        InputMissingError, match=r"braucht feedback \(aus investigate\)"
     ):
         project_turn("investigate", "investigate.review")
 

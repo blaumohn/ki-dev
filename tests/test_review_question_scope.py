@@ -3,8 +3,8 @@
 import pytest
 
 from ki_dev.flow.model import load_flow
+from ki_dev.handoff.package import AnswerError
 from ki_dev.ops.context.bead_input import BeadInput
-from ki_dev.step.package import AnswerError
 from tests.test_package_runner_review_answers import (
     ANSWERS,
     _answer,

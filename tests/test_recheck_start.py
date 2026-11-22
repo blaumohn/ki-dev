@@ -10,7 +10,7 @@ from ki_dev.flow.model import Operation, load_flow, parse_flow
 from ki_dev.ops.checks.recheck import recheck_spec
 from ki_dev.runner import cli
 from tests import test_runner_cli_package as base
-from tests.test_step_package import _FLOW, DraftOps
+from tests.test_package_projection import _FLOW, DraftOps
 
 project = base.project
 

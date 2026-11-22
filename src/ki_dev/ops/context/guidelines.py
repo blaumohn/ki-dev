@@ -255,19 +255,6 @@ def validate_guideline_roles(
             raise GuidelineContractError(document.source.path, problems)
 
 
-def select_common_guidelines(
-    documents: tuple[GuidelineDocument, ...],
-) -> tuple[GuidelineSection, ...]:
-    """Nur ``common`` je Quelle, für Sitzungen ohne Schritt (lokal).
-    Reihenfolge und Einmaligkeit wie ``select_guidelines``."""
-    if not documents:
-        return NoGuidelineSources()
-    selected = []
-    for document in documents:
-        selected += _sections_of(document, set(document.common))
-    return tuple(selected)
-
-
 def _sections_of(
     document: GuidelineDocument, wanted: set[str]
 ) -> list[GuidelineSection]:

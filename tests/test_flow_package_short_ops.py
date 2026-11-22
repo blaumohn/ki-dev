@@ -13,11 +13,11 @@ from plumbum import local
 
 from ki_dev.cli import main
 from ki_dev.flow.model import FlowError, load_flow_file
+from ki_dev.handoff import projection
 from ki_dev.ops.context.bead_input import BeadInput
 from ki_dev.ops.git.finalizer import StaticFinalizer
 from ki_dev.run_store import RunStore
 from ki_dev.runner import cli
-from ki_dev.step import projection
 from tests.turn_helpers import project_turn
 
 SHORT = Path(__file__).parent / "flow_packages" / "kurz"

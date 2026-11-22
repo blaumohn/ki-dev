@@ -13,7 +13,7 @@ from ki_dev.adapter.mock import MockAnswers
 from ki_dev.flow.model import load_flow
 from ki_dev.flow.review_flow import ReviewFlow
 from ki_dev.flow_ops.review.answers import ReviewOps
-from ki_dev.step.package import AnswerError
+from ki_dev.handoff.package import AnswerError
 from tests.executor_specs import LOCAL
 from tests.test_runner_dispatch import _answer
 from tests.test_runner_dispatch_budget import Booked, _booked_runner

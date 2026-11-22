@@ -1,12 +1,12 @@
 """Der Review-Auftrag verweist auf die mitgelieferten Leitlinien."""
 
+from ki_dev.handoff.turn import hand_over, require_valid
 from ki_dev.ops.context.bead_input import BeadInput
 from ki_dev.ops.context.blocks import TurnInput, state_turn
 from ki_dev.ops.context.guidelines import (
     GuidelineSection,
     NoGuidelineSources,
 )
-from ki_dev.step.turn import hand_over, require_valid
 from tests.turn_helpers import phase_flow
 
 SENTENCE = "Prüfe nach LEITLINIEN."

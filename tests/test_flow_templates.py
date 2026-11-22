@@ -8,7 +8,7 @@ import pytest
 
 from ki_dev.flow import templates
 
-STEP = Path(__file__).parent.parent / "src" / "ki_dev" / "step"
+HANDOFF = Path(__file__).parent.parent / "src" / "ki_dev" / "handoff"
 
 
 def test_missing_placeholder_value_is_an_error():
@@ -24,7 +24,7 @@ def test_render_fills_every_placeholder():
 
 
 def test_role_texts_are_not_python_constants():
-    for path in STEP.glob("*.py"):
+    for path in HANDOFF.glob("*.py"):
         source = path.read_text(encoding="utf-8")
         assert '"Rolle: ' not in source, path.name
         assert "Erneute Prüfung nach Korrekturen" not in source, (

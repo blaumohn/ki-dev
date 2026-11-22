@@ -5,7 +5,7 @@ import json
 import pytest
 
 from ki_dev.flow.model import FlowError, parse_flow, read_raw
-from ki_dev.step import turn
+from ki_dev.handoff import turn
 from tests.test_runner_cli_package import invoke, profile, writing_mock
 from tests.test_runner_cli_package import project as project_fixture
 

@@ -4,14 +4,14 @@ import json
 from dataclasses import replace
 
 from ki_dev.adapter.mock import MockAnswers
+from ki_dev.handoff.package import Call
+from ki_dev.handoff.turn import hand_over
 from ki_dev.ops.context.bead_input import BeadInput
 from ki_dev.ops.context.blocks import TurnInput
 from ki_dev.run_store import RunStore
 from ki_dev.runner.dispatch import Dispatch
 from ki_dev.runner.history import run_history
 from ki_dev.runner.history_format import WIDTH
-from ki_dev.step.package import Call
-from ki_dev.step.turn import hand_over
 from tests.executor_specs import LOCAL
 from tests.test_package_runner import review_runner
 from tests.test_review_findings import IMPLEMENT, OPS, REVIEW, _core

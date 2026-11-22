@@ -1,7 +1,6 @@
 """Laufbasis vor dem Schreiben; manual trägt sie über Aufrufe weiter.
 
-Die Position und die Antworten bleiben Eingaben von step. Nur die
-Referenzgrenze wird als Artefakt außerhalb des Repositories abgelegt.
+Die Referenzgrenze liegt als Artefakt außerhalb des Repositories.
 Eine neue erste Schreibübergabe ersetzt die vorherige Grenze.
 """
 
@@ -11,10 +10,10 @@ import os
 from pathlib import Path
 from tempfile import NamedTemporaryFile
 
+from ki_dev.handoff.package import Call
 from ki_dev.ops.checks.empty import resolve_run_base
 from ki_dev.ops.checks.preflight import PreflightConfigError
 from ki_dev.run_paths import default_runs_dir
-from ki_dev.step.package import Call
 
 
 def initial_run_base(call: Call, start: str) -> object:

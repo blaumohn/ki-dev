@@ -9,6 +9,7 @@ from jsonschema import Draft202012Validator
 
 from ki_dev.flow.review_flow import load_review_flow
 from ki_dev.flow_ops.review.answers import ReviewOps
+from ki_dev.handoff.package import AnswerError
 from ki_dev.ops.checks.options import (
     CONTROL_SCHEMA,
     check_control,
@@ -23,7 +24,6 @@ from ki_dev.review_decision import (
     parse_verdict,
     review_schema,
 )
-from ki_dev.step.package import AnswerError
 from tests.turn_helpers import REVIEW_FINDINGS
 
 FLOW = load_review_flow("implement")

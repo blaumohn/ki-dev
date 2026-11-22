@@ -9,10 +9,10 @@ from ki_dev.cli import main
 from ki_dev.flow.model import load_flow_file
 from ki_dev.flow.templates import text
 from ki_dev.flow_ops.review import baseline
+from ki_dev.handoff import projection
 from ki_dev.ops.context.bead_input import BeadInput
 from ki_dev.review_decision import ReviewContractError, parse_verdict
 from ki_dev.runner.turns import declared_turns
-from ki_dev.step import projection
 from tests.turn_helpers import project_turn
 
 REPO = Path(__file__).resolve().parents[1]

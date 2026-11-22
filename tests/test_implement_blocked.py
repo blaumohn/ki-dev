@@ -19,17 +19,17 @@ from ki_dev.flow.model import (
 from ki_dev.flow.pattern import expand
 from ki_dev.flow.review_flow import ReviewFlow
 from ki_dev.flow_ops.review.answers import ReviewOps
+from ki_dev.handoff.package import AnswerError
+from ki_dev.handoff.rendering import Rendering
 from ki_dev.ops.context.bead_input import BeadInput
 from ki_dev.ops.context.guidelines import GuidelineSection
 from ki_dev.run_store import RunStore
 from ki_dev.runner.bound import BoundOperations
 from ki_dev.runner.dispatch import Dispatch
 from ki_dev.runner.package import PackageRunner
-from ki_dev.step.package import AnswerError
-from ki_dev.step.rendering import Rendering
 from tests.executor_specs import LOCAL
 from tests.finalize_helpers import finalization_catalog
-from tests.step_cli_fixtures import bd as bd
+from tests.handoff_fixtures import bd as bd
 from tests.test_runner_dispatch import Inbox
 from tests.turn_helpers import project_turn
 

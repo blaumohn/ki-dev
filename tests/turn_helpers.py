@@ -14,6 +14,14 @@ from ki_dev.flow.review_flow import (
     load_review_flow,
     review_flow_files,
 )
+from ki_dev.handoff.boundary import guideline_choice
+from ki_dev.handoff.options import (
+    NO_PREFLIGHT_OPTIONS,
+    PreflightRequest,
+)
+from ki_dev.handoff.package import load_package_ops
+from ki_dev.handoff.projection import Output, Request, step_output
+from ki_dev.handoff.turn import hand_over, require_valid
 from ki_dev.ops.checks.preflight import PreflightReport
 from ki_dev.ops.context.bead_input import BeadInput, validate_bead_input
 from ki_dev.ops.context.blocks import TurnInput, state_turn
@@ -22,11 +30,6 @@ from ki_dev.ops.context.guidelines import (
     GuidelineSection,
     select_guidelines,
 )
-from ki_dev.step.boundary import guideline_choice
-from ki_dev.step.options import NO_PREFLIGHT_OPTIONS, PreflightRequest
-from ki_dev.step.package import load_package_ops
-from ki_dev.step.projection import Output, Request, step_output
-from ki_dev.step.turn import hand_over, require_valid
 
 # Pflichtfelder der Review-Antwort von ``-f implement`` ohne Befund.
 REVIEW_FINDINGS = {

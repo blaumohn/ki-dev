@@ -4,8 +4,7 @@
 # Paketablauf auf dem Review-Muster: Zustände und Kanten aus dem
 # Muster, gemeinsame Teile aus dem Katalog flow/patterns/review.toml;
 # hier stehen nur Parameter. PASS führt nach finished, der Hinweis
-# nennt den nächsten Schritt. `ki-dev -f NAME step` führt einen Turn mit dem
-# Executor manual aus.
+# nennt den nächsten Ablauf.
 
 name = "graph"
 templates = "review"
@@ -62,15 +61,15 @@ review = "Review-Agent (Graphprüfung)"
 correction = "Auflösungsagent (bisherige Sitzung)"
 
 [phase.hint.write]
-done = "je dünnem Vorgang `ki-dev -f graph step VORGANG graph.review`"
+done = "Bei manuellem Halt mit `ki-dev -f graph resume RUN --answer ANTWORT_JSON` fortsetzen."
 
 [phase.hint.review]
-PASS = "`ki-dev -f materialize step {bead} materialize`"
+PASS = "`ki-dev -f materialize start {bead}`"
 fix = "Befunde an den Auflösungsagenten (bisherige Sitzung)"
 
 [phase.hint.correction]
-done = "`ki-dev -f graph step {bead} graph.correction graph.correction=ANTWORT.json`"
+done = "Bei manuellem Halt mit `ki-dev -f graph resume RUN --answer ANTWORT_JSON` fortsetzen."
 
 [phase.hint.decision]
-accept = "Entscheidung im Bead festhalten (kein PASS), dann `ki-dev -f materialize step {bead} materialize`"
+accept = "Entscheidung im Bead festhalten (kein PASS), dann `ki-dev -f materialize start {bead}`"
 correct = "Entscheidung an den Auflösungsagenten (bisherige Sitzung)"

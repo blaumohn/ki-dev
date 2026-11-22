@@ -12,9 +12,9 @@ from ki_dev.adapter.executors import (
 )
 from ki_dev.flow.model import FlowError, load_flow
 from ki_dev.flow_ops.review.answers import ReviewOps
+from ki_dev.handoff.package import load_package_ops
 from ki_dev.review_decision import cli_schema
 from ki_dev.runner import cli
-from ki_dev.step.package import load_package_ops
 from tests.agent_session_factory import agent_session
 from tests.executor_specs import LOCAL
 from tests.test_runner_cli_package import invoke, profile

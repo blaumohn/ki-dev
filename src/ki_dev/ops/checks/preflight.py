@@ -14,9 +14,7 @@ keine Runden-/Sicherheitsgrenzen, keine Agentensteuerung.
 Prozessaufrufe laufen ohne Shell in der Projektwurzel; die Umgebung
 wird nicht eingeschränkt (geerbte Umgebung des Aufrufers).
 
-Der Vorlauf selbst ruft kein Git auf und braucht kein Repository. Ob
-der Arbeitsstand bei einer Antwort noch der geprüfte ist, verantwortet
-bei ``ki-dev -f ABLAUF step`` der Mensch (docs/step.de.md).
+Der Vorlauf selbst ruft kein Git auf und braucht kein Repository.
 """
 
 from __future__ import annotations

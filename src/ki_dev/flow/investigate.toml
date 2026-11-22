@@ -58,14 +58,14 @@ review = "Review-Agent (Untersuchungsprüfung)"
 correction = "Untersuchungsrolle (bisherige Sitzung)"
 
 [phase.hint.write]
-done = "`ki-dev -f investigate step {bead} investigate.review investigate=ANTWORT.json`"
+done = "Bei manuellem Halt mit `ki-dev -f investigate resume RUN --answer ANTWORT_JSON` fortsetzen."
 
 [phase.hint.review]
 PASS = "Befund und Vorschläge aus der Antwort auswerten; Folge-Beads legt der Mensch an"
 fix = "Befunde an die Untersuchungsrolle (bisherige Sitzung); vollständigen Befund in feedback zurückgeben"
 
 [phase.hint.correction]
-done = "`ki-dev -f investigate step {bead} investigate.correction investigate.correction=ANTWORT.json`"
+done = "Bei manuellem Halt mit `ki-dev -f investigate resume RUN --answer ANTWORT_JSON` fortsetzen."
 
 [phase.hint.decision]
 accept = "Untersuchung beenden und Befund aus der Antwort auswerten (kein PASS)"

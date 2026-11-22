@@ -19,7 +19,7 @@ from ki_dev.run_store import RunStore
 from ki_dev.runner import cli
 from tests.executor_specs import BOOKED
 from tests.guideline_fixtures import write_guidelines
-from tests.step_cli_fixtures import _command, _preflight_project
+from tests.handoff_fixtures import _command, _preflight_project
 from tests.test_runner_dispatch_budget import USAGE, _event
 
 runner = CliRunner()
@@ -233,7 +233,7 @@ def test_commands_accept_another_package(
     import tomllib
 
     from ki_dev.flow.model import parse_flow
-    from tests.test_step_package import _FLOW
+    from tests.test_package_projection import _FLOW
 
     flow = parse_flow(tomllib.loads(_FLOW))
     path = profile(tmp_path, project)

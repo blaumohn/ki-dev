@@ -20,7 +20,7 @@ CONFIG_FILE = Path("pyproject.toml")
 CONFIG_TABLE = "tool.ki-dev.handoff.preflight"
 _TABLE_KEYS = tuple(CONFIG_TABLE.split("."))
 CONFIG_SOURCE = ConfigSource(
-    "step (Vorlauf)", str(CONFIG_FILE), CONFIG_TABLE, CONFIG_FILE
+    "Lauf (Vorlauf)", str(CONFIG_FILE), CONFIG_TABLE, CONFIG_FILE
 )
 
 Status = Literal["pass", "fail", "omitted", "skipped"]
