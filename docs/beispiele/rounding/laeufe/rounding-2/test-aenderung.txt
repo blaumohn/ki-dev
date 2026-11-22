@@ -1,0 +1,14 @@
+Änderung an test_rounding.py zwischen Start (2d763af, Ausgangsstand) und main (f018f88).
+Urheber: der Umsetzer (codex gpt-6-luna low) in Runde 2, nach Kriterium 2 der Entscheidung des Menschen;
+ki-dev übernahm sie im Commit f018f88 „Tests green, review PASS, recheck ok“ (Git-Autor: app, Kennung des Wegwerf-Repos; Trailer Generated-by: ki-dev (rounding-2)).
+
+diff --git a/test_rounding.py b/test_rounding.py
+index d393f5e..6ab2555 100644
+--- a/test_rounding.py
++++ b/test_rounding.py
+@@ -1,4 +1,4 @@
+ from rounding import round_to_euro
+ 
+ assert round_to_euro(50) == 100   # kaufmännisch
+-assert round_to_euro(250) == 200  # zur geraden Zahl
++assert round_to_euro(250) == 300  # kaufmännisch

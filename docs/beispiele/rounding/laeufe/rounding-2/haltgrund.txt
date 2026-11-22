@@ -1,0 +1,1 @@
+Die Akzeptanzkriterien widersprechen sich: `test_rounding.py` verlangt für 50 Cent kaufmännisch 100 Cent, für 250 Cent aber „zur geraden Zahl“ 200 Cent (ties-to-even). Diese Regeln sind bei Halbwerten unvereinbar; mit ties-to-even scheitert der vorhandene Test bei 50 Cent. Bitte die gewünschte Regel für Halbwerte festlegen.

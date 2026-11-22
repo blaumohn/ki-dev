@@ -105,19 +105,18 @@ Der Prüfer meldete hier keinen Befund. Einen Befund mit Korrektur zeigt
 
 `rounding-2` hält am Widerspruch an. Die Antwort im Vorgang legt
 kaufmännisches Runden fest; `resume --accept-beads … --answer correct`
-setzt fort. In dieser Aufnahme gab der Verwalter-Agent die Antwort an
-Stelle des Menschen; `history` nennt die Zeile „Mensch“.
+setzt fort.
 
 <!-- zitat: docs/beispiele/rounding/laeufe/rounding-2/history.txt, Zeilen 1-8 -->
 ```text
 Lauf rounding-2: finished nach 2 Runden
-  Runde 1  Umsetzer  blocked: `test_rounding.py` widerspricht sich bei Halb-
-                     Euro-Beträgen: `50` Cent soll kaufmännisch auf `100`
-                     gerundet werden, `250` Cent laut Kommentar zur geraden…
-  Runde 1  Mensch    correct; Bead geändert: app-wef
+  Runde 1  Umsetzer  blocked: Die Akzeptanzkriterien widersprechen sich:
+                     `test_rounding.py` verlangt für 50 Cent kaufmännisch 100
+                     Cent, für 250 Cent aber „zur geraden Zahl“ 200 Cent…
+  Runde 1  Mensch    correct; Bead geändert: app-iy6
   Runde 2  Umsetzer  done
   Runde 2  ki-dev    checks_passed
-  Runde 2  Review    PASS: AC1: ((cent + 50) // 100) * 100 rundet kaufmännisc…
+  Runde 2  Review    PASS: AC1-AC4 am Diff und am Prüfbericht geprüft: round_…
 ```
 <!-- /zitat -->
 
