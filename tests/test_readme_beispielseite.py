@@ -168,7 +168,7 @@ def test_try_it_starts_rounding_after_setup(name, heading):
     commands = re.search(r"```bash\n(.*?)```", text[start:], re.S)
     assert commands.group(1).splitlines() == [
         'eval "$(examples/anlegen.sh rounding clean)"',
-        'ki-dev -f rounding start "$BEAD"',
+        'ki-dev -f implement_recheck start "$BEAD"',
     ]
     assert "`finished`" in text[start:]
     assert "`../app`" in text[start:]

@@ -62,7 +62,7 @@ zeigen das mit dem Paket `rounding`.
 
 ## Probleme und Beispiele
 
-Vier Blicke auf das Paket [`rounding`](examples/pakete/rounding.toml):
+Vier Blicke auf das Paket [`implement_recheck`](examples/pakete/implement_recheck.toml):
 Es rundet Cent-Beträge auf volle Euro. Der Umsetzer schreibt, Tests und
 Prüfer prüfen; vor der Übernahme nach `main` rechnet eine eigene Operation
 weitere Fälle nach. Die [Aufnahmen](docs/beispiele/rounding/laeufe/README.md)
@@ -238,7 +238,7 @@ Im selben Terminal, im ki-dev-Klon:
 
 ```bash
 eval "$(examples/anlegen.sh rounding clean)"
-ki-dev -f rounding start "$BEAD"
+ki-dev -f implement_recheck start "$BEAD"
 ```
 
 `anlegen.sh` legt ein Wegwerf-Repo mit Arbeits-Worktree, Profil und Vorgang

@@ -64,7 +64,7 @@ show this with the `rounding` package.
 
 ## Problems and examples
 
-Four views of the [`rounding`](examples/pakete/rounding.toml) package:
+Four views of the [`implement_recheck`](examples/pakete/implement_recheck.toml) package:
 it rounds amounts in cents to whole euros. The implementer writes, tests
 and a reviewer check; a custom operation computes further cases before
 integration into `main`. The [recordings](docs/beispiele/rounding/laeufe/README.md)
@@ -242,7 +242,7 @@ In the same terminal, in the ki-dev clone:
 
 ```bash
 eval "$(examples/anlegen.sh rounding clean)"
-ki-dev -f rounding start "$BEAD"
+ki-dev -f implement_recheck start "$BEAD"
 ```
 
 `anlegen.sh` creates a disposable repo with a working worktree, profile and

@@ -57,6 +57,7 @@ print(tomllib.load(open(sys.argv[1], "rb"))[sys.argv[2]].strip())' \
   cp "$quelle"/repo/* .
   if [ "$beispiel" = rounding ]; then
     feld test >test_rounding.py  # die Testdatei bringt der Vorgang mit
+    cp "$quelle/recheck_cases.py" ../
   fi
   printf '%s\n' .ki-dev/ .beads.gate.lock __pycache__/ >>.git/info/exclude
   git add . && git commit -q -m "$beispiel: Ausgangsstand"

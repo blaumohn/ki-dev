@@ -1,10 +1,17 @@
 import json
 import os
+import re
 import subprocess
+import sys
 import tomllib
 from pathlib import Path
 
 import pytest
+import yaml
+
+from ki_dev.adapter.executors import CodexCliAdapter
+from ki_dev.cli import main
+from ki_dev.runner import container
 
 ROOT = Path(__file__).resolve().parents[1]
 SCRIPT = ROOT / "examples/anlegen.sh"
@@ -26,12 +33,7 @@ SOURCES = {
 }
 
 
-@pytest.mark.parametrize("args", list(SOURCES), ids="-".join)
-def test_anlegen(tmp_path: Path, args: tuple[str, ...]):
-    example = args[0]
-    profile_file, task_file = (
-        ROOT / "examples" / name for name in SOURCES[args]
-    )
+def anlegen(tmp_path: Path, args: tuple[str, ...], *, relative=False):
     result = subprocess.run(
         [
             "bash", "-e", "-c",
@@ -41,19 +43,29 @@ def test_anlegen(tmp_path: Path, args: tuple[str, ...]):
             'bash -c \'printf "%s\\n" "$KI_DEV_FLOW_PATH"\'',
             "bash", str(SCRIPT), *args,
         ],
-        cwd=ROOT,
+        cwd=tmp_path if relative else ROOT,
         env={
             **os.environ,
-            "KI_DEV_BEISPIELE": str(tmp_path / "beispiele"),
+            "KI_DEV_BEISPIELE": (
+                "beispiele" if relative else str(tmp_path / "beispiele")
+            ),
             "HOME": str(tmp_path / "home"),
         },
         capture_output=True,
         text=True,
         check=True,
     )
-    work, bead, clone, flow_path, child_flow_path = (
-        result.stdout.splitlines()
+    return result.stdout.splitlines()
+
+
+@pytest.mark.parametrize("args", list(SOURCES), ids="-".join)
+def test_anlegen(tmp_path: Path, args: tuple[str, ...]):
+    example = args[0]
+    profile_file, task_file = (
+        ROOT / "examples" / name for name in SOURCES[args]
     )
+    result = anlegen(tmp_path, args)
+    work, bead, clone, flow_path, child_flow_path = result
     worktree = Path(work)
     assert worktree.parent.parent == tmp_path / "beispiele"
     assert clone == str(ROOT)
@@ -97,6 +109,168 @@ def test_anlegen(tmp_path: Path, args: tuple[str, ...]):
             ["git", "ls-files", "test_rounding.py"], cwd=worktree,
             capture_output=True, text=True, check=True,
         ).stdout.strip() == "test_rounding.py"
+
+
+@pytest.mark.parametrize(
+    "relative", [False, True], ids=["absolut", "relativ"],
+)
+def test_rounding_cases_are_copied_beside_app(tmp_path, relative):
+    work, *_ = anlegen(
+        tmp_path, ("rounding", "clean"), relative=relative,
+    )
+    worktree = Path(work).resolve()
+    assert worktree.parent.parent == (tmp_path / "beispiele").resolve()
+    rounding_recheck_script(worktree)
+
+
+def rounding_recheck_script(worktree):
+    profile = worktree / ".ki-dev/profiles/default.toml"
+    config = tomllib.loads(profile.read_text(encoding="utf-8"))
+    assert "container" in config
+    recheck = config["recheck"]
+    assert recheck["argv"] == ["python3", "-"]
+    script = (worktree / recheck["stdin_file"]).resolve()
+    original = ROOT / "examples/rounding/recheck_cases.py"
+    assert script == worktree.parent / "recheck_cases.py"
+    assert script.read_bytes() == original.read_bytes()
+    assert not list(worktree.rglob(script.name))
+    return script
+
+
+def test_rounding_cases_are_outside_worker_mounts(
+    tmp_path, launcher_trace, monkeypatch, capsys,
+):
+    result = anlegen(tmp_path, ("rounding", "clean"))
+    work, bead, _, flow_path, _ = result
+    worktree = Path(work).resolve()
+    script = rounding_recheck_script(worktree)
+    original = ROOT / "examples/rounding/recheck_cases.py"
+
+    monkeypatch.chdir(worktree)
+    monkeypatch.setenv("KI_DEV_FLOW_PATH", flow_path)
+    with pytest.raises(SystemExit) as raised:
+        main([
+            "-f", "implement_recheck", "start", bead,
+            "--runs-dir", str(tmp_path / "runs"),
+        ])
+    out, err = capsys.readouterr()
+    assert raised.value.code == 0, (out, err)
+    assert json.loads(out)["state"] == "implement.blocked", (out, err)
+
+    args, env = json.loads(launcher_trace.read_text(encoding="utf-8"))
+    mounts = effective_bind_sources(args, env)
+    assert worktree in mounts
+    for cases in (script, original):
+        visible = [
+            mount for mount in mounts if cases.is_relative_to(mount)
+        ]
+        assert not visible, (cases, visible)
+
+
+@pytest.fixture
+def launcher_trace(tmp_path, monkeypatch):
+    """Ersetzt Docker am Prozessrand und hält den Umsetzer-Turn fest."""
+    home = tmp_path / "agent-auth"
+    for name in (".claude", ".codex", ".gemini"):
+        (home / name).mkdir(parents=True)
+    binary = tmp_path / "docker"
+    trace = tmp_path / "worker.json"
+    version = CodexCliAdapter().cli_version_pin
+    binary.write_text(f"""#!{sys.executable}
+import json
+import os
+import sys
+from pathlib import Path
+
+args = sys.argv[1:]
+command = args[args.index("agent") + 5:]
+if command[:2] == ["test", "-f"]:
+    sys.exit(not Path(command[2]).is_file())
+if command == ["codex", "--version"]:
+    print("codex-cli {version}")
+elif command[:2] == ["codex", "exec"]:
+    env = {{name: os.environ[name] for name in (
+        "HOME", "KI_DEV_AGENT_REPO", "KI_DEV_AGENT_CACHE_DIR",
+        "KI_DEV_AGENT_AUTH_HOME", "KI_DEV_AGENT_BEADS_REPO",
+        "KI_DEV_CLAUDE_STATE",
+    ) if name in os.environ}}
+    Path({str(trace)!r}).write_text(json.dumps([args, env]))
+    answer = json.dumps({{"event": "blocked", "feedback": "Testhalt"}})
+    events = [
+        {{"type": "thread.started",
+          "thread_id": "019a0000-0000-7000-8000-000000000001"}},
+        {{"type": "item.completed",
+          "item": {{"type": "agent_message", "text": answer}}}},
+        {{"type": "turn.completed", "usage": {{
+            "input_tokens": 10, "cached_input_tokens": 0,
+            "output_tokens": 5,
+        }}}},
+    ]
+    for event in events:
+        print(json.dumps(event))
+else:
+    sys.exit("Unerwarteter Docker-Aufruf")
+""", encoding="utf-8")
+    binary.chmod(0o755)
+    monkeypatch.setenv("PATH", str(tmp_path), prepend=os.pathsep)
+    monkeypatch.setenv("KI_DEV_AGENT_AUTH_HOME", str(home))
+    monkeypatch.setenv("XDG_CACHE_HOME", str(tmp_path / "cache"))
+    monkeypatch.setenv("KI_DEV_AGENT_CONTAINER", "0")
+    monkeypatch.setenv("KI_DEV_AGENT_BEADS_REPO", "")
+    monkeypatch.setattr(
+        container, "default_launcher",
+        lambda: ROOT / "scripts/agent-container",
+    )
+    return trace
+
+
+COMPOSE_VARIABLE = re.compile(r"\$\{(\w+)(?::([-?])([^{}$]*))?\}")
+
+
+def compose_mount_source(value, env):
+    while "$" in value:
+        match = COMPOSE_VARIABLE.search(value)
+        assert match is not None, value
+        name, operator, default = match.groups()
+        resolved = env.get(name)
+        if not resolved:
+            assert operator == "-", name
+            resolved = default
+        value = value[:match.start()] + resolved + value[match.end():]
+    return value
+
+
+def effective_bind_sources(args, env):
+    """Lange Compose-Volume-Einträge nach Ziel zusammenführen."""
+    split = args.index("run")
+    options = args[:split]
+    files = [
+        Path(options[index + 1])
+        for index, arg in enumerate(options) if arg == "-f"
+    ]
+    base = files[0].parent
+    mounts = {}
+    for path in files:
+        config = yaml.safe_load(path.read_text(encoding="utf-8"))
+        assert "include" not in config
+        agent = config["services"]["agent"]
+        assert {"extends", "volumes_from"}.isdisjoint(agent)
+        for volume in config.get("volumes", {}).values():
+            assert {"driver", "driver_opts", "external"}.isdisjoint(
+                volume or {}
+            )
+        for mount in agent.get("volumes", []):
+            assert mount["type"] in {"bind", "tmpfs", "volume"}, mount
+            mounts[mount["target"]] = (
+                base / compose_mount_source(mount["source"], env)
+                if mount["type"] == "bind" else None
+            )
+    run = args[split + 1:args.index("agent", split)]
+    for index, arg in enumerate(run):
+        if arg in {"-v", "--volume"}:
+            source, target, *_ = run[index + 1].split(":")
+            mounts[target] = Path(source)
+    return {source.resolve() for source in mounts.values() if source}
 
 
 def test_default_location_uses_home(tmp_path: Path):

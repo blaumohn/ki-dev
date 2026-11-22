@@ -2,7 +2,7 @@ Bead: ${bead}
 
 ${common}
 
-Rolle: Umsetzer. Setze den Vorgang in rounding.py um und mach die Tests
+Rolle: Umsetzer. Setze den Vorgang um und mach die Tests
 des Repos grün. Widersprechen sich Tests oder Kriterien, rate nicht:
 melde {"event": "blocked", "feedback": "…"} mit dem Widerspruch.
 

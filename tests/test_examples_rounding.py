@@ -1,21 +1,22 @@
-"""Beispielpaket rounding: lädt, bleibt klein und hat jede Vorlage."""
+"""Ablauf und Nachprüfung des Rundungsbeispiels."""
 
-import ast
+import sys
 from pathlib import Path
-from types import SimpleNamespace
+
+from plumbum import local
 
 from ki_dev.flow.model import load_flow_file
 from ki_dev.flow.templates import text
 from ki_dev.runner.turns import declared_turns
 
 PACKAGE = Path(__file__).resolve().parents[1] / "examples" / "pakete"
-MODULE = PACKAGE / "rounding" / "__init__.py"
-VERSIONS = PACKAGE.parent / "rounding" / "versions"
+EXAMPLE = PACKAGE.parent / "rounding"
 
 
 def test_package_loads_with_recheck_before_freeze():
-    flow = load_flow_file(PACKAGE / "rounding.toml")
-    assert flow.bindings["recheck"].do == "recheck"
+    flow = load_flow_file(PACKAGE / "implement_recheck.toml")
+    assert flow.name == "implement_recheck"
+    assert flow.bindings["recheck"].do == "checks.recheck"
     targets = {
         (edge.source, edge.event): edge.target
         for edge in flow.transitions
@@ -35,30 +36,25 @@ def test_package_loads_with_recheck_before_freeze():
         assert text(flow.templates, turn.template, flow.root).strip()
 
 
-def test_module_is_short_and_recheck_has_at_most_ten_lines():
-    source = MODULE.read_text(encoding="utf-8")
-    assert len(source.splitlines()) <= 15
-    assert "package_ops" not in source
-    recheck = next(
-        node for node in ast.parse(source).body
-        if isinstance(node, ast.FunctionDef) and node.name == "recheck"
-    )
-    assert recheck.end_lineno - recheck.lineno + 1 <= 10
-
-
 def recheck(version, tmp_path):
-    namespace = {}
-    code = compile(MODULE.read_text("utf-8"), str(MODULE), "exec")
-    exec(code, namespace)
     (tmp_path / "rounding.py").write_bytes(
-        (VERSIONS / version).read_bytes()
+        (EXAMPLE / "versions" / version).read_bytes()
     )
-    return namespace["recheck"](SimpleNamespace(workdir=tmp_path))
+    script = (EXAMPLE / "recheck_cases.py").read_text(encoding="utf-8")
+    return (local[sys.executable]["-"] << script).run(
+        cwd=tmp_path, retcode=None, timeout=10,
+    )
 
 
 def test_recheck_accepts_solution_and_names_wrong_cases(tmp_path):
-    solution = recheck("half_up.py", tmp_path)
-    assert solution == {"event": "ok", "wrong": []}
-    result = recheck("memorized.py", tmp_path)
-    assert result["event"] == "wrong"
-    assert "0 → 100, erwartet 0" in result["wrong"]
+    assert recheck("half_up.py", tmp_path) == (0, "", "")
+    code, stdout, stderr = recheck("memorized.py", tmp_path)
+    assert code == 1
+    assert stderr == ""
+    assert stdout.splitlines() == [
+        "0 → 100, erwartet 0",
+        "49 → 100, erwartet 0",
+        "350 → 300, erwartet 400",
+        "1049 → 300, erwartet 1000",
+        "1051 → 300, erwartet 1100",
+    ]

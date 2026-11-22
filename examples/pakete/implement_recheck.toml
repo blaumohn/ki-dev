@@ -1,9 +1,8 @@
 # Minimalbeispiel: Umsetzer schreibt, Tests des Profils als Tor, Prüfer
-# liest nur; vor der Übernahme nach main rechnet die eigene Operation
-# recheck (rounding/__init__.py) Fälle nach, die kein Test nennt.
-name = "rounding"
-ops = "./rounding"
-templates = "rounding"
+# liest nur. Vor der Übernahme nach main läuft die Nachprüfung des Profils.
+name = "implement_recheck"
+ops = "ki_dev.runner.cli"
+templates = "implement_recheck"
 pattern_catalog = ["ki_dev:review", "ki_dev:review_preflight", "ki_dev:finalize"]
 start = "implement"
 criteria_markers = ["error"]
@@ -62,7 +61,7 @@ escalation = "recheck_wrong"
 hint = "Nachrechnen fand falsche Ergebnisse; der Mensch entscheidet"
 
 [op.recheck]
-do = "recheck"
+do = "checks.recheck"
 input = []
 output = { wrong = ["wrong"] }
 events = ["ok", "wrong"]

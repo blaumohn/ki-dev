@@ -1,6 +1,6 @@
-"""Beispielpaket rounding mit Executor mock: clean läuft bis main,
-contradiction hält und setzt nach der Antwort fort, eine auswendig
-gelernte Lösung fällt in recheck vor der Übernahme auf."""
+"""Mock-Läufe mit implement_recheck: Übernahme nach main, Halt bei
+Widerspruch mit Fortsetzung und Halt bei einer auswendig gelernten
+Lösung."""
 
 import json
 import shutil
@@ -41,21 +41,13 @@ def git(root, *args):
         return local["git"][args].run(retcode=0, timeout=10)[1].strip()
 
 
-def load_task(name):
-    with (EXAMPLE / "tasks" / f"{name}.toml").open("rb") as handle:
-        return tomllib.load(handle)
-
-
 @pytest.fixture
-def example(tmp_path, monkeypatch):
-    """Ziel-Repo wie anlegen.sh; der Vorgang kommt aus der Datei."""
-    def build(task_name):
-        task = load_task(task_name)
+def project(tmp_path, monkeypatch):
+    def build(task, files):
         target, source = tmp_path / "target", tmp_path / "source"
-        shutil.copytree(EXAMPLE / "repo", target)
-        (target / "test_rounding.py").write_text(
-            task["test"].strip() + "\n", encoding="utf-8",
-        )
+        target.mkdir()
+        for name, content in files.items():
+            (target / name).write_bytes(content)
         write_guidelines(target)
         (target / ".gitignore").write_text(
             "__pycache__/\n.local/\n.beads/\n", encoding="utf-8",
@@ -94,10 +86,29 @@ def example(tmp_path, monkeypatch):
     return build
 
 
+@pytest.fixture
+def example(project):
+    def build(task_name):
+        path = EXAMPLE / "tasks" / f"{task_name}.toml"
+        with path.open("rb") as file:
+            task = tomllib.load(file)
+        source, target = project(task, {
+            "rounding.py": (EXAMPLE / "repo/rounding.py").read_bytes(),
+            "test_rounding.py": (task["test"].strip() + "\n").encode(),
+        })
+        shutil.copyfile(
+            EXAMPLE / "recheck_cases.py",
+            source.parent / "recheck_cases.py",
+        )
+        return source, target
+
+    return build
+
+
 def invoke(capsys, tmp_path, *args):
     with pytest.raises(SystemExit) as raised:
         main([
-            "-f", "rounding", *args,
+            "-f", "implement_recheck", *args,
             "--runs-dir", str(tmp_path / "runs"),
         ])
     out, err = capsys.readouterr()
@@ -105,8 +116,12 @@ def invoke(capsys, tmp_path, *args):
     return out
 
 
-def write_profile(tmp_path, source, target, workers, reviews):
+def write_profile(
+    tmp_path, source, target, workers, reviews, *,
+    test_file="test_rounding.py", stdin_file="../recheck_cases.py",
+):
     path = tmp_path / "profile.toml"
+    python = json.dumps(sys.executable)
     path.write_text(
         f'workdir = {json.dumps(str(source))}\n'
         'access_profile = "write"\n'
@@ -114,8 +129,11 @@ def write_profile(tmp_path, source, target, workers, reviews):
         + json.dumps([json.dumps(item) for item in workers])
         + '\n[review]\nexecutor = "mock"\nanswers = '
         + json.dumps([json.dumps(item) for item in reviews])
-        + '\n[[tests]]\nname = "test_rounding"\n'
-        f'argv = [{json.dumps(sys.executable)}, "test_rounding.py"]\n'
+        + '\n[[tests]]\nname = "repo_tests"\n'
+        f'argv = [{python}, {json.dumps(test_file)}]\n'
+        '[recheck]\n'
+        f'argv = [{python}, "-"]\n'
+        f'stdin_file = {json.dumps(stdin_file)}\n'
         '[flow_limits]\nchanges_rounds = 1\n'
         '[limits]\nmax_agent_calls = 6\n'
         '[finalization]\n'
@@ -232,3 +250,42 @@ def test_memorized_solution_halts_in_recheck_before_main(
     assert "0 → 100, erwartet 0" in json.dumps(
         store.load_record()["data"], ensure_ascii=False,
     )
+
+
+def test_same_package_runs_with_another_task(
+    project, tmp_path, monkeypatch, capsys,
+):
+    task = {
+        "title": "Temperatur umrechnen",
+        "description": "Gefrierpunkt und Siedepunkt umrechnen.",
+        "design": "to_kelvin in temperature.py implementieren.",
+        "acceptance": "1. test_temperature.py bleibt grün.\n"
+                      "2. [error] entfällt: ganzzahlige Eingaben.",
+    }
+    source, target = project(task, {
+        "temperature.py": b"def to_kelvin(value):\n    return value\n",
+        "test_temperature.py": (
+            b"from temperature import to_kelvin\n"
+            b"assert to_kelvin(0) == 273\n"
+        ),
+    })
+    (tmp_path / "boiling_point.py").write_text(
+        "from temperature import to_kelvin\n"
+        "assert to_kelvin(100) == 373\n",
+        encoding="utf-8",
+    )
+    solution = "def to_kelvin(value):\n    return value + 273"
+    mock_worker(monkeypatch, [{"temperature.py": solution.encode()}])
+    profile = write_profile(
+        tmp_path, source, target, [{}], [PASS],
+        test_file="test_temperature.py",
+        stdin_file="../boiling_point.py",
+    )
+
+    result, store = start(capsys, tmp_path, profile)
+
+    assert result["status"] == "finished"
+    assert git(target, "show", "refs/heads/main:temperature.py") == (
+        solution
+    )
+    assert any(row["event"] == "ok" for row in store.load_events())
