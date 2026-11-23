@@ -5,6 +5,24 @@ from jsonschema import Draft202012Validator
 from .session_transcript import TranscriptError
 
 _STRING = {"type": "string", "minLength": 1}
+SDK_INPUT = Draft202012Validator(
+    {
+        "required": ["turnOrigin", "promptSource"],
+        "not": {"required": ["origin"]},
+        "properties": {
+            "isSidechain": {"const": False},
+            "turnOrigin": {"const": "sdk"},
+            "promptSource": {"const": "sdk"},
+            "message": {
+                "required": ["role"],
+                "properties": {
+                    "role": {"const": "user"},
+                    "content": {"type": "string"},
+                },
+            },
+        },
+    }
+)
 _BLOCK = {
     "type": "object",
     "required": ["type"],

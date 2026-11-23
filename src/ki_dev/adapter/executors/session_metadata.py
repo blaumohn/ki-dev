@@ -6,26 +6,7 @@ import json
 from dataclasses import dataclass
 from pathlib import Path
 
-from jsonschema import Draft202012Validator
-
-_CLAUDE_SDK_INPUT = Draft202012Validator(
-    {
-        "required": ["turnOrigin", "promptSource"],
-        "not": {"required": ["origin"]},
-        "properties": {
-            "isSidechain": {"const": False},
-            "turnOrigin": {"const": "sdk"},
-            "promptSource": {"const": "sdk"},
-            "message": {
-                "required": ["role"],
-                "properties": {
-                    "role": {"const": "user"},
-                    "content": {"type": "string"},
-                },
-            },
-        },
-    }
-)
+from .claude_transcript_schema import SDK_INPUT
 
 
 @dataclass(frozen=True)
@@ -64,7 +45,7 @@ def read_session_header(agent: str, path: Path) -> SessionHeader:
                         text,
                         claude_sdk_input=(
                             agent == "claude"
-                            and _CLAUDE_SDK_INPUT.is_valid(row)
+                            and SDK_INPUT.is_valid(row)
                         ),
                     )
     except (OSError, UnicodeError, json.JSONDecodeError):

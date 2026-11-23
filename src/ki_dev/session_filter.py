@@ -21,10 +21,13 @@ _GENERATED_PROMPT = re.compile(
     r"[^\n]+, Runde [0-9]+\.\nArbeitsverzeichnis:"
 )
 _GENERATED_SDK_PROMPT = re.compile(
-    r"^(?:Schritt: (?:map|graph|materialize|implement|investigate)\n"
+    r"^(?:Schritt: (?!review\n)[a-z0-9_-]+\n"
     r"|(?:Schritt: review|Empfänger: Review-Agent "
     r"\(bisherige, vom Schreibagenten getrennte Sitzung\))\n"
-    r"Reviewziel: (?:map|graph|materialize|implement|investigate)\n)"
+    r"Reviewziel: [a-z0-9_-]+\n"
+    r"|Empfänger: (?:Mensch|Umsetzer \(bisherige Sitzung\)"
+    r"|Umsetzer \(Vorlauf fehlgeschlagen\)"
+    r"|Schreibagent \(bisherige Sitzung\))\n)"
     r"Bead: [^\n]+\n\n"
 )
 _EXAMPLE_WORKTREE = re.compile(

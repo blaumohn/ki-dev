@@ -1,6 +1,8 @@
 """Automatische Herkunft erkennen; echte Sitzungen sichtbar halten."""
 
 import json
+from pathlib import Path
+from string import Template
 
 import pytest
 
@@ -70,6 +72,29 @@ def test_generated_claude_prompt_needs_sdk_origin(tmp_path, prompt):
 def test_unknown_sdk_prompt_header_remains_visible(tmp_path):
     entry = sdk_input("Schritt: review\nBead: test-1\n\n")
     assert not classify(tmp_path, "claude", [entry])
+
+
+def test_custom_phase_is_recognized(tmp_path):
+    prompt = "Schritt: eigene_phase\nBead: test-1\n\nAuftrag."
+    assert classify(tmp_path, "claude", [sdk_input(prompt)])
+
+
+def test_review_templates_with_bead_are_recognized(tmp_path):
+    templates = (
+        Path(__file__).resolve().parents[1]
+        / "src/ki_dev/flow/templates/review"
+    )
+    matched = []
+    for path in sorted(templates.glob("*.txt")):
+        content = path.read_text(encoding="utf-8")
+        if "Bead: ${bead}" not in content.splitlines()[:3]:
+            continue
+        matched.append(path)
+        prompt = Template(content).safe_substitute(bead="test-1")
+        assert classify(tmp_path, "claude", [sdk_input(prompt)]), (
+            path.name
+        )
+    assert matched
 
 
 def test_example_worktree_needs_sdk_origin_and_exact_path(tmp_path):
