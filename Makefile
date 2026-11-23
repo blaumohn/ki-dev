@@ -4,6 +4,7 @@
 #   make setup          venv, ki-dev und bd anlegen
 #   make setup-agents   geprüfte Codex- und Claude-CLI nach .venv/bin (braucht npm)
 #   make setup-runtime  eigenes Betriebs-venv und ~/.local/bin/ki-dev
+#   make beispiel       Beispiel rounding ohne Agenten und Konten vorführen
 #   make demo           Mock-Lauf ohne Anbieterzugang
 #   make test           Tests und Lint
 #   make live-test      Einzelne pytest-Live-Tests (KI_DEV_LIVE=1)
@@ -28,7 +29,8 @@ help:
 	@echo "  make setup          Erstelle venv, ki-dev und bd"
 	@echo "  make setup-agents   Geprüfte Codex- und Claude-CLI nach .venv/bin (braucht npm)"
 	@echo "  make setup-runtime  Betriebs-venv und ~/.local/bin/ki-dev einrichten"
-	@echo "  make demo           Starten Sie einen Mock-Lauf ohne Anbieterzugang"
+	@echo "  make beispiel       Beispiel rounding ohne Agenten und Konten vorführen (Sekunden)"
+	@echo "  make demo           Mock-Lauf ohne Anbieterzugang"
 	@echo "  make test           Führen Sie Tests und Lint aus"
 	@echo "  make live-test      pytest-Live-Tests mit KI_DEV_LIVE=1"
 	@echo "  make spec-test      Anforderungstests mit Ergebnismatrix (dürfen rot sein)"
@@ -41,7 +43,7 @@ help:
 	@echo "  make setup          # Initialisierung durchführen"
 	@echo "  make test           # Tests ausführen"
 
-.PHONY: setup setup-agents setup-runtime demo test spec-test readme-check readme-live beads-comments-lint clean
+.PHONY: setup setup-agents setup-runtime beispiel demo test spec-test readme-check readme-live beads-comments-lint clean
 
 setup: .venv/bin/ki-dev setup-bd
 
@@ -63,6 +65,11 @@ setup-bd: .venv/bin/ki-dev
 setup-agents: .venv/bin/ki-dev
 	@bash scripts/setup-agents.sh \
 	  $(call version,CODEX_VERSION) $(call version,CLAUDE_VERSION)
+
+# Zwei Läufe mit vorgegebenen Antworten: Abkürzung hält vor main, Lösung
+# wird übernommen. Tests, Nachrechnen und Git laufen echt.
+beispiel: setup
+	PATH="$(BIN):$$PATH" examples/vorfuehren.sh
 
 demo: setup
 	PATH="$(BIN):$$PATH" scripts/demo-mock-lauf.sh

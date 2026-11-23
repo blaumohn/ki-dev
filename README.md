@@ -2,19 +2,22 @@ Deutsch · [English](README.en.md)
 
 # ki-dev
 
+**ki-dev führt Coding-Agenten (Claude Code, Codex) durch einen Ablauf,
+der als Zustandsmaschine in TOML steht:** zum Beispiel schreiben, Tests,
+Review in eigener Sitzung, Übernahme nach `main`.
+
+- **Tore und Grenzen stehen im Ablauf, nicht im Prompt.** Rote Tests
+  oder ein Befund im Review sperren die Übernahme nach `main`; eine
+  erreichte Runden- oder Aufrufgrenze hält den Lauf an.
+- **Halt statt Raten.** Widersprechen sich Tests und Auftrag, entscheidet
+  ein Mensch; `resume` setzt fort.
+- **Kontext je Schritt.** Die Übergabe stellt ki-dev aus Vorgang,
+  Rolle und Zustand des Ablaufs zusammen; Vorgänge sind Issues in
+  [Beads](https://github.com/gastownhall/beads).
+
 > „Ich habe ki-dev gebaut, um mit ein paar Basis-Konten wirksam mit KI-Agenten entwickeln zu können.“
 >
 > — blaumohn, 18.11.2026
-
-> „Mit Projektverwaltungs-Graph, Rollen und Abläufen kann man mit einer Zustandsmaschine den Kontext für ein Modell geben.“
->
-> — blaumohn, 20.11.2026
-
-ki-dev ist ein Gerüst, um Abläufe deklarativ in TOML zu definieren,
-mit Token-Schutz und anderen Modulen für alle mit wenigen Pro-Konten
-und kleinem Budget; die Übergabe je Schritt stellt ki-dev aus Vorgang,
-Rolle und Zustand des Ablaufs zusammen. [Probleme und Beispiele](#probleme-und-beispiele)
-zeigen das mit dem Paket `implement_recheck` und dem Beispiel `rounding`.
 
 <pre>
                  <a href="docs/vertiefung.de.md#ablaufregeln">Ablauf</a>  &lt;ablauf&gt;.toml
@@ -33,6 +36,9 @@ zeigen das mit dem Paket `implement_recheck` und dem Beispiel `rounding`.
                          wer arbeitet, wie stark, wie viel
 </pre>
 
+- **In Sekunden, ohne Konten:** Nach `make setup` zeigt `make beispiel`
+  zwei Läufe mit vorgegebenen Antworten: Eine Abkürzung hält vor `main`,
+  die Lösung wird übernommen ([Ausprobieren](#ausprobieren)).
 - **Mitgeliefert:** der Ablauf `implement` für Codeänderungen. Tests und
   ein Review in eigener Sitzung stehen als Tore vor `main`
   ([Probleme und Beispiele](#probleme-und-beispiele)).
@@ -59,7 +65,8 @@ zeigen das mit dem Paket `implement_recheck` und dem Beispiel `rounding`.
 - [ki-dev an sich selbst](#ki-dev-an-sich-selbst)
 - [Ausprobieren](#ausprobieren)
   1. [Einrichten](#1-einrichten)
-  2. [Beispiel starten](#2-beispiel-starten)
+  2. [Beispiel ohne Agenten](#2-beispiel-ohne-agenten)
+  3. [Beispiel mit Agenten](#3-beispiel-mit-agenten)
 - [Stand](#stand)
 - [Weiterbauen](#weiterbauen)
 - [Mitmachen](#mitmachen)
@@ -256,34 +263,34 @@ git log HEAD --since=2026-11-12T00:00:00Z --format=%cs --extended-regexp '--grep
 
 ## Ausprobieren
 
-Für die Einrichtung und den anschließenden Beispiellauf brauchst du:
+Schritt 1 und 2 brauchen kein Konto und keine Tokens:
 
 - **ki-dev:** Python ≥ 3.12 mit `venv` und `pip`, Git ≥ 2.32.
 - **Aufträge:** Beads (`bd`). `make setup` baut die
   [festgelegte Version](src/ki_dev/tool-versions.json) mit Bash, Make, Go
   und einem C-Compiler; Go und C braucht nur dieser Bau.[^bd]
+
+Nur Schritt 3 ruft Modelle auf:
+
 - **Agenten:** [Codex CLI](https://github.com/openai/codex) und
   [Claude Code](https://code.claude.com/docs), beide angemeldet.
   Bereits installierte CLIs genügen, wenn sie den
   [geprüften Versionen](src/ki_dev/tool-versions.json) entsprechen;
   andernfalls installiert `make setup-agents` diese nach `.venv/bin`
   (braucht npm), ohne globale CLIs oder Anmeldung zu ändern.[^versionen]
+- **Container:** Das Beispielprofil setzt `[container]`: Agenten und
+  Tests laufen im Agent-Container (Docker). Vorher `make setup-runtime`
+  (installiert den Launcher) und `./scripts/agent-container build`
+  ausführen und die CLIs im Container anmelden
+  ([Container-Anleitung](docker/agent/README.md)); ohne Docker siehe
+  [Schritt 3](#3-beispiel-mit-agenten).
 - **Kosten:** Der Lauf ruft echte Modelle auf und verbraucht Tokens; das
-  Profil wählt je CLI das günstigste Modell mit Effort `low`. Ohne
-  Modellzugang führt `make demo` denselben Ablauf mit vorgegebenen
-  Antworten vor ([Demo](docs/vertiefung.de.md#demo-ohne-modellzugang)).
+  Profil wählt je CLI ein günstiges Modell mit Effort `low`.
 
 ### 1. Einrichten
 
 <!-- readme-script: readme-scripts/1-setup.sh -->
 Der erste Lauf braucht Netz und wegen des Beads-Baus einige Minuten.
-
-Die gespeicherten Echtläufe wurden im Agent-Container ausgeführt.
-Für diesen Weg brauchst du Docker: nach dem Klonen in `ki-dev`
-zuerst `./scripts/agent-container build`, dann
-`./scripts/agent-container shell` aufrufen. Dort in `/workspace`
-mit `make setup` fortfahren. Die
-[Container-Anleitung](docker/agent/README.md) beschreibt auch die Anmeldung.
 
 ```bash
 git clone https://github.com/blaumohn/ki-dev.git ki-dev
@@ -297,7 +304,37 @@ export PATH="$PWD/.venv/bin:$PATH"  # ki-dev und bd im PATH
 
 <p align="right"><a href="#inhalt">↑ Zum Inhalt</a></p>
 
-### 2. Beispiel starten
+### 2. Beispiel ohne Agenten
+
+```bash
+make beispiel
+```
+
+Zwei Läufe von `rounding` in wenigen Sekunden. Vorgegeben sind nur die
+Antworten von Umsetzer und Prüfer ([Skript](examples/vorfuehren.sh));
+Tests, Nachrechnen und Übernahme nach `main` führt ki-dev aus wie im
+Lauf mit Agenten ([Test](tests/test_beispiel_vorfuehren.py)). Der erste
+Lauf gibt eine Fassung ab, die nur die vier Fälle aus dem Test kennt:
+
+<!-- beispiel-ausgabe -->
+```text
+Lauf abkuerzung: paused_interactive nach 1 Runde
+  Runde 1  Umsetzer  done
+  Runde 1  Tests     test_rounding bestanden
+  Runde 1  Review    PASS: Kriterien 1 bis 3 am Diff geprüft
+  Runde 1  ki-dev    wrong
+  Halt               escalation.recheck_wrong
+  Nachrechnen:      0 → 100, erwartet 0; 49 → 100, erwartet 0; 350 → 300, erwartet 400 …
+  main:             unverändert (rounding: Ausgangsstand)
+```
+<!-- /beispiel-ausgabe -->
+
+Der zweite Lauf gibt die Lösung ab und endet mit
+`Fast-forward integriert`.
+
+<p align="right"><a href="#inhalt">↑ Zum Inhalt</a></p>
+
+### 3. Beispiel mit Agenten
 
 Im selben Terminal, im ki-dev-Klon:
 
@@ -311,6 +348,11 @@ an und wechselt in den Arbeits-Worktree; `$BEAD` enthält die Vorgangs-ID.
 Der Lauf schreibt `rounding.py`, prüft Tests und Review und rechnet vor
 `main` weitere Fälle nach. Bei Erfolg meldet er `finished`; das Ergebnis
 liegt im Branch `main` des benachbarten Repos `../app`.
+
+Ohne Docker: zwischen beiden Befehlen die Zeile `[container]` aus
+`.ki-dev/profiles/default.toml` löschen. ki-dev ruft dann die CLIs des
+Hosts auf; die Fälle des Nachrechnens sind dem Umsetzer dann nicht
+verborgen.
 
 Einen Widerspruch mit Entscheidung und `resume` zeigt die ausführliche
 Anleitung [Halt bei Widerspruch](docs/beispiele/halt-bei-widerspruch.de.md).
@@ -385,6 +427,7 @@ make readme-check  # Docker-Prüfung; aktualisiert README und Vertiefung
 ```
 
 <p align="right"><sub>○ Ungeprüft: Entwicklerbefehle; make readme-check ist dieser Lauf selbst · <a href="tests/readme/test_7_entwickeln.sh">Test</a></sub></p>
+
 `make readme-live` startet selbst keinen Container. Für einen Echtlauf
 im vorbereiteten Agent-Container vom Host aus
 `./scripts/agent-container run make readme-live` aufrufen; in dessen Shell

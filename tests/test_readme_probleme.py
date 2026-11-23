@@ -26,7 +26,7 @@ DOCUMENTS = (
         "name": "README.en.md",
         "by_whom": "- **By whom:**",
         "contents": "## Contents",
-        "self": "README.md#ki-dev-an-sich-selbst",
+        "self": "#ki-dev-on-itself",
         "heading": "## Problems and examples",
         "first": "### Check the implementation",
         "layers": ("Flow", "Profile", "Task", "Ops"),

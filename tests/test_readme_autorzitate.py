@@ -17,11 +17,6 @@ QUOTES = (
         "18.11.2026",
     ),
     (
-        "Mit Projektverwaltungs-Graph, Rollen und Abläufen kann man "
-        "mit einer Zustandsmaschine den Kontext für ein Modell geben.",
-        "20.11.2026",
-    ),
-    (
         "Zum Kellner: Ich habe einen Fisch bestellt, und Sie bringen "
         "mir ein Kilo Erdnüsse!",
         "19.11.2026",
@@ -57,7 +52,6 @@ QUOTES = (
 # Anfänge der englischen Fassungen, in derselben Reihenfolge.
 QUOTES_EN = (
     "I built ki-dev to develop",
-    "With a project management graph",
     "To the waiter: I ordered",
     "Agents do not stop on their own",
     "Global prompts such as AGENTS.md",
@@ -197,15 +191,17 @@ def test_german_quotes_are_literal_and_in_order():
 @pytest.mark.parametrize("name,heading", (
     ("README.md", "## Inhalt"), ("README.en.md", "## Contents"),
 ))
-def test_head_has_exactly_two_quotes_and_names_the_handoff_sources(
+def test_head_has_one_quote_after_the_definition_and_handoff_sources(
     name, heading,
 ):
     head = (ROOT / name).read_text().split(heading)[0]
-    assert len(blockquotes(head)) == 2
+    assert len(blockquotes(head)) == 1
+    # Erst sagen, was ki-dev ist; dann die Stimme des Autors.
+    assert head.index("**ki-dev ") < head.index("\n> ")
     sources = {
-        "README.md": "aus Vorgang,\nRolle und Zustand des Ablaufs",
+        "README.md": "aus Vorgang,\n  Rolle und Zustand des Ablaufs",
         "README.en.md": (
-            "from the\ntask, the role and the state of the flow"
+            "from the\n  task, the role and the state of the flow"
         ),
     }
     assert sources[name] in head

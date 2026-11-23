@@ -37,12 +37,12 @@ def test_example_steps_and_links(
     text = (ROOT / name).read_text()
     overview = (ROOT / readme).read_text()
     assert f"]({name})" in overview
-    start = "2-beispiel-starten"
+    steps = {"2-beispiel-ohne-agenten", "3-beispiel-mit-agenten"}
     if language == "en":
-        start = "2-start-the-example"
+        steps = {"2-example-without-agents", "3-example-with-agents"}
     assert set(re.findall(
         r'(?:\]\(|href=")#([1-7]-[^)"\s]+)', overview,
-    )) == {setup, start}
+    )) == {setup, *steps}
     assert f"](../../{readme}#{setup})" in text
     target = f"halt-bei-widerspruch.{language}.md#{overview_anchor}"
     assert f"]({target})" in text
@@ -150,15 +150,16 @@ def test_numbered_subsections_become_an_ordered_list():
     assert (
         "- [Ausprobieren](#ausprobieren)\n"
         "  1. [Einrichten](#1-einrichten)\n"
-        "  2. [Beispiel starten](#2-beispiel-starten)\n"
+        "  2. [Beispiel ohne Agenten](#2-beispiel-ohne-agenten)\n"
+        "  3. [Beispiel mit Agenten](#3-beispiel-mit-agenten)\n"
     ) in text
     assert "[Auftrag anlegen](#2-auftrag-anlegen)" not in text
     assert "[1. Einrichten]" not in text
 
 
 @pytest.mark.parametrize("name,heading", (
-    ("README.md", "### 2. Beispiel starten"),
-    ("README.en.md", "### 2. Start the example"),
+    ("README.md", "### 3. Beispiel mit Agenten"),
+    ("README.en.md", "### 3. Example with agents"),
 ))
 def test_try_it_starts_rounding_after_setup(name, heading):
     text = (ROOT / name).read_text()

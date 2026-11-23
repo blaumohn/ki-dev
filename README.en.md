@@ -2,19 +2,22 @@
 
 # ki-dev
 
+**ki-dev runs coding agents (Claude Code, Codex) through a flow that is
+a state machine written in TOML:** for example write, tests, review in
+a separate session, integration into `main`.
+
+- **Gates and limits live in the flow, not in the prompt.** Red tests
+  or a review finding block integration into `main`; a reached round
+  or call limit halts the run.
+- **Halt instead of guessing.** When tests and task contradict each
+  other, a human decides; `resume` continues.
+- **Context per step.** ki-dev assembles the handoff from the
+  task, the role and the state of the flow; tasks are issues in
+  [Beads](https://github.com/gastownhall/beads).
+
 > “I built ki-dev to develop effectively with AI agents using a few basic accounts.”
 >
 > — blaumohn, 18.11.2026, translated from German
-
-> “With a project management graph, roles and flows, a state machine can give a model its context.”
->
-> — blaumohn, 20.11.2026, translated from German
-
-ki-dev is a scaffold for defining flows declaratively in TOML, with
-usage protection and other modules for anyone with a few Pro accounts
-and a small budget; ki-dev assembles the handoff for each step from the
-task, the role and the state of the flow. [Problems and examples](#problems-and-examples)
-show this with the `implement_recheck` package and the `rounding` example.
 
 <pre>
                  <a href="docs/vertiefung.en.md#flow-rules">Flow</a>     &lt;flow&gt;.toml
@@ -33,6 +36,9 @@ show this with the `implement_recheck` package and the `rounding` example.
                           who works, how strong, how much
 </pre>
 
+- **In seconds, no accounts:** after `make setup`, `make beispiel`
+  shows two runs with scripted answers: a shortcut halts before `main`,
+  the solution is integrated ([try it](#try-it)).
 - **Shipped:** the flow `implement` for code changes. Tests and a
   review in its own session are the gates before `main`
   ([problems and examples](#problems-and-examples)).
@@ -45,7 +51,7 @@ show this with the `implement_recheck` package and the `rounding` example.
 - **By whom:** a one-person project by
   [@blaumohn](https://github.com/blaumohn): design, flows and checks,
   built with ki-dev itself
-  ([ki-dev an sich selbst](README.md#ki-dev-an-sich-selbst), German);
+  ([ki-dev on itself](#ki-dev-on-itself));
   coding agents (Claude Code, Codex) implement and review.
 
 ## Contents
@@ -60,7 +66,8 @@ show this with the `implement_recheck` package and the `rounding` example.
 - [ki-dev on itself](#ki-dev-on-itself)
 - [Try it](#try-it)
   1. [Set up](#1-set-up)
-  2. [Start the example](#2-start-the-example)
+  2. [Example without agents](#2-example-without-agents)
+  3. [Example with agents](#3-example-with-agents)
 - [Status](#status)
 - [Extend it](#extend-it)
 - [Contribute](#contribute)
@@ -258,35 +265,35 @@ git log HEAD --since=2026-11-12T00:00:00Z --format=%cs --extended-regexp '--grep
 
 ## Try it
 
-For setup and the example that follows you need:
+Steps 1 and 2 need no account and no tokens:
 
 - **ki-dev:** Python ≥ 3.12 with `venv` and `pip`, Git ≥ 2.32.
 - **Tasks:** Beads (`bd`). `make setup` builds the
   [pinned version](src/ki_dev/tool-versions.json) with Bash, Make, Go and a
   C compiler; Go and C are needed only for this build.[^bd]
+
+Only step 3 calls models:
+
 - **Agents:** [Codex CLI](https://github.com/openai/codex) and
   [Claude Code](https://code.claude.com/docs), both signed in.
   Already installed CLIs suffice if they match the
   [verified versions](src/ki_dev/tool-versions.json); otherwise
   `make setup-agents` installs them into `.venv/bin` (needs npm),
   without changing global CLIs or sign-in.[^versions]
+- **Container:** The example profile sets `[container]`: agents and
+  tests run in the agent container (Docker). Beforehand run
+  `make setup-runtime` (installs the launcher) and
+  `./scripts/agent-container build`, and sign the CLIs in inside the
+  container ([container guide](docker/agent/README.md)); without Docker
+  see [step 3](#3-example-with-agents).
 - **Cost:** The run calls real models and uses tokens; the profile picks
-  the cheapest model of each CLI with effort `low`. Without model access,
-  `make demo` shows the same flow with scripted answers
-  ([demo](docs/vertiefung.en.md#demo-without-model-access)).
+  a low-cost model of each CLI with effort `low`.
 
 ### 1. Set up
 
 <!-- readme-script: readme-scripts/en/1-setup.sh -->
 The first run needs network access and takes a few minutes to
 build Beads.
-
-The recorded live runs were executed in the agent container.
-This route needs Docker: after cloning, run
-`./scripts/agent-container build`, then `./scripts/agent-container shell`
-in `ki-dev`. Inside the container, continue with `make setup` in
-`/workspace`. The [container guide](docker/agent/README.md) also covers
-authentication.
 
 ```bash
 git clone https://github.com/blaumohn/ki-dev.git ki-dev
@@ -300,7 +307,39 @@ export PATH="$PWD/.venv/bin:$PATH"  # ki-dev and bd for the steps below
 
 <p align="right"><a href="#contents">↑ Back to contents</a></p>
 
-### 2. Start the example
+### 2. Example without agents
+
+```bash
+make beispiel
+```
+
+Two runs of `rounding` in a few seconds. Only the answers of the
+implementer and the reviewer are scripted
+([script](examples/vorfuehren.sh)); tests, recheck and integration into
+`main` are executed by ki-dev as in a run with agents
+([test](tests/test_beispiel_vorfuehren.py)). The first run hands in a
+version that knows only the four cases of the test (output is German:
+`Umsetzer` = implementer, `Nachrechnen` = recheck, `erwartet` = expected):
+
+<!-- beispiel-ausgabe -->
+```text
+Lauf abkuerzung: paused_interactive nach 1 Runde
+  Runde 1  Umsetzer  done
+  Runde 1  Tests     test_rounding bestanden
+  Runde 1  Review    PASS: Kriterien 1 bis 3 am Diff geprüft
+  Runde 1  ki-dev    wrong
+  Halt               escalation.recheck_wrong
+  Nachrechnen:      0 → 100, erwartet 0; 49 → 100, erwartet 0; 350 → 300, erwartet 400 …
+  main:             unverändert (rounding: Ausgangsstand)
+```
+<!-- /beispiel-ausgabe -->
+
+The second run hands in the solution and ends with
+`Fast-forward integriert` (fast-forward integrated).
+
+<p align="right"><a href="#contents">↑ Back to contents</a></p>
+
+### 3. Example with agents
 
 In the same terminal, in the ki-dev clone:
 
@@ -314,6 +353,11 @@ task and changes into that worktree; `$BEAD` holds the task ID.
 The run writes `rounding.py`, checks tests and review and computes further
 cases before `main`. On success it reports `finished`; the result is in
 the `main` branch of the neighbouring repo `../app`.
+
+Without Docker: between the two commands, delete the line
+`[container]` from `.ki-dev/profiles/default.toml`. ki-dev then calls
+the CLIs of the host; the recheck cases are then not hidden from the
+implementer.
 
 The detailed guide [Stop on contradiction](docs/beispiele/halt-bei-widerspruch.en.md)
 shows a contradiction with a decision and `resume`.
@@ -386,6 +430,7 @@ make readme-check  # Docker check; updates README and deep dive
 ```
 
 <p align="right"><sub>○ Not checked: developer commands; make readme-check is this run itself · <a href="tests/readme/test_7_entwickeln.sh">test</a></sub></p>
+
 `make readme-live` does not start a container itself. To run it in the
 prepared agent container, call `./scripts/agent-container run make readme-live`
 from the host; inside its shell, use `make readme-live` directly. The run
