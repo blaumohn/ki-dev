@@ -22,8 +22,10 @@ Das **Gerüst** ist Mechanik: Kern (`fsm.py`, `flow/model.py`),
 Lauf-Maschine `runner/run.toml` mit ihren Ops, Ausführer, gemeinsame
 Ops (`ops/`), Übergaben (`runner/turns.py`), Adapter und Executoren
 (`adapter/executors.toml`). Es kennt keine Rollen- und Phasennamen.
-Ein **Paket** setzt das Gerüst zusammen: Ablauf (`flow/<ablauf>.toml`),
-seine Ops (`flow_ops/<paket>/`) und das Profil (Rolle → Executor).
+Ein **Paket** enthält den Ablauf als TOML und seine eigenen Ops. Mit
+`ops = "./NAME"` bindet der Ablauf `NAME.py` neben seiner TOML-Datei ein.
+Das **Profil** konfiguriert den einzelnen Lauf, etwa Arbeitsordner und
+Executor je Rolle. Beim Start wird es separat übergeben.
 
 ```text
 Gerüst sieht:  state="s7", op="op3" → event="e2", executor="claude"
@@ -243,9 +245,21 @@ ergänzt `[vocabulary]` des Ablaufs das Vokabular des Musters um eigene
 Namen (etwa die Zustandsart `machine` für einen eigenen Zustand). Ein
 Name, den das Muster schon führt, ist ein Ladefehler.
 
-`tests/test_flow_package_short_ops.py` fährt das Paket
-`tests/flow_packages/kurz` mit dem Executor `mock` bis `finished`. Das
-Modul `kurz.py`:
+#### Erster eigener Lauf
+
+Das Paket [`tests/flow_packages/kurz`](../tests/flow_packages/kurz/) zählt
+die Zeilen in `notiz.txt` im Arbeitsordner. Es enthält diese Dateien.
+
+```text
+kurz/
+  kurz.py
+  kurz.toml
+  templates/
+    kurz/
+      read.txt
+```
+
+Das Modul `kurz.py` zählt die Zeilen und liefert das Ereignis `counted`.
 
 ```python
 """Paket kurz: eine eigene Operation zählt die Zeilen von notiz.txt."""
@@ -256,7 +270,7 @@ def count_lines(ctx):
     return {"event": "counted", "lines": len(text.splitlines())}
 ```
 
-Der Ablauf `kurz.toml`:
+Der Ablauf `kurz.toml` startet die Operation und übergibt danach an `reader`.
 
 ```toml
 name = "kurz"
@@ -303,6 +317,68 @@ source = "read"
 event = "done"
 target = "finished"
 ```
+
+Die Vorlage `templates/kurz/read.txt` setzt die Vorgangs-ID ein und zeigt
+die erwartete Antwort.
+
+```text
+Auftrag ${bead}
+
+Antwort: {"event": "done"}
+```
+
+Starte im ki-dev-Klon mit `ki-dev`, `git` und `bd` im `PATH`. Lege einen
+temporären Arbeitsordner mit Git-Ausgangsstand und `notiz.txt` an und
+erstelle dort den Vorgang als Bead.
+
+```sh
+package_dir="$PWD/tests/flow_packages/kurz"
+run_dir="$(mktemp -d)"
+git init -q -b main "$run_dir/work"
+cd "$run_dir/work"
+git config user.name Kurz
+git config user.email kurz@example.invalid
+printf '%s\n' eins zwei drei > notiz.txt
+git add notiz.txt
+git commit -qm 'Ausgangsstand'
+bd init --quiet --prefix kurz --stealth --non-interactive
+bead="$(bd create 'Zeilen zählen' \
+  --description 'Zähle die Zeilen in notiz.txt.' \
+  --design 'Lies die Datei im Arbeitsordner.' \
+  --acceptance '1. Die Datei hat drei Zeilen.' --silent)"
+```
+
+Speichere das Profil neben dem Arbeitsordner. Die Pfade `.` beziehen
+sich auf den Aufruf aus `work/`. Der Executor `mock` liefert die feste
+Antwort `done`. Die Tabelle `[finalization]` ist ein Pflichtfeld des
+Profils.
+
+```sh
+cat > ../mock.toml <<'EOF'
+workdir = "."
+access_profile = "read"
+
+[reader]
+executor = "mock"
+answers = ['{"event":"done"}']
+
+[finalization]
+target_workdir = "."
+target_ref = "refs/heads/main"
+commit_message = "Ergebnis"
+EOF
+```
+
+Starte in derselben Shell aus dem Arbeitsordner. `KI_DEV_FLOW_PATH`
+verweist auf den Paketordner und `--profile` auf das Laufprofil.
+
+```sh
+KI_DEV_FLOW_PATH="$package_dir" ki-dev -f kurz start "$bead" \
+  --profile ../mock.toml --runs-dir ../runs
+```
+
+Die Ausgabe meldet `"status": "finished"` und `"state": "finished"`.
+Fehlt `notiz.txt`, hält der Lauf bei `count` und meldet die fehlende Datei.
 
 ## Prüfbefehl mit `checks.recheck`
 

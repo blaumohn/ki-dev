@@ -70,10 +70,9 @@ show this with the `implement_recheck` package and the `rounding` example.
 
 ## Problems and examples
 
-Each section shows one problem in a recording of `rounding`. The
-[recordings](docs/beispiele/rounding/laeufe/README.md) are individual
-cases, not a measurement of effectiveness; their excerpts remain in
-German. It consists of:
+The [recordings](docs/beispiele/rounding/laeufe/README.md) show individual
+cases, not a measure of effectiveness. Excerpts are in German. The
+`rounding` example uses a package (flow and ops), a profile and a task.
 
 - **Flow** [`implement_recheck.toml`](examples/pakete/implement_recheck.toml):
   write, check, recompute; knows no task.

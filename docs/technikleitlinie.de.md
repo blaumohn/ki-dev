@@ -85,10 +85,11 @@ Plumbum mit getrennten Argumenten, angegebenem Arbeitsverzeichnis und
 - Gerüst und Paket: Das Gerüst (`runner/`, `ops/`, `handoff/`, Adapter,
   Executoren) ist Mechanik und kennt keine Rollen- und Phasennamen
   wie `implement`, `map` oder `worker`; sie stehen nur als Daten im
-  Ablauf. Ein Paket (`flow/<ablauf>.toml`, seine Ops unter
-  `flow_ops/`, Profil Rolle → Executor) setzt Teile des Gerüsts
-  zusammen; Abhängigkeit nur Paket → Gerüst. Die
-  Übergabeanbindung (`handoff/package.py`) kennt weder
+  Ablauf. Ein Paket aus Ablauf-TOML und seinen Ops setzt Teile des
+  Gerüsts zusammen; Abhängigkeit nur Paket → Gerüst. `ops = "./NAME"`
+  bindet die Ops neben der Ablaufdatei ein. Das Profil kalibriert den
+  Lauf (etwa Rolle → Executor) und wird beim Start übergeben.
+  Die Übergabeanbindung (`handoff/package.py`) kennt weder
   Zustandsarten und Ereignisse eines Musters noch die Deutung der
   Antworten und den Katalog; sie liefern die Ops
   des Pakets (`ops` des Ablaufs, beim Review-Muster einmal im

@@ -97,7 +97,7 @@ def test_role_common_with_unknown_id_is_reference_problem():
         "roles.map.write.common[0]: unbekannte Abschnitts-ID",
     )
 
-# Vor der Migration festgeschriebene IDs und SHA256 des UTF-8-Blocks.
+# Festgeschriebene IDs und SHA256 des UTF-8-Blocks.
 IMPLEMENT_IDS = (
     (
         "einleitung", "geltungsbereich", "programmierung-umsetzung",
@@ -119,8 +119,8 @@ IMPLEMENT_IDS = (
     ),
 )
 BLOCK_SHA256 = (
-    "44a777a39db9de48b96d6459d37b96c9f"
-    "4694e4f5c7b62cb944ff6ad6cbb4952"
+    "da97bd90d2d80f985922cd7f4298679e"
+    "bdab61f0df5f16765696275968acdfc0"
 )
 
 
@@ -343,10 +343,10 @@ def _flow_with_edge_guidelines(name):
     [
         ("map", "0a80e1a845885d45fd10ff248d0e9a15"
          "6963af2e365d46f76b75bac249ef176f"),
-        ("graph", "ed50eede693d11544f46b9e8e5460fe0"
-         "e5824f926ad74e149ed655ee4082e188"),
-        ("materialize", "ed50eede693d11544f46b9e8e5460fe0"
-         "e5824f926ad74e149ed655ee4082e188"),
+        ("graph", "68fd5a30a7e4e10e48d13379018be2d"
+         "90553c03649efa1b4d4be5db6dc3f7147"),
+        ("materialize", "68fd5a30a7e4e10e48d13379018be2d"
+         "90553c03649efa1b4d4be5db6dc3f7147"),
         ("implement", BLOCK_SHA256),
     ],
 )

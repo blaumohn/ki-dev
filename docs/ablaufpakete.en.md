@@ -33,9 +33,22 @@ the flow's `[vocabulary]` adds its own names to the pattern's
 vocabulary (for example the state kind `machine` for an own state). A
 name the pattern already defines is a load error.
 
-`tests/test_flow_package_short_ops.py` runs the package
-`tests/flow_packages/kurz` with the `mock` executor up to `finished`.
-The module `kurz.py`:
+## First run of your own
+
+The package [`tests/flow_packages/kurz`](../tests/flow_packages/kurz/)
+counts the lines in `notiz.txt` in the working directory. It contains
+these files.
+
+```text
+kurz/
+  kurz.py
+  kurz.toml
+  templates/
+    kurz/
+      read.txt
+```
+
+The module `kurz.py` counts the lines and returns the `counted` event.
 
 ```python
 """Paket kurz: eine eigene Operation zählt die Zeilen von notiz.txt."""
@@ -46,7 +59,7 @@ def count_lines(ctx):
     return {"event": "counted", "lines": len(text.splitlines())}
 ```
 
-The flow `kurz.toml`:
+The flow `kurz.toml` starts the operation and then hands off to `reader`.
 
 ```toml
 name = "kurz"
@@ -93,6 +106,69 @@ source = "read"
 event = "done"
 target = "finished"
 ```
+
+The template `templates/kurz/read.txt` inserts the task ID and shows the
+expected reply.
+
+```text
+Auftrag ${bead}
+
+Antwort: {"event": "done"}
+```
+
+Start in the ki-dev checkout with `ki-dev`, `git` and `bd` on your `PATH`.
+Create a temporary Git working directory with an initial commit and
+`notiz.txt`, then create the task there as a bead.
+
+```sh
+package_dir="$PWD/tests/flow_packages/kurz"
+run_dir="$(mktemp -d)"
+git init -q -b main "$run_dir/work"
+cd "$run_dir/work"
+git config user.name Kurz
+git config user.email kurz@example.invalid
+printf '%s\n' eins zwei drei > notiz.txt
+git add notiz.txt
+git commit -qm 'Ausgangsstand'
+bd init --quiet --prefix kurz --stealth --non-interactive
+bead="$(bd create 'Zeilen zählen' \
+  --description 'Zähle die Zeilen in notiz.txt.' \
+  --design 'Lies die Datei im Arbeitsordner.' \
+  --acceptance '1. Die Datei hat drei Zeilen.' --silent)"
+```
+
+Save the profile next to the working directory. The `.` paths are
+relative to the invocation from `work/`. The `mock` executor returns
+the fixed reply `done`. The profile requires the `[finalization]` table.
+
+```sh
+cat > ../mock.toml <<'EOF'
+workdir = "."
+access_profile = "read"
+
+[reader]
+executor = "mock"
+answers = ['{"event":"done"}']
+
+[finalization]
+target_workdir = "."
+target_ref = "refs/heads/main"
+commit_message = "Ergebnis"
+EOF
+```
+
+Start the run from the working directory in the same shell.
+`KI_DEV_FLOW_PATH` points to the package directory and `--profile` to the
+run profile.
+
+```sh
+KI_DEV_FLOW_PATH="$package_dir" ki-dev -f kurz start "$bead" \
+  --profile ../mock.toml --runs-dir ../runs
+```
+
+The output reports `"status": "finished"` and `"state": "finished"`.
+If `notiz.txt` is missing, the run stops at `count` and reports the
+missing file.
 
 ## Running a check with `checks.recheck`
 

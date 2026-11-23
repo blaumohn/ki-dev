@@ -69,9 +69,9 @@ zeigen das mit dem Paket `implement_recheck` und dem Beispiel `rounding`.
 
 ## Probleme und Beispiele
 
-Jeder Abschnitt zeigt ein Problem an einer Aufnahme von `rounding`.
-Die [Aufnahmen](docs/beispiele/rounding/laeufe/README.md) sind
-Einzelfälle, keine Wirksamkeitsmessung. Es besteht aus:
+Die [Aufnahmen](docs/beispiele/rounding/laeufe/README.md) zeigen Einzelfälle
+ohne Wirksamkeitsmessung. `rounding` nutzt das Paket (Ablauf, Ops)
+und hat ein eigenes Profil und einen Vorgang.
 
 - **Ablauf** [`implement_recheck.toml`](examples/pakete/implement_recheck.toml):
   schreiben, prüfen, nachrechnen; kennt keine Aufgabe.
