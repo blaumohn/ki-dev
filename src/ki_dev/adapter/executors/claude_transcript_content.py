@@ -5,6 +5,7 @@ from collections import Counter
 from .claude_transcript_schema import (
     ASSISTANT_TEXT,
     ASSISTANT_TEXT_PHASES,
+    BASH_COMMAND,
     COMPACT_SUMMARY,
     TASK_NOTIFICATION,
     line_error,
@@ -61,7 +62,14 @@ _KNOWN_MARKERS = frozenset(
     }
 )
 _KNOWN_TAGS = frozenset(
-    {"task-notification", "system-reminder", *_LOCAL_COMMAND_TAGS}
+    {
+        "task-notification",
+        "system-reminder",
+        "bash-input",
+        "bash-stdout",
+        "bash-stderr",
+        *_LOCAL_COMMAND_TAGS,
+    }
 )
 _MISSING = object()
 
@@ -101,7 +109,9 @@ def _classify_user(
 
 
 def _excluded_user_record(entry: dict, content: object) -> str | None:
-    if _is_local_command(entry, content):
+    if _is_local_command(entry, content) or BASH_COMMAND.is_valid(
+        entry
+    ):
         return "local_commands_excluded"
     if "interruptedMessageId" in entry or _is_interruption_text(
         entry, content
