@@ -19,6 +19,10 @@ a separate session, integration into `main`.
 >
 > — blaumohn, 18.11.2026, translated from German
 
+> “With a project management graph, roles and flows, a state machine can give a model its context.”
+>
+> — blaumohn, 20.11.2026, translated from German
+
 <pre>
                  <a href="docs/vertiefung.en.md#flow-rules">Flow</a>     &lt;flow&gt;.toml
                           steps, transitions, roles
@@ -52,12 +56,14 @@ a separate session, integration into `main`.
   [@blaumohn](https://github.com/blaumohn): design, flows and checks,
   built with ki-dev itself
   ([ki-dev on itself](#ki-dev-on-itself));
-  coding agents (Claude Code, Codex) implement and review.
+  coding agents (Claude Code, Codex) implement and review
+  ([how it came about](#how-it-came-about)).
 
 ## Contents
 
 <!-- readme-inhalt -->
 
+- [How it came about](#how-it-came-about)
 - [Problems and examples](#problems-and-examples)
   - [Check the implementation](#check-the-implementation)
   - [Halt on contradiction](#halt-on-contradiction)
@@ -74,6 +80,22 @@ a separate session, integration into `main`.
 - [License](#license)
 
 <!-- /readme-inhalt -->
+
+## How it came about
+
+ki-dev started on 28.08.2026 as a flow run by hand: blaumohn carried
+the outputs back and forth between a control session and a writing
+session before any code existed. This became a state machine, flows as
+data (in TOML since 05.10.) and the separation of framework and flow
+package; since 12.11. ki-dev has been restructuring itself with its own
+runs.
+
+Which observation and which decision came from him is shown in
+[How ki-dev came about](docs/entstehung.en.md), with wording, date and
+commit: from the first run that used 80 % of the quota in half an hour
+to the question why not Gas City.
+
+<p align="right"><a href="#contents">↑ Back to contents</a></p>
 
 ## Problems and examples
 

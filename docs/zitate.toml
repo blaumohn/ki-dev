@@ -1,0 +1,181 @@
+# Zitate des Autors (blaumohn) aus seinen Arbeitssitzungen mit den Agenten.
+#
+# de          Wortlaut; Rechtschreibung und Grammatik berichtigt, kein Satz
+#             hinzugefügt. Die Urfassungen liegen in den Sitzungsprotokollen
+#             des Autors, nicht im Repo.
+# en          Übersetzung für die englischen Seiten.
+# datum       Tag der Nachricht (UTC).
+# bestaetigt  true: Der Autor hat Auswahl, Wortlaut und Datum bestätigt.
+#
+# scripts/autorzitate.py prüft: Jedes Zitat in README und docs/entstehung
+# steht hier mit demselben Wortlaut und Datum.
+
+[[zitat]]
+datum = "18.11.2026"
+bestaetigt = true
+de = "Ich habe ki-dev gebaut, um mit ein paar Basis-Konten wirksam mit KI-Agenten entwickeln zu können."
+en = "I built ki-dev to develop effectively with AI agents using a few basic accounts."
+
+[[zitat]]
+datum = "20.11.2026"
+bestaetigt = true
+de = "Mit Projektverwaltungs-Graph, Rollen und Abläufen kann man mit einer Zustandsmaschine den Kontext für ein Modell geben."
+en = "With a project management graph, roles and flows, a state machine can give a model its context."
+
+[[zitat]]
+datum = "19.11.2026"
+bestaetigt = true
+de = "Zum Kellner: Ich habe einen Fisch bestellt, und Sie bringen mir ein Kilo Erdnüsse!"
+en = "To the waiter: I ordered a fish, and you bring me a kilo of peanuts!"
+
+[[zitat]]
+datum = "19.09.2026"
+bestaetigt = true
+de = "Agenten hören in solchen Fällen nicht von selbst auf, sondern versuchen nur weitere Wege: hoher Token-Verbrauch."
+en = "Agents do not stop on their own in such cases; they just try more routes: high token consumption."
+
+[[zitat]]
+datum = "25.10.2026"
+bestaetigt = true
+de = "Globale Prompts wie AGENTS.md heißen großer Overhead und Inkohärenz: Es braucht parametrisiertes Prompting."
+en = "Global prompts such as AGENTS.md mean large overhead and incoherence: what is needed is parameterised prompting."
+
+[[zitat]]
+datum = "23.09.2026"
+bestaetigt = true
+de = "Die Übergabe kann die Prompts und Anforderungen je nach Rolle geben: Dann muss nicht jeder Agent Tokens verbrauchen für: ‚Betrifft das mich?‘"
+en = "The handoff can give the prompts and requirements per role: then not every agent has to spend tokens on ‘Does this concern me?’"
+
+[[zitat]]
+datum = "16.09.2026"
+bestaetigt = true
+de = "80 % der Tokens für fünf Stunden in einer halben Stunde: Das ist ein Token-Werfer. Kein Verhältnis zwischen Ergebnis und Verbrauch."
+en = "80 % of the tokens for five hours in half an hour: that is a token thrower. No proportion between result and consumption."
+
+[[zitat]]
+datum = "08.09.2026"
+bestaetigt = true
+de = "Eine Planungssitzung hat nach der Kompaktion kein vollständiges Transkript: 80 % der Planung sind Müll."
+en = "A planning session has no complete transcript after compaction: 80 % of the planning is rubbish."
+
+# Ab hier: Zitate der Seite docs/entstehung, Bestätigung des Autors offen.
+
+[[zitat]]
+datum = "20.11.2026"
+bestaetigt = false
+de = "Wenn das Ziel in einem Wald der Angaben liegt, ist der Aufwand, den man braucht, um das Ziel zu verstehen, sehr groß und sogar nicht möglich: zu viel Geräusch über dem Signal."
+en = "When the goal lies in a forest of information, the effort needed to understand the goal is very large and even impossible: too much noise over the signal."
+
+[[zitat]]
+datum = "20.11.2026"
+bestaetigt = false
+de = "Die Idee ist ein Modell für das Verfahren: Damit kann man die Projektion geben, die ein Modell braucht."
+en = "The idea is a model of the procedure: from it you can give the projection that a model needs."
+
+[[zitat]]
+datum = "27.08.2026"
+bestaetigt = false
+de = "Danach gibt es einen Abstimmungskreis zwischen diesem Agenten und einem Schreib-Agenten, einem Agenten mit niedrigerer Leistung. Dieser Abstimmungskreis ist normalerweise vollständig automatisierbar."
+en = "After that there is an alignment loop between this agent and a writing agent, an agent with lower capability. This alignment loop can normally be automated completely."
+
+[[zitat]]
+datum = "28.08.2026"
+bestaetigt = false
+de = "Ich mache einen Kontrollablauf von Hand: Ich kopiere das Transkript in eine neue Sitzung und ihre Ausgabe zu einem Schreib-Agenten."
+en = "I run a control flow by hand: I copy the transcript into a new session and its output to a writing agent."
+
+[[zitat]]
+datum = "28.08.2026"
+bestaetigt = false
+de = "Der Schreibagent braucht nur einen kurzfristigen Kontext: das Repo oder einen Teil und zutreffende Hinweise. Vielleicht soll genau das ein Parameter des Kontrollers sein."
+en = "The writing agent only needs a short-lived context: the repo or a part of it and the relevant hints. Maybe exactly that should be a parameter of the controller."
+
+[[zitat]]
+datum = "28.08.2026"
+bestaetigt = false
+de = "Keine versteckten Teile, die im Modell fehlen, aber nötig sind. Das Modell soll vielleicht unterscheiden: Ereignisse, Zustände und Aktionen."
+en = "No hidden parts that are missing from the model but needed. The model should perhaps distinguish: events, states and actions."
+
+[[zitat]]
+datum = "28.08.2026"
+bestaetigt = false
+de = "`ESCALATE` ist eine Aktion; danach diese Antwort: ein Ereignis? Braucht das nicht eine Formalisierung im Modell der Zustandsmaschine?"
+en = "`ESCALATE` is an action; then this answer: an event? Does that not need a formalisation in the state-machine model?"
+
+[[zitat]]
+datum = "03.09.2026"
+bestaetigt = false
+de = "Wichtig ist die automatisierte Schleife: kein Lieferer-Mensch für Mitteilungen zwischen Kontroller- und Worker-Agenten. Das ist die Näherung erster Ordnung."
+en = "What matters is the automated loop: no human courier for messages between controller and worker agents. That is the first-order approximation."
+
+[[zitat]]
+datum = "03.09.2026"
+bestaetigt = false
+de = "Ein Vorgang soll nur enthalten, was man für die Umsetzung braucht."
+en = "A task should contain only what is needed for the implementation."
+
+[[zitat]]
+datum = "22.09.2026"
+bestaetigt = false
+de = "Ist das nicht Overkill? Wer genau hat das bestellt?"
+en = "Isn't that overkill? Who exactly ordered this?"
+
+[[zitat]]
+datum = "05.10.2026"
+bestaetigt = false
+de = "Workflow-Ebene, Loop-Mechanik-Ebene, Agent-Adapter."
+en = "workflow layer, loop-mechanics layer, agent adapters."
+
+[[zitat]]
+datum = "07.10.2026"
+bestaetigt = false
+de = "`ki-dev loop` ist ganz falsch: Seine Module müssen in Ausführer und Ablauf-Ebene getrennt werden. Das ist kein Wegwerfen des Quelltexts, sondern Umstrukturierung."
+en = "`ki-dev loop` is completely wrong: its modules must be split into executor and flow layer. That is not throwing the source away, it is restructuring."
+
+[[zitat]]
+datum = "07.10.2026"
+bestaetigt = false
+de = "Der Mensch ist genau ein Adapter."
+en = "The human is exactly an adapter."
+
+[[zitat]]
+datum = "17.10.2026"
+bestaetigt = false
+de = "Man baut keinen Ablauf für eine bestimmte Aufgabe. Man baut Abläufe, um Arbeitsverfahren zu modellieren."
+en = "You do not build a flow for one particular task. You build flows to model working procedures."
+
+[[zitat]]
+datum = "27.10.2026"
+bestaetigt = false
+de = "ki-dev ist eine Ablauf-Fabrik, kein KI-Ablauf."
+en = "ki-dev is a flow factory, not an AI flow."
+
+[[zitat]]
+datum = "12.11.2026"
+bestaetigt = false
+de = "ki-dev kann von einem Agenten verwendet werden, gleich wie von einem Menschen, um einen Ablauf zu verwalten."
+en = "ki-dev can be used by an agent, just as by a human, to manage a flow."
+
+[[zitat]]
+datum = "29.09.2026"
+bestaetigt = false
+de = "Gas City setzt schon um, was ich nur gesehen habe. Aber ich habe erkannt, dass es für mich mit zwei Basis-Konten keine V1 ist: Die Überwachung läuft in Echtzeit."
+en = "Gas City already implements what I had only seen. But I realised that for me, with two basic accounts, it is no V1: the supervision runs in real time."
+
+[[zitat]]
+datum = "30.09.2026"
+bestaetigt = false
+de = "Gas City lebt auf Beads; ki-dev orchestriert die Sitzungen direkt und synchron. ki-dev wird mit der geplanten Verbrauchsmessung den Token-Verbrauch der Agenten modellieren und kontrollieren."
+en = "Gas City lives on Beads; ki-dev orchestrates the sessions directly and synchronously. With the planned usage metering, ki-dev will model and control the token consumption of the agents."
+
+[[zitat]]
+datum = "05.10.2026"
+bestaetigt = false
+de = "Der Vergleich mit Gas City zeigt genau das: Die echten Systemgrenzen sind dort, und wenn man das System kohärent baut, hat man ein stärkeres Programm."
+en = "The comparison with Gas City shows exactly this: the real system boundaries are there, and if you build the system coherently, you get a stronger program."
+
+[[zitat]]
+datum = "29.09.2026"
+bestaetigt = false
+de = "Ich glaube, die Planungs-Abflachung ist der Schlüssel: Ohne sie verliert man einfach, was man gebaut hat, und braucht immer mehr Leistung für differenzielle Ergänzungen."
+en = "I believe flattening the planning is the key: without it you simply lose what you have built and need ever more capacity for incremental additions."

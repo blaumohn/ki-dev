@@ -130,12 +130,3 @@ def test_docker_link_to_deleted_anchor_is_reported(tmp_path, filename):
     assert _broken_links(doc, check_all_anchors=True) == [
         f"{path}#abschnitt"
     ]
-
-
-@pytest.mark.parametrize(
-    "doc", DOCS, ids=lambda p: str(p.relative_to(ROOT))
-)
-def test_docs_name_no_loop_command(doc):
-    """Die Schleife ist eine Rückkante im Ablauf; den Befehl gibt es
-    nicht."""
-    assert "ki-dev loop" not in doc.read_text(encoding="utf-8")

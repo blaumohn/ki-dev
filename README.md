@@ -19,6 +19,10 @@ Review in eigener Sitzung, Übernahme nach `main`.
 >
 > — blaumohn, 18.11.2026
 
+> „Mit Projektverwaltungs-Graph, Rollen und Abläufen kann man mit einer Zustandsmaschine den Kontext für ein Modell geben.“
+>
+> — blaumohn, 20.11.2026
+
 <pre>
                  <a href="docs/vertiefung.de.md#ablaufregeln">Ablauf</a>  &lt;ablauf&gt;.toml
                          Schritte, Übergänge, Rollen
@@ -51,12 +55,14 @@ Review in eigener Sitzung, Übernahme nach `main`.
   [@blaumohn](https://github.com/blaumohn): Entwurf, Abläufe und
   Prüfungen, gebaut mit ki-dev selbst
   ([ki-dev an sich selbst](#ki-dev-an-sich-selbst)); Coding-Agenten
-  (Claude Code, Codex) setzen um und prüfen.
+  (Claude Code, Codex) setzen um und prüfen
+  ([Entstehung](#entstehung)).
 
 ## Inhalt
 
 <!-- readme-inhalt -->
 
+- [Entstehung](#entstehung)
 - [Probleme und Beispiele](#probleme-und-beispiele)
   - [Umsetzung prüfen](#umsetzung-prüfen)
   - [Bei Widerspruch anhalten](#bei-widerspruch-anhalten)
@@ -73,6 +79,21 @@ Review in eigener Sitzung, Übernahme nach `main`.
 - [Lizenz](#lizenz)
 
 <!-- /readme-inhalt -->
+
+## Entstehung
+
+ki-dev begann am 28.08.2026 als Ablauf von Hand: blaumohn trug die
+Ausgaben zwischen einer Kontroll- und einer Schreibsitzung hin und her,
+bevor es Code gab. Daraus wurden eine Zustandsmaschine, Abläufe als
+Daten (seit dem 05.10. in TOML) und die Trennung von Gerüst und
+Ablaufpaket; seit dem 12.11. baut ki-dev sich mit eigenen Läufen um.
+
+Welche Beobachtung und welche Entscheidung dabei von ihm kam, zeigt die
+[Entstehung](docs/entstehung.de.md) mit Wortlaut, Datum und Commit: vom
+ersten Lauf, der in einer halben Stunde 80 % des Kontingents
+verbrauchte, bis zur Frage, warum nicht Gas City.
+
+<p align="right"><a href="#inhalt">↑ Zum Inhalt</a></p>
 
 ## Probleme und Beispiele
 
