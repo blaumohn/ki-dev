@@ -274,18 +274,16 @@ Steps 1 and 2 need no account and no tokens:
 
 Only step 3 calls models:
 
-- **Agents:** [Codex CLI](https://github.com/openai/codex) and
-  [Claude Code](https://code.claude.com/docs), both signed in.
-  Already installed CLIs suffice if they match the
-  [verified versions](src/ki_dev/tool-versions.json); otherwise
-  `make setup-agents` installs them into `.venv/bin` (needs npm),
-  without changing global CLIs or sign-in.[^versions]
+- **Agents:** accounts for [Codex CLI](https://github.com/openai/codex)
+  and [Claude Code](https://code.claude.com/docs). The CLIs themselves
+  come with the container image in the
+  [verified versions](src/ki_dev/tool-versions.json).[^versions]
 - **Container:** The example profile sets `[container]`: agents and
   tests run in the agent container (Docker). Beforehand run
   `make setup-runtime` (installs the launcher) and
   `./scripts/agent-container build`, and sign the CLIs in inside the
-  container ([container guide](docker/agent/README.md)); without Docker
-  see [step 3](#3-example-with-agents).
+  container ([container guide](docker/agent/README.md)). Without Docker,
+  step 2 remains.
 - **Cost:** The run calls real models and uses tokens; the profile picks
   a low-cost model of each CLI with effort `low`.
 
@@ -354,10 +352,11 @@ The run writes `rounding.py`, checks tests and review and computes further
 cases before `main`. On success it reports `finished`; the result is in
 the `main` branch of the neighbouring repo `../app`.
 
-Without Docker: between the two commands, delete the line
-`[container]` from `.ki-dev/profiles/default.toml`. ki-dev then calls
-the CLIs of the host; the recheck cases are then not hidden from the
-implementer.
+The run needs the container. Without `[container]`, ki-dev calls the
+CLIs of the host with their settings: the reviewer has only read tools
+there and cannot reach the task (`bd show`); the run then stops before
+`main` instead of reporting `finished`.
+<!-- bead: zx8w -->
 
 The detailed guide [Stop on contradiction](docs/beispiele/halt-bei-widerspruch.en.md)
 shows a contradiction with a decision and `resume`.

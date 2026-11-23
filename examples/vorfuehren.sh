@@ -22,7 +22,9 @@ set -euo pipefail
 
 klon="$(cd "$(dirname "$0")/.." && pwd)"
 export PATH="$klon/.venv/bin:$PATH"
-KI_DEV_BEISPIELE="$(mktemp -d)"
+# Mit Vorlage: `mktemp -d` allein übergeht TMPDIR unter macOS.
+temp="${TMPDIR:-/tmp}"
+KI_DEV_BEISPIELE="$(mktemp -d "${temp%/}/ki-dev-beispiel.XXXXXX")"
 export KI_DEV_BEISPIELE
 pass='{"event":"PASS","detail":"Kriterien 1 bis 3 am Diff geprüft","requirement_ref":null}'
 

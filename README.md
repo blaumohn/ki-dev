@@ -272,18 +272,16 @@ Schritt 1 und 2 brauchen kein Konto und keine Tokens:
 
 Nur Schritt 3 ruft Modelle auf:
 
-- **Agenten:** [Codex CLI](https://github.com/openai/codex) und
-  [Claude Code](https://code.claude.com/docs), beide angemeldet.
-  Bereits installierte CLIs genügen, wenn sie den
-  [geprüften Versionen](src/ki_dev/tool-versions.json) entsprechen;
-  andernfalls installiert `make setup-agents` diese nach `.venv/bin`
-  (braucht npm), ohne globale CLIs oder Anmeldung zu ändern.[^versionen]
+- **Agenten:** Konten für [Codex CLI](https://github.com/openai/codex)
+  und [Claude Code](https://code.claude.com/docs). Die CLIs selbst
+  bringt das Container-Image in den
+  [geprüften Versionen](src/ki_dev/tool-versions.json) mit.[^versionen]
 - **Container:** Das Beispielprofil setzt `[container]`: Agenten und
   Tests laufen im Agent-Container (Docker). Vorher `make setup-runtime`
   (installiert den Launcher) und `./scripts/agent-container build`
   ausführen und die CLIs im Container anmelden
-  ([Container-Anleitung](docker/agent/README.md)); ohne Docker siehe
-  [Schritt 3](#3-beispiel-mit-agenten).
+  ([Container-Anleitung](docker/agent/README.md)). Ohne Docker bleibt
+  Schritt 2.
 - **Kosten:** Der Lauf ruft echte Modelle auf und verbraucht Tokens; das
   Profil wählt je CLI ein günstiges Modell mit Effort `low`.
 
@@ -349,10 +347,11 @@ Der Lauf schreibt `rounding.py`, prüft Tests und Review und rechnet vor
 `main` weitere Fälle nach. Bei Erfolg meldet er `finished`; das Ergebnis
 liegt im Branch `main` des benachbarten Repos `../app`.
 
-Ohne Docker: zwischen beiden Befehlen die Zeile `[container]` aus
-`.ki-dev/profiles/default.toml` löschen. ki-dev ruft dann die CLIs des
-Hosts auf; die Fälle des Nachrechnens sind dem Umsetzer dann nicht
-verborgen.
+Der Lauf braucht den Container. Ohne `[container]` ruft ki-dev die CLIs
+des Hosts mit deren Einstellungen auf: Der Prüfer hat dort nur
+Lesewerkzeuge und erreicht den Vorgang (`bd show`) nicht; der Lauf hält
+dann vor `main`, statt `finished` zu melden.
+<!-- bead: zx8w -->
 
 Einen Widerspruch mit Entscheidung und `resume` zeigt die ausführliche
 Anleitung [Halt bei Widerspruch](docs/beispiele/halt-bei-widerspruch.de.md).
