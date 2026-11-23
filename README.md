@@ -109,7 +109,8 @@ Lauf rounding-1: finished nach 1 Runde
 <!-- /zitat -->
 
 Der Prüfer meldete hier keinen Befund. Einen Befund mit Korrektur zeigt
-[schichten-2](docs/beispiele/schichten/laeufe/schichten-2/).
+[schichten-2](docs/beispiele/schichten/laeufe/schichten-2/)
+([alle Schichten-Läufe](docs/beispiele/schichten/laeufe/README.md)).
 
 <p align="right"><a href="#inhalt">↑ Zum Inhalt</a></p>
 

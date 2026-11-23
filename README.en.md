@@ -77,8 +77,8 @@ cases, not a measure of effectiveness. Excerpts are in German. The
 - **Flow** [`implement_recheck.toml`](examples/pakete/implement_recheck.toml):
   write, check, recompute; knows no task.
 - **Ops:** a package is TOML plus optional Python functions
-  ([own operation](docs/ablaufpakete.de.md#paket-mit-eigener-operation),
-  German); this one uses scaffold ops such as `checks.recheck`.
+  ([own operation](docs/ablaufpakete.en.md)); this one uses scaffold ops
+  such as [`checks.recheck`][recheck].
 - **Profile** [`profile.toml`](examples/rounding/profile.toml): agents,
   tests and check command with the cases from
   [`recheck_cases.py`](examples/rounding/recheck_cases.py), hidden from
@@ -111,6 +111,8 @@ Lauf rounding-1: finished nach 1 Runde
 
 The reviewer reported no finding here. A finding followed by a correction
 is shown in [schichten-2](docs/beispiele/schichten/laeufe/schichten-2/).
+
+[recheck]: docs/ablaufpakete.en.md#running-a-check-with-checksrecheck
 
 <p align="right"><a href="#contents">↑ Back to contents</a></p>
 
@@ -362,7 +364,7 @@ for domain operations ([architecture](docs/vertiefung.en.md#architecture)).
 
 | You want … | Place |
 |---|---|
-| a custom flow | package in the search path `KI_DEV_FLOW_PATH` ([create a package](docs/ablaufpakete.de.md#paket-außerhalb-des-gerüsts), German); run on their own with `ki-dev -f FLOW start` |
+| a custom flow | package in the search path `KI_DEV_FLOW_PATH` ([create a package](docs/ablaufpakete.en.md#first-run-of-your-own)); run on their own with `ki-dev -f FLOW start` |
 | to connect another agent CLI | scaffold: an executor ([executors](docs/ausfuehrer.de.md#executoren), German) |
 | to change roles, models or limits | profile ([step 3](docs/beispiele/halt-bei-widerspruch.en.md#3-save-the-profile)) |
 

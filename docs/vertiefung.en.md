@@ -115,7 +115,7 @@ the state machine.
 
 **Custom flows:** Define roles and transitions in TOML and domain
 operations in Python. Load a package directory through `KI_DEV_FLOW_PATH`.
-[Create a package](ablaufpakete.de.md#paket-außerhalb-des-gerüsts) (German)
+[Create a package](ablaufpakete.en.md#first-run-of-your-own)
 
 <p align="right"><a href="#contents">↑ Back to contents</a></p>
 
@@ -135,7 +135,8 @@ shows this transition, reduced here to the relevant fields:
 
 The review (`controller_step`) returned `fix`; ki-dev moves to preparing
 the next implementation round (`worker_step_prepare`).
-[All log fields](ausfuehrer.de.md#ereignisprotokoll-je-übergang) (German)
+[All log fields](ausfuehrer.de.md#ereignisprotokoll-je-übergang) (German) ·
+[Session snapshots](session.de.md) (German)
 
 <details>
 <summary>Implement flow as a state diagram</summary>

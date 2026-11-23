@@ -30,7 +30,7 @@ DOCUMENTS = (
         "heading": "## Problems and examples",
         "first": "### Check the implementation",
         "layers": ("Flow", "Profile", "Task", "Ops"),
-        "ops": "docs/ablaufpakete.de.md#paket-mit-eigener-operation",
+        "ops": "docs/ablaufpakete.en.md",
         "limit": 873,
     },
 )

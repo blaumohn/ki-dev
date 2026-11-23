@@ -137,7 +137,8 @@ steht dafür in Zeile 16, hier auf die entscheidenden Felder gekürzt:
 
 Das Review (`controller_step`) hat `fix` geliefert; ki-dev wechselt zur
 Vorbereitung der nächsten Umsetzung (`worker_step_prepare`).
-[Alle Protokollfelder](ausfuehrer.de.md#ereignisprotokoll-je-übergang)
+[Alle Protokollfelder](ausfuehrer.de.md#ereignisprotokoll-je-übergang) ·
+[Sitzungen als Snapshot](session.de.md)
 
 <details>
 <summary>Implement-Ablauf als Zustandsdiagramm</summary>
