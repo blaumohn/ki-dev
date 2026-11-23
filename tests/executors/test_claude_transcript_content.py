@@ -120,6 +120,8 @@ def test_compact_summary_needs_both_marks_and_no_origin(override):
     [
         "<command-name>/model</command-name> warum passiert das?",
         "<local-command-stdout>Fehler</local-command-stdout> hilf",
+        "<bash-input>echo hi</bash-input>",
+        "<bash-stdout>hi</bash-stdout><bash-stderr></bash-stderr>",
     ],
 )
 def test_human_quote_of_a_command_tag_is_kept(quoted):
@@ -142,6 +144,39 @@ def test_unmarked_local_command_lines_are_excluded_and_counted():
     transcript = extract(rows)
     assert [m.text for m in transcript.messages] == ["Frage", "Antwort"]
     assert transcript.diagnostics["local_commands_excluded"] == 2
+
+
+def test_local_bash_input_and_output_are_excluded_and_counted():
+    command = local_command("<bash-input>echo hi</bash-input>")
+    output = local_command(
+        f"<bash-stdout>hi\n{SECRET}</bash-stdout><bash-stderr></bash-stderr>"
+    ) | {"turnOrigin": "human"}
+    transcript = extract(chain([command, output, human(), reply()]))
+    assert [m.text for m in transcript.messages] == ["Frage", "Antwort"]
+    assert transcript.diagnostics["local_commands_excluded"] == 2
+
+
+@pytest.mark.parametrize(
+    ("content", "markers"),
+    [
+        (f"<bash-input>{SECRET}", {}),
+        (f"<bash-input>{SECRET}</bash-input>", {"turnOrigin": "human"}),
+        (
+            f"<bash-stdout>{SECRET}</bash-stdout>",
+            {"turnOrigin": "human"},
+        ),
+        (f"<bash-stdout>{SECRET}</bash-stdout><bash-stderr/>", {}),
+        (
+            f"<bash-stdout>{SECRET}</bash-stdout><bash-stderr></bash-stderr>",
+            {"turnOrigin": "human", "promptSource": "sdk"},
+        ),
+    ],
+)
+def test_unknown_bash_records_remain_errors(content, markers):
+    entry = local_command(content) | markers
+    text = problems_of(chain([entry, reply()]))
+    assert "ohne belegte menschliche Herkunft" in text
+    assert SECRET not in text
 
 
 @pytest.mark.parametrize(

@@ -405,6 +405,10 @@ Der Transkriptadapter liest und extrahiert den Dialog;
   angeforderten Sitzung entsprechen. Unbekannte Herkunft, ungueltiges
   JSON, Schema- und Kettenfehler sowie leere Transkripte sind Fehler.
   Wiederholte Rollen und offene Eingaben sind gueltig und gezaehlt.
+  Im lokalen Bash-Modus zählt der Adapter die vollständig umschlossene
+  `bash-input`-Zeile ohne Herkunftsangabe und die Ausgabe aus `bash-stdout`
+  und `bash-stderr` mit `turnOrigin=human` ohne `origin` und `promptSource`
+  als lokale Befehlszeilen und lässt sie aus.
 - **Zeit:** `timestamp` ist optional; fehlt er, bleibt er fehlend
   (gezaehlt als `records_without_timestamp`), ein ungueltiger Wert ist
   ein Fehler. `started_at` ist der frueheste, `last_activity_at` der

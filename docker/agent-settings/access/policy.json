@@ -4,7 +4,9 @@
     "settings": {
       "skipDangerousModePermissionPrompt": true,
       "disableAllHooks": true,
-      "autoMemoryEnabled": false
+      "autoMemoryEnabled": false,
+      "idleCompaction": false,
+      "remoteControlAtStartup": false
     }
   },
   "codex": {

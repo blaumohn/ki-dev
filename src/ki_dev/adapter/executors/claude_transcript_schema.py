@@ -103,6 +103,52 @@ COMPACT_SUMMARY = Draft202012Validator(
     }
 )
 
+# Claude protokolliert lokale Bash-Eingaben und -Ausgaben getrennt.
+# Nur die Ausgabe trägt turnOrigin. Keine Zeile trägt promptSource.
+BASH_COMMAND = Draft202012Validator(
+    {
+        "not": {
+            "anyOf": [
+                {"required": ["origin"]}, {"required": ["promptSource"]}
+            ]
+        },
+        "oneOf": [
+            {
+                "not": {"required": ["turnOrigin"]},
+                "properties": {
+                    "message": {
+                        "properties": {
+                            "content": {
+                                "type": "string",
+                                "pattern": (
+                                    r"^<bash-input>[\s\S]*</bash-input>$"
+                                ),
+                            }
+                        }
+                    }
+                },
+            },
+            {
+                "required": ["turnOrigin"],
+                "properties": {
+                    "turnOrigin": {"const": "human"},
+                    "message": {
+                        "properties": {
+                            "content": {
+                                "type": "string",
+                                "pattern": (
+                                    r"^<bash-stdout>[\s\S]*</bash-stdout>"
+                                    r"<bash-stderr>[\s\S]*</bash-stderr>$"
+                                ),
+                            }
+                        }
+                    },
+                },
+            },
+        ],
+    }
+)
+
 # Explizites null kennzeichnet laufende oder unterbrochene Antworten.
 ASSISTANT_TEXT_PHASES = {
     "end_turn": "final",
