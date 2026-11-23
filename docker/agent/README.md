@@ -1,3 +1,5 @@
+Deutsch · [English](README.en.md)
+
 # Agenten im Docker-Container
 
 Der Agent-Container führt Codex und Claude Code in einer eigenen

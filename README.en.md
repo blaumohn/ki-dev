@@ -1,4 +1,4 @@
-[Deutsch](README.md) · English
+[Deutsch](README.md) · English · [glossary for the German output](#glossary)
 
 # ki-dev
 
@@ -77,6 +77,7 @@ a separate session, integration into `main`.
 - [Status](#status)
 - [Extend it](#extend-it)
 - [Contribute](#contribute)
+- [Glossary](#glossary)
 - [License](#license)
 
 <!-- /readme-inhalt -->
@@ -99,8 +100,9 @@ to the question why not Gas City.
 
 ## Problems and examples
 
-The [recordings](docs/beispiele/rounding/laeufe/README.md) show individual
-cases, not a measure of effectiveness. Excerpts are in German. The
+The [recordings](docs/beispiele/rounding/laeufe/README.en.md) show
+individual cases, not a measure of effectiveness. Excerpts are in German
+([glossary](#glossary)). The
 `rounding` example uses a package (flow and ops), a profile and a task.
 
 - **Flow** [`implement_recheck.toml`](examples/pakete/implement_recheck.toml):
@@ -304,7 +306,7 @@ Only step 3 calls models:
   tests run in the agent container (Docker). Beforehand run
   `make setup-runtime` (installs the launcher) and
   `./scripts/agent-container build`, and sign the CLIs in inside the
-  container ([container guide](docker/agent/README.md)). Without Docker,
+  container ([container guide](docker/agent/README.en.md)). Without Docker,
   step 2 remains.
 - **Cost:** The run calls real models and uses tokens; the profile picks
   a low-cost model of each CLI with effort `low`.
@@ -475,6 +477,30 @@ German).
 
 Questions, ideas, collaboration: open an issue or contact
 [@blaumohn](https://github.com/blaumohn).
+
+<p align="right"><a href="#contents">↑ Back to contents</a></p>
+
+## Glossary
+
+Identifiers in code and flow files are English. Comments, command
+output, commit messages and most deeper docs are German. Words you
+will meet in the output:
+
+| German | Meaning |
+|---|---|
+| Ablauf | flow: the state machine in TOML |
+| Ablaufpaket | flow package: a flow with its templates and optional Python operations |
+| Gerüst | framework: runs any flow and knows no roles or steps |
+| Vorgang | task: an issue in Beads with numbered criteria |
+| Profil | profile: who works, with which model and effort; tests and limits |
+| Umsetzer, Prüfer | implementer (`worker`), reviewer (`review`) |
+| Übergabe | handoff: the message a role gets for its step |
+| Lauf, Runde | run; round (write, tests, review) |
+| Halt | halt: the run waits for a human decision |
+| Nachrechnen | recheck: a command of the profile with cases the implementer does not see |
+| Abschluss, Übernahme | integration into `main` |
+| bestanden, erwartet, unverändert | passed, expected, unchanged |
+| Aufrufgrenze erreicht | call limit reached |
 
 <p align="right"><a href="#contents">↑ Back to contents</a></p>
 

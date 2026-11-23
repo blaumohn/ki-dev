@@ -1,3 +1,5 @@
+Deutsch · [English](README.en.md)
+
 # Aufgenommene Läufe des Beispiels rounding
 
 Einzelfälle, keine Messung. Jeder Lauf, der gestartet wurde, steht hier.
