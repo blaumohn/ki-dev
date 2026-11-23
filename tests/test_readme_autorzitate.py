@@ -54,6 +54,17 @@ QUOTES = (
         "08.09.2026",
     ),
 )
+# Anfänge der englischen Fassungen, in derselben Reihenfolge.
+QUOTES_EN = (
+    "I built ki-dev to develop",
+    "With a project management graph",
+    "To the waiter: I ordered",
+    "Agents do not stop on their own",
+    "Global prompts such as AGENTS.md",
+    "The handoff can give the prompts",
+    "80 % of the tokens for five hours",
+    "A planning session has no complete",
+)
 REMOVED = (
     "ki-dev ist der Motor",
     "ki-dev is the engine",
@@ -124,9 +135,43 @@ def test_every_author_quote_is_a_block_with_author_and_date(
         assert len(block) == 3
         assert block[0].startswith(f"> {opening}")
         assert block[1] == ">"
-    # Kein Zitat des Autors steht außerhalb eines Zitatblocks.
-    outside = [line for line in prose(text) if line.startswith(opening)]
-    assert not outside
+    assert not unquoted(text, opening)
+
+
+def unquoted(text: str, opening: str) -> list[str]:
+    """Prosazeilen mit einem Zitat des Autors außerhalb eines Blocks.
+
+    Erkannt wird eine Zeile, die mit dem Anführungszeichen beginnt, und
+    ein Zitat in „…“ oder “…” auch mitten in der Zeile.
+    """
+    starts = tuple(f"„{sentence[:24]}" for sentence, _ in QUOTES)
+    starts += tuple(f"“{start}" for start in QUOTES_EN)
+    return [
+        line for line in prose(text)
+        if line.startswith(opening) or any(s in line for s in starts)
+    ]
+
+
+@pytest.mark.parametrize("name,heading,opening,line", (
+    ("README.md", "## Inhalt", "„",
+     "„Ich habe ki-dev gebaut, um mit ein paar Basis-Konten …“"),
+    ("README.md", "## Inhalt", "„",
+     "Der Autor: „Ich habe ki-dev gebaut, um mit ein paar Konten …“"),
+    ("README.en.md", "## Contents", "“",
+     "“I built ki-dev to develop effectively …”"),
+    ("README.en.md", "## Contents", "“",
+     "The author: “I built ki-dev to develop effectively …”"),
+))
+def test_quote_without_block_is_rejected(name, heading, opening, line):
+    text = (ROOT / name).read_text()
+    extra = text.replace(f"\n{heading}", f"\n{line}\n\n{heading}", 1)
+    assert unquoted(extra, opening) == [line]
+
+
+@pytest.mark.parametrize("start", QUOTES_EN)
+def test_english_starts_match_the_blocks(start):
+    blocks = blockquotes((ROOT / "README.en.md").read_text())
+    assert [b[0] for b in blocks if b[0].startswith(f"> “{start}")]
 
 
 @pytest.mark.parametrize("line", (

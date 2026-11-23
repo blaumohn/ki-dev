@@ -44,7 +44,9 @@ show this with the `implement_recheck` package and the `rounding` example.
   [design decision](docs/vertiefung.en.md#design-decision).
 - **By whom:** a one-person project by
   [@blaumohn](https://github.com/blaumohn): design, flows and checks,
-  built with coding agents (Claude Code, Codex).
+  built with ki-dev itself
+  ([ki-dev an sich selbst](README.md#ki-dev-an-sich-selbst), German);
+  coding agents (Claude Code, Codex) implement and review.
 
 ## Contents
 
@@ -68,19 +70,22 @@ show this with the `implement_recheck` package and the `rounding` example.
 
 ## Problems and examples
 
-The example consists of three layers, one file each. The flow
-[`implement_recheck.toml`](examples/pakete/implement_recheck.toml) knows
-no task: the implementer writes, tests and a reviewer check; before
-integration into `main`, the scaffold operation `checks.recheck`, which
-the flow includes, computes further cases. The profile
-[`profile.toml`](examples/rounding/profile.toml) sets agents and tests
-and, under `[recheck]`, the check command and its input file. The task
-([`tasks/*.toml`](examples/rounding/tasks/)) asks to round amounts in
-cents to whole euros. The recheck cases are in
-[`recheck_cases.py`](examples/rounding/recheck_cases.py), outside the
-implementer's working folder. The [recordings](docs/beispiele/rounding/laeufe/README.md)
-are individual cases, not a measurement of effectiveness. The recorded
-excerpts remain in German.
+Each section shows one problem in a recording of `rounding`. The
+[recordings](docs/beispiele/rounding/laeufe/README.md) are individual
+cases, not a measurement of effectiveness; their excerpts remain in
+German. It consists of:
+
+- **Flow** [`implement_recheck.toml`](examples/pakete/implement_recheck.toml):
+  write, check, recompute; knows no task.
+- **Ops:** a package is TOML plus optional Python functions
+  ([own operation](docs/ablaufpakete.de.md#paket-mit-eigener-operation),
+  German); this one uses scaffold ops such as `checks.recheck`.
+- **Profile** [`profile.toml`](examples/rounding/profile.toml): agents,
+  tests and check command with the cases from
+  [`recheck_cases.py`](examples/rounding/recheck_cases.py), hidden from
+  the implementer.
+- **Task** [`tasks/*.toml`](examples/rounding/tasks/): round cents to
+  whole euros.
 
 ### Check the implementation
 

@@ -43,7 +43,9 @@ zeigen das mit dem Paket `implement_recheck` und dem Beispiel `rounding`.
   [Entwurfsentscheidung](docs/vertiefung.de.md#entwurfsentscheidung).
 - **Von wem:** Eigenentwicklung von
   [@blaumohn](https://github.com/blaumohn): Entwurf, Abläufe und
-  Prüfungen, gebaut mit Coding-Agenten (Claude Code, Codex).
+  Prüfungen, gebaut mit ki-dev selbst
+  ([ki-dev an sich selbst](#ki-dev-an-sich-selbst)); Coding-Agenten
+  (Claude Code, Codex) setzen um und prüfen.
 
 ## Inhalt
 
@@ -67,19 +69,21 @@ zeigen das mit dem Paket `implement_recheck` und dem Beispiel `rounding`.
 
 ## Probleme und Beispiele
 
-Das Beispiel steht in drei Schichten an je einer Datei. Der Ablauf
-[`implement_recheck.toml`](examples/pakete/implement_recheck.toml) kennt
-keine Aufgabe: Der Umsetzer schreibt, Tests und Prüfer prüfen; vor der
-Übernahme nach `main` rechnet die vom Ablauf eingebundene Operation
-`checks.recheck` des Gerüsts weitere Fälle nach. Das Profil
-[`profile.toml`](examples/rounding/profile.toml) legt Agenten und Tests
-fest und unter `[recheck]` den Prüfbefehl und dessen Eingabedatei.
-Der Vorgang
-([`tasks/*.toml`](examples/rounding/tasks/)) verlangt, Cent-Beträge auf
-volle Euro zu runden. Die Fälle der Nachprüfung stehen in
-[`recheck_cases.py`](examples/rounding/recheck_cases.py), außerhalb des
-Arbeitsordners des Umsetzers. Die [Aufnahmen](docs/beispiele/rounding/laeufe/README.md)
-sind Einzelfälle, keine Wirksamkeitsmessung.
+Jeder Abschnitt zeigt ein Problem an einer Aufnahme von `rounding`.
+Die [Aufnahmen](docs/beispiele/rounding/laeufe/README.md) sind
+Einzelfälle, keine Wirksamkeitsmessung. Es besteht aus:
+
+- **Ablauf** [`implement_recheck.toml`](examples/pakete/implement_recheck.toml):
+  schreiben, prüfen, nachrechnen; kennt keine Aufgabe.
+- **Ops:** Ein Paket ist TOML und auf Wunsch Python-Funktionen
+  ([eigene Operation](docs/ablaufpakete.de.md#paket-mit-eigener-operation));
+  dieses nutzt Gerüst-Operationen, darunter `checks.recheck`.
+- **Profil** [`profile.toml`](examples/rounding/profile.toml): Agenten,
+  Tests und Prüfbefehl mit den Fällen aus
+  [`recheck_cases.py`](examples/rounding/recheck_cases.py), die der
+  Umsetzer nicht sieht.
+- **Vorgang** [`tasks/*.toml`](examples/rounding/tasks/): Cent auf
+  volle Euro runden.
 
 ### Umsetzung prüfen
 
