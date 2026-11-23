@@ -143,8 +143,8 @@ def test_readme_head_status_and_links_follow_the_contract():
     for sentence in (
         "Ich habe ki-dev gebaut, um mit ein paar Basis-Konten wirksam "
         "mit KI-Agenten entwickeln zu können.",
-        "ki-dev ist der Motor für die Abläufe, und der Vorgang ist "
-        "die Eingabe.",
+        "Mit Projektverwaltungs-Graph, Rollen und Abläufen kann man "
+        "mit einer Zustandsmaschine den Kontext für ein Modell geben.",
     ):
         assert f"„{sentence}“" in head
     status = german.split("## Stand\n")[1].split("\n## ")[0]

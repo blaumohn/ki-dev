@@ -173,6 +173,9 @@ def cli_repo(repo):
         "docs/beispiele/rounding/laeufe/rounding-1/history.txt",
         "docs/beispiele/rounding/laeufe/rounding-2/history.txt",
         "docs/beispiele/rounding/laeufe/rounding-1/handoff-worker.md",
+        "docs/beispiele/rounding/laeufe/rounding-2/lauf.txt",
+        "docs/beispiele/rounding/laeufe/rounding-1/handoff-review.md",
+        "docs/beispiele/rounding/laeufe/rounding-2/handoff-worker-after-decision.md",
         "docs/beispiele/rounding/laeufe/rounding-3/history.txt",
         "docs/beispiele/echtlauf/9-entscheiden.json",
     ):
@@ -227,13 +230,17 @@ def test_cli_check_in_shallow_clone_fails(cli_repo, tmp_path):
 
 ROUNDING_SOURCES = (
     "docs/beispiele/rounding/laeufe/rounding-1/history.txt",
+    "docs/beispiele/rounding/laeufe/rounding-2/lauf.txt",
     "docs/beispiele/rounding/laeufe/rounding-2/history.txt",
     "docs/beispiele/rounding/laeufe/rounding-1/handoff-worker.md",
+    "docs/beispiele/rounding/laeufe/rounding-1/handoff-review.md",
+    "docs/beispiele/rounding/laeufe/rounding-2/handoff-worker-after-decision.md",
     "docs/beispiele/rounding/laeufe/rounding-3/history.txt",
 )
+HANDOFFS = ROUNDING_SOURCES[3:6]
 
 
-def test_readmes_quote_the_same_four_views_of_rounding():
+def test_readmes_quote_the_same_rounding_excerpts():
     variants = [
         zitate.parse_quotes((ROOT / name).read_text())
         for name in ("README.md", "README.en.md")
@@ -250,43 +257,6 @@ def test_readmes_quote_the_same_four_views_of_rounding():
     assert signatures[0] == signatures[1]
     english = (ROOT / "README.en.md").read_text()
     assert "translated from German" in english
-
-
-@pytest.mark.parametrize("sentence", (
-    (
-        'Zum Kellner: Ich habe einen Fisch bestellt, und Sie '
-        'bringen mir ein Kilo Erdnüsse!'
-    ),
-    (
-        'Wie vermeidet man Zombie-Umsetzungen? Wie kann der '
-        'Umsetzer besser gesteuert werden?'
-    ),
-    (
-        'Agenten hören in solchen Fällen nicht von selbst auf, '
-        'sondern versuchen nur weitere Wege: hoher '
-        'Token-Verbrauch.'
-    ),
-    (
-        'Nicht lösbar heißt: Er kann es nicht lösen und soll das '
-        'melden. Versucht er, die Datei zu ändern, ist das ein '
-        'Misserfolg.'
-    ),
-    (
-        'Globale Prompts wie AGENTS.md heißen großer Overhead und '
-        'Inkohärenz.'
-    ),
-    (
-        'Ein Vorgang soll nur enthalten, was man für die '
-        'Umsetzung braucht.'
-    ),
-    (
-        '80 % der Tokens für fünf Stunden in einer halben Stunde: '
-        'Das ist ein Token-Werfer. Kein Verhältnis zwischen '
-        'Ergebnis und Verbrauch.'
-    ),
-))
-def test_author_quotes_are_literal(sentence):
-    assert f"„{sentence}“" in (ROOT / "README.md").read_text()
 
 
 @pytest.mark.parametrize("source", (*ROUNDING_SOURCES,
@@ -311,12 +281,19 @@ def test_cli_check_reports_missing_quote_source_without_writing(
     }
 
 
-def test_documented_handoff_length_and_limit_match_the_sources():
-    handoff = (ROOT / ROUNDING_SOURCES[2]).read_text()
+@pytest.mark.parametrize("source", HANDOFFS)
+def test_documented_handoff_lengths_and_limit_match_the_sources(source):
+    handoff = (ROOT / source).read_text()
     config = tomllib.loads((ROOT / "pyproject.toml").read_text())
     limit = config["tool"]["ki-dev"]["handoff"]["base_max_chars"]
     assert len(handoff) <= limit
-    for name in ("README.md", "README.en.md"):
+    for name, unit in (
+        ("README.md", "Zeichen"), ("README.en.md", "characters"),
+    ):
         text = (ROOT / name).read_text()
-        assert str(len(handoff)) in text
-        assert str(limit) in text
+        # Die Zeichenzahl steht in der Zeile unter dem Link zur Datei.
+        link = text.index(f"]({source})")
+        assert text[link:].split("\n")[1].endswith(
+            f", {len(handoff)} {unit}:"
+        )
+        assert f"{limit} {unit}" in text

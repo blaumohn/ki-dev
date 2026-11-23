@@ -336,7 +336,6 @@ def test_back_link_only_after_sections_without_subsections(repo):
     assert not before["### 1. Einrichten"]  # Ausprobieren hat Schritte
     assert before["## Stand"]
     assert nav not in lines[headings[-1] :]  # letzter Abschnitt
-    assert not any(line.startswith(">") for line in lines)
 
 
 def test_two_writes_give_the_same_readme(repo, results):

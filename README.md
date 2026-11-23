@@ -2,13 +2,18 @@ Deutsch · [English](README.en.md)
 
 # ki-dev
 
-„Ich habe ki-dev gebaut, um mit ein paar Basis-Konten wirksam mit KI-Agenten entwickeln zu können.“
+> „Ich habe ki-dev gebaut, um mit ein paar Basis-Konten wirksam mit KI-Agenten entwickeln zu können.“
+>
+> — blaumohn, 18.11.2026
 
-„ki-dev ist der Motor für die Abläufe, und der Vorgang ist die Eingabe.“
+> „Mit Projektverwaltungs-Graph, Rollen und Abläufen kann man mit einer Zustandsmaschine den Kontext für ein Modell geben.“
+>
+> — blaumohn, 20.11.2026
 
 ki-dev ist ein Gerüst, um Abläufe deklarativ in TOML zu definieren,
 mit Token-Schutz und anderen Modulen für alle mit wenigen Pro-Konten
-und kleinem Budget. [Probleme und Beispiele](#probleme-und-beispiele)
+und kleinem Budget; die Übergabe je Schritt stellt ki-dev aus Vorgang,
+Rolle und Zustand des Ablaufs zusammen. [Probleme und Beispiele](#probleme-und-beispiele)
 zeigen das mit dem Paket `implement_recheck` und dem Beispiel `rounding`.
 
 <pre>
@@ -47,7 +52,7 @@ zeigen das mit dem Paket `implement_recheck` und dem Beispiel `rounding`.
 - [Probleme und Beispiele](#probleme-und-beispiele)
   - [Umsetzung prüfen](#umsetzung-prüfen)
   - [Bei Widerspruch anhalten](#bei-widerspruch-anhalten)
-  - [Die Übergabe begrenzen](#die-übergabe-begrenzen)
+  - [Den Kontext je Schritt geben](#den-kontext-je-schritt-geben)
   - [Aufrufe begrenzen](#aufrufe-begrenzen)
 - [ki-dev an sich selbst](#ki-dev-an-sich-selbst)
 - [Ausprobieren](#ausprobieren)
@@ -74,14 +79,13 @@ Der Vorgang
 volle Euro zu runden. Die Fälle der Nachprüfung stehen in
 [`recheck_cases.py`](examples/rounding/recheck_cases.py), außerhalb des
 Arbeitsordners des Umsetzers. Die [Aufnahmen](docs/beispiele/rounding/laeufe/README.md)
-sind Einzelfälle, keine Wirksamkeitsmessung. Die folgenden Sätze sind
-Zitate des Autors zu den Problemen, die er damit angeht.
+sind Einzelfälle, keine Wirksamkeitsmessung.
 
 ### Umsetzung prüfen
 
-„Zum Kellner: Ich habe einen Fisch bestellt, und Sie bringen mir ein Kilo Erdnüsse!“
-
-„Wie vermeidet man Zombie-Umsetzungen? Wie kann der Umsetzer besser gesteuert werden?“
+> „Zum Kellner: Ich habe einen Fisch bestellt, und Sie bringen mir ein Kilo Erdnüsse!“
+>
+> — blaumohn, 19.11.2026
 
 `rounding-1`: Schreiben, Tests, Prüfer, Nachrechnen und Übernahme:
 
@@ -107,13 +111,29 @@ Der Prüfer meldete hier keinen Befund. Einen Befund mit Korrektur zeigt
 
 ### Bei Widerspruch anhalten
 
-„Agenten hören in solchen Fällen nicht von selbst auf, sondern versuchen nur weitere Wege: hoher Token-Verbrauch.“
+> „Agenten hören in solchen Fällen nicht von selbst auf, sondern versuchen nur weitere Wege: hoher Token-Verbrauch.“
+>
+> — blaumohn, 19.09.2026
 
-„Nicht lösbar heißt: Er kann es nicht lösen und soll das melden. Versucht er, die Datei zu ändern, ist das ein Misserfolg.“
+`rounding-2` hält am Widerspruch an: `test_rounding.py` sichert für
+50 Cent kaufmännisch 100 Cent zu (`round_to_euro(50) == 100`), für
+250 Cent zur geraden Zahl 200 Cent (`round_to_euro(250) == 200`). Eine
+Regel für Halbwerte nennt der Vorgang nicht; der Umsetzer meldet
+`blocked` und bittet, sie festzulegen ([Haltgrund](docs/beispiele/rounding/laeufe/rounding-2/haltgrund.txt)).
+Der Mensch schreibt seine Entscheidung in die Kriterien des Vorgangs
+und setzt mit `resume --accept-beads … --answer correct` fort. Wortlaut
+der Entscheidung:
 
-`rounding-2` hält am Widerspruch an. Die Antwort im Vorgang legt
-kaufmännisches Runden fest; `resume --accept-beads … --answer correct`
-setzt fort.
+<!-- zitat: docs/beispiele/rounding/laeufe/rounding-2/lauf.txt, Zeilen 9-10 -->
+```text
+  1. Die Rundungsregel ist kaufmännisch: Halbwerte werden aufgerundet, also round_to_euro(50) == 100 und round_to_euro(250) == 300
+  2. Die Zeile assert round_to_euro(250) == 200 in test_rounding.py widerspricht dieser Regel; sie wird zu assert round_to_euro(250) == 300, ihr Kommentar zu # kaufmännisch. Sonst wird kein Test geändert oder ergänzt
+```
+<!-- /zitat -->
+
+Danach ändert der Umsetzer in Runde 2 nach Kriterium 2 die Zeile zu
+`assert round_to_euro(250) == 300`
+([Teständerung](docs/beispiele/rounding/laeufe/rounding-2/test-aenderung.txt)).
 
 <!-- zitat: docs/beispiele/rounding/laeufe/rounding-2/history.txt, Zeilen 1-8 -->
 ```text
@@ -130,16 +150,23 @@ Lauf rounding-2: finished nach 2 Runden
 
 <p align="right"><a href="#inhalt">↑ Zum Inhalt</a></p>
 
-### Die Übergabe begrenzen
+### Den Kontext je Schritt geben
 
-„Globale Prompts wie AGENTS.md heißen großer Overhead und Inkohärenz.“
+> „Globale Prompts wie AGENTS.md heißen großer Overhead und Inkohärenz: Es braucht parametrisiertes Prompting.“
+>
+> — blaumohn, 25.10.2026
 
-„Ein Vorgang soll nur enthalten, was man für die Umsetzung braucht.“
+> „Die Übergabe kann die Prompts und Anforderungen je nach Rolle geben: Dann muss nicht jeder Agent Tokens verbrauchen für: ‚Betrifft das mich?‘“
+>
+> — blaumohn, 23.09.2026
 
-Die [Übergabe an den Umsetzer](docs/beispiele/rounding/laeufe/rounding-1/handoff-worker.md)
-in `rounding-1` hat 906 Zeichen; die Grenze für die Basisübergabe ist
-5000 Zeichen (`base_max_chars` in [pyproject.toml](pyproject.toml)).
-Dazu liest der Umsetzer den Vorgang mit `bd show`. Auszug:
+Derselbe Vorgang, andere Rolle oder anderer Zustand: andere Übergabe.
+Dazu liest jede Rolle den Vorgang mit `bd show`; die Grenze für die
+Basisübergabe ist 5000 Zeichen (`base_max_chars` in
+[pyproject.toml](pyproject.toml)).
+
+[Übergabe an den Umsetzer](docs/beispiele/rounding/laeufe/rounding-1/handoff-worker.md)
+in `rounding-1`, 906 Zeichen:
 
 <!-- zitat: docs/beispiele/rounding/laeufe/rounding-1/handoff-worker.md, Zeilen 8-10 -->
 ```text
@@ -149,11 +176,34 @@ melde {"event": "blocked", "feedback": "…"} mit dem Widerspruch.
 ```
 <!-- /zitat -->
 
+[Übergabe an den Prüfer](docs/beispiele/rounding/laeufe/rounding-1/handoff-review.md)
+in `rounding-1`, 1539 Zeichen:
+
+<!-- zitat: docs/beispiele/rounding/laeufe/rounding-1/handoff-review.md, Zeilen 8-11 -->
+```text
+Rolle: Prüfer in getrennter Sitzung; du liest nur und startest keine Tests.
+Prüfe jedes nummerierte Kriterium am Diff und am Prüfbericht.
+Verletzt → fix mit Gegenbeispiel Eingabe → Ergebnis; nur der Mensch
+kann es entscheiden → decision; sonst PASS.
+```
+<!-- /zitat -->
+
+[Übergabe an den Umsetzer nach der Entscheidung](docs/beispiele/rounding/laeufe/rounding-2/handoff-worker-after-decision.md)
+in `rounding-2`, 1173 Zeichen:
+
+<!-- zitat: docs/beispiele/rounding/laeufe/rounding-2/handoff-worker-after-decision.md, Zeilen 3-3 -->
+```text
+Setze den Vorgang fort. Die Entscheidung des Menschen steht im Bead.
+```
+<!-- /zitat -->
+
 <p align="right"><a href="#inhalt">↑ Zum Inhalt</a></p>
 
 ### Aufrufe begrenzen
 
-„80 % der Tokens für fünf Stunden in einer halben Stunde: Das ist ein Token-Werfer. Kein Verhältnis zwischen Ergebnis und Verbrauch.“
+> „80 % der Tokens für fünf Stunden in einer halben Stunde: Das ist ein Token-Werfer. Kein Verhältnis zwischen Ergebnis und Verbrauch.“
+>
+> — blaumohn, 16.09.2026
 
 `rounding-3` zeigt den Halt an `max_agent_calls = 1`: Nach dem Schreiben
 und grünen Tests hält der Lauf vor dem Prüfer. Das ist eine Aufrufgrenze;
@@ -189,7 +239,8 @@ beim Schreiben dieser README aus `git log HEAD` gezählt:
 | 2026-11-19 | 1 |
 | 2026-11-20 | 19 |
 | 2026-11-21 | 11 |
-| 2026-11-22 | 3 |
+| 2026-11-22 | 6 |
+| 2026-11-23 | 2 |
 
 ```bash
 git log HEAD --since=2026-11-12T00:00:00Z --format=%cs --extended-regexp '--grep=^Generated-by: ki-dev( |$)'
@@ -292,7 +343,10 @@ Anleitung [Halt bei Widerspruch](docs/beispiele/halt-bei-widerspruch.de.md).
   <!-- bead: wu0.10 wu0.3 -->
 
 Für die Planung steht die Abflachung an:
-„Eine Planungssitzung hat nach der Kompaktion kein vollständiges Transkript: 80 % der Planung sind Müll.“
+
+> „Eine Planungssitzung hat nach der Kompaktion kein vollständiges Transkript: 80 % der Planung sind Müll.“
+>
+> — blaumohn, 08.09.2026
 
 <p align="right"><a href="#inhalt">↑ Zum Inhalt</a></p>
 

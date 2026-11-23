@@ -71,6 +71,9 @@ def repo(tmp_path):
         "docs/beispiele/rounding/laeufe/rounding-1/history.txt",
         "docs/beispiele/rounding/laeufe/rounding-2/history.txt",
         "docs/beispiele/rounding/laeufe/rounding-1/handoff-worker.md",
+        "docs/beispiele/rounding/laeufe/rounding-2/lauf.txt",
+        "docs/beispiele/rounding/laeufe/rounding-1/handoff-review.md",
+        "docs/beispiele/rounding/laeufe/rounding-2/handoff-worker-after-decision.md",
         "docs/beispiele/rounding/laeufe/rounding-3/history.txt",
     ):
         target = tmp_path / name

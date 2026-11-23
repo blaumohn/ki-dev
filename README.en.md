@@ -2,15 +2,18 @@
 
 # ki-dev
 
-The author's words, translated from German:
+> “I built ki-dev to develop effectively with AI agents using a few basic accounts.”
+>
+> — blaumohn, 18.11.2026, translated from German
 
-“I built ki-dev to develop effectively with AI agents using a few basic accounts.”
-
-“ki-dev is the engine for the flows, and the task is the input.”
+> “With a project management graph, roles and flows, a state machine can give a model its context.”
+>
+> — blaumohn, 20.11.2026, translated from German
 
 ki-dev is a scaffold for defining flows declaratively in TOML, with
 usage protection and other modules for anyone with a few Pro accounts
-and a small budget. [Problems and examples](#problems-and-examples)
+and a small budget; ki-dev assembles the handoff for each step from the
+task, the role and the state of the flow. [Problems and examples](#problems-and-examples)
 show this with the `implement_recheck` package and the `rounding` example.
 
 <pre>
@@ -50,7 +53,7 @@ show this with the `implement_recheck` package and the `rounding` example.
 - [Problems and examples](#problems-and-examples)
   - [Check the implementation](#check-the-implementation)
   - [Halt on contradiction](#halt-on-contradiction)
-  - [Limit the handoff](#limit-the-handoff)
+  - [Give the context per step](#give-the-context-per-step)
   - [Limit calls](#limit-calls)
 - [ki-dev on itself](#ki-dev-on-itself)
 - [Try it](#try-it)
@@ -76,15 +79,14 @@ and, under `[recheck]`, the check command and its input file. The task
 cents to whole euros. The recheck cases are in
 [`recheck_cases.py`](examples/rounding/recheck_cases.py), outside the
 implementer's working folder. The [recordings](docs/beispiele/rounding/laeufe/README.md)
-are individual cases, not a measurement of effectiveness. The following
-quotations are the author's words, translated from German; the recorded
+are individual cases, not a measurement of effectiveness. The recorded
 excerpts remain in German.
 
 ### Check the implementation
 
-“To the waiter: I ordered a fish, and you bring me a kilo of peanuts!”
-
-“How do you avoid zombie implementations? How can the implementer be guided better?”
+> “To the waiter: I ordered a fish, and you bring me a kilo of peanuts!”
+>
+> — blaumohn, 19.11.2026, translated from German
 
 `rounding-1`: writing, tests, reviewer, recomputation and integration:
 
@@ -110,12 +112,29 @@ is shown in [schichten-2](docs/beispiele/schichten/laeufe/schichten-2/).
 
 ### Halt on contradiction
 
-“Agents do not stop on their own in such cases; they just try more routes: high token consumption.”
+> “Agents do not stop on their own in such cases; they just try more routes: high token consumption.”
+>
+> — blaumohn, 19.09.2026, translated from German
 
-“Unsolvable means: it cannot solve it and should report that. If it tries to change the file, that is a failure.”
+`rounding-2` halts on the contradiction: `test_rounding.py` asserts
+rounding half up from 50 cents to 100 cents (`round_to_euro(50) == 100`),
+but rounding half to even from 250 cents to 200 cents
+(`round_to_euro(250) == 200`). The task names no rule for halves; the
+implementer reports `blocked` and asks for the rule to be set
+([halt reason](docs/beispiele/rounding/laeufe/rounding-2/haltgrund.txt)). The human writes the decision into
+the task's criteria and continues with
+`resume --accept-beads … --answer correct`. Wording of the decision:
 
-`rounding-2` halts on the contradiction. The answer in the task specifies
-rounding half up; `resume --accept-beads … --answer correct` continues.
+<!-- zitat: docs/beispiele/rounding/laeufe/rounding-2/lauf.txt, Zeilen 9-10 -->
+```text
+  1. Die Rundungsregel ist kaufmännisch: Halbwerte werden aufgerundet, also round_to_euro(50) == 100 und round_to_euro(250) == 300
+  2. Die Zeile assert round_to_euro(250) == 200 in test_rounding.py widerspricht dieser Regel; sie wird zu assert round_to_euro(250) == 300, ihr Kommentar zu # kaufmännisch. Sonst wird kein Test geändert oder ergänzt
+```
+<!-- /zitat -->
+
+Afterwards, in round 2, the implementer changes the line to
+`assert round_to_euro(250) == 300` following criterion 2
+([test change](docs/beispiele/rounding/laeufe/rounding-2/test-aenderung.txt)).
 
 <!-- zitat: docs/beispiele/rounding/laeufe/rounding-2/history.txt, Zeilen 1-8 -->
 ```text
@@ -132,16 +151,23 @@ Lauf rounding-2: finished nach 2 Runden
 
 <p align="right"><a href="#contents">↑ Back to contents</a></p>
 
-### Limit the handoff
+### Give the context per step
 
-“Global prompts such as AGENTS.md mean large overhead and incoherence.”
+> “Global prompts such as AGENTS.md mean large overhead and incoherence: what is needed is parameterised prompting.”
+>
+> — blaumohn, 25.10.2026, translated from German
 
-“A task should contain only what is needed for implementation.”
+> “The handoff can give the prompts and requirements per role: then not every agent has to spend tokens on ‘Does this concern me?’”
+>
+> — blaumohn, 23.09.2026, translated from German
 
-The [handoff to the implementer](docs/beispiele/rounding/laeufe/rounding-1/handoff-worker.md)
-in `rounding-1` has 906 characters; the limit for the base handoff is
-5000 characters (`base_max_chars` in [pyproject.toml](pyproject.toml)).
-The implementer also reads the task with `bd show`. Excerpt:
+Same task, different role or different state: different handoff.
+Each role also reads the task with `bd show`; the limit for the base
+handoff is 5000 characters (`base_max_chars` in
+[pyproject.toml](pyproject.toml)).
+
+[Handoff to the implementer](docs/beispiele/rounding/laeufe/rounding-1/handoff-worker.md)
+in `rounding-1`, 906 characters:
 
 <!-- zitat: docs/beispiele/rounding/laeufe/rounding-1/handoff-worker.md, Zeilen 8-10 -->
 ```text
@@ -151,11 +177,34 @@ melde {"event": "blocked", "feedback": "…"} mit dem Widerspruch.
 ```
 <!-- /zitat -->
 
+[Handoff to the reviewer](docs/beispiele/rounding/laeufe/rounding-1/handoff-review.md)
+in `rounding-1`, 1539 characters:
+
+<!-- zitat: docs/beispiele/rounding/laeufe/rounding-1/handoff-review.md, Zeilen 8-11 -->
+```text
+Rolle: Prüfer in getrennter Sitzung; du liest nur und startest keine Tests.
+Prüfe jedes nummerierte Kriterium am Diff und am Prüfbericht.
+Verletzt → fix mit Gegenbeispiel Eingabe → Ergebnis; nur der Mensch
+kann es entscheiden → decision; sonst PASS.
+```
+<!-- /zitat -->
+
+[Handoff to the implementer after the decision](docs/beispiele/rounding/laeufe/rounding-2/handoff-worker-after-decision.md)
+in `rounding-2`, 1173 characters:
+
+<!-- zitat: docs/beispiele/rounding/laeufe/rounding-2/handoff-worker-after-decision.md, Zeilen 3-3 -->
+```text
+Setze den Vorgang fort. Die Entscheidung des Menschen steht im Bead.
+```
+<!-- /zitat -->
+
 <p align="right"><a href="#contents">↑ Back to contents</a></p>
 
 ### Limit calls
 
-“80 % of the tokens for five hours in half an hour: that is a token thrower. No proportion between result and consumption.”
+> “80 % of the tokens for five hours in half an hour: that is a token thrower. No proportion between result and consumption.”
+>
+> — blaumohn, 16.09.2026, translated from German
 
 `rounding-3` shows the halt at `max_agent_calls = 1`: after writing and
 passing tests, the run halts before the reviewer. This is a call limit;
@@ -191,7 +240,8 @@ counted from `git log HEAD` when writing this README:
 | 2026-11-19 | 1 |
 | 2026-11-20 | 19 |
 | 2026-11-21 | 11 |
-| 2026-11-22 | 3 |
+| 2026-11-22 | 6 |
+| 2026-11-23 | 2 |
 
 ```bash
 git log HEAD --since=2026-11-12T00:00:00Z --format=%cs --extended-regexp '--grep=^Generated-by: ki-dev( |$)'
@@ -293,9 +343,11 @@ shows a contradiction with a decision and `resume`.
   ([usage protection](docs/ausfuehrer.de.md#verbrauchsschutz), German).
   <!-- bead: wu0.10 wu0.3 -->
 
-Flattening is planned for planning sessions. In the author's words,
-translated from German:
-“A planning session has no complete transcript after compaction: 80 % of the planning is rubbish.”
+Flattening is planned for planning sessions:
+
+> “A planning session has no complete transcript after compaction: 80 % of the planning is rubbish.”
+>
+> — blaumohn, 08.09.2026, translated from German
 
 <p align="right"><a href="#contents">↑ Back to contents</a></p>
 
