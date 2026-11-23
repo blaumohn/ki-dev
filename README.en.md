@@ -245,7 +245,7 @@ counted from `git log HEAD` when writing this README:
 | 2026-11-20 | 19 |
 | 2026-11-21 | 11 |
 | 2026-11-22 | 6 |
-| 2026-11-23 | 2 |
+| 2026-11-23 | 5 |
 
 ```bash
 git log HEAD --since=2026-11-12T00:00:00Z --format=%cs --extended-regexp '--grep=^Generated-by: ki-dev( |$)'
