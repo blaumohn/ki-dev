@@ -6,12 +6,34 @@ import json
 from dataclasses import dataclass
 from pathlib import Path
 
+from jsonschema import Draft202012Validator
+
+_CLAUDE_SDK_INPUT = Draft202012Validator(
+    {
+        "required": ["turnOrigin", "promptSource"],
+        "not": {"required": ["origin"]},
+        "properties": {
+            "isSidechain": {"const": False},
+            "turnOrigin": {"const": "sdk"},
+            "promptSource": {"const": "sdk"},
+            "message": {
+                "required": ["role"],
+                "properties": {
+                    "role": {"const": "user"},
+                    "content": {"type": "string"},
+                },
+            },
+        },
+    }
+)
+
 
 @dataclass(frozen=True)
 class SessionHeader:
     cwd: str | None = None
     subagent: bool = False
     first_user_text: str | None = None
+    claude_sdk_input: bool = False
 
 
 def read_session_header(agent: str, path: Path) -> SessionHeader:
@@ -36,7 +58,15 @@ def read_session_header(agent: str, path: Path) -> SessionHeader:
                         subagent = True
                 text = _user_text(agent, row)
                 if text is not None:
-                    return SessionHeader(cwd, subagent, text)
+                    return SessionHeader(
+                        cwd,
+                        subagent,
+                        text,
+                        claude_sdk_input=(
+                            agent == "claude"
+                            and _CLAUDE_SDK_INPUT.is_valid(row)
+                        ),
+                    )
     except (OSError, UnicodeError, json.JSONDecodeError):
         # Unklassifiziert lassen; die Dialogprüfung meldet Lesefehler.
         return SessionHeader()

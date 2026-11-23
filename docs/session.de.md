@@ -85,6 +85,11 @@ Review-Aufträge, Codex-Subagenten sowie Arbeitsverzeichnisse unter
 `pytest-of-*`, `readme-check` und `readme-walkthrough`. `exclude_cwd` ergänzt
 diese Verzeichnismuster (`*` und `?` als Platzhalter).
 
+Bei Claude erkennt der Filter auch SDK-Aufträge am generierten Kopf mit
+`Schritt` beziehungsweise `Empfänger` und `Bead`. SDK-Sitzungen im
+Beispiel-Worktree `ki-dev/beispiele/ki-dev.XXXXXX/app-work` werden ebenfalls
+ausgeblendet.
+
 Damit werden auch automatische Claude-Aufträge ausgeblendet, deren
 SDK-Herkunft die spätere Dialogprüfung ablehnt. SDK-/exec-Herkunft allein und
 ein beliebiges temporäres Arbeitsverzeichnis reichen nicht zum Ausblenden.

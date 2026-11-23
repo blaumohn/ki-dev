@@ -20,6 +20,16 @@ _GENERATED_PROMPT = re.compile(
     r"^(?:Bauauftrag fuer Lauf|Unabhaengiger Review fuer Lauf) "
     r"[^\n]+, Runde [0-9]+\.\nArbeitsverzeichnis:"
 )
+_GENERATED_SDK_PROMPT = re.compile(
+    r"^(?:Schritt: (?:map|graph|materialize|implement|investigate)\n"
+    r"|(?:Schritt: review|Empfänger: Review-Agent "
+    r"\(bisherige, vom Schreibagenten getrennte Sitzung\))\n"
+    r"Reviewziel: (?:map|graph|materialize|implement|investigate)\n)"
+    r"Bead: [^\n]+\n\n"
+)
+_EXAMPLE_WORKTREE = re.compile(
+    r"/ki-dev/beispiele/ki-dev\.[A-Za-z0-9]{6}/app-work\Z"
+)
 
 
 def is_automatic_session(
@@ -33,7 +43,14 @@ def is_automatic_session(
         for pattern in (*_DEFAULT_EXCLUDES, *exclude_cwd)
     ):
         return True
-    return (
-        header.first_user_text is not None
-        and _GENERATED_PROMPT.match(header.first_user_text) is not None
+    if header.first_user_text is None:
+        return False
+    if _GENERATED_PROMPT.match(header.first_user_text):
+        return True
+    return header.claude_sdk_input and (
+        _GENERATED_SDK_PROMPT.match(header.first_user_text) is not None
+        or (
+            header.cwd is not None
+            and _EXAMPLE_WORKTREE.search(header.cwd) is not None
+        )
     )

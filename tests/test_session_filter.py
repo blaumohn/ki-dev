@@ -12,12 +12,22 @@ PROMPT = (
     "Bauauftrag fuer Lauf version-fix, Runde 1.\n"
     "Arbeitsverzeichnis: /tmp/tmp.example/app-work"
 )
+REVIEW_PROMPT = (
+    "Schritt: review\nReviewziel: implement\nBead: test-1\n\nPrüfe."
+)
+EXAMPLE_WORKTREE = "/cache/ki-dev/beispiele/ki-dev.ABC123/app-work"
 
 
 def classify(tmp_path, agent, rows, exclude=()):
     path = tmp_path / "session.jsonl"
     path.write_text("".join(json.dumps(row) + "\n" for row in rows))
     return is_automatic_session(agent, path, exclude)
+
+
+def sdk_input(prompt, **overrides):
+    row = claude.human(prompt, turnOrigin="sdk", promptSource="sdk")
+    del row["origin"]
+    return row | overrides
 
 
 @pytest.mark.parametrize("agent", ["codex", "claude"])
@@ -36,6 +46,42 @@ def test_generated_prompt_is_recognized_in_both_providers(
         else claude.human(prompt)
     )
     assert classify(tmp_path, agent, [row])
+
+
+@pytest.mark.parametrize(
+    "prompt",
+    [
+        REVIEW_PROMPT,
+        "Schritt: implement\nBead: test-1\n\nSetze um.",
+        REVIEW_PROMPT.replace(
+            "Schritt: review",
+            "Empfänger: Review-Agent (bisherige, vom Schreibagenten "
+            "getrennte Sitzung)",
+        ),
+    ],
+)
+def test_generated_claude_prompt_needs_sdk_origin(tmp_path, prompt):
+    assert classify(tmp_path, "claude", [sdk_input(prompt)])
+    assert not classify(tmp_path, "claude", [claude.human(prompt)])
+    incomplete = sdk_input(prompt, promptSource="typed")
+    assert not classify(tmp_path, "claude", [incomplete])
+
+
+def test_unknown_sdk_prompt_header_remains_visible(tmp_path):
+    entry = sdk_input("Schritt: review\nBead: test-1\n\n")
+    assert not classify(tmp_path, "claude", [entry])
+
+
+def test_example_worktree_needs_sdk_origin_and_exact_path(tmp_path):
+    prompt = "Bead: test-1\n\nBearbeite den Auftrag."
+    assert classify(
+        tmp_path, "claude", [sdk_input(prompt, cwd=EXAMPLE_WORKTREE)]
+    )
+    assert not classify(
+        tmp_path, "claude", [claude.human(prompt, cwd=EXAMPLE_WORKTREE)]
+    )
+    other = sdk_input(prompt, cwd=EXAMPLE_WORKTREE + "-alt")
+    assert not classify(tmp_path, "claude", [other])
 
 
 @pytest.mark.parametrize(
