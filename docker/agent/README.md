@@ -460,7 +460,10 @@ sie ohne eigene Werte durch:
   (`--dangerously-skip-permissions --setting-sources ""`).
 - `claude.settings`: werden in die erzeugte Claude-Settings-Datei übernommen
   (`skipDangerousModePermissionPrompt`, `disableAllHooks`,
-  `autoMemoryEnabled: false`).
+  `autoMemoryEnabled: false`, `idleCompaction: false`,
+  `remoteControlAtStartup: false`). `idleCompaction` aus: Claude fasst
+  ruhende Sitzungen nicht zusammen, der Kontextverbrauch bleibt sichtbar;
+  die Kontextgrenze setzt ki-dev.
 - `codex.args`: `--dangerously-bypass-approvals-and-sandbox`.
 - `codex.config`: werden als `-c key=value` übergeben (`features.hooks=false`).
 
