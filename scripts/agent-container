@@ -164,7 +164,7 @@ Template:    docker/agent/mount.example.yaml
 
 ../beads is always mounted at /beads when present; KI_DEV_AGENT_BEADS_REPO
 selects another checkout. If .beads/config.yaml uses lint.max-chars, its
-.build/linux/bd is required. Details: docker/agent/README.md
+.build/linux/bd is required. Details: docker/agent/betrieb.md#beads-entwicklung-unter-beads
 EOF
 }
 

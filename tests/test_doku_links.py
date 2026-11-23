@@ -1,11 +1,10 @@
 """Relative Links und Anker der öffentlichen Doku sind gültig.
 
-Geprüft werden ``README*.md`` und ``docs/*.md``. Der Test erfasst
-Markdown-Links samt Referenzdefinitionen und ``<a href>`` in
-``<pre>``-Skizzen. Anker folgen der GitHub-Schreibweise für
-Überschriften. In den Unterordnern
-von ``docs/`` (``docs/architecture`` ist Verlauf) zählt nur, dass jede
-verlinkte Datei existiert; so zeigt kein Link auf eine gelöschte Seite.
+Der Test erfasst Markdown-Links samt Referenzdefinitionen und
+``<a href>`` in ``<pre>``-Skizzen. Für ``README*.md``, ``docs/*.md``
+und ``docker/**/*.md`` prüft er Pfade und GitHub-Überschriftenanker.
+In den Unterordnern von ``docs/`` prüft er alle Pfade und zusätzlich
+die Anker von Zielen unter ``docker/``.
 """
 
 from __future__ import annotations
@@ -16,9 +15,11 @@ from pathlib import Path
 import pytest
 
 ROOT = Path(__file__).parent.parent
+DOCKER = ROOT / "docker"
 DOCS = [
     *sorted(ROOT.glob("README*.md")),
     *sorted((ROOT / "docs").glob("*.md")),
+    *sorted(DOCKER.rglob("*.md")),
 ]
 NESTED_DOCS = sorted(
     path for path in (ROOT / "docs").rglob("*.md")
@@ -59,10 +60,7 @@ def _links(path: Path) -> list[str]:
     ]
 
 
-@pytest.mark.parametrize(
-    "doc", DOCS, ids=lambda p: str(p.relative_to(ROOT))
-)
-def test_relative_links_and_anchors_resolve(doc):
+def _broken_links(doc: Path, *, check_all_anchors: bool) -> list[str]:
     broken = []
     for target in _links(doc):
         file_part, _, anchor = target.partition("#")
@@ -72,26 +70,25 @@ def test_relative_links_and_anchors_resolve(doc):
         if not resolved.exists() or (
             anchor
             and resolved.suffix == ".md"
+            and (check_all_anchors or resolved.is_relative_to(DOCKER))
             and anchor not in _anchors(resolved)
         ):
             broken.append(target)
-    assert broken == []
+    return broken
 
 
-def _missing_files(doc: Path) -> list[str]:
-    return [
-        target
-        for target in _links(doc)
-        if (file_part := target.partition("#")[0])
-        and not (doc.parent / file_part).resolve().exists()
-    ]
+@pytest.mark.parametrize(
+    "doc", DOCS, ids=lambda p: str(p.relative_to(ROOT))
+)
+def test_relative_links_and_anchors_resolve(doc):
+    assert _broken_links(doc, check_all_anchors=True) == []
 
 
 @pytest.mark.parametrize(
     "doc", NESTED_DOCS, ids=lambda p: str(p.relative_to(ROOT))
 )
-def test_nested_docs_link_only_existing_files(doc):
-    assert _missing_files(doc) == []
+def test_nested_docs_link_existing_files_and_docker_anchors(doc):
+    assert _broken_links(doc, check_all_anchors=False) == []
 
 
 @pytest.mark.parametrize(
@@ -109,11 +106,30 @@ def test_link_to_deleted_page_is_reported(tmp_path, link):
     target.write_text("# Abschnitt\n", encoding="utf-8")
     doc = tmp_path / "seite.md"
     doc.write_text(link, encoding="utf-8")
-    assert _missing_files(doc) == []
+    assert _broken_links(doc, check_all_anchors=False) == []
 
     target.unlink()
 
-    assert _missing_files(doc) == ["ziel.md#abschnitt"]
+    assert _broken_links(doc, check_all_anchors=False) == [
+        "ziel.md#abschnitt"
+    ]
+
+
+@pytest.mark.parametrize("filename", ["README.md", "betrieb.md"])
+def test_docker_link_to_deleted_anchor_is_reported(tmp_path, filename):
+    path = f"docker/agent/{filename}"
+    doc = tmp_path / "README.md"
+    doc.write_text(f"[Seite]({path}#abschnitt)\n", encoding="utf-8")
+    target = tmp_path / path
+    target.parent.mkdir(parents=True)
+    target.write_text("# Abschnitt\n", encoding="utf-8")
+    assert _broken_links(doc, check_all_anchors=True) == []
+
+    target.write_text("# Anderer Abschnitt\n", encoding="utf-8")
+
+    assert _broken_links(doc, check_all_anchors=True) == [
+        f"{path}#abschnitt"
+    ]
 
 
 @pytest.mark.parametrize(

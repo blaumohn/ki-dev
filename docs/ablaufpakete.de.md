@@ -182,6 +182,7 @@ Für den Lauf enthält `mock.toml` ein Profil mit `worker` und `review`
 ebenso die Einschränkung des Dateizugriffs `access_profile`; den
 Test-Finalizer setzt ausschließlich der Test ein.
 Die Suchreihenfolge ist lokale Ablaufdatei, `KI_DEV_FLOW_PATH`, Gerüst.
+Im Agent-Container [setzt Compose den Suchpfad](../docker/agent/README.md#ablaufpakete-ki_dev_flow_path).
 Fehlt ein Ablauf mit einem ausschließlich im Paket vorhandenen Namen,
 meldet die CLI „Ablauf NAME nicht gefunden“.
 
@@ -218,7 +219,6 @@ def package_ops(_flow):
     return CountOps()
 ```
 
-Im Agent-Container setzt Compose den Pfad (`docker/agent/README.md`).
 Die Abläufe unter `src/ki_dev/flow/` und `flow_ops/implement/` sind bis
 `ki-dev-ablauf-cak.7` Übergangsbestand.
 

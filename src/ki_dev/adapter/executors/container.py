@@ -2,7 +2,8 @@
 
 Liegt unter dem Executor: Adapter und Prüfbefehle bauen ihren Aufruf
 wie sonst, nur der Prozessstart setzt den Launcher davor. Der Launcher
-bindet genau den Worktree ``cwd`` ein (docker/agent/README.md).
+bindet den Worktree ``cwd`` ein
+(docker/agent/betrieb.md#worktree-modus---workdir).
 """
 
 from __future__ import annotations
