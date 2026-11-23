@@ -221,9 +221,8 @@ def test_invalid_notes_are_rejected_not_dropped(monkeypatch, tmp_path):
         read_issue_with_notes("x-1", tmp_path)
 
 
-def test_step_input_stays_without_notes(monkeypatch, tmp_path):
-    """Grenze von ``step`` (docs/step.de.md): keine Notizen, auch nicht
-    als Feld, das eine Vorlage aus Versehen nutzen könnte."""
+def test_read_issue_excludes_notes(monkeypatch, tmp_path):
+    """Bead-Notizen sind über den separaten Lesezugriff verfügbar."""
     _bd(monkeypatch, tmp_path, _bead(notes="GEHEIM"))
     assert "GEHEIM" not in repr(read_issue("x-1", tmp_path))
     assert not hasattr(BeadInput(), "notes")

@@ -12,9 +12,8 @@ ROOT = Path(__file__).resolve().parents[1]
 
 
 @pytest.mark.parametrize("language", ["", "en/"])
-@pytest.mark.parametrize("script", ["4-rollen.sh", "6-map-step.sh"])
-def test_readme_script_writes_repo_config(tmp_path, language, script):
-    source = ROOT / "readme-scripts" / language / script
+def test_readme_script_writes_repo_config(tmp_path, language):
+    source = ROOT / "readme-scripts" / language / "4-rollen.sh"
     text = source.read_text()
     block = re.search(
         r"cat >\.ki-dev/config.toml <<'EOF'[^\n]*\n.*?\nEOF",
@@ -26,12 +25,7 @@ def test_readme_script_writes_repo_config(tmp_path, language, script):
         local["bash"].run(
             args=["-eu", "-c", block[0]], retcode=0, timeout=10,
         )
-    sources = load_guideline_sources(tmp_path)
-    if script == "4-rollen.sh":
-        assert sources == ()
-        suffix = "en.md" if language else "de.md"
-        readme = ROOT / f"docs/beispiele/halt-bei-widerspruch.{suffix}"
-        assert block[0] in readme.read_text()
-    else:
-        assert sources == load_guideline_sources(ROOT)
-        assert len(sources) == 3
+    assert load_guideline_sources(tmp_path) == ()
+    suffix = "en.md" if language else "de.md"
+    readme = ROOT / f"docs/beispiele/halt-bei-widerspruch.{suffix}"
+    assert block[0] in readme.read_text()

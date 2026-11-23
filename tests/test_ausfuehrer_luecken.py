@@ -10,7 +10,7 @@ from pathlib import Path
 from ki_dev.ops.context.blocks import BLOCKS
 
 DOC = Path(__file__).parent.parent / "docs" / "ausfuehrer-luecken.de.md"
-SECTION = "## Techniken von ki-dev step im Betrieb"
+SECTION = "## Kontextbausteine und Techniken im Betrieb"
 ROW = re.compile(r"^\| `([a-z_]+)` \|", re.M)
 TECHNIQUES = (
     "Basisgrenze", "Vorlauf mit Bericht", "Sitzungsimport",
@@ -32,7 +32,7 @@ def test_jeder_baustein_genau_eine_zeile() -> None:
     assert not doubled, f"Zeile doppelt: {doubled}"
 
 
-def test_step_techniken_haben_zeilen() -> None:
+def test_techniken_haben_zeilen() -> None:
     rows = [
         line for line in _section().splitlines()
         if line.startswith("| ")

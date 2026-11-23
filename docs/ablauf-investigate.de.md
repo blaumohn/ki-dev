@@ -39,13 +39,11 @@ unter [Agenten im Container](ausfuehrer.de.md#agenten-im-container).
 
 ```bash
 ki-dev -f investigate start BEAD --profile untersuchung.toml
-ki-dev -f investigate step BEAD investigate
-ki-dev -f investigate step BEAD investigate.review investigate=ANTWORT.json
 ```
 
 Die Schreibantwort enthält den vollständigen Befund samt Vorschlägen im
 Feld `feedback`, auch nach Korrekturen. Dieses Feld wird dem Review
-übergeben; bei `step` muss die Antwortdatei angegeben werden. Es gilt die
+übergeben. Es gilt die
 Phasengrenze von 2000 Zeichen, auch nach Korrekturen. Sie muss kleiner als
 die Übergabegrenze `base_max_chars` sein; andernfalls wird der Ablauf beim
 Laden abgelehnt. Im Lauf bleiben die Antwort und das Ergebnis in den

@@ -33,8 +33,9 @@ show this with the `implement_recheck` package and the `rounding` example.
 - **Shipped:** the flow `implement` for code changes. Tests and a
   review in its own session are the gates before `main`
   ([problems and examples](#problems-and-examples)).
-- **Today:** `implement` runs on its own; you advance your own flows
-  step by step ([status](#status)).
+- **Today:** `implement` and custom flow packages such as
+  `implement_recheck` run on their own; the planning flows do not yet
+  ([status](#status)).
 - **Why this way:** gates and limits live in the flow's code, not in
   the prompt; the research behind this is in the
   [design decision](docs/vertiefung.en.md#design-decision).
@@ -281,9 +282,9 @@ shows a contradiction with a decision and `resume`.
   open.
 
 - **Planning flows on their own:** `ki-dev -f FLOW start` runs `implement`,
-  `investigate` and custom flow packages such as `implement_recheck` on their own. A human
-  advances the planning flows `map`, `graph` and `materialize` step by step with
-  `ki-dev step`
+  `investigate` and custom flow packages such as `implement_recheck` on their own. The planning
+  flows `map`, `graph` and `materialize` have no way through `start` and
+  `resume` yet
   ([planning example](docs/vertiefung.en.md#another-example-planning)).
   <!-- bead: ige.6.4.13 5ch.4 cak gna.7.4 -->
 - **Usage protection while running:** ki-dev checks the usage limits
@@ -305,7 +306,7 @@ for domain operations ([architecture](docs/vertiefung.en.md#architecture)).
 
 | You want … | Place |
 |---|---|
-| a custom flow | package in the search path `KI_DEV_FLOW_PATH` ([create a package](docs/ablaufpakete.de.md#paket-außerhalb-des-gerüsts), German); run packages with run support on their own with `ki-dev -f FLOW start`, planning flows with `ki-dev step` |
+| a custom flow | package in the search path `KI_DEV_FLOW_PATH` ([create a package](docs/ablaufpakete.de.md#paket-außerhalb-des-gerüsts), German); run on their own with `ki-dev -f FLOW start` |
 | to connect another agent CLI | scaffold: an executor ([executors](docs/ausfuehrer.de.md#executoren), German) |
 | to change roles, models or limits | profile ([step 3](docs/beispiele/halt-bei-widerspruch.en.md#3-save-the-profile)) |
 

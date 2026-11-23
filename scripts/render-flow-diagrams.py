@@ -29,7 +29,6 @@ FILES = (
     "docs/vertiefung.de.md",
     "docs/vertiefung.en.md",
     "docs/ausfuehrer.de.md",
-    "docs/step.de.md",
 )
 
 

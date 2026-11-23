@@ -50,7 +50,7 @@ def test_projection_uses_package_implementer_template(package):
     out = project_turn("schichten", "implement").text
     assert out.startswith("Schritt: implement\nBead: x-1")
     assert "Rolle: Umsetzer." in out
-    assert "ki-dev -f schichten step x-1 implement" in out
+    assert "ki-dev -f schichten resume RUN --answer" in out
     assert text("schichten", "role-implement", PACKAGE).split(
         "Rolle: Umsetzer."
     )[1].split("${answer_done}")[0] in out

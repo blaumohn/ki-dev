@@ -31,8 +31,8 @@ zeigen das mit dem Paket `implement_recheck` und dem Beispiel `rounding`.
 - **Mitgeliefert:** der Ablauf `implement` für Codeänderungen. Tests und
   ein Review in eigener Sitzung stehen als Tore vor `main`
   ([Probleme und Beispiele](#probleme-und-beispiele)).
-- **Heute:** `implement` läuft selbsttätig; eigene Abläufe führst du
-  Schritt für Schritt ([Stand](#stand)).
+- **Heute:** `implement` und eigene Ablaufpakete wie `implement_recheck`
+  laufen selbsttätig; die Planungsabläufe noch nicht ([Stand](#stand)).
 - **Warum so:** Tore und Grenzen stehen im Code des Ablaufs statt im
   Prompt; die Forschung dazu nennt die
   [Entwurfsentscheidung](docs/vertiefung.de.md#entwurfsentscheidung).
@@ -281,8 +281,8 @@ Anleitung [Halt bei Widerspruch](docs/beispiele/halt-bei-widerspruch.de.md).
 - **Planungsabläufe selbsttätig:** `ki-dev -f ABLAUF start` führt
   `implement`, `investigate` und eigene Ablaufpakete wie `implement_recheck`
   selbsttätig aus.
-  Die Planungsabläufe `map`, `graph` und `materialize` trägt ein Mensch mit
-  `ki-dev step` Schritt für Schritt weiter
+  Für die Planungsabläufe `map`, `graph` und `materialize` gibt es noch
+  keinen Weg über `start` und `resume`
   ([Planungsbeispiel](docs/vertiefung.de.md#weiteres-beispiel-planung)).
   <!-- bead: ige.6.4.13 5ch.4 cak gna.7.4 -->
 - **Laufender Verbrauchsschutz:** ki-dev prüft die Verbrauchsgrenzen vor
@@ -304,7 +304,7 @@ Python für fachliche Operationen
 
 | Du willst … | Ort |
 |---|---|
-| einen eigenen Ablauf | Paket im Suchpfad `KI_DEV_FLOW_PATH` ([Paket anlegen](docs/ablaufpakete.de.md#paket-außerhalb-des-gerüsts)); Pakete mit Laufunterstützung selbsttätig mit `ki-dev -f ABLAUF start`, Planungsabläufe mit `ki-dev step` |
+| einen eigenen Ablauf | Paket im Suchpfad `KI_DEV_FLOW_PATH` ([Paket anlegen](docs/ablaufpakete.de.md#paket-außerhalb-des-gerüsts)); selbsttätig mit `ki-dev -f ABLAUF start` |
 | eine weitere Agenten-CLI anbinden | Gerüst: ein Executor ([Executoren](docs/ausfuehrer.de.md#executoren)) |
 | Rollen, Modelle oder Grenzen ändern | Profil ([Schritt 3](docs/beispiele/halt-bei-widerspruch.de.md#3-profil-speichern)) |
 

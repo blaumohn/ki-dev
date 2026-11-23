@@ -50,7 +50,7 @@ Menschen scheiterte (3,5 von 4, siehe unten).
 5. Ausgabe und Tests: Versteht er vor dem Nachweis, was dieser zeigen soll?
    Kann er danach zwischen beobachtetem Verhalten, Lücke und Ziel unterscheiden?
 6. Nächste Handlung: Sind Voraussetzungen und Einrichtung erreichbar, wenn
-   er selbst erkunden möchte? Hilft `step`, Agenteneingaben und Übergänge zu verstehen?
+   er selbst erkunden möchte? Helfen die Übergaben eines Laufs mit dem Executor `manual`, Agenteneingaben und Übergänge zu verstehen?
 7. Lesepfad des Minimalbeispiels: Kann er nur mit der README sagen, was er
    zum Ausführen braucht, welche Befehle er in welcher Reihenfolge eingibt
    und woran er am Ende erkennt, dass es geklappt hat? Weiß er, bevor er

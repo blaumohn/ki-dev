@@ -101,8 +101,7 @@ write = ["design", "acceptance_criteria"]
 review = ["design", "acceptance_criteria"]
 
 # Laufdaten der Review-Übergabe und ihre Herkunft: Tatsachen und
-# Bericht des Vorlaufs (`ki-dev -f schichten step` nennt sie,
-# wenn sie fehlen).
+# Bericht des Vorlaufs.
 [phase.input]
 review = { facts = "preflight", report = "preflight", feedback = { from = "write", optional = true } }
 
@@ -119,18 +118,14 @@ review = "Review-Agent (nach deterministischem Vorlauf)"
 correction = "Umsetzer (implementer, bisherige Sitzung)"
 
 [phase.hint.write]
-done = """\
-`ki-dev -f schichten step {bead} \
-implement implement=ANTWORT.json` (Vorlauf, dann Review)"""
+done = "Bei manuellem Halt mit `ki-dev -f schichten resume RUN --answer ANTWORT_JSON` fortsetzen (Vorlauf, dann Review)."
 
 [phase.hint.review]
 PASS = "Finalisierung läuft mit `ki-dev -f schichten resume RUN`"
 fix = "Befunde an den Umsetzer (implementer) (bisherige Sitzung)"
 
 [phase.hint.correction]
-done = """\
-`ki-dev -f schichten step {bead} implement.correction \
-implement.correction=ANTWORT.json` (Vorlauf, dann Review)"""
+done = "Bei manuellem Halt mit `ki-dev -f schichten resume RUN --answer ANTWORT_JSON` fortsetzen (Vorlauf, dann Review)."
 
 [phase.hint.decision]
 accept = """\

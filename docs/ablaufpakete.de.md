@@ -32,13 +32,11 @@ Paket meint:   implement.review, checks → checks_passed, reviewer → claude
 
 Abhängigkeit nur Paket → Gerüst. Gemeinsame Teile wie das Review-Muster
 mit Vokabular und Befundklassen liegen einmal im Katalog
-(`flow/patterns/`). `step` ist kein Ablauf, sondern ein Befehl jedes
-Pakets: `ki-dev -f ABLAUF step BEAD ZUSTAND [ZUSTAND=DATEI …]` führt
-zustandslos einen Turn mit dem Executor `manual` aus. Der Schichtentest
-(`tests/test_schichten.py`) weist Ablauf-, Phasen- und Rollennamen als
-Literale in `runner/`, `ops/` und `step/` ab. `runner/*` importiert weder
-`ki_dev.step` noch `ki_dev.ops`; die Verdrahtung in `runner/cli.py` ist die
-Ausnahme.
+(`flow/patterns/`). Der Schichtentest (`tests/test_schichten.py`) weist
+Ablauf-, Phasen- und Rollennamen als Literale in `runner/`, `ops/` und
+`handoff/` ab. `runner/*` importiert weder `ki_dev.handoff` noch
+`ki_dev.ops` noch `ki_dev.flow_ops`; die Verdrahtung in `runner/cli.py`
+ist die Ausnahme.
 
 ### Rollen und Rechte
 
@@ -71,8 +69,8 @@ auf das Gerüst gibt es nicht, Fehlendes ist ein Ladefehler.
 
 Ein minimales Paket braucht kein eigenes Python. Das folgende Beispiel
 entspricht `tests/test_flow_package_external.py`: Der Test legt diese
-Dateien in einem temporären Paketordner an und prüft sowohl `step` als
-auch einen Mock-Lauf bis `finished` (mit temporärem Git-Repo und
+Dateien in einem temporären Paketordner an und prüft sowohl die
+gerenderte Übergabe als auch einen Mock-Lauf bis `finished` (mit temporärem Git-Repo und
 `StaticFinalizer`).
 
 ```text
@@ -171,7 +169,6 @@ ${answer_done}
 Aufruf außerhalb des Paketordners:
 
 ```sh
-KI_DEV_FLOW_PATH=/pfad/zu/pakete ki-dev -f implement step BEAD implement
 KI_DEV_FLOW_PATH=/pfad/zu/pakete ki-dev -f implement start BEAD \
   --profile mock.toml
 ```
@@ -461,18 +458,16 @@ Muster mit `extends`, kein Schalter.
 
 ## Ausführer
 
-- `ki-dev -f ABLAUF step` (`runner/package.py`): ein Turn des Ablaufs
-  ab dem genannten Zustand mit dem Executor `manual`, in einem Lauf nur
-  für diesen Aufruf (zustandslos); jede Übergabe (`turn`, `ask`) geht
-  über `runner/dispatch.py` an den Boten, mit einer Antwort des Aufrufs
-  geht es weiter, sonst gibt step die Übergabe aus. Daten von weiter
+- Übergaben (`handoff/`): Jede Übergabe (`turn`, `ask`) geht über
+  `runner/dispatch.py` an den Executor der Rolle. Daten von weiter
   vorn deklariert der Ablauf mit Herkunft (`input` an Operation oder
-  Kante). step kennt weder Zustandsarten noch Ereignisse
-  eines Musters: Deutung der Antworten, Katalog (`checks` über
-  `[op.checks]`), Wächter und Eingaben der Übergaben liefern die Ops
-  des Pakets (`ops` des Ablaufs, `package_ops(flow)`, Schnittstelle
-  `step/package.py`). Für das Review-Muster nennt der Katalog sie
-  einmal: `ops = "ki_dev.flow_ops.review"`.
+  Kante). Die Übergabeanbindung kennt weder Zustandsarten noch
+  Ereignisse eines Musters: Deutung der Antworten, Katalog (`checks`
+  über `[op.checks]`), Wächter und Eingaben der Übergaben liefern die
+  Ops des Pakets (`ops` des Ablaufs, `package_ops(flow)`,
+  Schnittstelle `handoff/package.py`). Für das Review-Muster nennt der
+  Katalog sie einmal: `ops = "ki_dev.flow_ops.review"`. Pflichtfelder,
+  Antworten und Laufbasis: [Antworten](antworten.de.md).
 - `ki-dev -f implement` (Paket `flow_ops/implement/`, eigener Ausführer
   `runtime.py`): die sieben externen Operationen (Arbeit, Nachweise,
   Review, Einfrieren, Historie, Prüfung, Integration) laufen über ihre
@@ -483,8 +478,7 @@ Muster mit `extends`, kein Schalter.
   einem Testablauf (`tests/package_fixtures.py`).
 
 `flow/implement.toml` nutzt das Review-Muster mit Vorlauf und der
-Finalisierung aus `ki_dev:finalize`. `step` hält nach PASS vor
-`implement.freeze` und nennt `ki-dev -f implement resume RUN`.
+Finalisierung aus `ki_dev:finalize`.
 Bis ige.6.4.13 ergänzt `flow_ops/implement/commands.py` die Review-Ops
 um die bisherigen Agentenbefehle; der Altvertrag liegt außerhalb von
 `flow/`. Die Umstellung dieser Befehle auf den gemeinsamen Ausführer

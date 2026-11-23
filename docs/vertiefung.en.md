@@ -260,8 +260,8 @@ checks that the shared core knows no flow or role names.
 The sketch shows the V1 architecture as
 [agreed](ausfuehrer-luecken.de.md#schichten-und-orte); ◇ means planned.
 Also missing until V1: `implement` runs through its own runner today
-instead of the shared runner, and a human advances custom flows with
-`ki-dev step` ([status](../README.en.md#status)).
+instead of the shared runner, and the planning flows have no way
+through `start` and `resume` yet ([status](../README.en.md#status)).
 <!-- bead: ige.6.4.13 5ch.4 cak -->
 
 | Term | Job in the example |
@@ -310,65 +310,8 @@ review = "review"
 correction = "worker"
 ```
 
-**Try it manually:** The following commands emit a handoff and then
-process a scripted review verdict. They show how the finding “section 2
-is missing” leads to correction. A complete mapping requires an agent
-or human to do the work between these steps.
-
-<!-- readme-script: readme-scripts/en/6-map-step.sh -->
-By hand, without agents, in the folder `ki-dev` from
-[setup](../README.en.md#1-set-up):
-
-```bash
-POLICIES="$PWD/docs/policies"  # ki-dev's guidelines, for the handoffs
-cd "$(mktemp -d "${TMPDIR:-/tmp}/ki-dev.XXXXXX")" && git init -q  # throwaway repo with a Beads project
-bd init --quiet --prefix calc --stealth --non-interactive
-mkdir docs && cp -r "$POLICIES" docs/
-mkdir -p .ki-dev
-cat >.ki-dev/config.toml <<'EOF'
-[guidelines]
-sources = [
-  { yaml = "docs/policies/programmierleitlinie.de.yaml", document = "docs/programmierleitlinie.de.md" },
-  { yaml = "docs/policies/technikleitlinie.de.yaml", document = "docs/technikleitlinie.de.md" },
-  { yaml = "docs/policies/arbeitsregeln.de.yaml", document = "docs/arbeitsregeln.de.md" },
-]
-EOF
-cat >notes.md <<'EOF'
-1. add(2, 3) should return 5.
-2. add(-1, 1) should return 0.
-EOF
-BEAD="$(bd create "Map the notes on add()" \
-  --description "Source map of notes.md" \
-  --acceptance "1. Every section of notes.md is mapped" \
-  --metadata '{"handoff": {"source_refs": ["notes.md"]}}' \
-  --silent)"  # mapping task with a source
-cat >verdict.json <<'EOF'  # the review's verdict as a file
-{"event": "fix", "detail": "Section 2 is not mapped",
- "requirement_ref": "AC1"}
-EOF
-ki-dev flow show map            # the flow as Mermaid
-ki-dev -f map step "$BEAD" map  # handoff to the mapping agent
-ki-dev -f map step "$BEAD" map.review map.review=verdict.json
-```
-
-<p align="right"><sub>✓ Run in an empty container · <a href="../tests/readme/test_6_map_step.sh">test</a></sub></p>
-
-```text
-Empfänger: Umsetzer (bisherige Sitzung)
-
-Review-Befund (fix, CHANGES, AC1): Section 2 is not mapped
-Bitte beheben. Melde anschließend nur zurück, was aus Diff und Prüfergebnissen nicht hervorgeht, etwa offene Entscheidungen oder Hindernisse.
-
-Zum Schluss genau ein JSON-Objekt: {} oder {"feedback": "…"} (done); bei fehlender Voraussetzung oder nötigen Änderungen, die der Auftrag nicht nennt: {"event": "blocked", "feedback": "…"} melden und aufhören. feedback nur, was aus Diff und Prüfergebnissen nicht hervorgeht (offene Entscheidungen, Hindernisse); sonst {}. Der Mensch gibt es als Antwort dieses Zustands an ki-dev weiter.
-
-Hinweis für den Menschen: Zustand map.review; Folgeschritte laut map.toml (Adapter manual, du trägst sie weiter):
-- fix → map.correction: Befunde an den Kartierungsagenten (bisherige Sitzung)
-```
-
-The second `step` reads the verdict `fix` from `verdict.json` and prints
-the handoff to the correction (German), above without the line with the
-bead ID.
-<!-- /readme-script -->
+`map` does not run on its own yet: the way through `start` and
+`resume` is missing until V1 ([status](../README.en.md#status)).
 
 <details>
 <summary>Map flow as a state diagram</summary>
@@ -414,7 +357,6 @@ stateDiagram-v2
 
 The [diagram check](../tests/test_flow_diagram.py) compares both state
 diagrams with their TOML sources.
-[Handoffs with step](step.de.md) (German)
 
 <p align="right"><a href="#contents">↑ Back to contents</a></p>
 

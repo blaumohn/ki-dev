@@ -263,8 +263,8 @@ dass der gemeinsame Kern keine Ablauf- oder Rollennamen kennt.
 Die Skizze zeigt die Architektur von V1, wie sie
 [vereinbart](ausfuehrer-luecken.de.md#schichten-und-orte) ist; ◇ ist
 geplant. Bis V1 fehlt außerdem: `implement` läuft heute über einen
-eigenen Ausführer statt über den Runner, und eigene Abläufe trägt ein
-Mensch mit `ki-dev step` weiter ([Stand](../README.md#stand)).
+eigenen Ausführer statt über den Runner, und die Planungsabläufe haben
+noch keinen Weg über `start` und `resume` ([Stand](../README.md#stand)).
 <!-- bead: ige.6.4.13 5ch.4 cak -->
 
 | Begriff | Aufgabe im Beispiel |
@@ -312,64 +312,8 @@ review = "review"
 correction = "worker"
 ```
 
-**Von Hand ausprobieren:** Die folgenden Befehle geben eine Übergabe aus
-und verarbeiten danach ein vorgegebenes Review-Urteil. Sie zeigen, wie der
-Befund „Abschnitt 2 fehlt“ zur Korrektur führt. Eine vollständige Kartierung
-erfordert die Arbeit eines Agenten oder Menschen zwischen diesen Schritten.
-
-<!-- readme-script: readme-scripts/6-map-step.sh -->
-Für dieses separate Beispiel im ki-dev-Klon beginnen
-([Einrichtung](../README.md#1-einrichten)); ki-dev und bd sind im PATH:
-
-```bash
-POLICIES="$PWD/docs/policies"  # Leitlinien für Übergaben
-cd "$(mktemp -d "${TMPDIR:-/tmp}/ki-dev.XXXXXX")" && git init -q  # Wegwerf-Repo mit Beads-Projekt
-bd init --quiet --prefix calc --stealth --non-interactive
-mkdir docs && cp -r "$POLICIES" docs/
-mkdir -p .ki-dev
-cat >.ki-dev/config.toml <<'EOF'
-[guidelines]
-sources = [
-  { yaml = "docs/policies/programmierleitlinie.de.yaml", document = "docs/programmierleitlinie.de.md" },
-  { yaml = "docs/policies/technikleitlinie.de.yaml", document = "docs/technikleitlinie.de.md" },
-  { yaml = "docs/policies/arbeitsregeln.de.yaml", document = "docs/arbeitsregeln.de.md" },
-]
-EOF
-cat >notes.md <<'EOF'
-1. add(2, 3) should return 5.
-2. add(-1, 1) should return 0.
-EOF
-BEAD="$(bd create "Map the notes on add()" \
-  --description "Source map of notes.md" \
-  --acceptance "1. Every section of notes.md is mapped" \
-  --metadata '{"handoff": {"source_refs": ["notes.md"]}}' \
-  --silent)"  # Kartierungsauftrag mit Quelle
-cat >verdict.json <<'EOF'  # Urteil des Reviews als Datei
-{"event": "fix", "detail": "Section 2 is not mapped",
- "requirement_ref": "AC1"}
-EOF
-ki-dev flow show map            # Ablauf als Mermaid
-ki-dev -f map step "$BEAD" map  # Übergabe an den Kartierungsagenten
-ki-dev -f map step "$BEAD" map.review map.review=verdict.json
-```
-
-<p align="right"><sub>✓ Im leeren Container ausgeführt · <a href="../tests/readme/test_6_map_step.sh">Test</a></sub></p>
-
-```text
-Empfänger: Umsetzer (bisherige Sitzung)
-
-Review-Befund (fix, CHANGES, AC1): Section 2 is not mapped
-Bitte beheben. Melde anschließend nur zurück, was aus Diff und Prüfergebnissen nicht hervorgeht, etwa offene Entscheidungen oder Hindernisse.
-
-Zum Schluss genau ein JSON-Objekt: {} oder {"feedback": "…"} (done); bei fehlender Voraussetzung oder nötigen Änderungen, die der Auftrag nicht nennt: {"event": "blocked", "feedback": "…"} melden und aufhören. feedback nur, was aus Diff und Prüfergebnissen nicht hervorgeht (offene Entscheidungen, Hindernisse); sonst {}. Der Mensch gibt es als Antwort dieses Zustands an ki-dev weiter.
-
-Hinweis für den Menschen: Zustand map.review; Folgeschritte laut map.toml (Adapter manual, du trägst sie weiter):
-- fix → map.correction: Befunde an den Kartierungsagenten (bisherige Sitzung)
-```
-
-Der zweite `step` liest das Urteil `fix` aus `verdict.json` und gibt die
-Übergabe an die Korrektur aus, oben ohne die Zeile mit der Bead-ID.
-<!-- /readme-script -->
+`map` läuft noch nicht selbsttätig: Der Weg über `start` und `resume`
+fehlt bis V1 ([Stand](../README.md#stand)).
 
 <details>
 <summary>Map-Ablauf als Zustandsdiagramm</summary>
@@ -415,7 +359,6 @@ stateDiagram-v2
 
 Die [Diagrammprüfung](../tests/test_flow_diagram.py) vergleicht beide
 Zustandsdiagramme mit ihren TOML-Quellen.
-[Übergaben mit step](step.de.md)
 
 <p align="right"><a href="#inhalt">↑ Zum Inhalt</a></p>
 

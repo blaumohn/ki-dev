@@ -55,7 +55,7 @@ Die Ablaufdatei nennt in `ops` das Modul, das ihre Befehle umsetzt
 Der Ausführer bindet bisher nur das mitgelieferte `implement.toml`; eine
 abweichende Datei wird abgewiesen.
 
-Aus dem Bead (Pflichtfelder wie bei `ki-dev -f implement step BEAD implement`):
+Aus dem Bead ([Pflichtfelder](antworten.de.md#pflichtfelder-je-zustand)):
 Titel, Beschreibung, Design und die Übersicht der Eltern-Epics werden
 `task`, `acceptance_criteria` (nummeriert `1.`, `2.` …) werden `AC1`,
 `AC2` …, `sources` ist `bd:BEAD` plus `metadata.handoff.source_refs`.
@@ -217,9 +217,9 @@ Modell und stehen deshalb im Profil.
 
 ```bash
 ki-dev -f implement resume RUN_ID --adapter review=manual   # Review einmal von Hand
-``` Der Mensch als Bote ist damit für diesen Ablauf nur ein Adapter;
-`ki-dev -f ABLAUF step` gibt dagegen zustandslos einzelne Übergaben
-aus (Spielplatz, [step](step.de.md)).
+```
+
+Der Mensch als Bote ist damit für diesen Ablauf nur ein Adapter.
 
 `awaiting_input` ist ein Halt des Ausführers, kein Zustand des Ablaufs
 (`AnswerPending` im Adaptervertrag, für jeden Transport gleich):

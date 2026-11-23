@@ -1,9 +1,11 @@
 """Relative Links und Anker der öffentlichen Doku sind gültig.
 
-Geprüft werden README.md, README.en.md und ``docs/*.md`` (ohne
-Unterordner; ``docs/architecture`` ist Verlauf),
-Markdown-Links und ``<a href>`` (Links in ``<pre>``-Skizzen). Anker
-folgen der GitHub-Schreibweise für Überschriften.
+Geprüft werden ``README*.md`` und ``docs/*.md``. Der Test erfasst
+Markdown-Links samt Referenzdefinitionen und ``<a href>`` in
+``<pre>``-Skizzen. Anker folgen der GitHub-Schreibweise für
+Überschriften. In den Unterordnern
+von ``docs/`` (``docs/architecture`` ist Verlauf) zählt nur, dass jede
+verlinkte Datei existiert; so zeigt kein Link auf eine gelöschte Seite.
 """
 
 from __future__ import annotations
@@ -15,11 +17,19 @@ import pytest
 
 ROOT = Path(__file__).parent.parent
 DOCS = [
-    ROOT / "README.md",
-    ROOT / "README.en.md",
+    *sorted(ROOT.glob("README*.md")),
     *sorted((ROOT / "docs").glob("*.md")),
 ]
+NESTED_DOCS = sorted(
+    path for path in (ROOT / "docs").rglob("*.md")
+    if path.parent != ROOT / "docs"
+)
 LINK = re.compile(r"(?<!!)\[[^\]]*\]\(([^)\s]+)\)")
+REFERENCE = re.compile(
+    r"^ {0,3}\[(?!\^)[^\]\n]+\]:[ \t]*(?:\n[ \t]*)?"
+    r"(?:<([^>\n]+)>|([^<\s]+))",
+    re.M,
+)
 HREF = re.compile(r'<a href="([^"]+)">')
 HEADING = re.compile(r"^#{1,6}\s+(.+?)\s*$", re.M)
 FENCE = re.compile(r"^```.*?^```", re.M | re.S)
@@ -38,9 +48,13 @@ def _anchors(path: Path) -> set[str]:
 
 def _links(path: Path) -> list[str]:
     text = FENCE.sub("", path.read_text(encoding="utf-8"))
+    targets = LINK.findall(text) + HREF.findall(text)
+    targets.extend(
+        angle or plain for angle, plain in REFERENCE.findall(text)
+    )
     return [
         target
-        for target in LINK.findall(text) + HREF.findall(text)
+        for target in targets
         if not re.match(r"^[a-z]+:", target)
     ]
 
@@ -62,6 +76,44 @@ def test_relative_links_and_anchors_resolve(doc):
         ):
             broken.append(target)
     assert broken == []
+
+
+def _missing_files(doc: Path) -> list[str]:
+    return [
+        target
+        for target in _links(doc)
+        if (file_part := target.partition("#")[0])
+        and not (doc.parent / file_part).resolve().exists()
+    ]
+
+
+@pytest.mark.parametrize(
+    "doc", NESTED_DOCS, ids=lambda p: str(p.relative_to(ROOT))
+)
+def test_nested_docs_link_only_existing_files(doc):
+    assert _missing_files(doc) == []
+
+
+@pytest.mark.parametrize(
+    "link",
+    [
+        "[Seite](ziel.md#abschnitt)\n",
+        "[Seite][verweis]\n\n[verweis]: ziel.md#abschnitt\n",
+        '[Seite][verweis]\n\n[verweis]:\n'
+        '  <ziel.md#abschnitt> "Titel"\n',
+    ],
+    ids=["inline", "referenz", "referenz-mit-titel"],
+)
+def test_link_to_deleted_page_is_reported(tmp_path, link):
+    target = tmp_path / "ziel.md"
+    target.write_text("# Abschnitt\n", encoding="utf-8")
+    doc = tmp_path / "seite.md"
+    doc.write_text(link, encoding="utf-8")
+    assert _missing_files(doc) == []
+
+    target.unlink()
+
+    assert _missing_files(doc) == ["ziel.md#abschnitt"]
 
 
 @pytest.mark.parametrize(

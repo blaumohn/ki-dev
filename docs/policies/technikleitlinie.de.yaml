@@ -127,16 +127,15 @@ sections:
         (Prozess abgestürzt, Kontextgrenze) in den Ausführer.
       - Schichtrichtung: Ablauf kennt weder Ausführer noch Adapter, Adapter
         kennen keinen Ablauf (`tests/test_schichten.py`).
-      - Gerüst und Paket: Das Gerüst (`runner/`, `ops/`, `step/`, Adapter,
+      - Gerüst und Paket: Das Gerüst (`runner/`, `ops/`, `handoff/`, Adapter,
         Executoren) ist Mechanik und kennt keine Rollen- und Phasennamen
         wie `implement`, `map` oder `worker`; sie stehen nur als Daten im
         Ablauf. Ein Paket (`flow/<ablauf>.toml`, seine Ops unter
         `flow_ops/`, Profil Rolle → Executor) setzt Teile des Gerüsts
-        zusammen; Abhängigkeit nur Paket → Gerüst. `step` ist ein
-        Befehl jedes Pakets (`ki-dev -f ABLAUF step`) und führt
-        zustandslos einen Turn mit dem Executor `manual` aus;
-        Zustandsarten und Ereignisse eines Musters, die Deutung der
-        Antworten und den Katalog kennt es nicht, sie liefern die Ops
+        zusammen; Abhängigkeit nur Paket → Gerüst. Die
+        Übergabeanbindung (`handoff/package.py`) kennt weder
+        Zustandsarten und Ereignisse eines Musters noch die Deutung der
+        Antworten und den Katalog; sie liefern die Ops
         des Pakets (`ops` des Ablaufs, beim Review-Muster einmal im
         Katalog: `flow_ops/review`). Gemeinsame Teile (Muster,
         Vokabular, Bausteine der Übergaben) liegen einmal im

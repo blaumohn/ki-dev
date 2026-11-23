@@ -23,10 +23,6 @@ ki-dev session transcript 0de11ef0-1ad2-48ad-af5c-45fa89e5ecab --agent claude --
 # .local/var/transcripts/261005T22_zustandstabelle_0de11ef0.jsonl
 ```
 
-Die Sitzungsordner und die Dialogprüfung sind dieselben wie bei
-[`step map`](step.de.md#sitzung-als-quelle-step-map). Beide Aufrufe
-verwenden denselben Serializer und denselben Speicher.
-
 ## Zeitraum und Quellen
 
 `--since` schließt die untere Grenze ein. Ein Datum (`YYYY-MM-DD`) beginnt um
@@ -71,7 +67,7 @@ Explizite Umgebungsvariablen haben Vorrang: Codex liest zuerst
 `KI_DEV_CODEX_SESSIONS_DIR`, dann `CODEX_HOME/sessions`, dann den Projektwert,
 sonst `~/.codex/sessions`. Claude liest `KI_DEV_CLAUDE_SESSIONS_DIR`, dann den
 Projektwert, sonst `~/.claude/projects`. Ungültige Konfiguration wird gemeldet.
-Diese Quellen gelten auch für direkte ID-Aufrufe und `step map`.
+Diese Quellen gelten auch für direkte ID-Aufrufe.
 
 Ein Sammelexport setzt nach einzelnen Lese- oder Speicherfehlern fort. Er
 meldet Anbieter, Sitzungs-ID und Diagnose auf stderr und endet bei mindestens
@@ -119,8 +115,7 @@ der Aufruf mit Exit 1. Ein Export- oder Dateidatum wird nicht als Ersatz
 eingesetzt. `--title` ist optional. Ein angegebener Titel muss nichtleerer
 Text mit höchstens 120 Zeichen sein und Buchstaben oder Ziffern enthalten.
 Ohne Titel steht `"title": null` im Kopf. Der Titel wird nie aus dem
-Prompttext abgeleitet. `step map` verlangt weiterhin einen Titel für die
-Quellenübergabe.
+Prompttext abgeleitet.
 
 **Inhalt:** Zeile 1 ist genau ein Kopf, danach folgt eine Nachricht je Zeile.
 
@@ -164,9 +159,6 @@ umbenannt oder konvertiert.
 | Auszugsformat A | Quellen-Beads scy8 und pxhz (nicht veröffentlicht) | Index-Zeilen eines Sitzungsarchivs (`document_id`, `message_role`, …) | nur inventarisiert |
 | Auszugsformat B | Quellen-Beads 4bck und 2m38 (nicht veröffentlicht) | `ordinal, role, text` | nur inventarisiert |
 | Auszugsformat C | Quellen-Beads 0cnn, skkh, 78o3 und 7zrv (nicht veröffentlicht) | `role, text, timestamp` | nur inventarisiert |
-
-Frühere Quellen-Beads mit Verweis auf `handoff-v0` bleiben für `step map`
-gültig, solange die Datei vorhanden ist.
 
 ## Aufrufe und Schreibwirkungen
 

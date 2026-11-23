@@ -89,9 +89,6 @@ Auftrag; Umsetzer und Review sehen ihn.
   nicht Umgesetztes nennt der Review in `answers.open_notes` und
   `observations`. Eine verbindliche Anforderung gehört in die Kriterien,
   nicht in die Notizen.
-- **Unterschied zu `step`:** Der Baubericht liegt dem Review hier ohnehin
-  vor. Die Übergaben von `step` übernehmen Notizen bewusst nicht
-  ([step.de.md](step.de.md#grenzen)).
 
 ## Statusabfrage ohne Fortschreiben
 

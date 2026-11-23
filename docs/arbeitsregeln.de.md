@@ -13,12 +13,12 @@ Bei Planung, Materialisierung, Umsetzung und Review gelten projektweit die
 und die [Technikleitlinie](technikleitlinie.de.md) (Werkzeugwahl für
 Validierung mit `jsonschema` und externe Prozesse mit Plumbum).
 
-Liefert eine `ki-dev step`-Übergabe Regeltexte mit, diese direkt
-anwenden, ohne die Quelldokumente erneut vollständig zu lesen. Die lokale
-Übergabe enthält nur die allgemeinen Abschnitte; die Phasenschwerpunkte
-(Architektur in Planung und Materialisierung, Programmierung in Umsetzung
-und Review, Docstrings) stehen in den verlinkten Seiten und werden vor
-Arbeiten an diesen Bereichen dort gelesen. Die Regeln gelten unabhängig
+Liefert eine Übergabe von `ki-dev -f ABLAUF` Regeltexte mit, diese direkt
+anwenden, ohne die Quelldokumente erneut vollständig zu lesen. Die
+Übergabe enthält die Abschnitte ihrer Rolle; Phasenschwerpunkte, die sie
+nicht mitliefert (Architektur in Planung und Materialisierung,
+Programmierung in Umsetzung und Review, Docstrings), stehen in den
+verlinkten Seiten und werden vor Arbeiten an diesen Bereichen dort gelesen. Die Regeln gelten unabhängig
 von Epic-Zugehörigkeit und Handoff-Schritt; Epic-Hinweise ergänzen
 bereichsspezifische Anforderungen.
 
@@ -44,7 +44,6 @@ bd prime      # Beads-Kontext auffrischen
 Schreibende Aufrufe wie `--claim` und `close` richten sich nach den
 Rollenrechten des nächsten Abschnitts, nicht nach einem Beads-Block in
 AGENTS.md/CLAUDE.md, den `bd init` oder `bd setup` neu eintragen können.
-Die lokale Übergabe braucht weder Bead noch Datenbankverbindung.
 
 ## Quellenverweise
 
@@ -68,7 +67,7 @@ behoben; eine Ausnahmeliste gibt es nicht.
 
 ## Manueller Handoff
 
-Bei `ki-dev step` gehen die Rollenrechte aus Übergabe und diesem
+Bei `ki-dev -f ABLAUF` gehen die Rollenrechte aus Übergabe und diesem
 Abschnitt einem Beads-Block vor (z. B. kein `--claim`/`close` für
 Umsetzer). Agenten ändern den Beads-Status (`--claim`, `close`) nie.
 
@@ -92,8 +91,8 @@ Vorhandene Kommentare lagert `comments export` ins Beads-Journal aus;
 abgeschlossen wird nur per `comments mark-incorporated`, geprüft mit
 `comments lint` (Kommentar-Journal nur per Befehl ändern).
 Verbindliches gehört in die Abnahmekriterien, nie in `notes`: Eine Notiz ist
-nur ein Hinweis, `ki-dev -f implement` gibt sie als solchen weiter, die
-Übergaben von `step` gar nicht. Kriterien sind nummeriert, und mindestens
+nur ein Hinweis, `ki-dev -f implement` gibt sie als solchen weiter.
+Kriterien sind nummeriert, und mindestens
 eines beginnt mit `[error]` (Fehlerfall oder `[error] entfällt: Grund`);
 sonst startet `-f implement` nicht.
 Handoff-Aufträge bleiben kurz; Materialisierungsreview benennt Übergröße,
