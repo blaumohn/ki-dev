@@ -12,10 +12,10 @@ Umweg über ein Hilfsmodul ist ebenso eine Abhängigkeit.
   Paket-Ops, Kontext, Katalog und Executoren zusammen. Nur dieses
   Modul darf diese Schichten importieren; die übrigen Runner-Module
   hängen nie von diesem Einstieg ab.
-- ``ki_dev.handoff`` verbindet Ausführer und Paket-Ops. Es nutzt
-  ``ki_dev.runner`` und lädt die Ops des Pakets über die Deklaration
-  ``ops`` des Ablaufs (:mod:`ki_dev.handoff.package`). Der Ausführer
-  und die Paket-Ops bleiben durch die Schnittstelle getrennt.
+- ``ki_dev.handoff`` nutzt ``ki_dev.runner``. Der Ausführer selbst
+  kennt die Übergabeanbindung nie. Sie lädt Katalog, Antwortdeutung
+  und Eingaben der Übergaben als Paket-Ops über ``ops`` des Ablaufs
+  (:mod:`ki_dev.handoff.package`) und importiert sie nie direkt.
 - ``ki_dev.ops`` setzt deklarierte Operationen um (``checks``) und
   liefert Kontextquellen (``context``: Bead-Eingabe, Leitlinien,
   Grenzen, Beads-Leser); es kennt weder Ausführer noch Adapter noch
@@ -336,8 +336,8 @@ def test_handoff_knows_no_pattern_vocabulary():
 
 
 def test_handoff_leaves_verdicts_and_checks_to_the_package():
-    """Die Übergabeanbindung lädt die Ops des Pakets über ``ops`` des
-    Ablaufs. Sie importiert nur Fehlerarten für Exitcodes."""
+    """Die Übergabeanbindung importiert Paket-Ops, Urteilsdeutung,
+    Review-Ausgabe und Ausführung des Vorlaufs nicht direkt."""
     forbidden = (
         "ki_dev.flow_ops",
         "ki_dev.review_decision",

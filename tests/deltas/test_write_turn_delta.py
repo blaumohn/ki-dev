@@ -107,7 +107,7 @@ def test_assess_step_delta_rejects_run_scope(work_repo: Path):
     base = capture_media_refs(work_repo)
     result = checkpoint_step_result(work_repo, message=_MSG)
     run_total = build_run_delta(work_repo, base, result)
-    with pytest.raises(ValueError, match="STEP-Delta"):
+    with pytest.raises(ValueError, match="Schrittdelta"):
         assess_step_delta(run_total)
 
 

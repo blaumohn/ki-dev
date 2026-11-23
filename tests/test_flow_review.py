@@ -85,6 +85,7 @@ def test_new_source_starts_again_at_the_existing_map(name):
     (transition,) = FLOWS[name].outgoing("source")
     assert transition.target == "finished"
     assert "ki-dev -f map start KARTE" in transition.hint
+    assert "Sitzung als Quelle" in transition.hint
     assert "keine zweite" in transition.hint
 
 

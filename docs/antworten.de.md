@@ -98,12 +98,18 @@ Antworten je Zustandsart; jede Antwort ist ein JSON-Objekt:
 | `P`, `P.correction` | `{"event": "blocked", "feedback": "…"}` | `blocked → P.blocked` (auch nach Dateiänderungen, ohne Vorlauf und Review) |
 | `P.blocked` | `{"event": "accept"}` oder `{"event": "correct"}` | Lauf ohne Integration beenden oder Schreiben in `P` fortsetzen |
 | `P.review` | `event`, `detail` und `requirement_ref` sind Pflicht. Bei deklarierten Prüffragen wie in `implement.review` sind auch `answers` und `observations` Pflicht. Optional `preflight_args`/`preflight_skip` bei Nicht-PASS. | das Urteil |
-| `P.decision`, `source` (Mensch) | `{"event": "accept"}` (bzw. `approve` mit Finalisierung, `correct`, `source`, `imported`) | das genannte; `approve` nur nach vollständigem grünem Vorlauf |
+| `P.decision` (Mensch) | `{"event": "accept"}` (bzw. `approve` mit Finalisierung, `correct`, `source`) | das genannte; `approve` nur nach vollständigem grünem Vorlauf |
 
 Die Übergaben für Schreiben und Korrektur nennen ihr Format am Ende
 (`turns/answer-done.txt`), die des Reviews das Urteil
 (`turns/answer-json.txt`). Beim Executor `manual` gibt der Mensch die
 Antwort mit `ki-dev -f ABLAUF resume RUN --answer ANTWORT_JSON` weiter.
+
+Am Quellhalt `source` endet der bisherige Lauf ohne Integration.
+`imported` bezeichnet im Ablauf den Weg zu einer neuen Kartierung.
+Der Ausführer weist `resume` am Quellhalt auch mit `imported` als
+Antwort ab. Ergänze die Sitzung als Quelle zur bestehenden Karte und
+starte mit `ki-dev -f map start KARTE` einen neuen Lauf.
 
 Die Schreibantwort darf optional `event` nennen: erlaubt sind die aus dem
 Zustand führenden Ereignisse. Ohne `event` gilt `done`. Bei `blocked` ist

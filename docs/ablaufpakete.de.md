@@ -468,18 +468,11 @@ Muster mit `extends`, kein Schalter.
   Schnittstelle `handoff/package.py`). Für das Review-Muster nennt der
   Katalog sie einmal: `ops = "ki_dev.flow_ops.review"`. Pflichtfelder,
   Antworten und Laufbasis: [Antworten](antworten.de.md).
-- `ki-dev -f implement` (Paket `flow_ops/implement/`, eigener Ausführer
-  `runtime.py`): die sieben externen Operationen (Arbeit, Nachweise,
-  Review, Einfrieren, Historie, Prüfung, Integration) laufen über ihre
-  Bindungen im auslaufenden `flow_ops/implement/legacy_implement.toml`.
+- `ki-dev -f implement` bindet über `ops = "ki_dev.runner.cli"` die
+  Paketbefehle des gemeinsamen Ausführers. `flow/implement.toml`
+  deklariert das Review-Muster mit Vorlauf und die Finalisierung aus
+  `ki_dev:finalize`.
 - `runner/package.py` ist der generische Ausführer ohne Fachwissen:
   Regionen aus `runner/run.toml`, `RunStore`, Abbruchfenster
   (`repeatable`, `uncertain`, `reconcile`). Ihn prüfen die Tests mit
   einem Testablauf (`tests/package_fixtures.py`).
-
-`flow/implement.toml` nutzt das Review-Muster mit Vorlauf und der
-Finalisierung aus `ki_dev:finalize`.
-Bis ige.6.4.13 ergänzt `flow_ops/implement/commands.py` die Review-Ops
-um die bisherigen Agentenbefehle; der Altvertrag liegt außerhalb von
-`flow/`. Die Umstellung dieser Befehle auf den gemeinsamen Ausführer
-folgt in ige.6.4.13.

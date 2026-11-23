@@ -13,8 +13,8 @@ Eskalation des Ablaufs hält ``halt`` an, ein wartender Ablaufzustand
 ebenso, das Ende des Ablaufs beendet den Lauf. Der Ausführer leitet aus
 Phasen keine Lauf-Ereignisse ab.
 
-Jede genommene Kante wird ein :class:`Step` ihrer Region
-(:meth:`RunMachine.drain_steps`); der Ausführer schreibt sie ins
+Die Maschine sammelt die genommenen Kanten mit ihrer Region
+(:meth:`RunMachine.drain_steps`). Der Ausführer schreibt sie ins
 Ereignisprotokoll, bevor er den Datensatz ersetzt.
 """
 

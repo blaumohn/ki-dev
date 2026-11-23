@@ -50,10 +50,10 @@ ki-dev -f implement proj-42 --adapter review=manual   # Review von Hand
 `KI_DEV_FLOW_PATH`, dann das mitgelieferte Paket (`ki_dev/flow/`); die
 gefundene Datei steht auf stderr.
 
-Die Ablaufdatei nennt in `ops` das Modul, das ihre Befehle umsetzt
-(`ki_dev.flow_ops.implement`: `start`, `resume`, `status`, `history`).
-Der Ausführer bindet bisher nur das mitgelieferte `implement.toml`; eine
-abweichende Datei wird abgewiesen.
+`implement.toml` bindet über `ops = "ki_dev.runner.cli"` die Befehle
+`start`, `resume`, `status` und `history` des gemeinsamen Ausführers.
+Der Einstieg verbindet den gewählten Ablauf mit den Paket-Ops und
+dem Ausführer in `ki_dev.runner.package`.
 
 Aus dem Bead ([Pflichtfelder](antworten.de.md#pflichtfelder-je-zustand)):
 Titel, Beschreibung, Design und die Übersicht der Eltern-Epics werden

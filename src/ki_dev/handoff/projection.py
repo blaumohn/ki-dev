@@ -162,7 +162,7 @@ class Package:
             self.check_edge(
                 request.position, event, {**data, **update}
             )
-        with TemporaryDirectory(prefix="ki-dev-step-") as root:
+        with TemporaryDirectory(prefix="ki-dev-handoff-") as root:
             store = RunStore(Path(root), request.bead_id)
             runner = PackageRunner(
                 self.flow, self.bound, store,

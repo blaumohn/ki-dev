@@ -89,7 +89,7 @@ def assess_step_delta(
     daraus Rueckkopplung oder Eskalation ableiten.
     """
     if step_delta.scope is not DeltaScope.STEP:
-        raise ValueError("assess_step_delta erwartet einen STEP-Delta")
+        raise ValueError("Ein Schrittdelta ist erforderlich")
     if not step_delta.is_empty:
         return StepDeltaAssessment.EFFECTIVE
     if worker_signal is None:

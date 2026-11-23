@@ -203,7 +203,9 @@ class ControllerContext:
                 "ControllerContext.task darf nicht leer sein"
             )
         if self.step_delta.scope is not DeltaScope.STEP:
-            raise ValueError("step_delta muss Scope STEP haben")
+            raise ValueError(
+                "step_delta muss zur aktuellen Runde gehören"
+            )
         run_delta = self.run_delta
         if (
             run_delta is not None

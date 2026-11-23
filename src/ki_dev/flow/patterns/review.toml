@@ -113,8 +113,8 @@ source = "source"
 event = "imported"
 target = "finished"
 hint = """\
-`ki-dev -f map start KARTE`; \
-bestehende Karte ergänzen, keine zweite"""
+Sitzung als Quelle zur bestehenden Karte hinzufügen, keine zweite Karte anlegen. \
+Dann `ki-dev -f map start KARTE`."""
 
 # --- Muster: Schreiben, getrenntes Review, Korrektur, Entscheidung ----
 # Lokale Zustände: write heißt wie die Phase, die übrigen PHASE.LOKAL.
