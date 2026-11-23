@@ -8,6 +8,7 @@ import pytest
 from ki_dev.adapter.mock import MockAnswers
 from ki_dev.deltas import ChangeMedium, VcsRef
 from ki_dev.runner import cli, resume
+from ki_dev.runner.history import _timeline
 from ki_dev.runner.history_format import REASON_LINES, WIDTH, _human
 from tests.executor_specs import LOCAL
 from tests.test_review_findings import _core
@@ -257,4 +258,26 @@ def test_technical_halt_keeps_non_event_answer_in_history(
         "  Runde 1  Mensch    " + answer + (
             "; limits.run.max_agent_calls 1 → 10"
         ),
+    ]
+
+
+EARLY, LATE = "2026-11-23T10:00:00+00:00", "2026-11-23T10:00:01+00:00"
+
+
+def test_resumption_is_placed_by_log_position_not_by_clock():
+    """Eine zurückgestellte Uhr (Container, VM) ändert den Verlauf
+    nicht: Die Fortsetzung steht hinter der Kante, nach der sie kam."""
+    events = [{"line": 1, "ts": LATE}, {"line": 2, "ts": EARLY}]
+    data = {"resumptions": [{"ts": LATE, "after_line": 1}]}
+    assert [
+        (kind, row.get("line")) for kind, row in _timeline(events, data)
+    ] == [("event", 1), ("resume", None), ("event", 2)]
+
+
+def test_run_without_log_position_is_ordered_by_time():
+    """Läufe vor dieser Angabe ordnet weiter der Zeitpunkt."""
+    events = [{"line": 1, "ts": EARLY}, {"line": 2, "ts": LATE}]
+    data = {"resumptions": [{"ts": LATE}]}
+    assert [kind for kind, _ in _timeline(events, data)] == [
+        "event", "event", "resume",
     ]

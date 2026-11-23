@@ -328,8 +328,12 @@ def resume_run(
             if (changes or beads is not None or answer is not None
                     or profile_name is not None
                     or extra or skip):
+                events = store.load_events()
                 document = {
                     "ts": datetime.now(UTC).isoformat(),
+                    # Stelle im Ereignisprotokoll: ordnet die
+                    # Fortsetzung im Verlauf, unabhängig von der Uhr.
+                    "after_line": events[-1]["line"] if events else 0,
                     "profile_sha256": profile.sha256,
                     "changes": changes, "answer": answer,
                     "preflight": current.data["preflight"],

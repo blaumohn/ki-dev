@@ -173,12 +173,26 @@ def run_history(store: RunStore) -> list[str]:
 
 
 def _timeline(events: list[dict], data: dict) -> list[tuple[str, dict]]:
-    """Fortsetzungen und Kanten nach ihrem gespeicherten Zeitpunkt."""
-    entries = [
-        *(("event", row) for row in events),
-        *(("resume", row) for row in data.get("resumptions", [])),
+    """Kanten in der Reihenfolge des Protokolls; jede Fortsetzung steht
+    hinter der letzten Kante vor ihr (``after_line``). Die Uhr ordnet
+    nur Läufe, deren Fortsetzungen diese Angabe noch nicht tragen: Sie
+    kann in Containern und VMs zurückspringen."""
+    resumptions = data.get("resumptions", [])
+    if not all("after_line" in row for row in resumptions):
+        entries = [
+            *(("event", row) for row in events),
+            *(("resume", row) for row in resumptions),
+        ]
+        return sorted(
+            entries,
+            key=lambda entry: datetime.fromisoformat(entry[1]["ts"]),
+        )
+    placed = [
+        ((row["line"], 0, 0), ("event", row)) for row in events
+    ] + [
+        ((row["after_line"], 1, index), ("resume", row))
+        for index, row in enumerate(resumptions)
     ]
-    return sorted(
-        entries,
-        key=lambda entry: datetime.fromisoformat(entry[1]["ts"]),
-    )
+    return [
+        entry for _, entry in sorted(placed, key=lambda item: item[0])
+    ]
