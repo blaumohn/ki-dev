@@ -12,7 +12,7 @@ import re
 
 ROWS = ("  Runde ", "  Halt ", "  Abschluss ", "  Offen ", " " * 21)
 # Antwort auf eine Prüffrage oder Beobachtung, mit Folgezeilen tiefer
-# eingerückt (flow_ops/implement/history.py).
+# eingerückt (runner/history_format.py).
 _FINDING = re.compile(r" {21}(?:[a-z_]+|Beobachtung): ")
 _FOLLOWING = " " * 23
 

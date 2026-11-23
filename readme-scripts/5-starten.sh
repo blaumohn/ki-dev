@@ -1,6 +1,7 @@
 # Weiter in `app-work`. ki-dev ruft jetzt die Agenten auf; je nach
-# Modell dauert das Sekunden bis Minuten. Mit `-v` zeigt ki-dev
-# Zustandswechsel und Agentenausgabe live.
+# Modell dauert das Sekunden bis Minuten. `start` ist der Standardbefehl
+# und darf entfallen: `ki-dev -f implement start "$BEAD"` ist derselbe
+# Aufruf.
 #
 # ```bash
 ki-dev -f implement "$BEAD" --run-id version-fix  # Profil default

@@ -66,22 +66,6 @@ def _findings(label: str, decision: dict) -> list[str]:
     return lines
 
 
-def _open_observations(
-    rounds: dict[int, dict[str, list[dict]]],
-) -> list[str]:
-    """Nach der Integration schließt nichts den Bead: Beobachtungen des
-    letzten Reviews warten auf den Menschen."""
-    reviews = rounds[max(rounds)].get("review", []) if rounds else []
-    if not reviews:
-        return []
-    count = len(reviews[-1]["decision"].get("observations", []))
-    if not count:
-        return []
-    noun = "Beobachtung" if count == 1 else "Beobachtungen"
-    text = f"{count} {noun}; vor `bd close` entscheiden"
-    return [_line("Offen", "", text)]
-
-
 def _changed(files: list[str]) -> str:
     if not files:
         return "keine Dateiänderung"

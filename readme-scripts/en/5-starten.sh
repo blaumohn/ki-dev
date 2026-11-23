@@ -1,6 +1,7 @@
 # Continue in `app-work`. ki-dev now calls the agents; depending on
-# the model this takes seconds to minutes. With `-v`, ki-dev shows state
-# changes and agent output live.
+# the model this takes seconds to minutes. `start` is the default
+# command and may be omitted: `ki-dev -f implement start "$BEAD"` is the
+# same call.
 #
 # ```bash
 ki-dev -f implement "$BEAD" --run-id version-fix  # profile default

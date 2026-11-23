@@ -258,7 +258,7 @@ dass der gemeinsame Kern keine Ablauf- oder Rollennamen kennt.
 |---|---|
 | Ablauf | [implement.toml](../src/ki_dev/flow/implement.toml), [Review-Muster](../src/ki_dev/flow/patterns/review.toml) |
 | Runner | [run.toml](../src/ki_dev/runner/run.toml) |
-| Wirkung | [Paket-Ops](../src/ki_dev/flow_ops/implement/ops.py), [gemeinsame Ops](../src/ki_dev/ops), [Übergaben](ablaufpakete.de.md#parametrisierte-übergaben) |
+| Wirkung | [Ops des Review-Musters](../src/ki_dev/flow_ops/review), [gemeinsame Ops](../src/ki_dev/ops), [Übergaben](ablaufpakete.de.md#parametrisierte-übergaben) |
 | Executor | [Anbindungen und Messungen](../src/ki_dev/adapter/executors.toml) |
 
 Die Skizze zeigt die Architektur von V1, wie sie

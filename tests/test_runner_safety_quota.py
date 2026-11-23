@@ -8,19 +8,10 @@ from ki_dev.adapter.executors.contract import (
     TurnResult,
     TurnStatus,
 )
-from ki_dev.flow_ops.implement.machine import Limits
 from ki_dev.run_store import RunStore, RunStoreError
-from ki_dev.runner.call_ledger import CallLedger, recorded_usage
+from ki_dev.runner.call_ledger import CallLedger
 from ki_dev.runner.quota_baseline import QuotaBaseline
 from ki_dev.runner.safety import SafetyLimits
-from tests.runner_safety_helpers import (
-    runtime,
-)
-from tests.runtime_fakes import (
-    FakeReviewer,
-    FakeWorker,
-    _task,
-)
 
 
 def test_quota_baseline_window_rollover_resets_to_zero(tmp_path):
@@ -39,7 +30,6 @@ def test_quota_baseline_window_rollover_resets_to_zero(tmp_path):
     assert baseline.delta_percent("worker", 15.0, resets_at=2000) == 0.0
 
 
-
 def test_quota_baseline_persists_across_new_instance_same_store(
     tmp_path,
 ):
@@ -51,7 +41,6 @@ def test_quota_baseline_persists_across_new_instance_same_store(
     assert fresh.delta_percent("worker", 48.0, resets_at=1000) == 8.0
 
 
-
 def test_quota_baseline_is_independent_per_role(tmp_path):
     store = RunStore(tmp_path, "run-x")
     baseline = QuotaBaseline(store)
@@ -59,7 +48,6 @@ def test_quota_baseline_is_independent_per_role(tmp_path):
     baseline.delta_percent("review", 70.0, resets_at=1000)
     assert baseline.delta_percent("worker", 12.0, resets_at=1000) == 2.0
     assert baseline.delta_percent("review", 74.0, resets_at=1000) == 4.0
-
 
 
 def test_quota_baseline_rejects_resets_at_regression(tmp_path):
@@ -72,27 +60,6 @@ def test_quota_baseline_rejects_resets_at_regression(tmp_path):
     baseline.delta_percent("worker", 50.0, resets_at=2000)
     with pytest.raises(RunStoreError, match="widerspruechlich"):
         baseline.delta_percent("worker", 5.0, resets_at=1000)
-
-
-
-def test_executor_without_measures_is_neither_reserved_nor_booked(
-    tmp_path,
-):
-    """``measures = []`` (manual, mock): kein Wächter, keine
-    Reservierung, keine Buchung."""
-    worker, reviewer = FakeWorker(), FakeReviewer(["PASS"])
-    with runtime(
-        tmp_path,
-        worker,
-        reviewer,
-        safety_limits=SafetyLimits(max_agent_calls=1),
-    ) as run:
-        result = run.start(_task("guard"), Limits())
-
-    assert result.status == "passed"
-    assert worker.calls == reviewer.calls == 1
-    assert not (RunStore(tmp_path, "guard").run_dir / "calls").exists()
-
 
 
 @pytest.mark.parametrize("drift", [-60, -1, 1, 60])
@@ -109,7 +76,6 @@ def test_quota_baseline_treats_jitter_as_the_same_window(
     ) == pytest.approx(15.0)
 
 
-
 def test_quota_baseline_follows_drift_without_summing_it(tmp_path):
     store = RunStore(tmp_path, "run-drift")
     baseline = QuotaBaseline(store)
@@ -119,7 +85,6 @@ def test_quota_baseline_follows_drift_without_summing_it(tmp_path):
             "worker", 50.0, resets_at=10_000 + step * 50
         )
         assert delta == pytest.approx(10.0)
-
 
 
 @pytest.mark.parametrize(
@@ -140,10 +105,9 @@ def test_quota_baseline_keeps_rollover_and_contradiction_beyond_jitter(
         ) == pytest.approx(expected)
 
 
-
 def test_stored_invalid_usage_leaves_reports_readable(tmp_path):
-    """Ein Halt wegen ungültigen Verbrauchs darf nicht beim Schreiben
-    seiner Haltnotiz scheitern: sie liest ``recorded_usage``."""
+    """Ungültiger Verbrauch bleibt als Lücke lesbar; Bericht und
+    Summen scheitern nicht daran."""
     store = RunStore(tmp_path, "invalid")
     store.initialize({"safety_limits": asdict(SafetyLimits())})
     ledger = CallLedger(store)
@@ -167,10 +131,7 @@ def test_stored_invalid_usage_leaves_reports_readable(tmp_path):
         ),
         None,
     )
-    assert recorded_usage(store) == (0, 0.0)
     report = ledger.usage_report()
+    assert report.total == 0
     assert "external_effect_unknown" in report.calls[0].gaps
     assert "Ungueltiger Verbrauch: cost_usd" in ledger.totals()["gaps"]
-
-
-

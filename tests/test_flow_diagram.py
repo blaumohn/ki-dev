@@ -14,8 +14,8 @@ from ki_dev.flow.diagram import (
     render_mermaid,
     sync_diagrams,
 )
-from ki_dev.flow.model import load_flow, parse_flow
-from tests.legacy_flow import legacy_raw
+from ki_dev.flow.model import HISTORY, load_flow, parse_flow
+from ki_dev.flow.validation import targets
 
 ROOT = Path(__file__).parent.parent
 IMPLEMENT = load_flow("implement")
@@ -46,18 +46,53 @@ def test_without_escalations_hides_exactly_the_escalation_edges():
     assert len(edges) - len(shown) == hidden
 
 
+# Kleinster Ablauf mit History: aus dem Warten zurück in den Zustand,
+# aus dem der Lauf kam.
+HISTORY_RAW = {
+    "name": "pause",
+    "vocabulary": {"kinds": ["machine", "wait", "final"]},
+    "state": {
+        "work": {"kind": "machine", "operation": [{"do": "work"}]},
+        "waiting": {"kind": "wait"},
+        "finished": {"kind": "final"},
+    },
+    "statechart": {
+        "name": "pause",
+        "states": {
+            "active": {
+                "initial": True,
+                "history": {"h": {"type": "shallow"}},
+                "transitions": [
+                    {"event": "pause", "target": "waiting"}
+                ],
+                "states": {
+                    "work": {
+                        "initial": True,
+                        "transitions": [
+                            {"event": "done", "target": "finished"}
+                        ],
+                    },
+                },
+            },
+            "waiting": {
+                "transitions": [
+                    {"event": "resume_requested", "target": "h"}
+                ],
+            },
+            "finished": {"final": True},
+        },
+    },
+}
+
+
 def test_history_is_a_pseudo_state_not_a_guess():
     """Kein Paketablauf nutzt History; das Format kennt sie (SCXML)."""
-    raw = copy.deepcopy(legacy_raw())
-    raw["statechart"]["states"]["active"]["history"] = {
-        "h": {"type": "shallow"}
-    }
-    raw["statechart"]["states"]["waiting_decision"]["transitions"] = [
-        {"event": "resume_requested", "target": "h"}
-    ]
-    text = render_mermaid(parse_flow(raw))
-    assert 'state "@history" as waiting_decision_history' in text
-    assert "waiting_decision --> waiting_decision_history" in text
+    flow = parse_flow(copy.deepcopy(HISTORY_RAW))
+    text = render_mermaid(flow)
+    assert 'state "@history" as waiting_history' in text
+    assert "waiting --> waiting_history: resume_requested" in text
+    (back,) = [t for t in flow.transitions if t.target == HISTORY]
+    assert targets(flow, back) == {"work"}
 
 
 def test_output_is_deterministic():

@@ -84,7 +84,7 @@ class TurnBudget:
     (``runner.quota_baseline.QuotaBaseline``),
     in Prozentpunkten -- ein kontoweiter, konservativer Naeherungswert
     fuer den Verbrauch dieser Aufgabe, keine exakte Zurechnung (siehe
-    ``flow_ops.implement.runtime._quota_guard``, ki-dev-ablauf-dqv).
+    ``runner.limits.limit_reasons``, ki-dev-ablauf-dqv).
     """
 
     max_turns: int = 12

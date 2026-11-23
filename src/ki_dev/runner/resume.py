@@ -16,6 +16,7 @@ from rich.console import Console
 from rich.text import Text
 
 from ki_dev.adapter.registry import executor_specs
+from ki_dev.config_sources import ConfigSource
 from ki_dev.deltas import (
     ChangeMedium,
     RefBoundary,
@@ -48,11 +49,21 @@ class SourceHaltError(ValueError):
     """Der Quellhalt kann nicht über resume fortgesetzt werden."""
 
 
+# Profile liegen je Projekt unter .ki-dev/profiles/NAME.toml; ohne
+# --profile gilt NAME = default.
+PROFILE_DIR = Path(".ki-dev/profiles")
+CONFIG_SOURCE = ConfigSource(
+    "-f implement",
+    "--profile NAME → .ki-dev/profiles/NAME.toml",
+    path=PROFILE_DIR / "default.toml",
+)
+
+
 def profile_path(name: str) -> Path:
     """Datei oder Profilname relativ zum Aufruf auflösen."""
     path = (
         Path(name) if "/" in name or name.endswith(".toml")
-        else Path(".ki-dev/profiles") / f"{name}.toml"
+        else PROFILE_DIR / f"{name}.toml"
     )
     return path.resolve()
 

@@ -13,11 +13,7 @@ from pathlib import Path
 
 from ki_dev.adapter.contract import (
     AgentTurnError,
-    ReviewRequest,
     TurnPrompt,
-    WorkReport,
-    WorkRequest,
-    parse_work_report,
 )
 from ki_dev.adapter.executors import (
     Access,
@@ -32,52 +28,6 @@ from ki_dev.adapter.executors.contract import (
     TurnBudget,
     TurnResult,
 )
-
-
-@dataclass
-class AgentWorker:
-    executor: Executor
-    session_id: str | None
-    model: str
-    effort: Effort
-    budget: TurnBudget = TurnBudget()
-    last_result: TurnResult | None = None
-    spec: ExecutorSpec = field(kw_only=True)
-    on_session: Callable[[str], None] | None = field(
-        default=None, kw_only=True
-    )
-
-    def work(self, request: WorkRequest) -> WorkReport:
-        task = request.task
-        access = Access(task.access_profile)
-        return parse_work_report(
-            _send(self, request.prompt, task.workdir, task.env, access)
-        )
-
-
-@dataclass
-class AgentReviewer:
-    executor: Executor
-    session_id: str | None
-    model: str
-    effort: Effort
-    budget: TurnBudget = TurnBudget()
-    last_result: TurnResult | None = None
-    spec: ExecutorSpec = field(kw_only=True)
-    on_session: Callable[[str], None] | None = field(
-        default=None, kw_only=True
-    )
-
-    def review(self, request: ReviewRequest) -> str:
-        """Das Review prüft und ändert nichts: nur Lesezugriff."""
-        return _send(
-            self,
-            request.prompt,
-            request.task.workdir,
-            request.task.env,
-            Access.READ,
-            request.output_schema,
-        )
 
 
 @dataclass
@@ -117,7 +67,7 @@ class AgentSession:
 
 
 def _send(
-    agent: AgentWorker | AgentReviewer | AgentSession,
+    agent: AgentSession,
     message: str,
     workdir: Path,
     env: Mapping[str, str],
@@ -151,7 +101,7 @@ def _send(
 
 
 def _adopt_session(
-    agent: AgentWorker | AgentReviewer | AgentSession,
+    agent: AgentSession,
     result: TurnResult,
 ) -> None:
     """Die neu angelegte Sitzung gilt nach dem ersten erfolgreichen

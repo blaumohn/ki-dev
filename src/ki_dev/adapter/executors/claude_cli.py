@@ -59,7 +59,7 @@ class ClaudeCliAdapter(CliAdapter):
 
     Die Kontextvorpruefung selbst ist keine Aufgabe dieses Adapters
     mehr: ``measure_context`` liefert nur den Messwert, Freigabe/Halt
-    entscheidet der Ausführer (``flow_ops.implement.runtime``,
+    entscheidet der Ausführer (``runner/run.toml``, ``within_limits``;
     ki-dev-ablauf-agu). Ein Adapter darf ueber sein eigenes Ergebnis
     nicht selbst befinden, ob der naechste Aufruf stattfindet.
     """

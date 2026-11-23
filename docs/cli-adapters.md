@@ -31,7 +31,8 @@ Typen und keinerlei Claude-/Codex-spezifische Argumente.
 Ein Adapter liefert mit `measure_context`/`measure_quota` nur den
 Messwert. Freigabe, Halt und Persistenz einer erreichten Kontext- oder
 Kontingentgrenze entscheidet ausschliesslich die Orchestrierung
-(`flow_ops.implement.runtime._context_guard`/`_quota_guard`, siehe
+(Wächter `within_limits` in `runner/run.toml`, Vergleich in
+`runner/limits.py`, siehe
 [ausfuehrer.de.md](ausfuehrer.de.md#kontextvorprüfung) und
 [ausfuehrer.de.md](ausfuehrer.de.md#fünfstundenkontingent-vorprüfung)),
 nie der Adapter selbst und nie eine Selbsteinschaetzung des Agenten.

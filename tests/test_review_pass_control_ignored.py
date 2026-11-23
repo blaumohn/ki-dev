@@ -5,10 +5,6 @@ from types import SimpleNamespace
 
 import pytest
 
-from ki_dev.flow_ops.implement.machine import IMPLEMENT
-from ki_dev.flow_ops.implement.review_output import (
-    parse_review_decision,
-)
 from ki_dev.flow_ops.review.answers import ReviewOps
 from ki_dev.handoff.package import AnswerError
 from tests.test_review_control_cli import FLOW, ISSUE, _answer
@@ -32,9 +28,8 @@ CONTROLS = [
 
 @pytest.mark.parametrize("controls", CONTROLS)
 @pytest.mark.parametrize("arrays", [False, True])
-@pytest.mark.parametrize("boundary", ["package", "identity"])
 def test_pass_drops_controls_without_config(
-    tmp_path, monkeypatch, controls, arrays, boundary,
+    tmp_path, monkeypatch, controls, arrays,
 ):
     monkeypatch.chdir(tmp_path)
     if arrays:
@@ -44,27 +39,15 @@ def test_pass_drops_controls_without_config(
     answer = _answer(
         "PASS", observations=["Vorhandener Hinweis"], **controls
     )
-    if boundary == "package":
-        update, event = ReviewOps(FLOW)._verdict(
-            json.dumps(answer),
-            SimpleNamespace(issue=ISSUE, checks=None),
-        )
-        assert event == "PASS"
-        assert update["control"] == {"args": {}, "skip": {}}
-        observations = update["observations"]
-    else:
-        answer["answers"] = dict.fromkeys(
-            IMPLEMENT.review_questions, "geprüft"
-        )
-        decision = parse_review_decision(
-            json.dumps(answer | {"run_id": "r1", "round_id": 1}),
-            run_id="r1", round_id=1,
-        )
-        assert decision.event == "PASS"
-        assert not decision.preflight_args
-        assert not decision.preflight_skip
-        observations = decision.observations
-    assert list(observations) == ["Vorhandener Hinweis", NOTICE]
+    update, event = ReviewOps(FLOW)._verdict(
+        json.dumps(answer),
+        SimpleNamespace(issue=ISSUE, checks=None),
+    )
+    assert event == "PASS"
+    assert update["control"] == {"args": {}, "skip": {}}
+    assert list(update["observations"]) == [
+        "Vorhandener Hinweis", NOTICE,
+    ]
 
 
 @pytest.mark.parametrize("controls", [{}, {"preflight_args": [],

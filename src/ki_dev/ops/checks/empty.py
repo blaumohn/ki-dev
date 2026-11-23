@@ -1,7 +1,7 @@
 """Leeres Laufdelta vor dem Vorlauf, ausschließlich lesend.
 
 run_base ist ein Git-Commit oder die Git-/Beads-Referenzgrenze des
-Laufs (wie in repository_evidence). Ohne Laufbasis verwendet manual
+Laufs. Ohne Laufbasis verwendet manual
 HEAD; ohne Git bleiben eigenständige Vorlaufprojekte unterstützt.
 Für Beads-Deltas muss die Laufbasis die Dolt-Referenz mitbringen.
 Rundenbasen sind hier absichtlich kein Vergleichsmaßstab.

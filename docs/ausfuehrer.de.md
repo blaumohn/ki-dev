@@ -32,8 +32,7 @@ Ein Halt beendet den Prozess, `resume` liest den Datensatz.
 [Sitzungsübergabe](#kompakte-sitzungsübergabe-statt-unbegrenztem-resume) ·
 [Stillstand](#eskalation-bei-stillstand) ·
 [Abschluss](#geprüfter-abschluss) ·
-[Git und Beads](#git--und-beads-dolt-grenze) ·
-[Review-Projektion](#begrenzte-review-projektion)
+[Git und Beads](#git--und-beads-dolt-grenze)
 
 ## Profil und Start
 
@@ -67,14 +66,10 @@ Fehler:
 workdir = "/absoluter/pfad/zum/repository"
 access_profile = "write" # Obergrenze: kann Rollenrechte nur einschränken
 
-[env]
-PYTHONPATH = "/absoluter/pfad/zum/repository/src"
-
 [finalization]
 target_workdir = "/absoluter/pfad/zum/sauberen-ziel-worktree"
 target_ref = "refs/heads/main"
 commit_message = "Geprüfter Abschluss (projekt-42)"
-data_mode = "file_proposal"
 
 [worker]
 executor = "codex"
@@ -95,16 +90,13 @@ name = "pytest"
 argv = [".venv/bin/python", "-m", "pytest", "-q"]
 timeout_s = 900
 
-[limits]
+[limits]                 # Lauf: Verbrauch und Wiederholungen
+max_agent_calls = 6
 protocol_attempts = 3
-worker_attempts = 12
-changes_rounds = 5
 process_retries = 3
 
-[projection_limits]
-max_file_bytes = 16384
-max_file_lines = 200
-max_total_bytes = 65536
+[flow_limits]            # Ablauf: Runden
+changes_rounds = 5
 ```
 
 Weist ki-dev eine Antwort als Vertragsfehler ab, wiederholt der Ablauf
@@ -123,9 +115,8 @@ Hülle weg; Text davor oder danach bleibt ein Vertragsfehler.
   und `review` brauchen dann verschiedene.
 
 Optionale Felder dürfen entfallen; für Grenzen gelten dann die
-eingebauten Werte, `data_mode` hat nur den Wert `file_proposal`. Geprüft
-wird das Profil per JSON Schema
-([`flow_ops/implement/config.py`](../src/ki_dev/flow_ops/implement/config.py)); die
+eingebauten Werte. Geprüft wird das Profil per JSON Schema
+([`runner/profile.py`](../src/ki_dev/runner/profile.py)); die
 Felder einer Rolle folgen aus dem Transport ihres Executors (siehe
 [Executoren](#executoren)). Fehler nennen den Feldpfad, nie den Wert:
 
@@ -440,6 +431,3 @@ Worker-Halts gespeichert wurde.
 
 [Weiterlesen](ausfuehrer-abschluss.de.md#git--und-beads-dolt-grenze)
 
-### Begrenzte Review-Projektion
-
-[Weiterlesen](ausfuehrer-abschluss.de.md#begrenzte-review-projektion)

@@ -7,7 +7,7 @@ import io
 import pytest
 
 from ki_dev.adapter import manual
-from ki_dev.adapter.contract import AnswerPending, RunTask, WorkRequest
+from ki_dev.adapter.contract import AnswerPending, TurnPrompt
 from ki_dev.adapter.manual import (
     Console,
     Inbox,
@@ -33,14 +33,10 @@ def test_inbox_relay_uses_send(monkeypatch, tmp_path):
 
     monkeypatch.setattr(manual, "send", spy)
 
-    task = RunTask(
-        "run-1", "Auftrag", (), tmp_path, "write",
-        acceptance_criteria=("K",),
-    )
     inbox = Inbox(tmp_path / "inbox")
     relay = ManualRelay(inbox, "worker", SPECS["inbox"])
     with pytest.raises(AnswerPending):
-        relay.work(WorkRequest(task, 1, "Bauauftrag", "a-1"))
+        relay.ask(_request(tmp_path))
 
     assert calls == [(inbox, "Bauauftrag")]
 
@@ -65,11 +61,7 @@ def test_console_read_errors_name_the_input_not_its_text(tmp_path):
 
 
 def _request(tmp_path):
-    task = RunTask(
-        "run-1", "Auftrag", (), tmp_path, "write",
-        acceptance_criteria=("K",),
-    )
-    return WorkRequest(task, 1, "Bauauftrag", "a-1")
+    return TurnPrompt("a-1", "Bauauftrag", tmp_path)
 
 
 def test_console_relay_writes_prompt_and_reads_stdin(tmp_path):
@@ -79,8 +71,8 @@ def test_console_relay_writes_prompt_and_reads_stdin(tmp_path):
     console = Console(
         written.append, lambda: io.BytesIO(b"Gebaut."), notes.append
     )
-    report = _relay(console).work(_request(tmp_path))
-    assert report.summary == "Gebaut."
+    answer = _relay(console).ask(_request(tmp_path))
+    assert answer == "Gebaut."
     assert written == ["Bauauftrag"]
     assert "Strg-D" in notes[-1]
 
@@ -88,14 +80,14 @@ def test_console_relay_writes_prompt_and_reads_stdin(tmp_path):
 def test_console_relay_halts_on_empty_answer(tmp_path):
     console = Console(print, lambda: io.BytesIO(b"  \n"))
     with pytest.raises(AnswerPending, match="resume"):
-        _relay(console).work(_request(tmp_path))
+        _relay(console).ask(_request(tmp_path))
 
 
 def test_console_relay_rejects_overlong_answer(monkeypatch, tmp_path):
     monkeypatch.setattr(manual, "ANSWER_MAX_CHARS", 3)
     console = Console(print, lambda: io.BytesIO(b"abcdef"))
     with pytest.raises(TransportReadError, match="länger"):
-        _relay(console).work(_request(tmp_path))
+        _relay(console).ask(_request(tmp_path))
 
 
 def test_inbox_answer_counts_only_when_not_blank(tmp_path):

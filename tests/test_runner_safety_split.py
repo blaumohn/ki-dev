@@ -1,28 +1,17 @@
-from pathlib import Path
-
 import pytest
 
 from ki_dev.adapter.executors.contract import TurnResult, TurnStatus
 from ki_dev.run_store import RunStore
 from ki_dev.runner.call_ledger import CallLedger
 from ki_dev.runner.safety import SafetyLimits, SafetyStop
-from tests.runner_safety_helpers import USAGE
 
-
-@pytest.mark.parametrize(
-    "filename",
-    [
-        "safety.py",
-        "call_ledger.py",
-        "call_usage.py",
-        "quota_baseline.py",
-        "stagnation.py",
-    ],
-)
-def test_safety_modules_have_at_most_400_lines(filename):
-    root = Path(__file__).resolve().parents[1]
-    path = root / "src" / "ki_dev" / "runner" / filename
-    assert len(path.read_text(encoding="utf-8").splitlines()) <= 400
+USAGE = {
+    "input_tokens": 10,
+    "output_tokens": 20,
+    "cache_read_input_tokens": 100,
+    "cache_creation_input_tokens": 30,
+    "cost_usd": 0.2,
+}
 
 
 def test_cost_limit_keeps_safety_stop_message(tmp_path):

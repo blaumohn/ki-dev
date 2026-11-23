@@ -13,7 +13,7 @@ und setzt Läufe fort.
 |---|---|---|
 | Ablauf | Zustände, Kanten, Bindungen `[op.*]` | `flow/map.toml`, `flow/implement.toml` |
 | Gemeinsame Muster | wiederkehrende Abschnitte | `flow/patterns/review.toml` |
-| Ops-Katalog | Arbeit, Eingabeaufbereitung, Ergebnisdeutung | `ops/checks`, `flow_ops/implement/ops.py`, `flow_ops/review/` (Ops des Review-Musters) |
+| Ops-Katalog | Arbeit, Eingabeaufbereitung, Ergebnisdeutung | `ops/checks`, `ops/git`, `flow_ops/review/` (Ops des Review-Musters) |
 | Ausführer | Op starten, Ergebnis sichern, Ereignis senden | `runner/` |
 
 ## Gerüst und Paket
@@ -219,7 +219,7 @@ def package_ops(_flow):
     return CountOps()
 ```
 
-Die Abläufe unter `src/ki_dev/flow/` und `flow_ops/implement/` sind bis
+Die Abläufe unter `src/ki_dev/flow/` sind bis
 `ki-dev-ablauf-cak.7` Übergangsbestand.
 
 ### Paket mit eigener Operation

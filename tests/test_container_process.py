@@ -7,7 +7,6 @@ from pathlib import Path
 
 import pytest
 
-from ki_dev.adapter.contract import RunTask
 from ki_dev.adapter.executors import ClaudeCliAdapter, ContainerProcess
 from ki_dev.adapter.executors import container as container_module
 from ki_dev.adapter.executors.contract import (
@@ -17,14 +16,7 @@ from ki_dev.adapter.executors.contract import (
     TurnStatus,
 )
 from ki_dev.deltas import checkpoint_git_step
-from ki_dev.flow_ops.implement.cli import _container_process
-from ki_dev.flow_ops.implement.config import RunConfigError
 from ki_dev.ops.git.support import _git
-from ki_dev.repository_evidence import (
-    CheckCommand,
-    RepositoryEvidenceCollector,
-    _worktree_status,
-)
 from ki_dev.tool_versions import image_tag
 
 LAUNCHER = Path("/rt/agent-container")
@@ -169,56 +161,6 @@ def test_failed_stop_is_named_in_the_error(monkeypatch, tmp_path):
     assert result.error.startswith("Zeit")
 
 
-def test_profile_without_table_stays_local():
-    assert _container_process({}) is None
-
-
-def test_profile_names_a_missing_launcher(tmp_path):
-    missing = tmp_path / "fehlt"
-    with pytest.raises(RunConfigError, match="make setup-runtime"):
-        _container_process({"container": {"launcher": str(missing)}})
-
-
-def test_profile_default_is_the_installed_launcher(
-    tmp_path, monkeypatch
-):
-    monkeypatch.setenv("XDG_DATA_HOME", str(tmp_path))
-    launcher = (
-        tmp_path / "ki-dev/agent-container/scripts/agent-container"
-    )
-    launcher.parent.mkdir(parents=True)
-    launcher.write_text("")
-    process = _container_process({"container": {}})
-    assert process == ContainerProcess(launcher)
-
-
-def test_checks_run_through_the_process(tmp_path):
-    seen = []
-
-    def process(argv, **kwargs):
-        seen.append((argv, kwargs))
-        return _result(TurnStatus.NONZERO_EXIT, stdout="rot", error="x")
-
-    collector = RepositoryEvidenceCollector(process=process)
-    task = RunTask(
-        run_id="r",
-        task="t",
-        sources=(),
-        workdir=tmp_path,
-        access_profile="write",
-        acceptance_criteria=("a",),
-        env={"X": "1"},
-    )
-    outcome = collector._check(
-        task, CheckCommand("t", ("pytest",), 7.0)
-    )
-    assert (outcome.passed, outcome.detail) == (False, "rot")
-    assert seen[0][0] == ["pytest"]
-    assert seen[0][1]["cwd"] == tmp_path
-    assert seen[0][1]["timeout_s"] == 7.0
-    assert seen[0][1]["env"] == {"X": "1"}
-
-
 def _repo(path: Path) -> Path:
     path.mkdir()
     for args in (
@@ -269,7 +211,9 @@ def test_host_git_runs_no_hook_and_no_fsmonitor(tmp_path):
     _plant(repo, marker)
 
     (repo / "a").write_text("2\n")
-    assert _worktree_status(repo)
+    assert _git(
+        repo, "status", "--porcelain=v1", "--untracked-files=all"
+    )
     checkpoint = checkpoint_git_step(repo, message="ki-dev").value
     subprocess.run(
         [

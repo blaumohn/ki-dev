@@ -29,11 +29,7 @@ from typing import BinaryIO
 
 from ki_dev.adapter.contract import (
     AnswerPending,
-    ReviewRequest,
     TurnPrompt,
-    WorkReport,
-    WorkRequest,
-    parse_work_report,
 )
 from ki_dev.adapter.executors import ExecutorSpec, Measure
 
@@ -146,23 +142,14 @@ def _read_limited(stream: BinaryIO, limit: int) -> str:
 
 @dataclass(frozen=True)
 class ManualRelay:
-    """Bau- und Review-Rolle über einen menschlichen Boten."""
+    """Eine Rolle über einen menschlichen Boten."""
 
     transport: Transport
     role: str
     spec: ExecutorSpec
 
-    def work(self, request: WorkRequest) -> WorkReport:
-        return parse_work_report(self._relay(request))
-
-    def review(self, request: ReviewRequest) -> str:
-        return self._relay(request)
-
     def ask(self, request: TurnPrompt) -> str:
         return self._ask(request.key, request.prompt)
-
-    def _relay(self, request: WorkRequest | ReviewRequest) -> str:
-        return self._ask(request.attempt_id, request.prompt)
 
     def _ask(self, attempt: str, prompt: str) -> str:
         digest = hashlib.sha256(prompt.encode("utf-8")).hexdigest()[:8]

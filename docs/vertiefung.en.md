@@ -255,7 +255,7 @@ checks that the shared core knows no flow or role names.
 |---|---|
 | Flow | [implement.toml](../src/ki_dev/flow/implement.toml), [review pattern](../src/ki_dev/flow/patterns/review.toml) |
 | Runner | [run.toml](../src/ki_dev/runner/run.toml) |
-| Effect | [Package ops](../src/ki_dev/flow_ops/implement/ops.py), [shared ops](../src/ki_dev/ops), [handoffs](ablaufpakete.de.md#parametrisierte-übergaben) |
+| Effect | [Review-pattern ops](../src/ki_dev/flow_ops/review), [shared ops](../src/ki_dev/ops), [handoffs](ablaufpakete.de.md#parametrisierte-übergaben) |
 | Executor | [Connections and measurements](../src/ki_dev/adapter/executors.toml) |
 
 The sketch shows the V1 architecture as

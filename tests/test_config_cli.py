@@ -10,9 +10,9 @@ from ki_dev.adapter.executors import session_config
 from ki_dev.cli import app
 from ki_dev.config_cli import SOURCES
 from ki_dev.flow import package
-from ki_dev.flow_ops.implement import cli as runner_cli
 from ki_dev.ops.checks import preflight
 from ki_dev.ops.context import feedback
+from ki_dev.runner import resume
 
 runner = CliRunner()
 
@@ -53,7 +53,7 @@ def test_config_lists_every_source_from_module_constants(
         handoff_limit_config.CONFIG_SOURCE,
         feedback.CONFIG_SOURCE,
         package.CONFIG_SOURCE,
-        runner_cli.CONFIG_SOURCE,
+        resume.CONFIG_SOURCE,
         tool_versions.CONFIG_SOURCE,
         session_config.CONFIG_SOURCE,
     )
@@ -80,7 +80,7 @@ def test_config_names_per_call_source_and_package_file(
 ):
     lines = _lines(tmp_path, monkeypatch)
     assert lines[package.CONFIG_SOURCE.command].endswith("je Aufruf")
-    assert lines[runner_cli.CONFIG_SOURCE.command].endswith("fehlt")
+    assert lines[resume.CONFIG_SOURCE.command].endswith("fehlt")
     assert lines[tool_versions.CONFIG_SOURCE.command].endswith(
         "vorhanden"
     )

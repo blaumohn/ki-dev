@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import logging
-from dataclasses import asdict, fields, replace
+from dataclasses import asdict, replace
 from pathlib import Path
 
 from ki_dev.adapter.executors.contract import TurnResult, TurnStatus
@@ -31,26 +31,6 @@ class CallLedger:
     def __init__(self, store: RunStore) -> None:
         self.store = store
 
-    def limits(self) -> SafetyLimits:
-        config = self.store.load_manifest().get("safety_limits")
-        if not isinstance(config, dict):
-            raise SafetyStop(
-                "Altlauf ohne Verbrauchsbilanz: kein automatischer "
-                "Neustart; bisherigen Verbrauch und Grenzen klaeren"
-            )
-        if set(config) != {
-            field.name for field in fields(SafetyLimits)
-        }:
-            raise SafetyStop(
-                "Persistierte Verbrauchsgrenzen unvollstaendig"
-            )
-        try:
-            return SafetyLimits(**config)
-        except (TypeError, ValueError) as exc:
-            raise SafetyStop(
-                f"Ungueltige Verbrauchsgrenzen: {exc}"
-            ) from exc
-
     def reserve(
         self,
         call_id: str,
@@ -65,7 +45,7 @@ class CallLedger:
 
         Schreibt nur. Die Entscheidung trifft der Wächter
         ``within_limits`` der Lauf-Maschine mit ``totals()``.
-        ``limits`` ist nur für den alten Ausführer gesetzt, der
+        ``limits`` setzt nur ein Aufrufer, der
         dieselbe Prüfung unter dem Sperrschloss selbst vornimmt.
         """
         _log.info(
@@ -314,15 +294,3 @@ def _claude_call_cost(
         call, cost_usd=raw - previous if session else raw,
         session_cost_usd=raw, cost_session_missing=session is None,
     )
-
-
-def recorded_usage(store: RunStore) -> tuple[int, float]:
-    """Bereits abgeschlossener Verbrauch als Beleg fuer eine Eskalation.
-
-    Rein informativ: die verbindliche Freigabepruefung bleibt
-    ``within_limits`` (Ablauf) bzw. ``CallLedger._admit`` (alter
-    Ausfuehrer); hier zaehlt nur bereits abgeschlossener,
-    gueltiger Verbrauch, ohne unvollstaendige Aufrufe zu beanstanden.
-    """
-    report = CallLedger(store).usage_report()
-    return report.total, sum(call.cost_usd for call in report.calls)

@@ -60,11 +60,11 @@ Dispatch: role review → claude → ask → '{"event":"fix",…}' → read
 SM artifact_saved → Ablaufkante review --fix--> correction
 ```
 
-## Lücken: alter Ausführer → Zielort
+## Merkmale des alten Ausführers und ihr Ort heute
 
-Alt: `flow_ops/implement/runtime.py` (~1300 Z.), `machine/`,
-`run_machine.py`, `record.py`, `runner/safety.py`. Neu:
-`runner/package.py` + `runner/dispatch.py` haben davon nichts.
+Der alte Ausführer (`flow_ops/implement/`) ist entfernt. Die Tabelle
+nennt je Merkmal den Ort im einen Ausführer; die Live-Nachweise stehen
+am Ende der Seite.
 
 | Merkmal (Standardwert) | Zielort |
 | --- | --- |
@@ -105,8 +105,6 @@ Aus dem Code (`ki-dev-ablauf-9rsa`). Betrieb ist der Pfad
 `-f implement`: `runner/cli.py:_runner` baut
 `handoff/rendering.py:Rendering` und `Package`; die Bausteine rendert
 `handoff/turn.py:hand_over` → `runner/turns.py:render_turn`.
-Der alte Pfad (`legacy_implement.toml`, `flow_ops/implement/turns.py`)
-steckt keinen Baustein ein; er entfällt mit dem Lösch-Bead.
 Folgebead-IDs trägt der Verwalter nach. `review/` steht für
 `flow_ops/review/`.
 

@@ -17,8 +17,10 @@ test:[^impossiblebench]
 
 **The flow** `implement` is a package of TOML and Python:
 [`implement.toml`](../../src/ki_dev/flow/implement.toml) defines roles, steps
-and transitions, [`ops.py`](../../src/ki_dev/flow_ops/implement/ops.py) the
-operations ([flow rules](../vertiefung.en.md#flow-rules)).
+and transitions; the operations come from the
+[review pattern](../../src/ki_dev/flow_ops/review) and the framework's
+[ops catalogue](../../src/ki_dev/ops)
+([flow rules](../vertiefung.en.md#flow-rules)).
 
 ```text
            ┌── fix, at most 2 rounds ────┐
@@ -248,8 +250,9 @@ EOF
 
 <!-- readme-script: readme-scripts/en/5-starten.sh -->
 Continue in `app-work`. ki-dev now calls the agents; depending on
-the model this takes seconds to minutes. With `-v`, ki-dev shows state
-changes and agent output live.
+the model this takes seconds to minutes. `start` is the default
+command and may be omitted: `ki-dev -f implement start "$BEAD"` is the
+same call.
 
 ```bash
 ki-dev -f implement "$BEAD" --run-id version-fix  # profile default

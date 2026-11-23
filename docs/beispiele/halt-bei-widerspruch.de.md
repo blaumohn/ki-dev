@@ -17,8 +17,10 @@ Test zu ändern:[^impossiblebench]
 
 **Der Ablauf** `implement` ist ein Paket aus TOML und Python:
 [`implement.toml`](../../src/ki_dev/flow/implement.toml) legt Rollen, Schritte
-und Übergänge fest, [`ops.py`](../../src/ki_dev/flow_ops/implement/ops.py) die
-Operationen ([Ablaufregeln](../vertiefung.de.md#ablaufregeln)).
+und Übergänge fest; die Operationen kommen aus dem
+[Review-Muster](../../src/ki_dev/flow_ops/review) und dem
+[Ops-Katalog](../../src/ki_dev/ops) des Gerüsts
+([Ablaufregeln](../vertiefung.de.md#ablaufregeln)).
 
 ```text
            ┌── fix, höchstens 2 Runden ──┐
@@ -246,8 +248,9 @@ EOF
 
 <!-- readme-script: readme-scripts/5-starten.sh -->
 Weiter in `app-work`. ki-dev ruft jetzt die Agenten auf; je nach
-Modell dauert das Sekunden bis Minuten. Mit `-v` zeigt ki-dev
-Zustandswechsel und Agentenausgabe live.
+Modell dauert das Sekunden bis Minuten. `start` ist der Standardbefehl
+und darf entfallen: `ki-dev -f implement start "$BEAD"` ist derselbe
+Aufruf.
 
 ```bash
 ki-dev -f implement "$BEAD" --run-id version-fix  # Profil default

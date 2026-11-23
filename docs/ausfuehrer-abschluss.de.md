@@ -158,36 +158,3 @@ deshalb ausschließlich `data_mode: "file_proposal"`:
   kontrollierter Übernahme vorhanden ist.
 
 `.beads/issues.jsonl` ist dabei nur Export, nie DB-Wahrheit.
-
-## Begrenzte Review-Projektion
-
-`project_review_context` (`review_context.py`) begrenzt, was der Reviewer je
-Runde tatsächlich sieht -- `projection_limits` (siehe oben) je Datei und
-insgesamt, unabhängig davon, wie groß Delta oder Laufhistorie wirklich sind:
-
-- Laufzeit-/Cache-/interne Dolt-Pfade (`.ki-dev`, `.beads/*` außer
-  `issues.jsonl`, `.venv`, `__pycache__`, `.pytest_cache`, `.ruff_cache`,
-  `.hypothesis`, `.loope`) werden nie als Diff-Inhalt übergeben, beliebig
-  tief verschachtelt.
-- Binärdateien erscheinen nur als Pfad, Änderungsart und Git-Blob-Referenz
-  (`index=<a>..<b>` aus dem Diff, falls vorhanden), nie als Binärpatch/Base64.
-- Generierte Lockfiles (`package-lock.json`, `yarn.lock`, `poetry.lock`,
-  `Cargo.lock`, `go.sum`, ...) erscheinen zunächst nur als Zeilen-Statistik;
-  volle Details kommen ausschließlich per gezieltem Nachladen
-  (`preferred_paths`, s. u.).
-- Jede Auslassung (Laufzeitpfad, Binärinhalt, Lockfile-Zusammenfassung,
-  Zeilen-/Byte-/Gesamtgrenze) wird als `OMITTED [<referenz>] reason=<grund>`
-  festgehalten; die Projektion behauptet nie stillschweigend Vollständigkeit.
-- Auch ein einzelner, sehr großer JSON-Einzeiler fällt unter die
-  Byte-Grenze je Datei, unabhängig von der Zeilenzahl.
-
-`preferred_paths` ist der einzige Nachlademechanismus:
-
-- Nur Pfade des aktuellen Schrittdeltas sind zulässig.
-- Sie werden zuerst einsortiert und umgehen für Lockfiles die
-  Zusammenfassung, ohne Datei- oder Gesamtgrenzen zu lockern.
-
-Ein abschließender Review sieht sowohl den Schrittdelta als auch den
-kumulierten Laufdelta seit Laufbeginn. Reicht der Nachweis wegen
-Begrenzung nicht aus, ist gezieltes Nachladen oder ein Stopp angezeigt,
-kein unbegründetes PASS.

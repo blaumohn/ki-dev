@@ -5,7 +5,6 @@ from pathlib import Path
 
 import pytest
 
-from ki_dev.adapter.contract import RunTask
 from ki_dev.run_store import RunStore, RunStoreError
 from ki_dev.runner.history import status_document
 from tests.test_runner_cli_package import invoke, profile, writing_mock
@@ -17,17 +16,6 @@ from tests.test_runner_dispatch_budget import Booked, _booked_runner
 @pytest.fixture
 def project(tmp_path, monkeypatch):
     return project_fixture.__wrapped__(tmp_path, monkeypatch)
-
-
-def _task(run_id: str) -> RunTask:
-    return RunTask(
-        run_id,
-        "Auftrag",
-        ("bd:jbr.2",),
-        Path("/work"),
-        "write",
-        acceptance_criteria=("Kriterium 1",),
-    )
 
 
 def _tree(root: Path) -> dict[str, bytes]:

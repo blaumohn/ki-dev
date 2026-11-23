@@ -342,54 +342,6 @@ def test_unattributed_call_stays_visible_and_separate_from_purposes(
     assert "attribution_missing" in unattributed.gaps
 
 
-def test_runtime_purpose_mapping_matches_round_and_role(tmp_path):
-    """AC3, Schritt 3: die bestehende Laufzeit-Zuordnung
-    (``runner.runtime.RunRuntime._usage_attribution``) bindet Bau-Runde
-    1 an implementation, jede spaetere Bau-Runde an repair und Review
-    unabhaengig von der Runde an review -- Nachweis am echten Symbol,
-    nicht an einer Testnachbildung."""
-    from types import SimpleNamespace
-
-    from tests.runner_safety_helpers import runtime
-    from tests.runtime_fakes import FakeReviewer, FakeWorker
-
-    with runtime(tmp_path, FakeWorker(), FakeReviewer([])) as run:
-        # ``usage_task`` wird hier nur fuer diesen Test direkt ins
-        # Manifest geschrieben, um die Runde/Rolle-Zuordnung isoliert
-        # zu pruefen. Den echten Schreiber (start_from_config) belegt
-        # tests/test_usage_task_config.py (ki-dev-ablauf-wu0.3.8).
-        run.store.initialize({
-            "usage_task": {
-                "bead_id": "ki-dev-ablauf-wu0.3.3",
-                "task_revision": "rev-1",
-                "family_id": "ki-dev-ablauf-wu0.3",
-                "family_revision": "rev-1",
-                "parent_bead_id": "ki-dev-ablauf-wu0.3",
-            }
-        })
-        actor = SimpleNamespace(session_id="sess-runtime")
-
-        build_round_1 = run._usage_attribution(
-            {"round_id": 1}, {"kind": "work"}, actor
-        )
-        build_round_2 = run._usage_attribution(
-            {"round_id": 2}, {"kind": "work"}, actor
-        )
-        review_round_1 = run._usage_attribution(
-            {"round_id": 1}, {"kind": "review"}, actor
-        )
-        review_round_3 = run._usage_attribution(
-            {"round_id": 3}, {"kind": "review"}, actor
-        )
-
-    assert build_round_1.purpose is UsagePurpose.IMPLEMENTATION
-    assert build_round_2.purpose is UsagePurpose.REPAIR
-    assert review_round_1.purpose is UsagePurpose.REVIEW
-    assert review_round_3.purpose is UsagePurpose.REVIEW
-    assert build_round_1.bead_id == "ki-dev-ablauf-wu0.3.3"
-    assert build_round_1.session_id == "sess-runtime"
-
-
 def test_aborted_attempt_still_counts_under_its_purpose(tmp_path):
     """AC3: ein abgebrochener Versuch bleibt unter seinem Zweck
     sichtbar. Wie in runner.runtime._metered_operation

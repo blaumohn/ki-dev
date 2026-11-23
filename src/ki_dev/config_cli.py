@@ -13,9 +13,9 @@ from ki_dev import handoff_limit_config, tool_versions
 from ki_dev.adapter.executors import session_config
 from ki_dev.config_sources import ConfigSource
 from ki_dev.flow import package
-from ki_dev.flow_ops.implement import cli as runner_cli
 from ki_dev.ops.checks import preflight
 from ki_dev.ops.context import feedback
+from ki_dev.runner import resume
 
 # Reihenfolge der Ausgabe; die Orte selbst definieren die Module.
 SOURCES = (
@@ -23,7 +23,7 @@ SOURCES = (
     handoff_limit_config.CONFIG_SOURCE,
     feedback.CONFIG_SOURCE,
     package.CONFIG_SOURCE,
-    runner_cli.CONFIG_SOURCE,
+    resume.CONFIG_SOURCE,
     tool_versions.CONFIG_SOURCE,
     session_config.CONFIG_SOURCE,
 )

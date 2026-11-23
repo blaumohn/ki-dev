@@ -2,10 +2,7 @@
 
 Der Aufrufer prüft den gemeinsamen Urteilskern aus
 :mod:`ki_dev.review_decision`; erst das geprüfte Urteil wird zum
-Ereignis des Ablaufs. Freitext ist nie unmittelbar ein Ereignis. Die
-Laufhülle von implement
-(``run_id``, ``round_id``) liegt im Paket
-(:mod:`ki_dev.flow_ops.implement.review_output`).
+Ereignis des Ablaufs. Freitext ist nie unmittelbar ein Ereignis.
 """
 
 from __future__ import annotations

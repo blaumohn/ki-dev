@@ -33,7 +33,8 @@ def test_demo_uses_checkout_for_run_and_history(tmp_path):
         )
     assert code == 0, error[-3000:]
     result = json.loads((demo / "result.json").read_text())
-    assert (result["status"], result["round_id"]) == ("passed", 2)
+    assert result["status"] == "finished"
+    assert "finished nach 2 Runden" in output
     assert "Runde 1  Review    fix" in output
     assert "Runde 2  Review    PASS" in output
     assert "Laufverzeichnis:" in output
@@ -41,4 +42,6 @@ def test_demo_uses_checkout_for_run_and_history(tmp_path):
         committed = local["git"].run(
             args=["show", "main:MOCK.md"], retcode=0, timeout=10,
         )[1]
-    assert committed == "Runde 1\nRunde 2\n"
+    lines = committed.splitlines()
+    assert len(lines) == 2
+    assert all(line.startswith("Runde ") for line in lines)

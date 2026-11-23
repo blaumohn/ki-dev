@@ -120,7 +120,8 @@ Vor jedem Bau-/Review-Aufruf eines Executors mit `context` und bei
 Resume misst der zuständige Adapter
 (`Executor.measure_context(session_id)`) den zuletzt bekannten
 Sitzungskontext; **Freigabe, Halt und Persistenz entscheidet
-ausschließlich die Orchestrierung** (`flow_ops.implement.runtime._context_guard`),
+ausschließlich die Orchestrierung** (Wächter `within_limits` in `runner/run.toml`, Vergleich in
+`runner/limits.py`),
 nie eine Selbsteinschätzung des Agenten oder eine Prompt-Anweisung.
 Ein Adapter liefert nur den Messwert.
 
@@ -167,13 +168,14 @@ Resume misst der zuständige Adapter
 (`Executor.measure_quota(session_id)`) den zuletzt bekannten
 Verbrauchsanteil des rollierenden Fünfstundenfensters des
 Kontokontingents; **Freigabe, Halt und Persistenz entscheidet
-ausschließlich die Orchestrierung** (`flow_ops.implement.runtime._quota_guard`),
+ausschließlich die Orchestrierung** (Wächter `within_limits` in `runner/run.toml`, Vergleich in
+`runner/limits.py`),
 nie eine Selbsteinschätzung des Agenten. Ein Adapter liefert nur den
 Messwert.
 
 Zwei unabhängige, gemeinsam ausgegebene Pausengründe (keine
 Kurzschluss-Auswertung -- eine erreichte Grenze verdeckt nicht, dass
-auch die andere greift, `flow_ops.implement.runtime._call_guards`):
+auch die andere greift, `runner/limits.py:limit_reasons`):
 
 1. **Aufgaben-Delta-Budget** (`budget.max_usage_delta_percentage_points`,
    je Rolle): wie viele Prozentpunkte das beobachtete, kontoweite

@@ -201,12 +201,7 @@ def test_no_import_cycles():
 
 def test_generic_package_runner_knows_no_roles_or_catalog():
     """Der generische Runner kennt Bindungen, keinen Fachkatalog."""
-    forbidden = (
-        "ki_dev.adapter",
-        "ki_dev.flow_ops.implement.ops",
-        "ki_dev.flow_ops.implement.machine",
-        "ki_dev.flow_ops.implement.runtime",
-    )
+    forbidden = ("ki_dev.adapter", "ki_dev.flow_ops")
     assert not [
         m
         for m in _closure("ki_dev.runner.package")
@@ -355,13 +350,6 @@ def test_handoff_leaves_verdicts_and_checks_to_the_package():
 
 def test_pattern_words_cover_kinds_and_events():
     assert {"correction", "machine", "done", "PASS"} <= _pattern_words()
-
-
-def test_package_cli_never_imports_legacy_implementation():
-    assert not [
-        m for m in _closure("ki_dev.runner.cli")
-        if _within(m, "ki_dev.flow_ops.implement")
-    ]
 
 
 def test_guideline_selection_knows_no_role_or_phase_literals():
