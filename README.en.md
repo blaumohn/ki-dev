@@ -460,6 +460,9 @@ from the host; inside its shell, use `make readme-live` directly. The run
 needs authenticated agent CLIs and uses tokens.
 <!-- /readme-script -->
 
+**Tests:** what each area checks is listed in the
+[overview](tests/README.md) (German).
+
 **Edit documentation:** Commands and explanations live in
 [`readme-scripts/`](readme-scripts), translations in
 [`readme-scripts/en/`](readme-scripts/en).

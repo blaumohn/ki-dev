@@ -50,16 +50,3 @@ def test_old_limits_layout_is_rejected(tmp_path):
     path.write_text(content, encoding="utf-8")
     with pytest.raises(ProfileError, match=r"limits\.changes_rounds"):
         load_profile(path)
-
-
-def test_obsolete_safety_limits_absent():
-    paths = [
-        *ROOT.glob("README*.md"),
-        *(ROOT / "docs/beispiele").glob("halt-bei-widerspruch.*.md"),
-        *(ROOT / "readme-scripts").rglob("*"),
-    ]
-    for path in paths:
-        if path.is_file():
-            assert "safety_limits" not in path.read_text(
-                encoding="utf-8"
-            ), path

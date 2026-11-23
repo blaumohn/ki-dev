@@ -455,6 +455,9 @@ genügt `make readme-live`. Der Lauf benötigt angemeldete Agenten-CLIs und
 verbraucht Tokens.
 <!-- /readme-script -->
 
+**Tests:** Was welcher Bereich prüft, steht in der
+[Übersicht](tests/README.md).
+
 **Dokumentation ändern:** Befehle und Erklärungen liegen in
 [`readme-scripts/`](readme-scripts), Übersetzungen in
 [`readme-scripts/en/`](readme-scripts/en).

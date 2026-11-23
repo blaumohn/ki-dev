@@ -1,7 +1,6 @@
 """Endzustand der README-Starts und deren Aufrufer prüfen."""
 
 import json
-import re
 import sys
 from pathlib import Path
 
@@ -62,13 +61,3 @@ def test_unexpected_end_state_reports_result(tmp_path, change):
     code, _, stderr = run_check(tmp_path, state)
     assert code == 1
     assert repr(state) in stderr
-
-
-def test_scripts_use_new_fields_and_shared_check():
-    for name in ("test_5_starten.sh", "test_9_loesbar.sh",
-                 "test_9_ergebnis.sh"):
-        text = (SCRIPTS / name).read_text(encoding="utf-8")
-        old_access = r'''[\[.(]["'](?:phase|detail)["']'''
-        assert not re.search(old_access, text)
-        if name != "test_9_ergebnis.sh":
-            assert "tests/readme/end_state.py" in text

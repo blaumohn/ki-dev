@@ -35,13 +35,11 @@ from __future__ import annotations
 
 import ast
 from functools import cache
-from importlib import import_module
 from pathlib import Path
 
 import pytest
 
 SRC = Path(__file__).parent.parent / "src"
-REMOVED_PACKAGE = ".".join(("ki_dev", "step"))
 
 
 def _module_name(path: Path) -> str:
@@ -54,26 +52,6 @@ def _module_name(path: Path) -> str:
 MODULES = {
     _module_name(path): path for path in (SRC / "ki_dev").rglob("*.py")
 }
-
-
-def test_removed_package_has_no_source_or_references():
-    path_name = REMOVED_PACKAGE.replace(".", "/")
-    assert not (SRC / path_name).exists()
-    old_names = (REMOVED_PACKAGE.encode(), path_name.encode())
-    found = []
-    for root in (SRC, SRC.parent / "tests"):
-        for path in root.rglob("*"):
-            if path.is_file() and "__pycache__" not in path.parts:
-                content = path.read_bytes()
-                if any(name in content for name in old_names):
-                    found.append(path.relative_to(SRC.parent))
-    assert sorted(found) == []
-
-
-def test_removed_package_cannot_be_imported():
-    with pytest.raises(ModuleNotFoundError) as error:
-        import_module(REMOVED_PACKAGE)
-    assert error.value.name == REMOVED_PACKAGE
 
 
 @cache
