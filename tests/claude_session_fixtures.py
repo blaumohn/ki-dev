@@ -51,6 +51,19 @@ def reply(text="Antwort", stop_reason="end_turn"):
     }
 
 
+def queued(text="Nachtrag", kind="human", mode="prompt"):
+    """Während einer Antwort getippte Eingabe (Warteschlange)."""
+    return {
+        "type": "attachment",
+        "attachment": {
+            "type": "queued_command",
+            "prompt": text,
+            "commandMode": mode,
+            "origin": {"kind": kind},
+        },
+    }
+
+
 def task_notification(
     text="<task-notification>fertig</task-notification>",
 ):

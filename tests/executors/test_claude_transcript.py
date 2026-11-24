@@ -26,6 +26,7 @@ from tests.claude_session_fixtures import (
     human,
     jsonl,
     problems_of,
+    queued,
     reply,
     tool_result,
     write_session,
@@ -264,3 +265,54 @@ def test_growing_session_is_read_as_one_consistent_state(sessions_env):
     path.write_text(path.read_text() + json.dumps(human())[:-4])
     with pytest.raises(TranscriptError, match="evtl. unvollstaendig"):
         read_session_transcript("claude", SESSION)
+
+
+def test_queued_human_prompts_are_user_inputs_in_place():
+    rows = chain([human("Frage"), queued("Nachtrag"), reply("Antwort")])
+    transcript = extract(rows)
+    assert [
+        (m.role, m.text, m.source_line) for m in transcript.messages
+    ] == [
+        ("user", "Frage", 1),
+        ("user", "Nachtrag", 2),
+        ("assistant", "Antwort", 3),
+    ]
+    assert transcript.messages[1].timestamp == rows[1]["timestamp"]
+    assert transcript.diagnostics["queued_human_prompts"] == 1
+    assert transcript.parser_version == "claude-dialog-2"
+
+
+@pytest.mark.parametrize(
+    ("kind", "mode"),
+    [("task-notification", "task-notification"), ("human", "bash")],
+)
+def test_other_queued_commands_are_only_counted(kind, mode):
+    rows = chain([human(), queued(SECRET, kind, mode), reply()])
+    transcript = extract(rows)
+    assert [m.role for m in transcript.messages] == [
+        "user",
+        "assistant",
+    ]
+    assert transcript.diagnostics["queued_commands_excluded"] == 1
+
+
+def test_other_attachments_stay_ignored():
+    note = {"type": "attachment", "attachment": {"type": "date"}}
+    transcript = extract(chain([human(), note, reply()]))
+    assert len(transcript.messages) == 2
+
+
+def test_queued_prompt_of_another_session_is_an_error():
+    rows = chain([human(), queued(SECRET), reply()])
+    rows[1]["sessionId"] = "fremd"
+    problems = problems_of(rows)
+    assert "Zeile 2: sessionId passt nicht" in problems
+    assert SECRET not in problems
+
+
+def test_queued_prompt_without_prompt_names_only_the_field():
+    rows = chain([human(), queued(), reply()])
+    del rows[1]["attachment"]["prompt"]
+    assert "Zeile 2: ungueltiges Feld attachment (fehlt: prompt)" in (
+        problems_of(rows)
+    )

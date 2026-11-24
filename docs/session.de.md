@@ -125,7 +125,7 @@ Prompttext abgeleitet.
 **Inhalt:** Zeile 1 ist genau ein Kopf, danach folgt eine Nachricht je Zeile.
 
 ```json
-{"type": "transcript_meta", "version": 1, "agent": "claude", "session_id": "0de11ef0-…", "started_at": "2026-10-05T22:24:18.979Z", "last_activity_at": "…", "title": "Zustandstabelle", "source_digest": "…64 hex…", "parser_version": "claude-dialog-1", "diagnostics": {}}
+{"type": "transcript_meta", "version": 1, "agent": "claude", "session_id": "0de11ef0-…", "started_at": "2026-10-05T22:24:18.979Z", "last_activity_at": "…", "title": "Zustandstabelle", "source_digest": "…64 hex…", "parser_version": "claude-dialog-2", "diagnostics": {}}
 {"type": "message", "position": 1, "ordinal": null, "role": "user", "text": "…", "source_line": 3, "timestamp": "…"}
 ```
 

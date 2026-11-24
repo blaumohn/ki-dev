@@ -127,7 +127,8 @@ BASH_COMMAND = Draft202012Validator(
     {
         "not": {
             "anyOf": [
-                {"required": ["origin"]}, {"required": ["promptSource"]}
+                {"required": ["origin"]},
+                {"required": ["promptSource"]},
             ]
         },
         "oneOf": [
@@ -164,6 +165,49 @@ BASH_COMMAND = Draft202012Validator(
                 },
             },
         ],
+    }
+)
+
+# Eingaben, die während einer laufenden Antwort ankommen, schreibt
+# Claude nicht als user-Zeile, sondern als Anhang ``queued_command``.
+# Nur ``origin.kind`` und ``commandMode`` belegen eine getippte Eingabe.
+QUEUED_COMMAND = Draft202012Validator(
+    {
+        "type": "object",
+        "required": ["sessionId", "isSidechain", "attachment"],
+        "properties": {
+            "sessionId": _STRING,
+            "timestamp": _STRING,
+            "attachment": {
+                "type": "object",
+                "required": ["prompt"],
+                "properties": {
+                    "prompt": {"type": "string"},
+                    "commandMode": _STRING,
+                    "origin": {
+                        "type": "object",
+                        "required": ["kind"],
+                        "properties": {"kind": _STRING},
+                    },
+                },
+            },
+        },
+    }
+)
+QUEUED_HUMAN_PROMPT = Draft202012Validator(
+    {
+        "required": ["attachment"],
+        "properties": {
+            "attachment": {
+                "required": ["origin", "commandMode"],
+                "properties": {
+                    "origin": {
+                        "properties": {"kind": {"const": "human"}}
+                    },
+                    "commandMode": {"const": "prompt"},
+                },
+            }
+        },
     }
 )
 

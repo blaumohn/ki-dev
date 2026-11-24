@@ -2,7 +2,9 @@
 
 Fachliches Vorbild: ``mdman-ai-session/adapters/claude_transcript.py``
 und ``docs/transkript-pruefungen.md``. Uebernommen werden menschliche
-Eingaben und ``end_turn``-Textbloecke. Technische Aufgabenmeldungen
+Eingaben, waehrend einer Antwort getippte Eingaben (Anhang
+``queued_command`` mit ``origin.kind`` human) und
+``end_turn``-Textbloecke. Technische Aufgabenmeldungen
 werden nur bei belegter Herkunft (``origin.kind``, ``turnOrigin``,
 ``promptSource`` und String-Inhalt) ausgelassen und gezaehlt,
 Slash-Befehlszeilen nur ohne jede Herkunftsangabe; ein XML-Tag allein
@@ -34,6 +36,8 @@ from .claude_transcript_content import classify_content
 from .claude_transcript_schema import (
     ENVELOPE,
     MESSAGE,
+    QUEUED_COMMAND,
+    QUEUED_HUMAN_PROMPT,
     line_error,
     validate_record,
 )
@@ -51,7 +55,8 @@ from .session_transcript import (
 )
 
 AGENT = "claude"
-PARSER_VERSION = "claude-dialog-1"
+PARSER_VERSION = "claude-dialog-2"
+
 
 def read_claude_session(session_id: str) -> SessionTranscript:
     """Ein-/Ausgabegrenze: Umgebung und Datei nur hier gelesen.
@@ -164,7 +169,11 @@ def _extract(
             stamps.append(entry["timestamp"])
         else:
             stats["records_without_timestamp"] += 1
-        result = classify_content(entry, number, stats)
+        result = (
+            _classify_queued(entry, stats)
+            if entry["type"] == "attachment"
+            else classify_content(entry, number, stats)
+        )
         if result is not None:
             pending = _record_dialog(
                 rows, number, entry, result, stats, pending
@@ -192,6 +201,11 @@ def _message_records(
         validate_record(ENVELOPE, entry, number)
         stats["records"] += 1
         _check_lineage(entry, number, seen, parents)
+        if _is_queued_command(entry):
+            validate_record(QUEUED_COMMAND, entry, number)
+            _check_session(entry, number, session_id)
+            yield number, entry
+            continue
         if entry["type"] not in {"user", "assistant"}:
             continue
         validate_record(MESSAGE, entry, number)
@@ -200,6 +214,29 @@ def _message_records(
     stats["branch_points"] = sum(
         n > 1 for n in Counter(parents).values()
     )
+
+
+def _is_queued_command(entry: dict) -> bool:
+    attachment = entry.get("attachment")
+    return (
+        entry["type"] == "attachment"
+        and isinstance(attachment, dict)
+        and attachment.get("type") == "queued_command"
+    )
+
+
+def _classify_queued(
+    entry: dict, stats: Counter[str]
+) -> tuple[str, str, str] | None:
+    """Getippte Eingabe aus der Warteschlange; Übriges nur zählen."""
+    if entry["isSidechain"]:
+        stats["sidechain_or_meta_excluded"] += 1
+        return None
+    if not QUEUED_HUMAN_PROMPT.is_valid(entry):
+        stats["queued_commands_excluded"] += 1
+        return None
+    stats["queued_human_prompts"] += 1
+    return "user", entry["attachment"]["prompt"], "input"
 
 
 def _record_dialog(
@@ -260,15 +297,19 @@ def _check_lineage(
         parents.append(parent)
 
 
-def _check_message(entry: dict, number: int, session_id: str) -> None:
+def _check_session(entry: dict, number: int, session_id: str) -> None:
     # Deckt auch gemischte Sitzungen ab; der Wert bleibt ungenannt.
     if entry["sessionId"] != session_id:
         raise line_error(
             number, "sessionId passt nicht zur angeforderten Sitzung"
         )
+    if "timestamp" in entry and not is_timestamp(entry["timestamp"]):
+        raise line_error(number, "ungueltiges Feld timestamp (Datum)")
+
+
+def _check_message(entry: dict, number: int, session_id: str) -> None:
+    _check_session(entry, number, session_id)
     if entry["message"]["role"] != entry["type"]:
         raise line_error(
             number, "type und message.role widersprechen sich"
         )
-    if "timestamp" in entry and not is_timestamp(entry["timestamp"]):
-        raise line_error(number, "ungueltiges Feld timestamp (Datum)")

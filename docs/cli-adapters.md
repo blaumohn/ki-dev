@@ -393,7 +393,16 @@ Der Transkriptadapter liest und extrahiert den Dialog;
   `PROJEKT/SESSION_ID.jsonl`. Leerer Wert ist ein Fehler. Der Executor
   (`measure_context`) nutzt weiter fest `~/.claude/projects`.
 - **Filter:** menschliche Eingaben (`origin.kind=human`,
-  `promptSource` `typed`/`queued`) und `end_turn`-Text. Assistant-Text
+  `promptSource` `typed`/`queued`) und `end_turn`-Text. Eine Eingabe,
+  die während einer laufenden Antwort getippt wurde, schreibt Claude
+  nicht als `user`-Zeile, sondern als Anhang (`type=attachment`,
+  `attachment.type=queued_command`); mit `origin.kind=human` und
+  `commandMode=prompt` ist sie ein Mensch-Beitrag an ihrer Stelle im
+  Protokoll (gezaehlt als `queued_human_prompts`), andere
+  Warteschlangen-Eintraege werden nur gezaehlt
+  (`queued_commands_excluded`). Seit dieser Regel heisst der Parser
+  `claude-dialog-2`; ein erneuter Export legt daher fuer jede
+  Claude-Sitzung einen neuen Snapshot an. Assistant-Text
   mit `stop_reason=tool_use` oder explizitem `stop_reason=null`
   (laufende/unterbrochene Antwort) wird als Zwischenstand gezaehlt
   und ausgelassen; die Eingabe bleibt ohne `end_turn` offen.
