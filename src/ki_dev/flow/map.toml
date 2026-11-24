@@ -7,6 +7,7 @@
 # nennt den nächsten Ablauf.
 
 name = "map"
+ops = "ki_dev.runner.cli"
 templates = "review"
 pattern_catalog = ["ki_dev:review"]
 start = "map"

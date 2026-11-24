@@ -46,9 +46,9 @@ a separate session, integration into `main`.
 - **Shipped:** the flow `implement` for code changes. Tests and a
   review in its own session are the gates before `main`
   ([problems and examples](#problems-and-examples)).
-- **Today:** `implement` and custom flow packages such as
-  `implement_recheck` run on their own; the planning flows do not yet
-  ([status](#status)).
+- **Today:** `implement`, `investigate`, the planning flows `map`,
+  `graph` and `materialize`, and custom flow packages such as
+  `implement_recheck` run on their own ([status](#status)).
 - **Why this way:** gates and limits live in the flow's code, not in
   the prompt; the research behind this is in the
   [design decision](docs/vertiefung.en.md#design-decision).
@@ -405,9 +405,8 @@ shows a contradiction with a decision and `resume`.
   open.
 
 - **Planning flows on their own:** `ki-dev -f FLOW start` runs `implement`,
-  `investigate` and custom flow packages such as `implement_recheck` on their own. The planning
-  flows `map`, `graph` and `materialize` have no way through `start` and
-  `resume` yet
+  `investigate`, the planning flows `map`, `graph` and `materialize`, and
+  custom flow packages such as `implement_recheck` on their own
   ([planning example](docs/vertiefung.en.md#another-example-planning)).
   <!-- bead: ige.6.4.13 5ch.4 cak gna.7.4 -->
 - **Usage protection while running:** ki-dev checks the usage limits

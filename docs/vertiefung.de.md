@@ -268,8 +268,7 @@ dass der gemeinsame Kern keine Ablauf- oder Rollennamen kennt.
 Die Skizze zeigt die Architektur von V1, wie sie
 [vereinbart](ausfuehrer-luecken.de.md#schichten-und-orte) ist; ◇ ist
 geplant. Bis V1 fehlt außerdem: `implement` läuft heute über einen
-eigenen Ausführer statt über den Runner, und die Planungsabläufe haben
-noch keinen Weg über `start` und `resume` ([Stand](../README.md#stand)).
+eigenen Ausführer statt über den Runner ([Stand](../README.md#stand)).
 <!-- bead: ige.6.4.13 5ch.4 cak -->
 
 | Begriff | Aufgabe im Beispiel |
@@ -317,8 +316,8 @@ review = "review"
 correction = "worker"
 ```
 
-`map` läuft noch nicht selbsttätig: Der Weg über `start` und `resume`
-fehlt bis V1 ([Stand](../README.md#stand)).
+`map` läuft selbsttätig über `ki-dev -f map start` und `resume`
+([Stand](../README.md#stand)).
 
 <details>
 <summary>Map-Ablauf als Zustandsdiagramm</summary>

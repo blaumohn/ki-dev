@@ -46,8 +46,9 @@ Review in eigener Sitzung, Übernahme nach `main`.
 - **Mitgeliefert:** der Ablauf `implement` für Codeänderungen. Tests und
   ein Review in eigener Sitzung stehen als Tore vor `main`
   ([Probleme und Beispiele](#probleme-und-beispiele)).
-- **Heute:** `implement` und eigene Ablaufpakete wie `implement_recheck`
-  laufen selbsttätig; die Planungsabläufe noch nicht ([Stand](#stand)).
+- **Heute:** `implement`, `investigate`, die Planungsabläufe `map`,
+  `graph` und `materialize` und eigene Ablaufpakete wie
+  `implement_recheck` laufen selbsttätig ([Stand](#stand)).
 - **Warum so:** Tore und Grenzen stehen im Code des Ablaufs statt im
   Prompt; die Forschung dazu nennt die
   [Entwurfsentscheidung](docs/vertiefung.de.md#entwurfsentscheidung).
@@ -397,10 +398,9 @@ Anleitung [Halt bei Widerspruch](docs/beispiele/halt-bei-widerspruch.de.md).
   jeweiligen Rolle ist noch offen.
 
 - **Planungsabläufe selbsttätig:** `ki-dev -f ABLAUF start` führt
-  `implement`, `investigate` und eigene Ablaufpakete wie `implement_recheck`
-  selbsttätig aus.
-  Für die Planungsabläufe `map`, `graph` und `materialize` gibt es noch
-  keinen Weg über `start` und `resume`
+  `implement`, `investigate`, die Planungsabläufe `map`, `graph` und
+  `materialize` und eigene Ablaufpakete wie `implement_recheck`
+  selbsttätig aus
   ([Planungsbeispiel](docs/vertiefung.de.md#weiteres-beispiel-planung)).
   <!-- bead: ige.6.4.13 5ch.4 cak gna.7.4 -->
 - **Laufender Verbrauchsschutz:** ki-dev prüft die Verbrauchsgrenzen vor

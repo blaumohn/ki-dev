@@ -265,8 +265,7 @@ checks that the shared core knows no flow or role names.
 The sketch shows the V1 architecture as
 [agreed](ausfuehrer-luecken.de.md#schichten-und-orte); ◇ means planned.
 Also missing until V1: `implement` runs through its own runner today
-instead of the shared runner, and the planning flows have no way
-through `start` and `resume` yet ([status](../README.en.md#status)).
+instead of the shared runner ([status](../README.en.md#status)).
 <!-- bead: ige.6.4.13 5ch.4 cak -->
 
 | Term | Job in the example |
@@ -315,8 +314,8 @@ review = "review"
 correction = "worker"
 ```
 
-`map` does not run on its own yet: the way through `start` and
-`resume` is missing until V1 ([status](../README.en.md#status)).
+`map` runs on its own through `ki-dev -f map start` and `resume`
+([status](../README.en.md#status)).
 
 <details>
 <summary>Map flow as a state diagram</summary>
