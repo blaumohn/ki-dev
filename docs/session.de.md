@@ -123,6 +123,17 @@ ki-dev session transcript --all --include-tests
 Ein direkter ID-Aufruf bleibt unabhängig vom Filter möglich. Der Filter
 ändert oder löscht keine Rohsitzungen oder bereits gespeicherten Snapshots.
 
+Dieselbe Regel hält die Startart im Snapshot fest: Jeder Snapshot aus einer
+Rohquelle trägt im Kopf `automatic` (`true` für eine ausgeblendete,
+`false` für eine sichtbare Sitzung). Das gilt für `session transcript` mit
+`SESSION_ID` (je Teil) und mit `--all`/`--since`/`--until`, mit und ohne
+`--include-tests`, sowie für `session export --format jsonl` mit
+`SESSION_ID` oder `-n`. Sitzungen aus `claude --print` ohne menschliche
+Eingabe ergeben weiterhin keinen Snapshot, weil der Claude-Parser ihre
+SDK-Eingabe ablehnt. `session utterances` sondert die user-Nachrichten
+automatischer Snapshots aus (siehe [Äußerungen des
+Menschen](#äußerungen-des-menschen-session-utterances)).
+
 ## Datierte JSONL-Snapshots
 
 **Name:** ohne Titel `YYMMDDTHH_agent_sid8.jsonl`, mit Titel weiterhin
@@ -134,7 +145,7 @@ es wird kein Ersatztitel gespeichert.
 einer zweiten Umgebung weiter, etwa erst im Container unter `/workspace` und
 dann lokal, liegt dieselbe ID in zwei Projektordnern. Jede Quelle ist dann ein
 eigener Teil mit eigenem Snapshot; nichts wird zusammengeführt. An den Stamm
-kommt `-teilN`, zum Beispiel `261123T21_claude_d957e8ca-teil2.jsonl`. `N`
+kommt `-teilN`, zum Beispiel `YYMMDDTHH_claude_sid8-teil2.jsonl`. `N`
 zählt ab 1 nach der frühesten Rohzeit der Quelle; Quellen ohne belastbare Zeit
 kommen zuletzt, bei Gleichstand entscheidet der Ordnername. Die Nummer zählt
 alle Quellen der ID im Sitzungsordner, auch automatische Sitzungen. Eine
@@ -159,7 +170,7 @@ Prompttext abgeleitet.
 **Inhalt:** Zeile 1 ist genau ein Kopf, danach folgt eine Nachricht je Zeile.
 
 ```json
-{"type": "transcript_meta", "version": 1, "agent": "claude", "session_id": "0de11ef0-…", "started_at": "2026-10-05T22:24:18.979Z", "last_activity_at": "…", "title": "Zustandstabelle", "project": "-workspace", "source_digest": "…64 hex…", "parser_version": "claude-dialog-2", "diagnostics": {}}
+{"type": "transcript_meta", "version": 1, "agent": "claude", "session_id": "0de11ef0-…", "started_at": "2026-10-05T22:24:18.979Z", "last_activity_at": "…", "title": "Zustandstabelle", "project": "-workspace", "automatic": false, "source_digest": "…64 hex…", "parser_version": "claude-dialog-2", "diagnostics": {}}
 {"type": "message", "position": 1, "ordinal": null, "role": "user", "text": "…", "source_line": 3, "timestamp": "…"}
 ```
 
@@ -168,6 +179,15 @@ Prompttext abgeleitet.
 immer; im Schema ist es optional, damit ältere Snapshots ohne das Feld lesbar
 bleiben. `session export --snapshot DATEI --format jsonl` behält es.
 
+`automatic` hält die Startart der Rohquelle fest (siehe [Automatische
+Sitzungen ausblenden](#automatische-sitzungen-ausblenden)): `true` oder
+`false`. Neue Snapshots schreiben das Feld immer direkt nach `project`.
+Ältere Snapshots ohne das Feld und das Altformat gelten als unbekannt
+(`null` im Speicher) und werden wie bisher behandelt.
+`session export --snapshot DATEI --format jsonl` behält den gespeicherten
+Wert. Ein anderer Typ als Wahrheitswert oder `null` verletzt den Vertrag;
+die Meldung nennt Datei und Feld, nie den Wert.
+
 Das Schema (`session_snapshot.py`, Draft 2020-12) prüft „erst der Kopf, dann
 nur Nachrichten“ mit `prefixItems`/`items`. Die Feldregeln der Nachrichten
 stammen aus dem gemeinsamen Transkriptvertrag (`session_transcript.py`). Ein
@@ -175,9 +195,9 @@ Kopf an einer anderen Stelle ist ein Fehler.
 
 **Identität und Wiederholung:** Die Identität eines Snapshots besteht aus
 `agent`, `session_id`, `source_digest` und `parser_version`. Titel,
-Projektordner (`project`) und Dateiname gehören nicht dazu. Ein vorhandener
-Snapshot gleicher Identität wird deshalb auch ohne Feld `project`
-wiederverwendet, und byte-gleiche Quellen in zwei Projektordnern ergeben eine
+Projektordner (`project`), Startart (`automatic`) und Dateiname gehören nicht
+dazu. Ein vorhandener Snapshot gleicher Identität wird deshalb auch ohne Feld
+`project` oder `automatic` wiederverwendet und nie überschrieben, und byte-gleiche Quellen in zwei Projektordnern ergeben eine
 Datei.
 
 - Gleicher Stand: Die vorhandene Datei wird wiederverwendet, auch bei
@@ -305,6 +325,11 @@ dieselbe. Ein Dateiname außerhalb dieses Schemas ist ein Fehler.
 
 Ausgesondert werden, je Zeile mit `id`, `reason` und `text`:
 
+- **`automatic`:** alle user-Nachrichten eines Snapshots mit
+  `"automatic": true`, vor allen anderen Klassen. Nur die Überholung
+  (`superseded`) wird vorher über alle Snapshots bestimmt: Ein älterer
+  Stand ohne das Feld wird auch von einem neueren automatischen überholt.
+  Snapshots mit `false` oder ohne das Feld werden wie bisher geprüft.
 - **`flow`:** ki-dev-Übergaben. Maßgeblich ist der Anfang der Nachricht
   nach Leerraum. Die Anfänge stammen aus der ersten Zeile jeder
   mitgelieferten Vorlage, die mit `Schritt:` oder `Empfänger:` beginnt, bis
@@ -338,9 +363,9 @@ Weitere Klassen:
   der Lauf geht weiter.
 
 stderr enthält zum Schluss eine Zeile mit Zahl und Zeichen je Klasse:
-`utterances`, `flow`, `pasted`, `duplicate`, `wrapper` (entfernte Hüllen),
-`empty`, `superseded` und die Rohsumme `raw` aller user-Nachrichten. Ohne die
-Platzhalter `[…]` ergeben die Klassen zusammen die Rohsumme. `unreadable`
+`utterances`, `automatic`, `flow`, `pasted`, `duplicate`, `wrapper`
+(entfernte Hüllen), `empty`, `superseded` und die Rohsumme `raw` aller
+user-Nachrichten. Ohne die Platzhalter `[…]` ergeben die Klassen zusammen die Rohsumme. `unreadable`
 folgt danach als Zahl der Dateien und liegt außerhalb der Rohsumme.
 
 Beide Ausgabedateien müssen neu sein und werden nie überschrieben. Scheitert

@@ -74,9 +74,9 @@ def _same_identity(
 ) -> Path | None:
     """Vorhandener Snapshot derselben Identitaet, unabhaengig vom Titel.
 
-    Gleiche Identitaet mit abweichendem Inhalt ist ein Fehler; der
-    Projektordner gehoert nicht zum Inhalt (byte-gleiche Quellen in
-    zwei Ordnern, Snapshots ohne ``project``).
+    Gleiche Identitaet mit abweichendem Inhalt ist ein Fehler;
+    Projektordner und Startart gehoeren nicht zum Inhalt (byte-gleiche
+    Quellen in zwei Ordnern, Snapshots ohne ``project``/``automatic``).
     """
     # base beginnt mit YYMMDDTHH; die ID kann selbst "_" enthalten.
     sid8 = transcript.session_id[:_SID_CHARS]
@@ -85,7 +85,12 @@ def _same_identity(
         stored = read_snapshot(path).transcript
         if _identity(stored) != _identity(transcript):
             continue
-        if replace(stored, project=transcript.project) != transcript:
+        aligned = replace(
+            stored,
+            project=transcript.project,
+            automatic=transcript.automatic,
+        )
+        if aligned != transcript:
             raise SnapshotError(
                 f"{path.name}: abweichender Inhalt bei identischem "
                 "Schluessel (agent, session_id, source_digest, "

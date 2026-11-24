@@ -30,6 +30,11 @@ from ki_dev.adapter.executors.transcript import (
     validate_session_request,
 )
 from ki_dev.session_archive import ArchivePeriod, archive_sessions
+from ki_dev.session_filter import (
+    configured_exclude_cwd,
+    with_automatic,
+    with_automatic_parts,
+)
 from ki_dev.session_list import (
     INCLUDE_TESTS_OPTION,
     NR_OPTION,
@@ -175,7 +180,11 @@ def transcript(
     if include_tests:
         fail("--include-tests gilt für --since/--until/--all", code=2)
     _check_request(agent, session_id)
-    parts = _loaded(read_session_parts, agent, session_id)
+    parts = _loaded(
+        with_automatic_parts,
+        _loaded(read_session_parts, agent, session_id),
+        _loaded(configured_exclude_cwd),
+    )
     for loaded, part in parts:
         try:
             path = store_snapshot(loaded, title, directory, part)
@@ -318,7 +327,9 @@ def _select(
         if session_id is not None or snapshot is not None:
             fail("-n nicht mit SESSION_ID/--snapshot mischen", code=2)
         ref = pick_ref(agent, nr, include_tests)
-        return _loaded(read_ref, ref), None
+        loaded = _loaded(read_ref, ref)
+        excludes = _loaded(configured_exclude_cwd)
+        return with_automatic(loaded, ref, excludes), None
     if include_tests:
         fail("--include-tests gilt bei show/export nur mit -n", code=2)
     if snapshot is not None:
@@ -339,7 +350,10 @@ def _select(
             code=2,
         )
     _check_request(agent, session_id)
-    return _read(agent, session_id), None
+    parts = ((_read(agent, session_id), None),)
+    excludes = _loaded(configured_exclude_cwd)
+    [(loaded, _)] = _loaded(with_automatic_parts, parts, excludes)
+    return loaded, None
 
 
 def _serialized(loaded: SessionTranscript, title: str | None) -> bytes:
@@ -367,8 +381,9 @@ def utterances(
 ) -> None:
     """Äußerungen des Menschen aus Snapshots als JSONL ausgeben.
 
-    Übergaben und eingefügte Absätze gehen nach --rejected, doppelte
-    Texte zählen einmal. Vorhandene Dateien werden nie überschrieben.
+    Automatische Sitzungen, Übergaben und eingefügte Absätze gehen
+    nach --rejected, doppelte Texte zählen einmal. Vorhandene Dateien
+    werden nie überschrieben.
     Abschlusszeile auf stderr: Zahl und Zeichen je Klasse, Rohsumme.
     """
     try:

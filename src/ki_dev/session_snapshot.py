@@ -1,7 +1,8 @@
 """Datierte JSONL-Snapshots: Metadatenkopf, dann Nachrichten.
 
 Identität: (agent, session_id, source_digest, parser_version). Der
-Projektordner (``project``) steht im Kopf, gehört aber nicht dazu;
+Projektordner (``project``) und die Startart (``automatic``) stehen im
+Kopf, gehören aber nicht dazu;
 Ablage und Dateiname stehen in ``session_snapshot_store``.
 """
 
@@ -72,8 +73,9 @@ _HEADER_SCHEMA = {
         "started_at": TIMESTAMP_SCHEMA,
         "last_activity_at": {},
         "title": {"anyOf": [_TITLE_SCHEMA, {"type": "null"}]},
-        # Optional, damit Snapshots ohne Projektordner lesbar bleiben.
+        # Optional, damit Snapshots ohne diese Felder lesbar bleiben.
         "project": {},
+        "automatic": {},
         "source_digest": {},
         "parser_version": {},
         "diagnostics": {},
@@ -201,6 +203,7 @@ def _header(transcript: SessionTranscript, title: str | None) -> dict:
         "last_activity_at": transcript.last_activity_at,
         "title": title,
         "project": transcript.project,
+        "automatic": transcript.automatic,
         "source_digest": transcript.source_digest,
         "parser_version": transcript.parser_version,
         "diagnostics": dict(transcript.diagnostics),
@@ -270,6 +273,7 @@ def _snapshot_v1(lines: list, path: Path) -> Snapshot:
         messages=_messages(lines[1:]),
         diagnostics=header["diagnostics"],
         project=header.get("project"),
+        automatic=header.get("automatic"),
     )
     _validate(transcript, path)
     return Snapshot(f"v{FORMAT_VERSION}", header["title"], transcript)

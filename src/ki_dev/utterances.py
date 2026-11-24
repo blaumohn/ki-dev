@@ -1,8 +1,11 @@
 """Äußerungen des Menschen aus abgelegten Sitzungs-Snapshots.
 
 Gelesen werden die user-Nachrichten aller Snapshots eines Ordners
-(Format von :mod:`ki_dev.session_snapshot`). Ausgesondert werden
-ki-dev-Übergaben (``flow``) und eingefügte Absätze (``pasted``, siehe
+(Format von :mod:`ki_dev.session_snapshot`). Nach der Überholung
+(``superseded``, über alle Dateien) ausgesondert werden zuerst
+Nachrichten automatisch gestarteter Sitzungen (``automatic``,
+Kopffeld des Snapshots), danach ki-dev-Übergaben (``flow``) und
+eingefügte Absätze (``pasted``, siehe
 :mod:`ki_dev.utterance_pasted`). Gleicher Text zählt einmal: Die
 früheste Nachricht bleibt, die übrigen Kennungen stehen in
 ``also_in``. Bleibt nach Hülle und eingefügten Absätzen nur Leerraum
@@ -38,6 +41,7 @@ from ki_dev.utterance_pasted import MARKER, split_pasted, unwrap
 SOURCE = "transcript"
 FLOW = "flow"
 PASTED = "pasted"
+AUTOMATIC = "automatic"
 UNREADABLE = "unreadable"
 # Erste Zeilen der Übergabevorlagen, die eine Übergabe beginnen.
 _HANDOFF_LABELS = ("Schritt:", "Empfänger:")
@@ -64,6 +68,7 @@ class Message:
     position: int
     text: str
     parser_version: str
+    automatic: bool = False
 
 
 @dataclass(frozen=True)
@@ -110,6 +115,7 @@ class Corpus:
         außerhalb davon, siehe :meth:`unreadable`."""
         return {
             "utterances": _tally(u.text for u in self.utterances),
+            AUTOMATIC: self._rejected(AUTOMATIC),
             FLOW: self._rejected(FLOW),
             PASTED: self._rejected(PASTED),
             "duplicate": self.duplicates,
@@ -163,6 +169,7 @@ def snapshot_messages(path: Path) -> list[Message]:
             position=message.position,
             text=message.text,
             parser_version=transcript.parser_version,
+            automatic=transcript.automatic is True,
         )
         for message in transcript.messages
         if message.role == "user"
@@ -172,19 +179,23 @@ def snapshot_messages(path: Path) -> list[Message]:
 def build_corpus(
     messages: Sequence[Message], unreadable: Sequence[Rejected] = ()
 ) -> Corpus:
-    """Übergaben, leere und überholte Nachrichten aussondern, Doppelte
-    zusammenfassen, eingefügte Absätze abtrennen."""
+    """Automatische, Übergaben, leere und überholte Nachrichten
+    aussondern, Doppelte zusammenfassen, Eingefügtes abtrennen."""
+    # Überholung über alle Dateien, damit ein älterer Stand auch von
+    # einem automatischen neueren überholt wird.
     current, superseded = _drop_superseded(messages)
+    automatic = [m for m in current if m.automatic]
     flow: list[Message] = []
     own: list[Message] = []
-    for message in current:
+    for message in (m for m in current if not m.automatic):
         machine = is_machine(unwrap(message.text))
         (flow if machine else own).append(message)
     kept, duplicates = _deduplicate(own)
     utterances: list[Utterance] = []
     wrappers: list[int] = []
     empty: list[str] = []
-    rejected = [Rejected(m.id, FLOW, m.text) for m in flow]
+    rejected = [Rejected(m.id, AUTOMATIC, m.text) for m in automatic]
+    rejected += [Rejected(m.id, FLOW, m.text) for m in flow]
     for message, also_in in kept:
         own_text = unwrap(message.text)
         if own_text != message.text:

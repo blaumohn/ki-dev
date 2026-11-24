@@ -22,6 +22,7 @@ def write_snapshot(
     user_texts: list[str],
     start: str = START,
     parser_version: str = "t1",
+    automatic: bool | None = None,
 ) -> Path:
     """Snapshot ``name`` mit je einer Antwort nach jeder user-Nachricht;
     Zeitstempel minütlich ab ``start``."""
@@ -51,6 +52,7 @@ def write_snapshot(
         last_activity_at=messages[-1].timestamp,
         messages=messages,
         diagnostics={},
+        automatic=automatic,
     )
     path = directory / name
     path.write_bytes(serialize_snapshot(transcript, None))

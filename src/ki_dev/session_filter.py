@@ -3,17 +3,29 @@
 Automatisch ist eine Sitzung, die nicht-interaktiv gestartet wurde und
 keine menschliche Eingabe enthält: ``codex exec`` sowie Claude mit
 ``--print``, solange kein Mensch in der Sitzung eingegeben hat.
+Dieselbe Regel setzt die Startart (``automatic``) jedes Transkripts,
+das aus einer Rohquelle als Snapshot oder JSONL ausgegeben wird.
 """
 
 from __future__ import annotations
 
 import re
 from collections.abc import Sequence
+from dataclasses import replace
 from fnmatch import fnmatchcase
 from pathlib import Path
 
+from ki_dev.adapter.executors.session_catalog import (
+    SessionRef,
+    session_sources,
+)
+from ki_dev.adapter.executors.session_config import read_session_config
 from ki_dev.adapter.executors.session_metadata import (
     read_session_header,
+)
+from ki_dev.adapter.executors.session_transcript import (
+    SessionTranscript,
+    TranscriptError,
 )
 
 _DEFAULT_EXCLUDES = (
@@ -45,3 +57,47 @@ def is_automatic_session(
         header.first_user_text is not None
         and GENERATED_PROMPT.match(header.first_user_text) is not None
     )
+
+
+def configured_exclude_cwd() -> tuple[str, ...]:
+    """``exclude_cwd`` der Sitzungskonfiguration; ungültige
+    Konfiguration ist ein ``TranscriptError`` wie bei den Lesern."""
+    try:
+        config = read_session_config()
+    except ValueError as exc:
+        raise TranscriptError((str(exc),)) from None
+    return tuple(config.get("exclude_cwd", ()))
+
+
+def with_automatic(
+    transcript: SessionTranscript,
+    ref: SessionRef,
+    exclude_cwd: Sequence[str],
+) -> SessionTranscript:
+    """Startart aus der Rohquelle des Katalogeintrags festhalten."""
+    automatic = is_automatic_session(ref.agent, ref.path, exclude_cwd)
+    return replace(transcript, automatic=automatic)
+
+
+def with_automatic_parts(
+    parts: Sequence[tuple[SessionTranscript, int | None]],
+    exclude_cwd: Sequence[str],
+) -> tuple[tuple[SessionTranscript, int | None], ...]:
+    """Startart je Teil einer per ID gelesenen Sitzung; die Quelle
+    jedes Teils sucht der Katalog nach Anbieter, ID und Teilnummer."""
+    marked = []
+    for transcript, part in parts:
+        refs = {
+            ref.part: ref
+            for ref in session_sources(
+                transcript.agent, transcript.session_id
+            )
+        }
+        if part not in refs:
+            raise TranscriptError(
+                ("Quelle der Sitzung nicht mehr auffindbar",)
+            )
+        marked.append(
+            (with_automatic(transcript, refs[part], exclude_cwd), part)
+        )
+    return tuple(marked)

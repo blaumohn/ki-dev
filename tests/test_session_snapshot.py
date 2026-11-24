@@ -116,6 +116,7 @@ def test_header_comes_first_and_is_not_a_message(tmp_path):
         "last_activity_at": transcript.last_activity_at,
         "title": "Titel",
         "project": None,
+        "automatic": None,
         "source_digest": transcript.source_digest,
         "parser_version": transcript.parser_version,
         "diagnostics": dict(transcript.diagnostics),

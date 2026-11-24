@@ -8,6 +8,7 @@ import pytest
 
 from ki_dev.utterance_pasted import MARKER
 from ki_dev.utterances import (
+    AUTOMATIC,
     FLOW,
     PASTED,
     UNREADABLE,
@@ -21,6 +22,7 @@ from tests.utterance_fixtures import write_snapshot
 
 SID_A = "aaaa1111-0000-4000-8000-000000000001"
 SID_B = "bbbb2222-0000-4000-8000-000000000002"
+SID_C = "cccc3333-0000-4000-8000-000000000003"
 OWN = (
     "ich moechte dass der lauf nach der dritten runde anhaelt und "
     "der mensch entscheidet, nicht der agent"
@@ -203,14 +205,21 @@ def test_character_sum_matches_the_raw_sum(tmp_path):
         [OWN, f"{OWN} und noch ein zweiter gedanke dazu"],
         start="2026-11-02T09:00:00+00:00",
     )
+    write_snapshot(
+        tmp_path, "261103T09_claude_cccc3333.jsonl", SID_C,
+        [OWN, "automatisch"], start="2026-11-03T09:00:00+00:00",
+        automatic=True,
+    )
     tallies = read_utterances(tmp_path).tallies()
     raw = tallies.pop("raw")
     assert raw.count == sum(
         tallies[name].count
         for name in (
-            "utterances", FLOW, "duplicate", "empty", "superseded"
+            "utterances", AUTOMATIC, FLOW, "duplicate", "empty",
+            "superseded",
         )
     )
+    assert tallies[AUTOMATIC].count == 2
     assert (tallies[PASTED].count, tallies["wrapper"].count) == (2, 1)
     total = sum(tally.chars for tally in tallies.values())
     assert abs(total - raw.chars) <= raw.chars / 100

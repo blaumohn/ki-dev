@@ -20,6 +20,7 @@ from ki_dev.adapter.executors.transcript import (
     parse_session_source,
     read_session_source,
 )
+from ki_dev.session_filter import configured_exclude_cwd, with_automatic
 from ki_dev.session_list import select_listing
 from ki_dev.session_output import fail
 from ki_dev.session_snapshot import SnapshotError
@@ -71,8 +72,13 @@ def archive_sessions(
     """Einzelfehler melden, übrige Sitzungen trotzdem archivieren.
 
     Sitzungen ohne Dialog werden nur gezählt; sie sind kein Fehler.
+    Jeder Snapshot hält die Startart seiner Rohquelle fest.
     """
     listing = select_listing(agent, None, include_tests)
+    try:
+        excludes = configured_exclude_cwd()
+    except TranscriptError as exc:
+        fail("; ".join(exc.problems), code=1)
     saved = errors = outside = empty = 0
     for ref in listing.refs:
         try:
@@ -82,7 +88,9 @@ def archive_sessions(
                 if not period.may_contain(bounds):
                     outside += 1
                     continue
-            loaded = parse_session_source(ref, data)
+            loaded = with_automatic(
+                parse_session_source(ref, data), ref, excludes
+            )
             if not period.contains(loaded.last_activity_at):
                 outside += 1
                 continue
