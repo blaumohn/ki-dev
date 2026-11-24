@@ -12,7 +12,10 @@ from ki_dev.adapter.executors.session_activity import (
     ActivityBounds,
     raw_activity_bounds,
 )
-from ki_dev.adapter.executors.session_transcript import TranscriptError
+from ki_dev.adapter.executors.session_transcript import (
+    EmptyTranscriptError,
+    TranscriptError,
+)
 from ki_dev.adapter.executors.transcript import (
     parse_session_source,
     read_session_source,
@@ -65,9 +68,12 @@ def archive_sessions(
     period: ArchivePeriod,
     include_tests: bool,
 ) -> None:
-    """Einzelfehler melden, übrige Sitzungen trotzdem archivieren."""
+    """Einzelfehler melden, übrige Sitzungen trotzdem archivieren.
+
+    Sitzungen ohne Dialog werden nur gezählt; sie sind kein Fehler.
+    """
     listing = select_listing(agent, None, include_tests)
-    saved = errors = outside = 0
+    saved = errors = outside = empty = 0
     for ref in listing.refs:
         try:
             data = read_session_source(ref)
@@ -81,6 +87,9 @@ def archive_sessions(
                 outside += 1
                 continue
             path = store_snapshot(loaded, title, directory, ref.part)
+        except EmptyTranscriptError:
+            empty += 1
+            continue
         except (TranscriptError, SnapshotError) as exc:
             errors += 1
             detail = (
@@ -96,6 +105,7 @@ def archive_sessions(
         saved += 1
     typer.echo(
         f"{saved} archiviert oder bereits vorhanden; "
+        f"{empty} ohne Dialog; "
         f"{outside} außerhalb des Zeitraums; {errors} Fehler.",
         err=True,
     )

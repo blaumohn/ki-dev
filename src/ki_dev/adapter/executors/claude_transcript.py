@@ -35,8 +35,8 @@ from .claude_transcript_schema import (
     validate_record,
 )
 from .session_transcript import (
+    EmptyTranscriptError,
     SessionTranscript,
-    TranscriptError,
     TranscriptMessage,
     decode_utf8,
     dialog_advisories,
@@ -125,7 +125,9 @@ def _extract(
             )
     stats["human_input_pending_at_eof"] = int(pending)
     if not rows:
-        raise TranscriptError(("keine Transkriptbeitraege gefunden",))
+        raise EmptyTranscriptError(
+            ("keine Transkriptbeitraege gefunden",)
+        )
     return rows, stamps
 
 

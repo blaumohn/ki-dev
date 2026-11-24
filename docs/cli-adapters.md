@@ -450,6 +450,13 @@ Der Transkriptadapter liest und extrahiert den Dialog;
   `bash-input`-Zeile ohne Herkunftsangabe und die Ausgabe aus `bash-stdout`
   und `bash-stderr` mit `turnOrigin=human` ohne `origin` und `promptSource`
   als lokale Befehlszeilen und lässt sie aus.
+  Ebenso zählt und überspringt er einen getippten Slash-Befehl ohne
+  Befehls-Tag: eine `user`-Zeile mit `origin.kind=human`, aber ohne
+  `promptSource` und `turnOrigin`, deren Inhalt ein String aus `/` und
+  einem Befehlsnamen ist (ohne Leerraum und ohne weiteres `/`, danach
+  Ende oder Leerraum mit Argumenten), etwa `/code-review`. Jede andere
+  menschliche Zeile ohne `promptSource` (auch `/etc/hosts fehlt`)
+  bleibt eine unbekannte menschliche Herkunft.
 - **Zeit:** `timestamp` ist optional; fehlt er, bleibt er fehlend
   (gezaehlt als `records_without_timestamp`), ein ungueltiger Wert ist
   ein Fehler. `started_at` ist der frueheste, `last_activity_at` der

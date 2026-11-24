@@ -11,12 +11,15 @@ from __future__ import annotations
 from dataclasses import dataclass
 
 from .session_transcript import (
+    EmptyTranscriptError,
     TranscriptError,
     TranscriptMessage,
     is_timestamp,
 )
 
 MAX_CASES = 10
+# Einziger Befund ohne jede Nachricht: leere Sitzung, kein Formatfehler.
+EMPTY_CODE = "T0"
 _PHASES = {"final_answer"}
 _KNOWN_PHASES = {"final_answer", "commentary"}
 FORMAT_NOTE = (
@@ -62,9 +65,15 @@ class Findings:
     def has(self, code: str) -> bool:
         return code in self._by_code
 
-    def raise_if_any(self) -> None:
-        if self._by_code:
-            raise TranscriptError(self.problems() + (FORMAT_NOTE,))
+    def raise_if_any(self, *, own_meta: bool) -> None:
+        """Leer ist die Sitzung nur mit belegtem eigenem session_meta;
+        ohne es bleibt T0 ein Fehler (fremde oder umgebaute Datei)."""
+        if not self._by_code:
+            return
+        problems = self.problems() + (FORMAT_NOTE,)
+        if own_meta and set(self._by_code) == {EMPTY_CODE}:
+            raise EmptyTranscriptError(problems)
+        raise TranscriptError(problems)
 
 
 def assistant_hit(
@@ -152,7 +161,7 @@ def check_not_empty(hits: list[Hit], findings: Findings) -> None:
     # ist das Transkript aber kein Erfolg.
     if not hits:
         findings.add(
-            "T0",
+            EMPTY_CODE,
             "keine Dialognachrichten gefunden",
             "user=0, assistant=0",
         )

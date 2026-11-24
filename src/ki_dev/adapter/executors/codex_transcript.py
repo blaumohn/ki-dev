@@ -110,7 +110,7 @@ def transcript_from_bytes(
     )
     parser_version, messages, extra = _read_dialog(scan, findings)
     started_at = _started_at(scan.starts, findings)
-    findings.raise_if_any()
+    findings.raise_if_any(own_meta=bool(scan.starts))
     transcript = SessionTranscript(
         agent=AGENT,
         session_id=session_id,

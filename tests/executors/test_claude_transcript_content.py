@@ -269,3 +269,64 @@ def test_unknown_stop_reason_is_an_error_without_value():
     assert "message.stop_reason" in text
     assert "stop_reason=<str>" in text
     assert SECRET not in text
+
+
+def _bare_slash(text="/code-review"):
+    """Getippter Slash-Befehl, wie Claude ihn teils schreibt:
+    menschliche Herkunft, ohne promptSource und turnOrigin."""
+    entry = human(text)
+    del entry["promptSource"], entry["turnOrigin"]
+    return entry
+
+
+def test_bare_slash_command_is_excluded_as_local_command():
+    caveat = local_command(
+        "<local-command-caveat>Hinweis</local-command-caveat>"
+    ) | {"isMeta": True}
+    output = {
+        "type": "system",
+        "subtype": "local_command",
+        "content": "<local-command-stdout>ok</local-command-stdout>",
+    }
+    rows = chain(
+        [
+            human(),
+            reply(),
+            caveat,
+            _bare_slash(),
+            output,
+            _bare_slash("/model opus\nmit Argument"),
+            human("Weiter"),
+            reply("Fertig"),
+        ]
+    )
+    transcript = extract(rows)
+    assert [m.text for m in transcript.messages] == [
+        "Frage",
+        "Antwort",
+        "Weiter",
+        "Fertig",
+    ]
+    assert transcript.diagnostics["local_commands_excluded"] == 2
+
+
+@pytest.mark.parametrize(
+    ("entry", "content"),
+    [
+        (_bare_slash(SECRET), SECRET),
+        (_bare_slash(f"/etc/hosts {SECRET}"), "hosts"),
+        (_bare_slash(f"/ {SECRET}"), SECRET),
+        (_bare_slash(f" /code-review {SECRET}"), SECRET),
+        (
+            _bare_slash(f"/code-review {SECRET}")
+            | {"turnOrigin": "human"},
+            SECRET,
+        ),
+    ],
+)
+def test_other_human_line_without_prompt_source_remains_error(
+    entry, content
+):
+    text = problems_of(chain([entry, reply()]))
+    assert "unbekannte menschliche Herkunftsmarkierung" in text
+    assert content not in text

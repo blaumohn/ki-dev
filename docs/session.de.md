@@ -73,6 +73,17 @@ Ein Sammelexport setzt nach einzelnen Lese- oder Speicherfehlern fort. Er
 meldet Anbieter, Sitzungs-ID und Diagnose auf stderr und endet bei mindestens
 einem solchen Fehler mit Exit 1. Erfolgreiche Snapshots bleiben erhalten.
 
+Sitzungen ohne jeden Dialog sind dabei kein Fehler: Meldet der Adapter
+ausschließlich, dass keine Nachricht vorhanden ist (Codex: `T0` als einziger
+Prüfcode bei einem `session_meta` mit passender `payload.id`; Claude: keine
+Transkriptbeiträge), überspringt der Sammelexport (`--all` und Zeitraum) die
+Sitzung ohne stderr-Zeile und ohne Snapshot. Die Schlusszeile nennt ihre Zahl
+(„N ohne Dialog“); der Exitcode bleibt davon unberührt. `T0` zusammen mit
+einem weiteren Prüfcode und `T0` in einer Codex-Datei ohne passendes
+`session_meta` sind Fehler.
+Einzelaufrufe (`session transcript ID`, `show`, `export`) melden eine leere
+Sitzung weiterhin als Fehler mit Exit 1.
+
 ## Automatische Sitzungen ausblenden
 
 Liste, Nummernauswahl und Sammelexport verwenden denselben Filter **vor** dem

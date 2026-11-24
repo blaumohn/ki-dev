@@ -282,25 +282,6 @@ def test_old_unusable_session_is_outside_before_dialog_validation(
     assert "1 außerhalb des Zeitraums; 0 Fehler" in result.stderr
 
 
-@pytest.mark.parametrize(
-    "args",
-    [
-        ["--since", "2026-10-28"],
-        ["--all"],
-    ],
-)
-def test_selected_empty_session_remains_an_error(env, args):
-    work, codex, _ = env
-    add_codex(codex)
-    write_session(
-        codex, OTHER, [session_meta(OTHER, "2026-10-28T12:00:00Z")]
-    )
-    result = archive(*args)
-    assert result.exit_code == 1
-    assert "keine Dialognachrichten" in result.stderr
-    assert len(snapshots(work)) == 1
-
-
 def test_damaged_raw_time_cannot_prove_an_old_session_is_outside(env):
     work, codex, _ = env
     add_codex(codex)

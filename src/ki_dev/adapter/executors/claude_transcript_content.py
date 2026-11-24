@@ -1,5 +1,6 @@
 """Inhaltsklassifikation und sichere Diagnosen für Claude-Beiträge."""
 
+import re
 from collections import Counter
 
 from .claude_transcript_schema import (
@@ -24,6 +25,9 @@ _LOCAL_COMMAND_TAGS = (
 _LOCAL_COMMAND_PREFIXES = tuple(
     f"<{tag}>" for tag in _LOCAL_COMMAND_TAGS
 )
+# Getippter Slash-Befehl ohne Befehls-Tag: "/" und ein Name ohne
+# Leerraum und ohne weiteres "/", danach Ende oder Argumente.
+_SLASH_COMMAND = re.compile(r"/[^\s/]+(?:\s.*)?", re.DOTALL)
 
 # Unterbrechungsmarke: Claude schreibt sie teils mit
 # ``interruptedMessageId``, teils ohne jede Herkunftsangabe als einzigen
@@ -96,6 +100,9 @@ def _classify_user(
         stats["compact_summaries_excluded"] += 1
         return None
     if entry.get("origin", {}).get("kind") == "human":
+        if _is_bare_slash_command(entry, content):
+            stats["local_commands_excluded"] += 1
+            return None
         return "user", _human_text(entry, number), "input"
     excluded = _excluded_user_record(entry, content)
     if excluded is not None:
@@ -137,6 +144,21 @@ def _is_local_command(entry: dict, content: object) -> bool:
         unmarked
         and isinstance(content, str)
         and content.lstrip().startswith(_LOCAL_COMMAND_PREFIXES)
+    )
+
+
+def _is_bare_slash_command(entry: dict, content: object) -> bool:
+    """Slash-Befehl mit ``origin.kind=human``, aber ohne
+    ``promptSource`` und ``turnOrigin``: So schreibt Claude einen
+    getippten Befehl teils statt der Zeile mit Befehls-Tag. Jeder
+    andere Inhalt bleibt eine unbekannte menschliche Herkunft."""
+    unmarked = not any(
+        key in entry for key in ("turnOrigin", "promptSource")
+    )
+    return (
+        unmarked
+        and isinstance(content, str)
+        and _SLASH_COMMAND.fullmatch(content) is not None
     )
 
 

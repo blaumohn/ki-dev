@@ -55,6 +55,14 @@ class TranscriptError(ValueError):
         self.problems = problems
 
 
+class EmptyTranscriptError(TranscriptError):
+    """Sitzung ohne jede Dialognachricht und ohne anderen Befund.
+
+    Der Sammelexport ueberspringt und zaehlt sie; Einzelaufrufe
+    melden sie wie jeden anderen ``TranscriptError``.
+    """
+
+
 class TranscriptRequestError(TranscriptError):
     """Anbieter oder Sitzungs-ID ungueltig (vor jedem Dateizugriff)."""
 
