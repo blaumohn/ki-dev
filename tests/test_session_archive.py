@@ -375,7 +375,7 @@ def test_batch_reads_configuration_once_and_uses_catalog_paths(
     assert len(snapshots(work)) == 2
 
 
-def test_direct_catalog_paths_do_not_hide_ambiguous_session_ids(env):
+def test_direct_catalog_paths_keep_codex_ids_ambiguous(env):
     work, codex, _ = env
     path = add_codex(codex)
     write_session(

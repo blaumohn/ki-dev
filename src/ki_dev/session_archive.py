@@ -19,7 +19,8 @@ from ki_dev.adapter.executors.transcript import (
 )
 from ki_dev.session_list import select_listing
 from ki_dev.session_output import fail
-from ki_dev.session_snapshot import SnapshotError, store_snapshot
+from ki_dev.session_snapshot import SnapshotError
+from ki_dev.session_snapshot_store import store_snapshot
 
 
 @dataclass(frozen=True)
@@ -79,7 +80,7 @@ def archive_sessions(
             if not period.contains(loaded.last_activity_at):
                 outside += 1
                 continue
-            path = store_snapshot(loaded, title, directory)
+            path = store_snapshot(loaded, title, directory, ref.part)
         except (TranscriptError, SnapshotError) as exc:
             errors += 1
             detail = (

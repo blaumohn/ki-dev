@@ -9,12 +9,14 @@ from ki_dev.adapter.executors.claude_sessions import (
     find_claude_sessions,
     resolve_claude_sessions_dir,
 )
+from ki_dev.adapter.executors.session_parts import SessionPartsError
 from ki_dev.adapter.executors.session_transcript import (
     TranscriptError,
     TranscriptRequestError,
     require_started_at,
 )
 from ki_dev.adapter.executors.transcript import (
+    read_session_parts,
     read_session_transcript,
     validate_session_request,
 )
@@ -222,14 +224,20 @@ def test_default_dir_is_home_claude_projects(tmp_path, monkeypatch):
     assert len(read_session_transcript("claude", SESSION).messages) == 2
 
 
-def test_missing_and_ambiguous_sessions_are_errors(sessions_env):
+def test_missing_session_is_error_and_two_folders_are_parts(
+    sessions_env,
+):
     with pytest.raises(TranscriptError, match="nicht gefunden"):
         read_session_transcript("claude", SESSION)
-    write_session(sessions_env, SESSION, dialog(1), project="a")
     write_session(sessions_env, SESSION, dialog(1), project="b")
+    write_session(sessions_env, SESSION, dialog(1), project="a")
     assert len(find_claude_sessions(sessions_env, SESSION)) == 2
-    with pytest.raises(TranscriptError, match="mehrdeutig"):
+    with pytest.raises(SessionPartsError, match="2 Teilen") as caught:
         read_session_transcript("claude", SESSION)
+    assert caught.value.count == 2
+    parts = read_session_parts("claude", SESSION)
+    # Gleiche Rohzeiten: der Ordnername entscheidet.
+    assert [(t.project, n) for t, n in parts] == [("a", 1), ("b", 2)]
 
 
 def test_config_errors_become_clean_transcript_errors(

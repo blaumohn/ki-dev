@@ -8,16 +8,17 @@ anbieterspezifische Einzelheit bleibt hinter dieser Dispatch-Grenze.
 from __future__ import annotations
 
 from collections.abc import Callable
+from dataclasses import replace
 
 from .claude_sessions import validate_claude_session_id
-from .claude_transcript import read_claude_session
 from .claude_transcript import (
     transcript_from_bytes as claude_from_bytes,
 )
 from .codex_sessions import validate_codex_session_id
 from .codex_transcript import read_codex_session
 from .codex_transcript import transcript_from_bytes as codex_from_bytes
-from .session_catalog import SessionRef
+from .session_catalog import SessionRef, session_sources
+from .session_parts import PARTED_AGENTS, SessionPartsError
 from .session_transcript import (
     SessionTranscript,
     TranscriptError,
@@ -28,9 +29,9 @@ _VALIDATORS: dict[str, Callable[[str], None]] = {
     "codex": validate_codex_session_id,
     "claude": validate_claude_session_id,
 }
+# Anbieter mit Teilen (PARTED_AGENTS) lesen ueber den Katalog.
 _READERS: dict[str, Callable[[str], SessionTranscript]] = {
     "codex": read_codex_session,
-    "claude": read_claude_session,
 }
 _PARSERS: dict[str, Callable[[str, bytes], SessionTranscript]] = {
     "codex": codex_from_bytes,
@@ -40,12 +41,12 @@ _PARSERS: dict[str, Callable[[str, bytes], SessionTranscript]] = {
 
 def transcript_agents() -> tuple[str, ...]:
     """Anbieter, deren Sitzungen als Transkript gelesen werden."""
-    return tuple(_READERS)
+    return tuple(_PARSERS)
 
 
 def validate_agent(agent: str) -> None:
     """Prueft den Anbieter ohne Datei- oder Umgebungszugriff."""
-    if agent not in _READERS:
+    if agent not in _PARSERS:
         raise TranscriptRequestError(
             f"Transkriptanbieter {agent!r} wird nicht unterstuetzt; "
             f"unterstuetzt: {', '.join(transcript_agents())}"
@@ -64,9 +65,37 @@ def validate_session_request(agent: str, session_id: str) -> None:
 def read_session_transcript(
     agent: str, session_id: str
 ) -> SessionTranscript:
-    """Sitzung des Anbieters lesen, pruefen und normalisieren."""
+    """Sitzung des Anbieters lesen, pruefen und normalisieren.
+
+    Liegt die ID in mehreren Teilen, ist das ``SessionPartsError``;
+    die Teile liest ``read_session_parts``.
+    """
     validate_session_request(agent, session_id)
-    return _READERS[agent](session_id)
+    if agent not in PARTED_AGENTS:
+        return _READERS[agent](session_id)
+    refs = _found_sources(agent, session_id)
+    if len(refs) > 1:
+        raise SessionPartsError(agent, len(refs))
+    return read_ref(refs[0])
+
+
+def read_session_parts(
+    agent: str, session_id: str
+) -> tuple[tuple[SessionTranscript, int | None], ...]:
+    """Jeden Teil der ID mit seiner Nummer, nach Nummer geordnet;
+    ohne Teile genau einen."""
+    validate_session_request(agent, session_id)
+    if agent not in PARTED_AGENTS:
+        return ((_READERS[agent](session_id), None),)
+    refs = sorted(
+        _found_sources(agent, session_id), key=lambda r: r.part or 0
+    )
+    return tuple((read_ref(ref), ref.part) for ref in refs)
+
+
+def read_ref(ref: SessionRef) -> SessionTranscript:
+    """Genau die Quelle des Katalogeintrags lesen und normalisieren."""
+    return parse_session_source(ref, read_session_source(ref))
 
 
 def read_session_source(ref: SessionRef) -> bytes:
@@ -91,4 +120,14 @@ def parse_session_source(
         raise TranscriptError(
             (f"{ref.agent}-Sitzungsdatei ist mehrdeutig",)
         )
-    return _PARSERS[ref.agent](ref.session_id, data)
+    transcript = _PARSERS[ref.agent](ref.session_id, data)
+    return replace(transcript, project=ref.project)
+
+
+def _found_sources(
+    agent: str, session_id: str
+) -> tuple[SessionRef, ...]:
+    refs = session_sources(agent, session_id)
+    if not refs:
+        raise TranscriptError((f"{agent}-Sitzung nicht gefunden",))
+    return refs

@@ -22,16 +22,9 @@ from __future__ import annotations
 
 import hashlib
 import json
-import os
 from collections import Counter
 from collections.abc import Iterator
-from pathlib import Path
 
-from .claude_sessions import (
-    find_claude_sessions,
-    resolve_claude_sessions_dir,
-    validate_claude_session_id,
-)
 from .claude_transcript_content import classify_content
 from .claude_transcript_schema import (
     ENVELOPE,
@@ -41,7 +34,6 @@ from .claude_transcript_schema import (
     line_error,
     validate_record,
 )
-from .session_config import session_environ
 from .session_transcript import (
     SessionTranscript,
     TranscriptError,
@@ -56,38 +48,6 @@ from .session_transcript import (
 
 AGENT = "claude"
 PARSER_VERSION = "claude-dialog-2"
-
-
-def read_claude_session(session_id: str) -> SessionTranscript:
-    """Ein-/Ausgabegrenze: Umgebung und Datei nur hier gelesen.
-
-    Erwartete Konfigurations- und Dateifehler werden zu bereinigten
-    ``TranscriptError``; Ausnahmetexte des Betriebssystems (Pfade)
-    gelangen nicht in die Meldung.
-    """
-    validate_claude_session_id(session_id)
-    try:
-        root = resolve_claude_sessions_dir(
-            session_environ(os.environ), Path.home()
-        )
-    except ValueError as exc:
-        raise TranscriptError(
-            (f"Claude-Sitzungsordner nicht bestimmbar: {exc}",)
-        ) from None
-    except RuntimeError:
-        raise TranscriptError(
-            (
-                "Claude-Sitzungsordner nicht bestimmbar: "
-                "Home-Verzeichnis unbekannt",
-            )
-        ) from None
-    try:
-        data = _single_session(root, session_id).read_bytes()
-    except OSError as exc:
-        raise TranscriptError(
-            (f"Claude-Sitzung nicht lesbar ({type(exc).__name__})",)
-        ) from None
-    return transcript_from_bytes(session_id, data)
 
 
 def transcript_from_bytes(
@@ -131,21 +91,6 @@ def transcript_from_bytes(
     )
     validate_transcript(transcript)
     return transcript
-
-
-def _single_session(root: Path, session_id: str) -> Path:
-    if not root.is_dir():
-        raise TranscriptError(
-            ("Claude-Sitzungsordner existiert nicht",)
-        )
-    found = find_claude_sessions(root, session_id)
-    if not found:
-        raise TranscriptError(("Claude-Sitzung nicht gefunden",))
-    if len(found) > 1:
-        raise TranscriptError(
-            (f"Claude-Sitzung mehrdeutig ({len(found)} Treffer)",)
-        )
-    return found[0]
 
 
 def _extract(

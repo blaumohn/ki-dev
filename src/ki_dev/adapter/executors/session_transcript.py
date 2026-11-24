@@ -39,6 +39,8 @@ class SessionTranscript:
     last_activity_at: str | None
     messages: tuple[TranscriptMessage, ...]
     diagnostics: Mapping[str, int]
+    # Projektordner der Quelle (Claude); kein Teil der Identitaet.
+    project: str | None = None
 
 
 class TranscriptError(ValueError):
@@ -97,6 +99,7 @@ _SCHEMA = {
         "parser_version": _COMPONENT,
         "started_at": _OPTIONAL_TIMESTAMP,
         "last_activity_at": _OPTIONAL_TIMESTAMP,
+        "project": {"anyOf": [TEXT_SCHEMA, {"type": "null"}]},
         "messages": {
             "type": "array",
             "minItems": 1,
@@ -243,6 +246,7 @@ def _as_document(transcript: SessionTranscript) -> dict:
         "parser_version": transcript.parser_version,
         "started_at": transcript.started_at,
         "last_activity_at": transcript.last_activity_at,
+        "project": transcript.project,
         "messages": (
             [_message_document(message) for message in messages]
             if isinstance(messages, tuple | list)

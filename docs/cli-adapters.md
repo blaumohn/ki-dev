@@ -341,6 +341,7 @@ fehlender Nachweis (`UNAVAILABLE`) hier den naechsten Aufruf
 `adapter/executors/transcript.py` liest die lokale Sitzung eines Anbieters als
 neutrales `SessionTranscript` (`agent`, `session_id`, `source_digest`,
 `parser_version`, optional belegte `started_at`/`last_activity_at`,
+optionaler Projektordner `project` (Claude),
 Nachrichten mit `position`, `ordinal`, `role`, `text`, `source_line`,
 optionalem `timestamp`, begrenzte Diagnosezaehler). `position` ist die
 normalisierte Reihenfolge, `ordinal` die Herkunftsnummer (Claude:
@@ -391,7 +392,18 @@ Der Transkriptadapter liest und extrahiert den Dialog;
 - **Verzeichnis:** `KI_DEV_CLAUDE_SESSIONS_DIR` (ausdrueckliche
   Projektwurzel), sonst `~/.claude/projects`; gesucht wird
   `PROJEKT/SESSION_ID.jsonl`. Leerer Wert ist ein Fehler. Der Executor
-  (`measure_context`) nutzt weiter fest `~/.claude/projects`.
+  (`measure_context`) nutzt weiter fest `~/.claude/projects`. Liegt
+  dieselbe ID in mehreren Projektordnern (etwa erst im Container unter
+  `/workspace`, dann lokal), ist jede Quelle ein eigener Teil;
+  `session_parts.py` nummeriert die Teile nach fruehester Rohzeit,
+  Quellen ohne belastbare Zeit zuletzt, bei Gleichstand nach
+  Ordnername. Die Suche geht ueber den Katalog
+  (`session_catalog.session_sources`); `read_session_transcript`
+  lehnt mehrere Teile mit `SessionPartsError` ab,
+  `read_session_parts` liefert jeden Teil mit Nummer. Das
+  Transkript traegt den Projektordner in `project`; er gehoert nicht
+  zur Identitaet. Codex kennt keine Teile, dort bleibt eine doppelte
+  ID mehrdeutig.
 - **Filter:** menschliche Eingaben (`origin.kind=human`,
   `promptSource` `typed`/`queued`) und `end_turn`-Text. Eine Eingabe,
   die während einer laufenden Antwort getippt wurde, schreibt Claude

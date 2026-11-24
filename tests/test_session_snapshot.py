@@ -3,7 +3,7 @@ from dataclasses import replace
 
 import pytest
 
-from ki_dev import session_snapshot
+from ki_dev import session_snapshot_store
 from ki_dev.adapter.executors import codex_transcript
 from ki_dev.session_snapshot import (
     LEGACY_FORMAT,
@@ -11,10 +11,9 @@ from ki_dev.session_snapshot import (
     SnapshotTitleError,
     read_snapshot,
     serialize_snapshot,
-    snapshot_stem,
-    store_snapshot,
     title_slug,
 )
+from ki_dev.session_snapshot_store import snapshot_stem, store_snapshot
 from tests.codex_session_fixtures import (
     SECRET,
     dialog,
@@ -116,6 +115,7 @@ def test_header_comes_first_and_is_not_a_message(tmp_path):
         "started_at": START,
         "last_activity_at": transcript.last_activity_at,
         "title": "Titel",
+        "project": None,
         "source_digest": transcript.source_digest,
         "parser_version": transcript.parser_version,
         "diagnostics": dict(transcript.diagnostics),
@@ -178,7 +178,7 @@ def test_failed_publication_leaves_no_file(tmp_path, monkeypatch):
     def broken(*_args):
         raise OSError("voll")
 
-    monkeypatch.setattr(session_snapshot.os, "link", broken)
+    monkeypatch.setattr(session_snapshot_store.os, "link", broken)
     with pytest.raises(SnapshotError, match="nicht ablegbar"):
         store_snapshot(make(), "T", tmp_path)
     assert list(tmp_path.iterdir()) == []
@@ -188,7 +188,7 @@ def test_existing_target_is_never_overwritten(tmp_path, monkeypatch):
     """Ein zwischenzeitlich belegter Name fuehrt zum naechsten Namen."""
     transcript = make()
     stem = snapshot_stem(transcript, "T")
-    real_exists = session_snapshot.Path.exists
+    real_exists = session_snapshot_store.Path.exists
 
     def racing(path):
         if path.name == f"{stem}.jsonl" and not real_exists(path):
@@ -196,7 +196,7 @@ def test_existing_target_is_never_overwritten(tmp_path, monkeypatch):
             return False
         return real_exists(path)
 
-    monkeypatch.setattr(session_snapshot.Path, "exists", racing)
+    monkeypatch.setattr(session_snapshot_store.Path, "exists", racing)
     path = store_snapshot(transcript, "T", tmp_path)
     assert path.name.startswith(f"{stem}-")
     assert (tmp_path / f"{stem}.jsonl").read_text() == "fremd\n"

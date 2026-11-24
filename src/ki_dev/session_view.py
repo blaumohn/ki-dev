@@ -112,10 +112,14 @@ def listing_renderable(entries: Sequence[ListEntry]) -> Table:
 
 
 def _session_cell(entry: ListEntry) -> Text:
-    """Anbieter und letzte Aktivität, darunter die ganze ID."""
-    cell = Text(f"{entry.ref.agent} · ")
+    """Anbieter und letzte Aktivität, darunter die ganze ID; bei
+    Teilen zusätzlich Teilnummer und Projektordner."""
+    ref = entry.ref
+    cell = Text(f"{ref.agent} · ")
     cell.append(_last_activity(entry.transcript))
-    cell.append(f"\n{entry.ref.session_id}", style="dim")
+    cell.append(f"\n{ref.session_id}", style="dim")
+    if ref.part is not None:
+        cell.append(f"\nTeil {ref.part} · {ref.project}", style="dim")
     return cell
 
 

@@ -118,11 +118,25 @@ Ein direkter ID-Aufruf bleibt unabhängig vom Filter möglich. Der Filter
 `YYMMDDTHH_titel_sid8.jsonl`. Der Anbieter ersetzt nur das Dateinamensegment;
 es wird kein Ersatztitel gespeichert.
 
+**Teile:** Claude legt eine Sitzung unter ihrem Projektordner ab
+(`~/.claude/projects/PROJEKT/SESSION_ID.jsonl`). Läuft dieselbe Sitzung in
+einer zweiten Umgebung weiter, etwa erst im Container unter `/workspace` und
+dann lokal, liegt dieselbe ID in zwei Projektordnern. Jede Quelle ist dann ein
+eigener Teil mit eigenem Snapshot; nichts wird zusammengeführt. An den Stamm
+kommt `-teilN`, zum Beispiel `261123T21_claude_d957e8ca-teil2.jsonl`. `N`
+zählt ab 1 nach der frühesten Rohzeit der Quelle; Quellen ohne belastbare Zeit
+kommen zuletzt, bei Gleichstand entscheidet der Ordnername. Die Nummer zählt
+alle Quellen der ID im Sitzungsordner, auch automatische Sitzungen. Eine
+Sitzung mit nur einer Quelle behält ihren Namen ohne Zusatz. Codex kennt keine
+Teile: Dieselbe Codex-ID in zwei Tagesordnern bleibt mehrdeutig (Exit 1, kein
+Snapshot).
+
 | Teil | Herkunft | Beispiel |
 |---|---|---|
 | `YYMMDDTHH` | Sitzungsbeginn (`started_at`) in UTC; nur 2000–2099 | `261005T22` |
 | `titel` | Slug aus `--title`: klein, `ä→ae`, `ß→ss`, sonst `-`; höchstens 40 Zeichen | `zustandstabelle` |
 | `sid8` | erste 8 Zeichen der Sitzungs-ID | `0de11ef0` |
+| `-teilN` | nur bei mehreren Projektordnern derselben Claude-ID; Nummer nach frühester Rohzeit | `-teil2` |
 
 Der genaue Zeitpunkt steht im Kopf. Fehlt der belegte Sitzungsbeginn, endet
 der Aufruf mit Exit 1. Ein Export- oder Dateidatum wird nicht als Ersatz
@@ -134,9 +148,14 @@ Prompttext abgeleitet.
 **Inhalt:** Zeile 1 ist genau ein Kopf, danach folgt eine Nachricht je Zeile.
 
 ```json
-{"type": "transcript_meta", "version": 1, "agent": "claude", "session_id": "0de11ef0-…", "started_at": "2026-10-05T22:24:18.979Z", "last_activity_at": "…", "title": "Zustandstabelle", "source_digest": "…64 hex…", "parser_version": "claude-dialog-2", "diagnostics": {}}
+{"type": "transcript_meta", "version": 1, "agent": "claude", "session_id": "0de11ef0-…", "started_at": "2026-10-05T22:24:18.979Z", "last_activity_at": "…", "title": "Zustandstabelle", "project": "-workspace", "source_digest": "…64 hex…", "parser_version": "claude-dialog-2", "diagnostics": {}}
 {"type": "message", "position": 1, "ordinal": null, "role": "user", "text": "…", "source_line": 3, "timestamp": "…"}
 ```
+
+`project` nennt den Projektordner der Claude-Quelle (zum Beispiel
+`-workspace`), bei Codex steht `null`. Neue Snapshots schreiben das Feld
+immer; im Schema ist es optional, damit ältere Snapshots ohne das Feld lesbar
+bleiben. `session export --snapshot DATEI --format jsonl` behält es.
 
 Das Schema (`session_snapshot.py`, Draft 2020-12) prüft „erst der Kopf, dann
 nur Nachrichten“ mit `prefixItems`/`items`. Die Feldregeln der Nachrichten
@@ -144,8 +163,11 @@ stammen aus dem gemeinsamen Transkriptvertrag (`session_transcript.py`). Ein
 Kopf an einer anderen Stelle ist ein Fehler.
 
 **Identität und Wiederholung:** Die Identität eines Snapshots besteht aus
-`agent`, `session_id`, `source_digest` und `parser_version`. Titel und
-Dateiname gehören nicht dazu.
+`agent`, `session_id`, `source_digest` und `parser_version`. Titel,
+Projektordner (`project`) und Dateiname gehören nicht dazu. Ein vorhandener
+Snapshot gleicher Identität wird deshalb auch ohne Feld `project`
+wiederverwendet, und byte-gleiche Quellen in zwei Projektordnern ergeben eine
+Datei.
 
 - Gleicher Stand: Die vorhandene Datei wird wiederverwendet, auch bei
   anderem Titel.
@@ -178,13 +200,13 @@ umbenannt oder konvertiert.
 
 | Aufruf | Wirkung |
 |---|---|
-| `session transcript ID --agent A [--title T] [--dir D]` | schreibt einen Snapshot und gibt seinen Pfad aus |
+| `session transcript ID --agent A [--title T] [--dir D]` | schreibt einen Snapshot und gibt seinen Pfad aus; bei Claude-Teilen je Teil einen, jeder Pfad eine Zeile |
 | `session transcript --since DATUM [--until DATUM] [--agent A] [--dir D] [--include-tests]` | ergänzt alle passenden Sitzungen im Archiv |
 | `session transcript --all [--agent A] [--dir D] [--include-tests]` | ergänzt alle Sitzungen nach Filter ohne Zeitgrenze |
-| `session list [ANZAHL] [--agent A] [--include-tests]` | listet die neuesten Sitzungen nummeriert mit Vorschau und schreibt nichts |
+| `session list [ANZAHL] [--agent A] [--include-tests]` | listet die neuesten Sitzungen nummeriert mit Vorschau und schreibt nichts; jeder Claude-Teil ist eine eigene Zeile mit Teilnummer und Projektordner, `-n NR` liest genau diese Quelle |
 | `session show -n NR [--agent A] [--include-tests] [--pager]` | zeigt Eintrag NR der Liste an |
 | `session export -n NR [--agent A] [--include-tests] --format …` | dasselbe als Export |
-| `session show ID --agent A [--pager]` | zeigt die Rohsitzung an und schreibt nichts |
+| `session show ID --agent A [--pager]` | zeigt die Rohsitzung an und schreibt nichts; bei mehreren Teilen Exit 1 mit der Zahl der Teile und Verweis auf `session transcript` und `--snapshot` (ebenso `export ID`) |
 | `session show --snapshot DATEI [--pager]` | zeigt einen gespeicherten Snapshot an (auch `handoff-v0`) |
 | `session export ID --agent A --format markdown\|jsonl [--title T] [--output DATEI]` | Ausgabe auf stdout oder in eine **neue** Datei; kein Archiv |
 | `session export --snapshot DATEI --format …` | dasselbe aus einem Snapshot |

@@ -23,7 +23,7 @@ from ki_dev.adapter.executors.session_transcript import (
     TranscriptRequestError,
 )
 from ki_dev.adapter.executors.transcript import (
-    read_session_transcript,
+    read_ref,
     transcript_agents,
     validate_agent,
 )
@@ -142,7 +142,7 @@ def select_listing(
 
 def _entry(ref: SessionRef) -> ListEntry:
     try:
-        transcript = read_session_transcript(ref.agent, ref.session_id)
+        transcript = read_ref(ref)
     except TranscriptError as exc:
         return ListEntry(ref, None, exc.problems)
     return ListEntry(ref, transcript)

@@ -1,18 +1,16 @@
 """Datierte JSONL-Snapshots: Metadatenkopf, dann Nachrichten.
 
-Identität: (agent, session_id, source_digest, parser_version).
+Identität: (agent, session_id, source_digest, parser_version). Der
+Projektordner (``project``) steht im Kopf, gehört aber nicht dazu;
+Ablage und Dateiname stehen in ``session_snapshot_store``.
 """
 
 from __future__ import annotations
 
-import glob
 import json
-import os
 import re
-import tempfile
 import unicodedata
 from dataclasses import dataclass
-from datetime import UTC
 from pathlib import Path
 
 from jsonschema import Draft202012Validator
@@ -32,8 +30,6 @@ SNAPSHOT_DIR = Path(".local/var/transcripts")
 FORMAT_VERSION = 1
 TITLE_MAX_CHARS = 120
 SLUG_MAX_CHARS = 40
-_SID_CHARS = 8
-_SUFFIX_LENGTHS = (8, 12, 16, 24, 32, 64)
 _MESSAGE_FIELDS = (
     "position",
     "ordinal",
@@ -76,6 +72,8 @@ _HEADER_SCHEMA = {
         "started_at": TIMESTAMP_SCHEMA,
         "last_activity_at": {},
         "title": {"anyOf": [_TITLE_SCHEMA, {"type": "null"}]},
+        # Optional, damit Snapshots ohne Projektordner lesbar bleiben.
+        "project": {},
         "source_digest": {},
         "parser_version": {},
         "diagnostics": {},
@@ -118,24 +116,6 @@ class Snapshot:
     transcript: SessionTranscript
 
 
-def store_snapshot(
-    transcript: SessionTranscript, title: str | None, directory: Path
-) -> Path:
-    """Atomar ablegen; identische Stände wiederverwenden.
-    Neue Stände erhalten ein bei Kollision verlängertes Digest-Suffix.
-    """
-    content = serialize_snapshot(transcript, title)
-    base = snapshot_stem(transcript, title)
-    existing = _same_identity(transcript, base, directory)
-    if existing is not None:
-        return existing
-    for stem in _candidate_stems(base, transcript.source_digest):
-        target = directory / f"{stem}.jsonl"
-        if not target.exists() and _publish(target, content):
-            return target
-    raise SnapshotError(f"kein freier Snapshot-Name fuer {base}.jsonl")
-
-
 def serialize_snapshot(
     transcript: SessionTranscript, title: str | None
 ) -> bytes:
@@ -159,21 +139,6 @@ def serialize_snapshot(
         json.dumps(line, ensure_ascii=False, allow_nan=False) + "\n"
         for line in lines
     ).encode("utf-8")
-
-
-def snapshot_stem(
-    transcript: SessionTranscript, title: str | None
-) -> str:
-    """UTC-Sitzungsbeginn, optionaler Titelslug/Anbieter und Kurz-ID."""
-    started = require_started_at(transcript).astimezone(UTC)
-    if not 2000 <= started.year <= 2099:
-        raise SnapshotError(
-            "Sitzungsbeginn ausserhalb 2000-2099; "
-            "YY-Name nicht eindeutig"
-        )
-    sid8 = transcript.session_id[:_SID_CHARS]
-    label = title_slug(title) if title is not None else transcript.agent
-    return f"{started:%y%m%dT%H}_{label}_{sid8}"
 
 
 def validate_title(title: object) -> None:
@@ -230,6 +195,7 @@ def _header(transcript: SessionTranscript, title: str | None) -> dict:
         "started_at": transcript.started_at,
         "last_activity_at": transcript.last_activity_at,
         "title": title,
+        "project": transcript.project,
         "source_digest": transcript.source_digest,
         "parser_version": transcript.parser_version,
         "diagnostics": dict(transcript.diagnostics),
@@ -251,72 +217,6 @@ def _check_document(lines: list, label: str) -> None:
             f"{label}: "
             + "; ".join(schema_problem(e) for e in errors[:5])
         )
-
-
-def _same_identity(
-    transcript: SessionTranscript, base: str, directory: Path
-) -> Path | None:
-    """Vorhandener Snapshot derselben Identitaet, unabhaengig vom Titel.
-
-    Gleiche Identitaet mit abweichendem Inhalt ist ein Fehler.
-    """
-    # base beginnt mit YYMMDDTHH; die ID kann selbst "_" enthalten.
-    sid8 = transcript.session_id[:_SID_CHARS]
-    pattern = f"{glob.escape(base[:9])}_*_{glob.escape(sid8)}*.jsonl"
-    for path in sorted(directory.glob(pattern)):
-        stored = read_snapshot(path).transcript
-        if _identity(stored) != _identity(transcript):
-            continue
-        if stored != transcript:
-            raise SnapshotError(
-                f"{path.name}: abweichender Inhalt bei identischem "
-                "Schluessel (agent, session_id, source_digest, "
-                "parser_version)"
-            )
-        return path
-    return None
-
-
-def _identity(transcript: SessionTranscript) -> tuple[str, ...]:
-    return (
-        transcript.agent,
-        transcript.session_id,
-        transcript.source_digest,
-        transcript.parser_version,
-    )
-
-
-def _candidate_stems(base: str, digest: str) -> list[str]:
-    return [base] + [f"{base}-{digest[:n]}" for n in _SUFFIX_LENGTHS]
-
-
-def _publish(target: Path, content: bytes) -> bool:
-    """Atomar und ohne Ueberschreiben; ``False`` nur, wenn der Name
-    zwischenzeitlich belegt wurde. Fehler hinterlassen keine Datei."""
-    try:
-        target.parent.mkdir(parents=True, exist_ok=True)
-        fd, tmp_name = tempfile.mkstemp(
-            dir=target.parent, prefix=".tmp-"
-        )
-    except OSError as exc:
-        raise SnapshotError(
-            f"Snapshot nicht ablegbar ({type(exc).__name__})"
-        ) from None
-    try:
-        with os.fdopen(fd, "wb") as handle:
-            handle.write(content)
-            handle.flush()
-            os.fsync(handle.fileno())
-        os.link(tmp_name, target)
-    except FileExistsError:
-        return False
-    except OSError as exc:
-        raise SnapshotError(
-            f"Snapshot nicht ablegbar ({type(exc).__name__})"
-        ) from None
-    finally:
-        Path(tmp_name).unlink(missing_ok=True)
-    return True
 
 
 def _parse_lines(path: Path) -> list:
@@ -357,6 +257,7 @@ def _snapshot_v1(lines: list, path: Path) -> Snapshot:
         last_activity_at=header["last_activity_at"],
         messages=_messages(lines[1:]),
         diagnostics=header["diagnostics"],
+        project=header.get("project"),
     )
     _validate(transcript, path)
     return Snapshot(f"v{FORMAT_VERSION}", header["title"], transcript)
