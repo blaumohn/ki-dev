@@ -77,8 +77,23 @@ def test_unknown_flow_names_every_place_searched(
     assert "nix.toml" in err and "/nirgends" in err
 
 
-def test_flow_with_package_ops_only_has_no_commands(capsys):
-    code, _, err = _main(capsys, "-f", "map", "x")
+def _flow_without_commands(tmp_path):
+    shipped = Path(model.__file__).parent
+    text = (shipped / "map.toml").read_text()
+    path = tmp_path / "ohne_commands.toml"
+    path.write_text(text.replace(
+        'name = "map"', 'name = "ohne_commands"', 1,
+    ).replace(
+        'ops = "ki_dev.runner.cli"',
+        'ops = "ki_dev.flow_ops.review"', 1,
+    ))
+    shutil.copytree(shipped / "templates", tmp_path / "templates")
+    return path
+
+
+def test_flow_with_package_ops_only_has_no_commands(capsys, tmp_path):
+    _flow_without_commands(tmp_path)
+    code, _, err = _main(capsys, "-f", "ohne_commands", "x")
     assert code == 2
     assert "ki_dev.flow_ops.review ohne commands" in err
 
