@@ -99,3 +99,31 @@ def exec_meta(session_id):
     row = session_meta(session_id)
     row["payload"].update(originator="codex_exec", cwd="/fake")
     return row
+
+
+MISSING = object()
+
+
+def legacy_user(text="Frage", **overrides):
+    """Benutzereingabe im aelteren Format (CLI bis 0.146)."""
+    payload = {"type": "user_message", "message": text, "images": []}
+    if text is MISSING:
+        del payload["message"]
+    return {"type": "event_msg", "payload": payload} | overrides
+
+
+def legacy_assistant(text="Antwort", phase=MISSING):
+    """Assistent ohne ordinal; ``phase`` fehlt ohne Angabe."""
+    payload = {
+        "type": "message",
+        "role": "assistant",
+        "content": [{"type": "output_text", "text": text}],
+    }
+    if phase is not MISSING:
+        payload["phase"] = phase
+    return {"type": "response_item", "payload": payload}
+
+
+def legacy_event(kind):
+    """Turnereignis wie ``task_complete`` oder ``turn_aborted``."""
+    return {"type": "event_msg", "payload": {"type": kind}}

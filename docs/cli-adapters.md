@@ -354,7 +354,8 @@ Dispatch-Tabelle. Unterstuetzt sind `codex` und `claude`.
 
 Alle Codex-Einzelheiten liegen in `codex_sessions.py` (ID-Regeln,
 Verzeichnis, Dateisuche) und `codex_transcript.py` (Filter, Pruefungen,
-Hash). Die Suche `find_session_rollout` teilt sich `codex_quota`; die
+Hash, Formaterkennung); den Leser des aelteren Formats enthaelt
+`codex_transcript_legacy.py`, Gemeinsames `codex_transcript_common.py`. Die Suche `find_session_rollout` teilt sich `codex_quota`; die
 kontoweite Quota-Semantik (`_freshest_account_window`) liegt dort.
 
 - **Verzeichnis:** `KI_DEV_CODEX_SESSIONS_DIR` (ausdruecklicher
@@ -363,8 +364,26 @@ kontoweite Quota-Semantik (`_freshest_account_window`) liegt dort.
   Die Umgebung wird nur in `read_codex_session` gelesen.
 - **ID:** nur `[A-Za-z0-9][A-Za-z0-9_-]*`; keine Pfadseparatoren, keine
   Glob-Metazeichen. Genau ein Treffer, kein neuester-Treffer-Fallback.
-- **Eingangsvertrag:** Benutzer-`UserMessage` und Assistenten-
-  `final_answer`. Die strenge cg1-Annahme (strikter Wechsel, gleiche
+- **Formaterkennung:** Je Datei an den Daten, nie an `cli_version`,
+  Datum oder Dateiname. Traegt keine Zeile das Feld `ordinal`, gilt das
+  aeltere Format (CLI bis 0.146, `parser_version` `codex-legacy-1`);
+  sonst das heutige (ab 0.147, `codex-dialog-2`) mit allen Pruefungen,
+  auch T3, wenn `ordinal` nur auf einem Teil der Nachrichtenzeilen
+  fehlt.
+- **Aelteres Format:** Benutzer sind `event_msg` mit
+  `payload.type=user_message`, Text als String in `payload.message`
+  (fehlt oder kein String: T5, leer: T6; Bilder nicht uebernommen).
+  `response_item` mit `role=user` (Umgebung, Anweisungen) wird nicht
+  gelesen. Assistenten-`message`: `final_answer` ist Antwort,
+  `commentary` entfaellt, ein anderer `phase`-Wert ist T5. Fehlt das
+  Feld `phase`, ist je Turn nur die letzte solche Nachricht die
+  Antwort; fruehere entfallen und zaehlen in `diagnostics`
+  (`assistant_without_phase_skipped`). Ein Turn endet am naechsten
+  `user_message`, an `event_msg` `task_complete` oder `turn_aborted`
+  oder am Dateiende. Reihenfolge ist die Zeilenreihenfolge, `ordinal`
+  ist `None` (kein T3); ohne `turn_id` greift T7 nicht.
+- **Eingangsvertrag (heutiges Format):** Benutzer-`UserMessage` und
+  Assistenten-`final_answer`. Die strenge cg1-Annahme (strikter Wechsel, gleiche
   Anzahl) ist abgeloest: T1 (nur eine Rolle), T2 (ungleiche Anzahl) und
   T4 (Rollenbrueche) sind nur Zaehler in `diagnostics`. Fehler bleiben
   T0 (keine Nachricht), T3 (endliches eindeutiges `ordinal`), T5
