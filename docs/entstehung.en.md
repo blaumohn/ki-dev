@@ -113,10 +113,10 @@ As of 24.11.2026, from `git log HEAD`:
 
 | What | Number |
 |---|---|
-| Commits since 27.08.2026 | 609 |
-| of these with a Claude model as co-author | 312 |
-| of these from runs of ki-dev (`Generated-by: ki-dev`) | 175 |
-| Lines of Python in `src/` and in `tests/` | 27,941 and 49,669 |
+| Commits since 27.08.2026 | 611 |
+| of these with a Claude model as co-author | 313 |
+| of these from runs of ki-dev (`Generated-by: ki-dev`) | 176 |
+| Lines of Python in `src/` and in `tests/` | 27,938 and 49,780 |
 
 - **Human:** the observations on the runs and the decisions on this
   page: states, layers, role permissions, limits; also the requirements

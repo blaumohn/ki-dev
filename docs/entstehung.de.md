@@ -117,10 +117,10 @@ Stand 24.11.2026, aus `git log HEAD`:
 
 | Was | Zahl |
 |---|---|
-| Commits seit dem 27.08.2026 | 609 |
-| davon mit einem Claude-Modell als Mitautor | 312 |
-| davon aus Läufen von ki-dev (`Generated-by: ki-dev`) | 175 |
-| Zeilen Python in `src/` und in `tests/` | 27 941 und 49 669 |
+| Commits seit dem 27.08.2026 | 611 |
+| davon mit einem Claude-Modell als Mitautor | 313 |
+| davon aus Läufen von ki-dev (`Generated-by: ki-dev`) | 176 |
+| Zeilen Python in `src/` und in `tests/` | 27 938 und 49 780 |
 
 - **Mensch:** die Beobachtungen am Lauf und die Entscheidungen dieser
   Seite: Zustände, Schichten, Rollenrechte, Grenzen; dazu Vorgaben für
