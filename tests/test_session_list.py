@@ -178,15 +178,18 @@ def test_automatic_sessions_are_filtered_before_limit_and_number(env):
     assert explicit.exit_code == 0, explicit.stderr
 
 
-def test_sdk_origin_alone_does_not_hide_unusable_sessions(env):
+def test_sdk_origin_without_human_input_hides_unusable_sessions(env):
     sdk = claude.human("Frage", turnOrigin="sdk", promptSource="sdk")
     sdk.pop("origin")
     claude.write_session(
         env.projects, CLAUDE_ID, claude.chain([sdk, claude.reply()])
     )
     result = runner.invoke(app, ["session", "list"])
-    assert CLAUDE_ID in result.stdout
-    assert "nicht verwendbar" in result.stdout
+    assert result.exit_code == 0, result.stderr
+    assert CLAUDE_ID not in result.stdout
+    shown = runner.invoke(app, ["session", "list", "--include-tests"])
+    assert CLAUDE_ID in shown.stdout
+    assert "nicht verwendbar" in shown.stdout
 
 
 def test_agent_filters_the_list(env):

@@ -211,6 +211,44 @@ QUEUED_HUMAN_PROMPT = Draft202012Validator(
     }
 )
 
+# Menschliche Eingabe an beliebiger Stelle einer Sitzung: getippte
+# user-Zeile oder Anhang aus der Warteschlange, beide mit
+# ``origin.kind=human``. Der Sitzungsfilter erkennt daran, dass eine
+# SDK-gestartete Sitzung später einen Menschen gesehen hat.
+_HUMAN_ORIGIN = {
+    "type": "object",
+    "required": ["kind"],
+    "properties": {"kind": {"const": "human"}},
+}
+HUMAN_INPUT = Draft202012Validator(
+    {
+        "type": "object",
+        "anyOf": [
+            {
+                "required": ["type", "origin"],
+                "properties": {
+                    "type": {"const": "user"},
+                    "origin": _HUMAN_ORIGIN,
+                },
+            },
+            {
+                "required": ["type", "attachment"],
+                "properties": {
+                    "type": {"const": "attachment"},
+                    "attachment": {
+                        "type": "object",
+                        "required": ["type", "origin"],
+                        "properties": {
+                            "type": {"const": "queued_command"},
+                            "origin": _HUMAN_ORIGIN,
+                        },
+                    },
+                },
+            },
+        ],
+    }
+)
+
 # Explizites null kennzeichnet laufende oder unterbrochene Antworten.
 ASSISTANT_TEXT_PHASES = {
     "end_turn": "final",

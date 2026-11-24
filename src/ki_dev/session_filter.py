@@ -1,4 +1,9 @@
-"""Auswahlregeln für automatische Sitzungen außerhalb der Adapter."""
+"""Auswahlregeln für automatische Sitzungen außerhalb der Adapter.
+
+Automatisch ist eine Sitzung, die nicht-interaktiv gestartet wurde und
+keine menschliche Eingabe enthält: ``codex exec`` sowie Claude mit
+``--print``, solange kein Mensch in der Sitzung eingegeben hat.
+"""
 
 from __future__ import annotations
 
@@ -16,22 +21,10 @@ _DEFAULT_EXCLUDES = (
     "*/readme-check/*",
     "*/readme-walkthrough/*",
 )
+# Für Sitzungen ohne Herkunftsmerkmal (ältere Läufe, Codex ohne exec).
 _GENERATED_PROMPT = re.compile(
     r"^(?:Bauauftrag fuer Lauf|Unabhaengiger Review fuer Lauf) "
     r"[^\n]+, Runde [0-9]+\.\nArbeitsverzeichnis:"
-)
-_GENERATED_SDK_PROMPT = re.compile(
-    r"^(?:Schritt: (?!review\n)[a-z0-9_-]+\n"
-    r"|(?:Schritt: review|Empfänger: Review-Agent "
-    r"\(bisherige, vom Schreibagenten getrennte Sitzung\))\n"
-    r"Reviewziel: [a-z0-9_-]+\n"
-    r"|Empfänger: (?:Mensch|Umsetzer \(bisherige Sitzung\)"
-    r"|Umsetzer \(Vorlauf fehlgeschlagen\)"
-    r"|Schreibagent \(bisherige Sitzung\))\n)"
-    r"Bead: [^\n]+\n\n"
-)
-_EXAMPLE_WORKTREE = re.compile(
-    r"/ki-dev/beispiele/ki-dev\.[A-Za-z0-9]{6}/app-work\Z"
 )
 
 
@@ -39,21 +32,16 @@ def is_automatic_session(
     agent: str, path: Path, exclude_cwd: Sequence[str]
 ) -> bool:
     header = read_session_header(agent, path)
-    if header.subagent:
+    if header.subagent or header.codex_exec:
         return True
     if header.cwd is not None and any(
         fnmatchcase(header.cwd, pattern)
         for pattern in (*_DEFAULT_EXCLUDES, *exclude_cwd)
     ):
         return True
-    if header.first_user_text is None:
-        return False
-    if _GENERATED_PROMPT.match(header.first_user_text):
+    if header.claude_sdk_input and not header.later_human_input:
         return True
-    return header.claude_sdk_input and (
-        _GENERATED_SDK_PROMPT.match(header.first_user_text) is not None
-        or (
-            header.cwd is not None
-            and _EXAMPLE_WORKTREE.search(header.cwd) is not None
-        )
+    return (
+        header.first_user_text is not None
+        and _GENERATED_PROMPT.match(header.first_user_text) is not None
     )

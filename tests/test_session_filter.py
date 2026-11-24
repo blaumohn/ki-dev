@@ -69,9 +69,43 @@ def test_generated_claude_prompt_needs_sdk_origin(tmp_path, prompt):
     assert not classify(tmp_path, "claude", [incomplete])
 
 
-def test_unknown_sdk_prompt_header_remains_visible(tmp_path):
-    entry = sdk_input("Schritt: review\nBead: test-1\n\n")
-    assert not classify(tmp_path, "claude", [entry])
+@pytest.mark.parametrize(
+    "prompt",
+    ["Schritt: review\nBead: test-1\n\n", "Antworte nur mit OK"],
+)
+def test_sdk_session_without_human_input_is_automatic(tmp_path, prompt):
+    rows = claude.chain(
+        [
+            sdk_input(prompt),
+            claude.reply(),
+            sdk_input("Antworte strukturiert. run_id x"),
+            claude.reply(),
+        ]
+    )
+    assert classify(tmp_path, "claude", rows)
+
+
+@pytest.mark.parametrize(
+    "later", [claude.human("Nachfrage"), claude.queued("Nachfrage")]
+)
+def test_human_input_after_sdk_start_remains_visible(tmp_path, later):
+    rows = claude.chain(
+        [sdk_input("Antworte nur mit OK"), claude.reply(), later]
+    )
+    assert not classify(tmp_path, "claude", rows)
+
+
+def test_technical_queued_command_keeps_sdk_session_automatic(
+    tmp_path,
+):
+    rows = claude.chain(
+        [
+            sdk_input("Antworte nur mit OK"),
+            claude.queued("Hinweis", kind="task-notification"),
+            claude.reply(),
+        ]
+    )
+    assert classify(tmp_path, "claude", rows)
 
 
 def test_custom_phase_is_recognized(tmp_path):
@@ -97,16 +131,13 @@ def test_review_templates_with_bead_are_recognized(tmp_path):
     assert matched
 
 
-def test_example_worktree_needs_sdk_origin_and_exact_path(tmp_path):
+def test_sdk_start_is_automatic_in_any_worktree(tmp_path):
     prompt = "Bead: test-1\n\nBearbeite den Auftrag."
-    assert classify(
-        tmp_path, "claude", [sdk_input(prompt, cwd=EXAMPLE_WORKTREE)]
-    )
-    assert not classify(
-        tmp_path, "claude", [claude.human(prompt, cwd=EXAMPLE_WORKTREE)]
-    )
-    other = sdk_input(prompt, cwd=EXAMPLE_WORKTREE + "-alt")
-    assert not classify(tmp_path, "claude", [other])
+    for cwd in (EXAMPLE_WORKTREE, EXAMPLE_WORKTREE + "-alt"):
+        entry = sdk_input(prompt, cwd=cwd)
+        assert classify(tmp_path, "claude", [entry])
+    human = claude.human(prompt, cwd=EXAMPLE_WORKTREE)
+    assert not classify(tmp_path, "claude", [human])
 
 
 @pytest.mark.parametrize(
@@ -129,12 +160,23 @@ def test_subagents_are_recognized_by_metadata(tmp_path):
     assert classify(tmp_path, "codex", [meta])
 
 
-def test_exec_and_temp_directory_are_not_sufficient(tmp_path):
+@pytest.mark.parametrize(
+    ("source", "automatic"), [("exec", True), ("cli", False)]
+)
+def test_codex_exec_start_decides_not_the_prompt(
+    tmp_path, source, automatic
+):
     meta = session_meta("id")
-    meta["payload"].update(
-        source="exec", cwd="/tmp/tmp.example/app-work"
+    meta["payload"].update(source=source, cwd="/tmp/tmp.example/app")
+    rows = [meta, user(1, text="Antworte nur mit OK")]
+    assert classify(tmp_path, "codex", rows) is automatic
+
+
+def test_exec_in_a_later_payload_is_no_start_marker(tmp_path):
+    later = {"type": "turn_context", "payload": {"source": "exec"}}
+    assert not classify(
+        tmp_path, "codex", [session_meta("id"), later, user(1)]
     )
-    assert not classify(tmp_path, "codex", [meta, user(1)])
 
 
 def test_a_later_generated_prompt_does_not_hide_a_human_session(
@@ -150,6 +192,16 @@ def test_unknown_and_damaged_records_remain_visible(tmp_path, content):
     path = tmp_path / "broken.jsonl"
     path.write_text(content)
     assert not is_automatic_session("codex", path, ())
+
+
+@pytest.mark.parametrize(
+    "damage", [b"{broken\n", b"[]\n", b"null\n", b"\xff\xfe\n"]
+)
+def test_damage_after_sdk_start_remains_visible(tmp_path, damage):
+    path = tmp_path / "session.jsonl"
+    start = claude.jsonl(claude.chain([sdk_input("Frage")]))
+    path.write_bytes(start.encode() + damage)
+    assert not is_automatic_session("claude", path, ())
 
 
 def test_unreadable_source_remains_for_transcript_diagnostics(tmp_path):

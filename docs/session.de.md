@@ -76,20 +76,28 @@ einem solchen Fehler mit Exit 1. Erfolgreiche Snapshots bleiben erhalten.
 ## Automatische Sitzungen ausblenden
 
 Liste, Nummernauswahl und Sammelexport verwenden denselben Filter **vor** dem
-Listenlimit. Er erkennt im Rohvorspann die von ki-dev erzeugten Bau- und
-Review-Aufträge, Codex-Subagenten sowie Arbeitsverzeichnisse unter
-`pytest-of-*`, `readme-check` und `readme-walkthrough`. `exclude_cwd` ergänzt
-diese Verzeichnismuster (`*` und `?` als Platzhalter).
+Listenlimit. Von ki-dev oder anderen Werkzeugen erzeugte Sitzungen sind
+ausgeblendet. Merkmal ist der nicht-interaktive Start ohne menschliche
+Eingabe, nicht der Wortlaut des Prompts:
 
-Bei Claude erkennt der Filter auch SDK-Aufträge am generierten Kopf mit
-`Schritt` beziehungsweise `Empfänger` und `Bead`. SDK-Sitzungen im
-Beispiel-Worktree `ki-dev/beispiele/ki-dev.XXXXXX/app-work` werden ebenfalls
-ausgeblendet.
+- **Codex:** Sitzungen aus `codex exec` (`session_meta.payload.source` ist
+  `exec`) sind automatisch.
+- **Claude:** Eine Sitzung aus `claude --print` ist automatisch, wenn ihre
+  erste Eingabe SDK-Herkunft trägt (`promptSource` und `turnOrigin` gleich
+  `sdk`, kein `origin`) und die Datei danach keine menschliche Eingabe
+  enthält. Menschlich ist eine user-Zeile mit `origin.kind=human` und eine
+  Eingabe aus der Warteschlange (`queued_command`) mit derselben Herkunft.
+  Nur bei SDK-Start liest der Filter die ganze Datei; sonst nur den Vorspann.
 
-Damit werden auch automatische Claude-Aufträge ausgeblendet, deren
-SDK-Herkunft die spätere Dialogprüfung ablehnt. SDK-/exec-Herkunft allein und
-ein beliebiges temporäres Arbeitsverzeichnis reichen nicht zum Ausblenden.
-Unbekannte oder beschädigte Vorspänne bleiben zur sichtbaren Prüfung erhalten.
+Daneben blendet der Filter Codex-Subagenten, die generierten Bau- und
+Review-Aufträge älterer Läufe ohne Herkunftsmerkmal sowie Arbeitsverzeichnisse
+unter `pytest-of-*`, `readme-check` und `readme-walkthrough` aus.
+`exclude_cwd` ergänzt diese Verzeichnismuster (`*` und `?` als Platzhalter).
+
+Ein beliebiges temporäres Arbeitsverzeichnis reicht nicht zum Ausblenden.
+Unbekannte, beschädigte oder nicht lesbare Sitzungsdateien bleiben zur
+sichtbaren Prüfung erhalten, auch wenn der Fehler erst nach einer SDK-Eingabe
+auftritt.
 
 `--include-tests` nimmt die ausgeblendeten Sitzungen wieder in die Auswahl
 auf. Bei `show -n` und `export -n` muss dieselbe Option wie bei `list` gelten:
@@ -98,6 +106,7 @@ auf. Bei `show -n` und `export -n` muss dieselbe Option wie bei `list` gelten:
 ki-dev session list 20 --include-tests
 ki-dev session show -n 2 --include-tests
 ki-dev session transcript --since 2026-10-01 --include-tests
+ki-dev session transcript --all --include-tests
 ```
 
 Ein direkter ID-Aufruf bleibt unabhängig vom Filter möglich. Der Filter
