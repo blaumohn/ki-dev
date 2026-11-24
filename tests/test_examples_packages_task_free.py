@@ -7,7 +7,7 @@ import pytest
 
 from ki_dev.flow.model import load_flow_file
 
-PACKAGES = Path(__file__).resolve().parents[1] / "examples" / "pakete"
+WORKFLOWS = Path(__file__).resolve().parents[1] / "workflows"
 # Fachbegriffe aus den Beispiel-Repos und ihre Namensbestandteile.
 TASK_NAMES = {
     "implement_recheck": ("round", "euro", "cent"),
@@ -16,7 +16,8 @@ TASK_NAMES = {
 
 
 @pytest.mark.parametrize(
-    "package", sorted(PACKAGES.glob("*.toml")),
+    "package",
+    [WORKFLOWS / name / f"{name}.toml" for name in TASK_NAMES],
     ids=lambda path: path.stem,
 )
 def test_package_omits_task_names(package, monkeypatch):
@@ -68,9 +69,11 @@ def package_files(package, monkeypatch):
 def test_task_names_in_local_ops_are_detected(
     tmp_path, ops, source, monkeypatch,
 ):
-    original = PACKAGES / "implement_recheck.toml"
+    original = WORKFLOWS / "implement_recheck/implement_recheck.toml"
     package = tmp_path / original.name
-    shutil.copytree(PACKAGES / "templates", tmp_path / "templates")
+    shutil.copytree(
+        original.parent / "templates", tmp_path / "templates",
+    )
     package.write_text(original.read_text(encoding="utf-8").replace(
         'ops = "ki_dev.runner.cli"', f'ops = "{ops}"',
     ), encoding="utf-8")
@@ -87,9 +90,11 @@ def test_task_names_in_local_ops_are_detected(
 def test_task_names_in_local_catalog_are_detected(
     tmp_path, monkeypatch,
 ):
-    original = PACKAGES / "implement_recheck.toml"
+    original = WORKFLOWS / "implement_recheck/implement_recheck.toml"
     package = tmp_path / original.name
-    shutil.copytree(PACKAGES / "templates", tmp_path / "templates")
+    shutil.copytree(
+        original.parent / "templates", tmp_path / "templates",
+    )
     source = original.read_text(encoding="utf-8")
     pattern_start = source.index("[pattern.")
     pattern_end = source.index("[op.recheck]")

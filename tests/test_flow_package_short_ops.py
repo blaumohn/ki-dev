@@ -2,7 +2,7 @@
 (ki-dev-ablauf-sd2d.15): das Modul nennt nur Funktionen; Befehle,
 Laufmodell, leere Ablaufgrenzen und die Standard-Deutung der Antwort
 liefert das Gerüst. Das Paket in Zielform liegt unter
-``tests/flow_packages/kurz`` und ist zugleich das Beispiel der Doku."""
+``workflows/kurz`` und ist zugleich das Beispiel der Doku."""
 
 import json
 import shutil
@@ -20,7 +20,7 @@ from ki_dev.run_store import RunStore
 from ki_dev.runner import cli
 from tests.turn_helpers import project_turn
 
-SHORT = Path(__file__).parent / "flow_packages" / "kurz"
+SHORT = Path(__file__).parents[1] / "workflows" / "kurz"
 
 PATTERN_FLOW = '''\
 name = "muster"

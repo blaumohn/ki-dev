@@ -1,12 +1,12 @@
 """Das Beispiel „Paket mit eigener Operation“ in der Doku ist das
-Testpaket ``tests/flow_packages/kurz`` (ki-dev-ablauf-sd2d.15)."""
+Paket ``workflows/kurz`` (ki-dev-ablauf-sd2d.15)."""
 
 from pathlib import Path
 
 import pytest
 
 ROOT = Path(__file__).parents[1]
-PACKAGE = ROOT / "tests" / "flow_packages" / "kurz"
+PACKAGE = ROOT / "workflows" / "kurz"
 
 
 @pytest.mark.parametrize("language", ["de", "en"])

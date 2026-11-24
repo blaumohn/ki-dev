@@ -16,13 +16,13 @@ from ki_dev.runner.turns import declared_turns
 from tests.turn_helpers import project_turn
 
 REPO = Path(__file__).resolve().parents[1]
-PACKAGE = REPO / "examples" / "pakete"
+PACKAGE = REPO / "workflows" / "schichten"
 
 
 @pytest.fixture
 def package(monkeypatch, tmp_path):
     monkeypatch.chdir(REPO)
-    monkeypatch.setenv("KI_DEV_FLOW_PATH", "examples/pakete")
+    monkeypatch.setenv("KI_DEV_FLOW_PATH", "workflows/schichten")
     monkeypatch.setenv("XDG_STATE_HOME", str(tmp_path / "state"))
     monkeypatch.setattr(
         baseline, "resolve_run_base", lambda *_: "test-git-base",

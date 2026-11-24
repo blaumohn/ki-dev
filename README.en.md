@@ -105,7 +105,7 @@ individual cases, not a measure of effectiveness. Excerpts are in German
 ([glossary](#glossary)). The
 `rounding` example uses a package (flow and ops), a profile and a task.
 
-- **Flow** [`implement_recheck.toml`](examples/pakete/implement_recheck.toml):
+- **Flow** [`implement_recheck.toml`](workflows/implement_recheck/implement_recheck.toml):
   write, check, recompute; knows no task.
 - **Ops:** a package is TOML plus optional Python functions
   ([own operation](docs/ablaufpakete.en.md)); this one uses scaffold ops
@@ -427,6 +427,8 @@ Flattening is planned for planning sessions:
 
 Custom flows combine TOML for steps, transitions and roles with Python
 for domain operations ([architecture](docs/vertiefung.en.md#architecture)).
+Example packages and the boundary between scaffold and package:
+[`workflows/`](workflows/README.en.md).
 
 | You want … | Place |
 |---|---|

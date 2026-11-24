@@ -4,7 +4,8 @@ Deutsch · [English](README.en.md)
 
 Einzelfälle, keine Messung. Jeder Lauf, der gestartet wurde, steht hier.
 Alle Läufe am 2026-11-22 mit dem Paket
-`examples/pakete/implement_recheck.toml` (ki-dev dec805d, Aufruf
+`implement_recheck.toml` (heute unter `workflows/implement_recheck/`;
+ki-dev dec805d, Aufruf
 `ki-dev -f implement_recheck`) und dem Profil aus
 `examples/rounding/profile.toml`; Wegwerf-Repo je Lauf mit
 `examples/anlegen.sh rounding VORGANG`.

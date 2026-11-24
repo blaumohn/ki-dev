@@ -76,4 +76,5 @@ bead="$(bd create "$(feld title)" \
   --silent)"
 
 printf 'cd %q\nBEAD=%q\nKI_DEV=%q\nexport KI_DEV_FLOW_PATH=%q\n' \
-  "$ziel/app-work" "$bead" "$klon" "$klon/examples/pakete"
+  "$ziel/app-work" "$bead" "$klon" \
+  "$klon/workflows/schichten:$klon/workflows/implement_recheck"

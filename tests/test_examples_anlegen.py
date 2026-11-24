@@ -69,7 +69,10 @@ def test_anlegen(tmp_path: Path, args: tuple[str, ...]):
     worktree = Path(work)
     assert worktree.parent.parent == tmp_path / "beispiele"
     assert clone == str(ROOT)
-    assert flow_path == str(ROOT / "examples/pakete")
+    assert flow_path == ":".join(
+        str(ROOT / "workflows" / name)
+        for name in ("schichten", "implement_recheck")
+    )
     assert child_flow_path == flow_path
     profile = worktree / ".ki-dev/profiles/default.toml"
     assert profile.read_bytes() == profile_file.read_bytes()

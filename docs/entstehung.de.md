@@ -86,7 +86,7 @@ der eigenen Schleife im Repo
 | 05.10. | Drei Ebenen: „Workflow-Ebene, Loop-Mechanik-Ebene, Agent-Adapter.“ | Erste Zustandstabelle eines Ablaufs in TOML, am selben Abend ([`9ee96b7`](https://github.com/blaumohn/ki-dev/commit/9ee96b7)) |
 | 07.10. | „`ki-dev loop` ist ganz falsch: Seine Module müssen in Ausführer und Ablauf-Ebene getrennt werden. Das ist kein Wegwerfen des Quelltexts, sondern Umstrukturierung.“ | Ablauf, Ausführer und Adapter getrennt, sechs Stunden später ([`fde7647`](https://github.com/blaumohn/ki-dev/commit/fde7647)) |
 | 07.10. | „Der Mensch ist genau ein Adapter.“ | Jede Rolle lässt sich von Hand oder mit vorgegebenen Antworten besetzen; so läuft [`make beispiel`](../README.md#2-beispiel-ohne-agenten) |
-| 17.10. | „Man baut keinen Ablauf für eine bestimmte Aufgabe. Man baut Abläufe, um Arbeitsverfahren zu modellieren.“ | Das Beispielpaket [`implement_recheck`](../examples/pakete/implement_recheck.toml) kennt keine Aufgabe; Vorgang und Profil sind Eingaben |
+| 17.10. | „Man baut keinen Ablauf für eine bestimmte Aufgabe. Man baut Abläufe, um Arbeitsverfahren zu modellieren.“ | Das Beispielpaket [`implement_recheck`](../workflows/implement_recheck/implement_recheck.toml) kennt keine Aufgabe; Vorgang und Profil sind Eingaben |
 | 27.10. | „ki-dev ist eine Ablauf-Fabrik, kein KI-Ablauf.“ | Beispiel als Aufgabenpaar: ein lösbarer und ein widersprüchlicher Auftrag ([`aa838a7`](https://github.com/blaumohn/ki-dev/commit/aa838a7)) |
 | 12.11. | „ki-dev kann von einem Agenten verwendet werden, gleich wie von einem Menschen, um einen Ablauf zu verwalten.“ | Umbau in Gerüst und Ablaufpakete als Läufe von ki-dev ([Zählung](../README.md#ki-dev-an-sich-selbst)) |
 

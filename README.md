@@ -102,7 +102,7 @@ Die [Aufnahmen](docs/beispiele/rounding/laeufe/README.md) zeigen Einzelfälle
 ohne Wirksamkeitsmessung. `rounding` nutzt das Paket (Ablauf, Ops)
 und hat ein eigenes Profil und einen Vorgang.
 
-- **Ablauf** [`implement_recheck.toml`](examples/pakete/implement_recheck.toml):
+- **Ablauf** [`implement_recheck.toml`](workflows/implement_recheck/implement_recheck.toml):
   schreiben, prüfen, nachrechnen; kennt keine Aufgabe.
 - **Ops:** Ein Paket ist TOML und auf Wunsch Python-Funktionen
   ([eigene Operation](docs/ablaufpakete.de.md#paket-mit-eigener-operation));
@@ -422,6 +422,8 @@ Für die Planung steht die Abflachung an:
 Eigene Abläufe verbinden TOML für Schritte, Übergänge und Rollen mit
 Python für fachliche Operationen
 ([Architektur](docs/vertiefung.de.md#architektur)).
+Beispielpakete und die Grenze zwischen Gerüst und Paket:
+[`workflows/`](workflows/README.md).
 
 | Du willst … | Ort |
 |---|---|

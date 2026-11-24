@@ -2,7 +2,7 @@
 
 Einzelfälle, keine Messung. Jeder Lauf, der gestartet wurde, steht hier,
 auch einer ohne Befund. Alle Läufe am 2026-11-18 mit dem Paket
-`examples/pakete/schichten.toml` (ki-dev 21e9f34) und dem Profil aus
+`schichten.toml` (heute unter `workflows/schichten/`; ki-dev 21e9f34) und dem Profil aus
 `examples/schichten/profil.toml`; Wegwerf-Repo je Lauf mit
 `examples/anlegen.sh schichten`.
 

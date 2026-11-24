@@ -249,7 +249,7 @@ Name, den das Muster schon führt, ist ein Ladefehler.
 
 #### Erster eigener Lauf
 
-Das Paket [`tests/flow_packages/kurz`](../tests/flow_packages/kurz/) zählt
+Das Paket [`workflows/kurz`](../workflows/kurz/) zählt
 die Zeilen in `notiz.txt` im Arbeitsordner. Es enthält diese Dateien.
 
 ```text
@@ -334,7 +334,7 @@ temporären Arbeitsordner mit Git-Ausgangsstand und `notiz.txt` an und
 erstelle dort den Vorgang als Bead.
 
 ```sh
-package_dir="$PWD/tests/flow_packages/kurz"
+package_dir="$PWD/workflows/kurz"
 run_dir="$(mktemp -d)"
 git init -q -b main "$run_dir/work"
 cd "$run_dir/work"

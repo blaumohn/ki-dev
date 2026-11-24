@@ -1,10 +1,11 @@
 """Relative Links und Anker der öffentlichen Doku sind gültig.
 
 Der Test erfasst Markdown-Links samt Referenzdefinitionen und
-``<a href>`` in ``<pre>``-Skizzen. Für ``README*.md``, ``docs/*.md``
-und ``docker/**/*.md`` prüft er Pfade und GitHub-Überschriftenanker.
-In den Unterordnern von ``docs/`` prüft er alle Pfade und zusätzlich
-die Anker von Zielen unter ``docker/``.
+``<a href>`` in ``<pre>``-Skizzen. Für ``README*.md``,
+``workflows/README*.md``, ``docs/*.md`` und ``docker/**/*.md`` prüft er
+Pfade und GitHub-Überschriftenanker. In den Unterordnern von ``docs/``
+prüft er alle Pfade und zusätzlich die Anker von Zielen unter
+``docker/``.
 """
 
 from __future__ import annotations
@@ -18,6 +19,7 @@ ROOT = Path(__file__).parent.parent
 DOCKER = ROOT / "docker"
 DOCS = [
     *sorted(ROOT.glob("README*.md")),
+    *sorted((ROOT / "workflows").glob("README*.md")),
     *sorted((ROOT / "docs").glob("*.md")),
     *sorted(DOCKER.rglob("*.md")),
 ]

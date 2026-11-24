@@ -46,7 +46,7 @@ def run_example(tmp_path, steps):
 
 def test_documented_template_matches_package(walkthrough):
     template = (
-        ROOT / "tests/flow_packages/kurz/templates/kurz/read.txt"
+        ROOT / "workflows/kurz/templates/kurz/read.txt"
     ).read_text(encoding="utf-8")
     assert f"```text\n{template}```" in walkthrough
 

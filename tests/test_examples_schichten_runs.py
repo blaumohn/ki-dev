@@ -62,7 +62,7 @@ def example_run(tmp_path, monkeypatch):
     monkeypatch.setattr(cli, "read_issue", lambda *_: issue)
     monkeypatch.chdir(tmp_path)
     monkeypatch.setenv(
-        "KI_DEV_FLOW_PATH", str(REPO / "examples/pakete"),
+        "KI_DEV_FLOW_PATH", str(REPO / "workflows/schichten"),
     )
     return source, target
 

@@ -4,7 +4,8 @@
 
 Single cases, not a measurement. Every run that was started is listed
 here. All runs on 2026-11-22 with the package
-`examples/pakete/implement_recheck.toml` (ki-dev dec805d, called as
+`implement_recheck.toml` (now in `workflows/implement_recheck/`;
+ki-dev dec805d, called as
 `ki-dev -f implement_recheck`) and the profile from
 `examples/rounding/profile.toml`; one disposable repo per run, created
 with `examples/anlegen.sh rounding TASK`.

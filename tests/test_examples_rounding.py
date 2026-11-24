@@ -9,8 +9,9 @@ from ki_dev.flow.model import load_flow_file
 from ki_dev.flow.templates import text
 from ki_dev.runner.turns import declared_turns
 
-PACKAGE = Path(__file__).resolve().parents[1] / "examples" / "pakete"
-EXAMPLE = PACKAGE.parent / "rounding"
+REPO = Path(__file__).resolve().parents[1]
+PACKAGE = REPO / "workflows" / "implement_recheck"
+EXAMPLE = REPO / "examples" / "rounding"
 
 
 def test_package_loads_with_recheck_before_freeze():

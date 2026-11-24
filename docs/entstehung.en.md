@@ -83,7 +83,7 @@ the repo
 | 05.10. | Three layers: “workflow layer, loop-mechanics layer, agent adapters.” | First state table of a flow in TOML, the same evening ([`9ee96b7`](https://github.com/blaumohn/ki-dev/commit/9ee96b7)) |
 | 07.10. | “`ki-dev loop` is completely wrong: its modules must be split into executor and flow layer. That is not throwing the source away, it is restructuring.” | Flow, executor and adapters separated, six hours later ([`fde7647`](https://github.com/blaumohn/ki-dev/commit/fde7647)) |
 | 07.10. | “The human is exactly an adapter.” | Every role can be filled by hand or with scripted answers; that is how [`make beispiel`](../README.en.md#2-example-without-agents) runs |
-| 17.10. | “You do not build a flow for one particular task. You build flows to model working procedures.” | The example package [`implement_recheck`](../examples/pakete/implement_recheck.toml) knows no task; task and profile are inputs |
+| 17.10. | “You do not build a flow for one particular task. You build flows to model working procedures.” | The example package [`implement_recheck`](../workflows/implement_recheck/implement_recheck.toml) knows no task; task and profile are inputs |
 | 27.10. | “ki-dev is a flow factory, not an AI flow.” | Example as a pair of tasks: one solvable, one contradictory ([`aa838a7`](https://github.com/blaumohn/ki-dev/commit/aa838a7)) |
 | 12.11. | “ki-dev can be used by an agent, just as by a human, to manage a flow.” | Restructuring into framework and flow packages as runs of ki-dev ([count](../README.en.md#ki-dev-on-itself)) |
 

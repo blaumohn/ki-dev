@@ -35,7 +35,7 @@ name the pattern already defines is a load error.
 
 ## First run of your own
 
-The package [`tests/flow_packages/kurz`](../tests/flow_packages/kurz/)
+The package [`workflows/kurz`](../workflows/kurz/)
 counts the lines in `notiz.txt` in the working directory. It contains
 these files.
 
@@ -121,7 +121,7 @@ Create a temporary Git working directory with an initial commit and
 `notiz.txt`, then create the task there as a bead.
 
 ```sh
-package_dir="$PWD/tests/flow_packages/kurz"
+package_dir="$PWD/workflows/kurz"
 run_dir="$(mktemp -d)"
 git init -q -b main "$run_dir/work"
 cd "$run_dir/work"
