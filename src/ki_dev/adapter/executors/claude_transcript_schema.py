@@ -87,9 +87,11 @@ MESSAGE = Draft202012Validator(
     }
 )
 # Belegte technische Herkunft; ein XML-Tag allein ist kein Nachweis.
+# Aeltere Claude-Versionen schreiben turnOrigin nicht; die Herkunft
+# belegen dann origin.kind und promptSource allein.
 TASK_NOTIFICATION = Draft202012Validator(
     {
-        "required": ["origin", "turnOrigin", "promptSource"],
+        "required": ["origin", "promptSource"],
         "properties": {
             "origin": {
                 "properties": {"kind": {"const": "task-notification"}}

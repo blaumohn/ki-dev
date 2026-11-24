@@ -437,8 +437,11 @@ Der Transkriptadapter liest und extrahiert den Dialog;
   mit `stop_reason=tool_use` oder explizitem `stop_reason=null`
   (laufende/unterbrochene Antwort) wird als Zwischenstand gezaehlt
   und ausgelassen; die Eingabe bleibt ohne `end_turn` offen.
-  Aufgabenmeldungen nur bei belegter technischer Herkunft ausgelassen
-  und gezaehlt,
+  Aufgabenmeldungen nur bei belegter technischer Herkunft
+  (`origin.kind=task-notification`, `promptSource=system`,
+  `turnOrigin=task_notification`) ausgelassen und gezaehlt; bei
+  aelteren Claude-Versionen darf `turnOrigin` fehlen, dann belegen
+  `origin.kind` und `promptSource` die Herkunft allein,
   Slash-Befehlszeilen und Verdichtungszusammenfassungen (beide
   Kennzeichen `isCompactSummary`/`isVisibleInTranscriptOnly`) nur ohne
   jede Herkunftsangabe; menschliche Zitate

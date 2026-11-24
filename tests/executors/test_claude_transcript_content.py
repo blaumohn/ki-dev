@@ -84,6 +84,44 @@ def test_proven_task_notification_is_excluded_and_counted():
     assert transcript.diagnostics["task_notifications_excluded"] == 1
 
 
+def test_notification_without_turn_origin_is_excluded_and_counted():
+    entry = task_notification(SECRET)
+    del entry["turnOrigin"]
+    transcript = extract(chain([human(), entry, reply()]))
+    assert [m.text for m in transcript.messages] == ["Frage", "Antwort"]
+    assert transcript.diagnostics["task_notifications_excluded"] == 1
+
+
+@pytest.mark.parametrize(
+    "drop, override",
+    [
+        (("promptSource",), {}),
+        (("promptSource", "turnOrigin"), {}),
+        (("turnOrigin",), {"promptSource": "sdk"}),
+        (("turnOrigin",), {"promptSource": "typed"}),
+    ],
+)
+def test_notification_without_system_source_is_an_error(drop, override):
+    entry = task_notification(SECRET) | override
+    for key in drop:
+        del entry[key]
+    text = problems_of(chain([human(), entry, reply()]))
+    assert "Zeile 2" in text
+    assert "ohne belegte menschliche Herkunft" in text
+    assert SECRET not in text
+
+
+@pytest.mark.parametrize(
+    "turn_origin", ["human", "task-notification", "sdk"]
+)
+def test_notification_with_foreign_turn_origin_is_an_error(turn_origin):
+    entry = task_notification(SECRET) | {"turnOrigin": turn_origin}
+    text = problems_of(chain([human(), entry, reply()]))
+    assert "Zeile 2" in text
+    assert "ohne belegte menschliche Herkunft" in text
+    assert SECRET not in text
+
+
 def test_compact_summary_is_excluded_and_counted():
     rows = chain(
         [human(), reply(), compact_summary(SECRET), human(), reply()]
