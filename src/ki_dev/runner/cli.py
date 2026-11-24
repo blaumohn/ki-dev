@@ -54,6 +54,7 @@ from ki_dev.ops.checks.preflight import (
 from ki_dev.ops.checks.preflight_config import (
     CONFIG_FILE,
     CONFIG_TABLE,
+    DEFAULT_STAGE,
     CommandResult,
     read_toml,
 )
@@ -269,7 +270,8 @@ def _runner(
             profile.recheck, Path.cwd(), process),
         checks=tuple(
             CommandSpec(item["name"], tuple(item["argv"]),
-                        item.get("timeout_s", DEFAULT_CHECK_TIMEOUT_S))
+                        item.get("timeout_s", DEFAULT_CHECK_TIMEOUT_S),
+                        stage=item.get("stage", DEFAULT_STAGE))
             for item in profile.tests
         ) if profile.tests else None,
     )

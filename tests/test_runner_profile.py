@@ -340,3 +340,31 @@ def test_resume_rejects_overflowing_stored_timeout(
     assert len(calls) == 1
     assert (resume_tests.store(tmp_path).record_path.read_bytes()
             == before)
+
+
+def test_test_stage_final_loads(tmp_path):
+    loaded = profile(tmp_path, BASE + (
+        '[[tests]]\nname = "unit"\nargv = ["true"]\n'
+        '[[tests]]\nname = "suite"\nargv = ["true"]\nstage = "final"\n'
+    ))
+    assert [item.get("stage") for item in loaded.tests] == [
+        None, "final",
+    ]
+
+
+def test_unknown_test_stage_is_profile_error(tmp_path):
+    with pytest.raises(ProfileError, match=r"^tests\.0\.stage: enum$"):
+        profile(tmp_path, BASE + (
+            '[[tests]]\nname = "unit"\nargv = ["true"]\n'
+            'stage = "nightly"\n'
+        ))
+
+
+def test_profile_stages_equal_preflight_stages():
+    """Das Profilschema darf ops nicht importieren; die Stufen bleiben
+    dennoch dieselben wie ``Stage`` des Vorlaufs."""
+    from ki_dev.ops.checks.preflight_config import STAGES
+    from ki_dev.runner.profile import profile_schema
+
+    check = profile_schema()["properties"]["tests"]["items"]
+    assert check["properties"]["stage"]["enum"] == list(STAGES)

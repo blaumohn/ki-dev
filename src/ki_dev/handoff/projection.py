@@ -186,9 +186,11 @@ class Package:
 
     def _refused(self, state: str, event: str) -> AnswerError:
         """Die Kantenwahl der Bibliothek wies das Ereignis der Antwort
-        ab: kein Wächter seiner Kanten gilt."""
-        candidates = self.flow.candidates(state, event)
-        guards = sorted({n for t in candidates for n in t.cond})
+        ab: kein Wächter seiner Kanten gilt. Genannt werden die Wächter
+        der ersten Kante (Hauptweg); weitere Kanten desselben
+        Ereignisses sind Nebenwege mit eigenem Wächter."""
+        primary, *_ = self.flow.candidates(state, event)
+        guards = sorted(set(primary.cond))
         return AnswerError(
             f"Antwort in {state}: Ereignis {event} nicht erlaubt "
             f"(Wächter {', '.join(guards)})"

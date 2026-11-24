@@ -95,11 +95,14 @@ _COMMAND_FIELDS = {
     "argv": {**_TEXTS, "minItems": 1},
     "timeout_s": _POSITIVE,
 }
+# Prüfstufen wie ``Stage`` des Vorlaufs (ops darf hier nicht
+# importiert werden); tests/test_runner_profile.py hält beide gleich.
+_STAGE = {"enum": ["round", "final"]}
 _CHECK = {
     "type": "object",
     "additionalProperties": False,
     "required": ["name", "argv"],
-    "properties": {"name": _TEXT, **_COMMAND_FIELDS},
+    "properties": {"name": _TEXT, **_COMMAND_FIELDS, "stage": _STAGE},
 }
 _RECHECK = {
     "type": "object",

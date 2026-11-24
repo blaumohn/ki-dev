@@ -106,6 +106,11 @@ bei unlesbarem JSON mit Art und Stelle. Steht die Antwort in genau einem
 umschließenden Markdown-Codeblock (```` ```json ````), fällt nur diese
 Hülle weg; Text davor oder danach bleibt ein Vertragsfehler.
 
+Ein `[[tests]]`-Eintrag mit `stage = "final"` läuft nicht in jeder Runde,
+sondern erst im Schlussvorlauf nach einem Review-PASS (Vorgabe
+`stage = "round"`: in jedem Vorlauf); bis dahin nennt der Bericht ihn als
+zurückgestellt, und ein roter Schlussvorlauf geht an den Umsetzer zurück.
+
 `session_id` ist optional:
 
 - **Ohne `session_id`** legt ki-dev für die Rolle beim ersten Aufruf eine

@@ -11,10 +11,16 @@ Ausführer (``runner.turns``). Beide erhalten dieselbe Eingabe,
 from __future__ import annotations
 
 import shlex
-from collections.abc import Callable, Iterable, Mapping, Sequence
+from collections.abc import (
+    Callable,
+    Collection,
+    Iterable,
+    Mapping,
+    Sequence,
+)
 from dataclasses import dataclass, field
 
-from ki_dev.flow.model import Flow, FlowError, Turn
+from ki_dev.flow.model import Flow, FlowError, Transition, Turn
 from ki_dev.flow.templates import lines as lines_of
 from ki_dev.flow.templates import render, text
 from ki_dev.ops.checks.options import ARGS_OPTION, SKIP_OPTION
@@ -49,7 +55,9 @@ class TurnInput:
     """Alles, was Felder und Bausteine einer Übergabe brauchen.
 
     ``state`` und ``events`` wählen die Folgeschritte: die Kanten, die
-    aus ``state`` führen, bei ``events`` nur die dieser Ereignisse."""
+    aus ``state`` führen, bei ``events`` nur die dieser Ereignisse.
+    ``guards`` nennt die geltenden Wächter, nach denen unter mehreren
+    Kanten desselben Ereignisses gewählt wird."""
 
     issue: BeadInput
     flow: Flow
@@ -66,6 +74,7 @@ class TurnInput:
     verdict: ReviewVerdict | None = None
     preflight_args: Mapping[str, str] = field(default_factory=dict)
     preflight_skip: Mapping[str, str] = field(default_factory=dict)
+    guards: frozenset[str] = frozenset()
 
 
 # --- Felder -----------------------------------------------------------
@@ -176,7 +185,8 @@ def _next_steps(turn: TurnInput) -> list[str]:
     return [
         "",
         *next_step_lines(
-            turn.flow, turn.state, one_line(turn.issue.id), turn.events
+            turn.flow, turn.state, one_line(turn.issue.id), turn.events,
+            turn.guards,
         ),
     ]
 
@@ -186,15 +196,19 @@ def next_step_lines(
     state: str,
     bead: str,
     events: Iterable[str] | None = None,
+    guards: Collection[str] = frozenset(),
 ) -> list[str]:
     """Übergabe an den Menschen als Boten: Folgeschritte aus dem
     Ablauf mit eingesetzter Bead-ID; ``events`` beschränkt sie auf die
-    Übergänge eines Urteils."""
+    Übergänge eines Urteils. Je Ereignis steht eine Kante: unter
+    mehreren die erste, deren Wächter alle in ``guards`` gelten, sonst
+    die erste."""
     wanted = None if events is None else set(events)
     lines = [
         f"Hinweis für den Menschen: Zustand {state}; Folgeschritte "
         f"laut {flow.name}.toml (Adapter manual, du trägst sie weiter):"
     ]
+    by_event: dict[str, list[Transition]] = {}
     for transition in flow.outgoing(state):
         # Lebenszyklus des Runners und Eskalationen sind keine
         # Antwortmöglichkeiten der bearbeitenden Sitzung.
@@ -204,6 +218,12 @@ def next_step_lines(
             continue
         if wanted is not None and transition.event not in wanted:
             continue
+        by_event.setdefault(transition.event, []).append(transition)
+    for edges in by_event.values():
+        transition = next(
+            (edge for edge in edges if set(edge.cond) <= set(guards)),
+            edges[0],
+        )
         command = (transition.hint or "").replace("{bead}", bead)
         lines.append(
             f"- {transition.event} → {transition.target}: {command}"
@@ -236,6 +256,8 @@ def _report(turn: TurnInput) -> list[str]:
     lines.append(artifact_line(report))
     if report.partial:
         lines.append(text(TEXTS, "partial-run-note"))
+    if report.deferred:
+        lines.append(text(TEXTS, "deferred-run-note"))
     lines.append(text(TEXTS, "pass-note"))
     return lines
 

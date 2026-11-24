@@ -275,6 +275,7 @@ def review_runner(tmp_path, turns, checks="checks_passed"):
         flow,
         BoundOperations(flow.bindings, {
             **finalization_catalog(), "checks.preflight": spec,
+            "checks.final": spec,
         }),
         RunStore(tmp_path, "review"),
         model=FinalizationModel,

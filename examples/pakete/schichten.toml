@@ -30,6 +30,17 @@ events = [
   "checks_passed", "checks_partial", "checks_failed", "checks_empty",
 ]
 
+# Schlussvorlauf und Vorlauf nach dem Neuaufsetzen: alle Prüfstufen.
+[op.final_checks]
+do = "checks.final"
+input = ["run_base"]
+output.facts = ["facts"]
+output.report = ["report"]
+output.finding = ["finding"]
+output.run_base = ["run_base"]
+output.reviewed_refs = ["reviewed_refs"]
+events = ["checks_passed", "checks_partial", "checks_failed", "checks_empty"]
+
 [op.freeze]
 do = "git.freeze"
 input = ["task", "run_base", "reviewed_refs"]

@@ -12,6 +12,7 @@ def test_implement_has_exactly_the_expected_states():
         "implement.decision",
         "implement.blocked",
         "implement.preflight",
+        "implement.final_checks",
         "implement.freeze",
         "implement.finalize_history",
         "implement.verify",

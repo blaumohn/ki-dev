@@ -9,6 +9,7 @@ from __future__ import annotations
 from ki_dev.runner.protocol import RunModel
 
 FULL_CHECKS = "full_checks"
+CHECKS_DEFERRED = "checks_deferred"
 FACTS = "facts"
 
 
@@ -124,6 +125,11 @@ class ReviewModel(RunModel):
 class FinalizationModel(ReviewModel):
     """Review-Muster mit Bestätigung des Beads-Stands am Freeze."""
 
+    def checks_deferred(self) -> bool:
+        """Der letzte Vorlauf war bis auf zurückgestellte Prüfungen der
+        Stufe final grün; ein PASS führt in den Schlussvorlauf."""
+        return CHECKS_DEFERRED in (self.data.get(FACTS) or ())
+
     def beads_accepted(self) -> bool:
         return "changed_beads" in self.data
 
@@ -157,3 +163,14 @@ class FinalizationModel(ReviewModel):
         self.data["escalation_detail"] = (
             f"Vorlauf nach dem Neuaufsetzen nicht grün: {finding}"
         )
+
+
+def check_guards(data: dict[str, object]) -> frozenset[str]:
+    """Geltende Wächter des letzten Vorlaufs; sie wählen unter den
+    Kanten von PASS und approve (Freeze oder Schlussvorlauf)."""
+    model = FinalizationModel(None, data)
+    holds = {
+        FULL_CHECKS: model.full_checks(),
+        CHECKS_DEFERRED: model.checks_deferred(),
+    }
+    return frozenset(name for name, held in holds.items() if held)

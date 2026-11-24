@@ -23,8 +23,11 @@ def test_phases_expand_to_their_states_and_edges():
         assert f"implement{local}" in flow.states
     assert "implement.preflight" in flow.states
     assert "map.preflight" not in load_flow("map").states
-    (passed,) = flow.candidates("implement.review", "PASS")
+    # Zweite PASS-Kante: zurückgestellte Prüfungen → Schlussvorlauf.
+    passed, deferred = flow.candidates("implement.review", "PASS")
     assert passed.cond == ("full_checks",)
+    assert deferred.cond == ("checks_deferred",)
+    assert deferred.target == "implement.final_checks"
     assert passed.target == "implement.freeze"
     # Die Tatsachen des Vorlaufs sind Eingabe der Kante, mit Herkunft.
     assert passed.inputs == (("facts", "implement.preflight"),)
@@ -164,7 +167,7 @@ def test_catalogs_extend_across_sources():
         "ki_dev:review", "ki_dev:review_preflight", "ki_dev:finalize",
     ]
     flow = parse_flow(raw)
-    (edge,) = flow.candidates("implement.review", "PASS")
+    edge, _final = flow.candidates("implement.review", "PASS")
     assert edge.target == "implement.freeze"
     assert edge.cond == ("full_checks",)
     assert edge.actions == ("note_verdict",)

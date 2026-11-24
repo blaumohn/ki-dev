@@ -9,13 +9,19 @@ events = [
   "reverify", "rebased", "rebased_overlap", "rebase_conflict",
   "approve",
 ]
-guards = ["run_bead_changed", "beads_accepted", "target_drifted"]
+# checks_deferred: der letzte Vorlauf war bis auf zurückgestellte
+# Prüfungen der Stufe final grün; PASS führt in den Schlussvorlauf.
+guards = [
+  "run_bead_changed", "beads_accepted", "target_drifted",
+  "checks_deferred",
+]
 actions = [
   "clear_beads_changes", "note_reverify", "note_rebase_conflict",
   "note_recheck_failed",
 ]
 operations = [
   "freeze", "finalize_history", "verify", "integrate", "rebase",
+  "final_checks",
 ]
 escalations = ["final_verification_failed", "integration_failed"]
 
@@ -41,6 +47,105 @@ target = "freeze"
 template = "decision-other"
 context = [
   { use = "next_steps" }, { use = "control" }, { use = "attempt" },
+]
+
+# --- Schlussvorlauf: zurückgestellte Prüfungen der Stufe final -------
+# Ein Vorlauf, der nur Prüfungen der Stufe final zurückstellt, erlaubt
+# PASS; vor freeze laufen dann alle Prüfungen (round und final). Rot
+# geht wie ein roter Vorlauf an den Umsetzer, danach die gewöhnliche
+# Schleife bis zum nächsten PASS und erneutem Schlussvorlauf.
+
+[[pattern.write_review_preflight_finalize.transition]]
+source = "review"
+event = "PASS"
+cond = ["checks_deferred"]
+actions = ["note_verdict"]
+input = { facts = "preflight" }
+target = "final_checks"
+template = "decision-other"
+context = [
+  { use = "next_steps" }, { use = "control" }, { use = "attempt" },
+]
+hint = "Schlussvorlauf mit allen Prüfungen (auch Stufe final)"
+
+[[pattern.write_review_preflight_finalize.state]]
+local = "final_checks"
+kind = "machine"
+actor = "ki-dev (Schlussvorlauf: alle Prüfstufen)"
+operation = [{ do = "final_checks" }]
+
+[[pattern.write_review_preflight_finalize.transition]]
+source = "final_checks"
+event = "checks_passed"
+target = "freeze"
+hint = "Schlussvorlauf grün: Finalisierung"
+
+[[pattern.write_review_preflight_finalize.transition]]
+source = "final_checks"
+event = "checks_partial"
+target = "review"
+hint = "Teillauf: Review mit Bericht, aber ohne PASS"
+
+[[pattern.write_review_preflight_finalize.transition]]
+source = "final_checks"
+event = "checks_failed"
+target = "correction"
+cond = ["attempts_left"]
+actions = ["count_attempt"]
+hint = "Schlussvorlauf rot: Reparaturnachricht an den Umsetzer (implementer)"
+template = "repair-head"
+context = [
+  { use = "finding" }, { use = "feedback_repair" },
+  { use = "next_steps" }, { use = "attempt" },
+]
+
+[[pattern.write_review_preflight_finalize.transition]]
+source = "final_checks"
+event = "checks_failed"
+target = "final_checks"
+cond = ["!attempts_left"]
+escalation = "worker_attempts_exhausted"
+hint = "Schreibversuche ausgeschöpft; der Mensch entscheidet"
+
+[[pattern.write_review_preflight_finalize.transition]]
+source = "final_checks"
+event = "checks_empty"
+target = "correction"
+cond = ["rounds_left", "attempts_left"]
+actions = ["count_round", "count_attempt"]
+hint = "Exit 1: Reparaturnachricht an den Umsetzer (implementer)"
+template = "repair-head"
+context = [
+  { use = "finding" }, { use = "feedback_repair" },
+  { use = "next_steps" }, { use = "attempt" },
+]
+
+[[pattern.write_review_preflight_finalize.transition]]
+source = "final_checks"
+event = "checks_empty"
+target = "final_checks"
+cond = ["!rounds_left"]
+escalation = "changes_rounds_exhausted"
+hint = "Änderungsrunden ausgeschöpft; der Mensch entscheidet"
+
+[[pattern.write_review_preflight_finalize.transition]]
+source = "final_checks"
+event = "checks_empty"
+target = "final_checks"
+cond = ["rounds_left", "!attempts_left"]
+escalation = "worker_attempts_exhausted"
+hint = "Schreibversuche ausgeschöpft; der Mensch entscheidet"
+
+[[pattern.write_review_preflight_finalize.transition]]
+source = "final_checks"
+event = "answer"
+target = "correction"
+actions = ["count_attempt"]
+hint = "Korrektur nach menschlicher Freigabe fortsetzen"
+template = "repair-head"
+context = [
+  { use = "finding" }, { use = "feedback_repair" },
+  { use = "next_steps" }, { use = "attempt" },
 ]
 
 [[pattern.write_review_preflight_finalize.state]]
@@ -207,7 +312,8 @@ target = "error"
 local = "rebase_checks"
 kind = "machine"
 actor = "ki-dev (Vorlauf nach dem Neuaufsetzen)"
-operation = [{ do = "checks" }]
+# Alle Prüfstufen: der Stand wird danach direkt integriert.
+operation = [{ do = "final_checks" }]
 
 [[pattern.write_review_preflight_finalize.transition]]
 source = "rebase_checks"
@@ -278,3 +384,15 @@ target = "freeze"
 hint = """\
 Angenommene Abweichung übernehmen: der zuletzt geprüfte Stand geht \
 wie nach PASS in die Finalisierung (anders als accept)"""
+
+# Mit zurückgestellten Prüfungen der Stufe final wie nach PASS erst
+# der Schlussvorlauf.
+[[pattern.write_review_preflight_finalize.transition]]
+source = "decision"
+event = "approve"
+cond = ["checks_deferred"]
+input = { facts = "preflight" }
+target = "final_checks"
+hint = """\
+Angenommene Abweichung übernehmen: wie nach PASS erst der \
+Schlussvorlauf mit allen Prüfungen, dann die Finalisierung"""

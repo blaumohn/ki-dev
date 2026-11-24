@@ -50,11 +50,13 @@ def _catalog(facts=("full_checks",)):
     def checks(run_base):
         return {"event": "checks_passed", "facts": list(facts)}
 
+    spec = OperationSpec(
+        checks, {"type": "array", "maxItems": 1}, {"type": "object"}
+    )
     return {
         **finalization_catalog(),
-        "checks.preflight": OperationSpec(
-            checks, {"type": "array", "maxItems": 1}, {"type": "object"}
-        )
+        "checks.preflight": spec,
+        "checks.final": spec,
     }
 
 

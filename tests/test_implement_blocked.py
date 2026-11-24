@@ -80,13 +80,11 @@ def make_run(tmp_path, answer, *, phase="implement", changed=False):
         workdir=tmp_path,
         store=store,
     )
+    spec = OperationSpec(checks, {"type": "array"}, {"type": "object"})
     specs = {
         **finalization_catalog(),
-        "checks.preflight": OperationSpec(
-            checks,
-            {"type": "array"},
-            {"type": "object"},
-        ),
+        "checks.preflight": spec,
+        "checks.final": spec,
     }
     run = PackageRunner(
         flow,

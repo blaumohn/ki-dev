@@ -157,6 +157,7 @@ stateDiagram-v2
     state "implement.decision" as implement__decision
     state "implement.blocked" as implement__blocked
     state "implement.preflight" as implement__preflight
+    state "implement.final_checks" as implement__final_checks
     state "implement.freeze" as implement__freeze
     state "implement.finalize_history" as implement__finalize_history
     state "implement.verify" as implement__verify
@@ -187,6 +188,12 @@ stateDiagram-v2
     implement__preflight --> implement__correction: answer / count_attempt
     implement__preflight --> implement__correction: checks_failed [attempts_left] / count_attempt
     implement__review --> implement__freeze: PASS [full_checks] / note_verdict
+    implement__review --> implement__final_checks: PASS [checks_deferred] / note_verdict
+    implement__final_checks --> implement__freeze: checks_passed
+    implement__final_checks --> implement__review: checks_partial
+    implement__final_checks --> implement__correction: checks_failed [attempts_left] / count_attempt
+    implement__final_checks --> implement__correction: checks_empty [rounds_left, attempts_left] / count_round, count_attempt
+    implement__final_checks --> implement__correction: answer / count_attempt
     implement__freeze --> implement__finalize_history: frozen [!beads_accepted]
     implement__freeze --> implement__preflight: frozen [run_bead_changed] / clear_beads_changes
     implement__freeze --> implement__freeze: frozen [beads_accepted, !run_bead_changed] / clear_beads_changes
@@ -203,6 +210,7 @@ stateDiagram-v2
     implement__rebase --> error: finalization_error
     implement__rebase_checks --> implement__freeze: checks_passed [full_checks]
     implement__decision --> implement__freeze: approve [full_checks]
+    implement__decision --> implement__final_checks: approve [checks_deferred]
     source --> finished: imported
     finished --> [*]
     error --> [*]

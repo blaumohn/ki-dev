@@ -23,12 +23,14 @@ from ki_dev.flow.model import Transition
 from ki_dev.flow.review_flow import ReviewFlow
 from ki_dev.flow_ops.review.baseline import initial_run_base
 from ki_dev.flow_ops.review.model import (
+    CHECKS_DEFERRED,
     FACTS,
     FLOW_LIMITS,
     FLOW_LIMITS_SCHEMA,
     FULL_CHECKS,
     FinalizationModel,
     ReviewModel,
+    check_guards,
 )
 from ki_dev.flow_ops.review.write_answer import (
     phase_feedback_limit,
@@ -42,7 +44,7 @@ from ki_dev.handoff.boundary import (
     project_preflight_config,
 )
 from ki_dev.handoff.package import AnswerError, Call
-from ki_dev.ops.checks import PREFLIGHT
+from ki_dev.ops.checks import FINAL, PREFLIGHT
 from ki_dev.ops.checks.options import (
     CONTROL_SCHEMA,
     check_control,
@@ -52,6 +54,7 @@ from ki_dev.ops.checks.options import (
 )
 from ki_dev.ops.checks.preflight import (
     PreflightConfig,
+    PreflightReport,
     report_data,
     report_of,
 )
@@ -132,22 +135,33 @@ class ReviewOps:
         return {
             **{k: v for k, v in git.items() if self.flow.binds(k)},
             RECHECK: recheck_spec(call.recheck),
-            PREFLIGHT: OperationSpec(
-                partial(_checks, call, self.flow.binds("git.freeze")),
-                {"type": "array"},
-                {"type": "object"},
-                normalize=lambda result: {
-                    "run_base": None,
-                    "reviewed_refs": None,
-                    **result,
-                },
-                input_defaults={
-                    "run_base": partial(
-                        initial_run_base, call, self.flow.flow.start
-                    ),
-                },
-            ),
+            PREFLIGHT: self._checks_spec(call, all_stages=False),
+            FINAL: self._checks_spec(call, all_stages=True),
         }
+
+    def _checks_spec(
+        self, call: Call, *, all_stages: bool
+    ) -> OperationSpec:
+        """Vorlauf (``all_stages`` falsch: Stufe final zurückgestellt)
+        oder Schlussvorlauf mit allen Prüfstufen."""
+        return OperationSpec(
+            partial(
+                _checks, call, self.flow.binds("git.freeze"),
+                all_stages=all_stages,
+            ),
+            {"type": "array"},
+            {"type": "object"},
+            normalize=lambda result: {
+                "run_base": None,
+                "reviewed_refs": None,
+                **result,
+            },
+            input_defaults={
+                "run_base": partial(
+                    initial_run_base, call, self.flow.flow.start
+                ),
+            },
+        )
 
     def read(
         self, call: Call, handoff: Handoff, raw: str
@@ -212,6 +226,7 @@ class ReviewOps:
                 else phase_feedback_limit(self.flow.flow, base.state)
             ),
             pass_allowed=self._pass_allowed(data),
+            guards=check_guards(dict(data)),
             verdict=(
                 None
                 if verdict is None
@@ -307,10 +322,11 @@ class ReviewOps:
         return entry
 
     def _pass_allowed(self, data: Mapping[str, object]) -> bool:
-        """Ob das Review PASS zulassen kann (kein Teillauf)."""
+        """Ob das Review PASS zulassen kann (kein Teillauf); mit
+        zurückgestellten Prüfungen führt PASS in den Schlussvorlauf."""
         if not self.flow.binds(PREFLIGHT):
             return True
-        return ReviewModel(None, dict(data)).full_checks()
+        return bool(check_guards(dict(data)))
 
 
 def _run_config(call: Call) -> PreflightConfig:
@@ -322,7 +338,8 @@ def _run_config(call: Call) -> PreflightConfig:
 
 
 def _checks(
-    call: Call, finalize: bool, run_base: object
+    call: Call, finalize: bool, run_base: object,
+    *, all_stages: bool = False,
 ) -> dict[str, object]:
     """Vorlauf dieses Projekts mit den Optionen des Aufrufs."""
     request = call.preflight
@@ -333,13 +350,13 @@ def _checks(
         progress,
         run_base,
         command_runner=call.command_runner,
+        all_stages=all_stages,
         config=(
             PreflightConfig((), call.checks)
             if call.checks is not None
             else None
         ),
     )
-    partial_run = outcome.report is not None and outcome.report.partial
     reviewed_refs = None
     if (
         finalize
@@ -355,11 +372,7 @@ def _checks(
         "event": outcome.event,
         "run_base": outcome.run_base,
         "reviewed_refs": reviewed_refs,
-        FACTS: (
-            [FULL_CHECKS]
-            if outcome.event == "checks_passed" and not partial_run
-            else []
-        ),
+        FACTS: _facts(outcome.event, outcome.report),
         REPORT: (
             None
             if outcome.report is None
@@ -367,6 +380,15 @@ def _checks(
         ),
         FINDING: outcome.failure,
     }
+
+
+def _facts(event: str, report: PreflightReport | None) -> list[str]:
+    """Bestandener Vorlauf ohne Teillauf: vollständig oder, mit
+    zurückgestellten Prüfungen der Stufe final, ohne PASS-Grundlage
+    für die Finalisierung (dann folgt der Schlussvorlauf)."""
+    if event != "checks_passed" or report is None or report.partial:
+        return []
+    return [CHECKS_DEFERRED] if report.deferred else [FULL_CHECKS]
 
 
 def _finalization_pending(*_args: object) -> object:

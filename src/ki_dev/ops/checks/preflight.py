@@ -106,8 +106,12 @@ def run_preflight(
     on_start: Callable[[str], None] | None = None,
     *,
     command_runner: CommandRunner | None = None,
+    all_stages: bool = False,
 ) -> PreflightReport:
     """Korrekturen seriell, dann Prüfungen, ohne Shell/Commit/Reset.
+
+    Ohne ``all_stages`` werden Prüfungen der Stufe ``final``
+    zurückgestellt (Status ``deferred``); der Schlussvorlauf setzt es.
 
     ``on_start`` erhält vor jedem gestarteten Befehl eine bereinigte
     Fortschrittszeile (``progress_line``); ausgelassene Befehle melden
@@ -162,8 +166,13 @@ def run_preflight(
 
     checks_ok = True
     for spec in config.checks:
+        # Ausgelassen geht vor zurückgestellt: ein Teillauf bleibt
+        # ohne PASS, auch bei einer Prüfung der Stufe final.
         if spec.skip_reason is not None:
             results.append(_skipped(spec))
+            continue
+        if spec.stage == "final" and not all_stages:
+            results.append(_deferred(spec))
             continue
         result = _run_started(
             project_root, spec, on_start, command_runner
@@ -185,6 +194,15 @@ def _skipped(spec: CommandSpec) -> CommandResult:
         omitted=True,
         added=spec.added,
         skip_reason=spec.skip_reason,
+    )
+
+
+def _deferred(spec: CommandSpec) -> CommandResult:
+    """Prüfung der Stufe final; läuft erst im Schlussvorlauf."""
+    return CommandResult(
+        spec.name, spec.argv, "deferred", None,
+        "zurückgestellt bis zum Schlussvorlauf (stage = final)",
+        omitted=True, added=spec.added,
     )
 
 

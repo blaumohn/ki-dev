@@ -29,6 +29,7 @@ def make_runner(tmp_path, finalizer=None, *, manual=False):
     specs["checks.preflight"] = replace(
         specs["git.verify"], execute=lambda *_: {},
     )
+    specs["checks.final"] = specs["checks.preflight"]
     if manual:
         call = Call(None, position="implement.review", answered=True)
         specs = ReviewOps(ReviewFlow(flow)).catalog(call)

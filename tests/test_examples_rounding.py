@@ -21,7 +21,14 @@ def test_package_loads_with_recheck_before_freeze():
         (edge.source, edge.event): edge.target
         for edge in flow.transitions
     }
-    assert targets[("implement.review", "PASS")] == "implement.recheck"
+    passed, deferred = flow.candidates("implement.review", "PASS")
+    assert passed.cond == ("full_checks",)
+    assert passed.target == "implement.recheck"
+    # Zurückgestellte Prüfungen: Schlussvorlauf, dann erst nachrechnen.
+    assert deferred.target == "implement.final_checks"
+    assert targets[("implement.final_checks", "checks_passed")] == (
+        "implement.recheck"
+    )
     assert targets[("implement.recheck", "ok")] == "implement.freeze"
     assert {
         edge.source for edge in flow.transitions

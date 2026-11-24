@@ -1,0 +1,1 @@
+ZURÜCKGESTELLT: Prüfungen der Stufe final (siehe Bericht) laufen erst nach PASS im Schlussvorlauf mit allen Prüfungen; ist er rot, geht der Befund an den Umsetzer.

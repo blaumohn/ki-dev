@@ -133,6 +133,8 @@ def run_history(store: RunStore) -> list[str]:
             for check in report.get("commands", []):
                 passed = check.get("exit_code") == 0
                 outcome = "bestanden" if passed else "fehlgeschlagen"
+                if check.get("status") == "deferred":
+                    outcome = "zurückgestellt"
                 lines.append(_line(
                     label, "Tests", f"{check['name']} {outcome}"
                 ))

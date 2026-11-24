@@ -60,13 +60,15 @@ def run_checks(
     *,
     config: PreflightConfig | None = None,
     command_runner: CommandRunner | None = None,
+    all_stages: bool = False,
 ) -> ChecksOutcome:
     """Vorlauf für den Prüfgegenstand implement; der Bead ist bereits
     validiert. Die Konfiguration wird vollständig geprüft, bevor der
     erste Korrekturbefehl läuft (kein Schreibeffekt vor dieser
     Prüfung); ein Aufruffehler (``PreflightOptionError``) und eine
     ungültige Konfiguration (``PreflightConfigError``) gehen
-    unverändert weiter."""
+    unverändert weiter. ``all_stages`` führt auch die Prüfungen der
+    Stufe final aus (Schlussvorlauf)."""
     config = apply_preflight_options(
         config or load_preflight_config(project_root), extra, skip
     )
@@ -82,7 +84,7 @@ def run_checks(
         )
     try:
         report = run_preflight(
-            config, project_root, progress,
+            config, project_root, progress, all_stages=all_stages,
             **({"command_runner": command_runner}
                if command_runner is not None else {}),
         )

@@ -23,7 +23,13 @@ CONFIG_SOURCE = ConfigSource(
     "Lauf (Vorlauf)", str(CONFIG_FILE), CONFIG_TABLE, CONFIG_FILE
 )
 
-Status = Literal["pass", "fail", "omitted", "skipped"]
+Status = Literal["pass", "fail", "omitted", "skipped", "deferred"]
+
+# Prüfstufe eines Profileintrags ([[tests]] stage): round läuft in jedem
+# Vorlauf, final erst im Schlussvorlauf nach einem PASS.
+Stage = Literal["round", "final"]
+STAGES: tuple[Stage, ...] = ("round", "final")
+DEFAULT_STAGE: Stage = "round"
 
 
 class PreflightConfigError(ValueError):
@@ -56,7 +62,8 @@ class CommandSpec:
     ``added`` nennt die per ``--preflight-args`` an ``argv``
     angehängten Argumente (bereits in ``argv`` enthalten); leer ohne
     Ergänzung. ``skip_reason`` ist der Grund aus ``--preflight-skip``;
-    eine Prüfung mit Grund startet nicht.
+    eine Prüfung mit Grund startet nicht. ``stage`` ``final`` stellt
+    die Prüfung im gewöhnlichen Vorlauf zurück.
     """
 
     name: str
@@ -64,6 +71,7 @@ class CommandSpec:
     timeout_s: float
     added: tuple[str, ...] = ()
     skip_reason: str | None = None
+    stage: Stage = DEFAULT_STAGE
 
 
 @dataclass(frozen=True)
@@ -109,6 +117,18 @@ class PreflightReport:
         Teillauf erlaubt ein Zwischenreview, aber keinen PASS.
         """
         return is_partial(self.commands)
+
+    @property
+    def deferred(self) -> tuple[str, ...]:
+        """Namen der bis zum Schlussvorlauf zurückgestellten Prüfungen.
+
+        Kein Teillauf: Ein Review darf PASS geben, das dann den
+        Schlussvorlauf mit allen Prüfungen auslöst.
+        """
+        return tuple(
+            item.name for item in self.commands
+            if item.status == "deferred"
+        )
 
 
 def report_data(report: PreflightReport) -> dict[str, object]:
