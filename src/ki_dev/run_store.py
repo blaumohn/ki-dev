@@ -239,6 +239,11 @@ class RunStore:
         """Angelegte Sitzung der Rolle; ``None`` vor ihrem ersten
         erfolgreichen Aufruf."""
         path = self._session_path(role)
+        return self._read_session(path, role, executor)
+
+    def _read_session(
+        self, path: Path, owner: str, executor: str
+    ) -> str | None:
         if not path.exists():
             return None
         value = self._load_json(path)
@@ -247,7 +252,7 @@ class RunStore:
             or value["executor"] != executor
         ):
             raise RunStoreError(
-                f"Sitzungsnachweis passt nicht zu {role} "
+                f"Sitzungsnachweis passt nicht zu {owner} "
                 f"(executor={executor}): {path}"
             )
         return value["session_id"]

@@ -470,6 +470,18 @@ Ein Paket steckt `Plug(FIELDS, {**BLOCKS, **eigene})` ein und nutzt davon,
 was es deklariert; `bind_turns` prüft beim Laden, dass jeder deklarierte
 Baustein und jeder Platzhalter eingesteckt ist.
 
+Die Turn-Operation nimmt optional `session = "fresh"` an:
+
+```toml
+operation = [{ do = "turn", template = "role-implement", role = "worker", session = "fresh" }]
+```
+
+Dann beginnt jeder Aufruf dieses Zustands eine neue Sitzung der Rolle.
+Wiederholungen und das Fortsetzen desselben Aufrufs (`resume`) nutzen
+dessen Sitzung weiter. Ohne das Feld gilt eine Sitzung je Rolle und
+Lauf. Jeder andere Wert ist ein Ladefehler (siehe
+[Sitzungen je Rolle](ausfuehrer.de.md)).
+
 ## Eine Bindung
 
 ```toml

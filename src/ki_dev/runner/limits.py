@@ -6,6 +6,8 @@ des Ablaufs) mit Standardwerten und Schema des Gerüsts, ``flow`` mit
 Standardwerten und Schema des Pakets. Der Ausführer setzt sie beim
 Start einmal (:func:`resolve`), speichert sie im Datensatz, und das
 Modell liest sie (``RunModel.limits``); verglichen wird in Wächtern.
+``max_context_tokens`` gilt je Sitzung: Gemessen wird die Sitzung, die
+den nächsten Aufruf bearbeitet.
 """
 
 from __future__ import annotations

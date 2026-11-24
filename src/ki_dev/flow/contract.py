@@ -79,6 +79,10 @@ class Operation:
     turn_key: str | None = None
     """Qualifizierter Turn-Schlüssel aus den Ablaufdaten."""
 
+    session: str | None = None
+    """``"fresh"``: jeder Aufruf beginnt eine neue Sitzung der Rolle;
+    ohne Angabe gilt eine Sitzung je Rolle und Lauf."""
+
     @property
     def turn(self) -> Turn | None:
         """Die Übergabe dieser Operation (``None`` ohne Vorlage)."""

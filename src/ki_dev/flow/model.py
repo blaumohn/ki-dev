@@ -359,7 +359,7 @@ def _operation(item: dict, roles: dict, where: str) -> Operation:
         tuple(item.get("require", ())),
         resolve_role(item.get("role"), roles, where),
         tuple(item.get("input", {}).items()),
-        item.get("turn_key"),
+        item.get("turn_key"), item.get("session"),
     )
 
 

@@ -103,6 +103,10 @@ def _check_operations(flow: Flow, where: str) -> None:
                 raise FlowError(
                     f"{label}: unbekannte Operation {op.do}"
                 )
+            if op.session not in (None, "fresh"):
+                raise FlowError(
+                    f"{label}.session: nur \"fresh\" erlaubt"
+                )
             _require_known(
                 _names(op.cond),
                 vocabulary.guards,

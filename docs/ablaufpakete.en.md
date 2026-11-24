@@ -170,6 +170,19 @@ The output reports `"status": "finished"` and `"state": "finished"`.
 If `notiz.txt` is missing, the run stops at `count` and reports the
 missing file.
 
+## A fresh session per call
+
+The turn operation accepts the optional field `session = "fresh"`:
+
+```toml
+operation = [{ do = "turn", template = "read", role = "reader", session = "fresh" }]
+```
+
+Every call of this state then starts a new session of the role, and
+`max_context_tokens` applies to that session only. Retries and `resume`
+of the same call continue its session. Without the field, a role keeps
+one session per run. Any other value is a load error.
+
 ## Running a check with `checks.recheck`
 
 A package function never runs agent code inside the ki-dev process. To

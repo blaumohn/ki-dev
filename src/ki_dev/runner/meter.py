@@ -35,11 +35,19 @@ class Meter:
         self.store = store
         self.executors = executors
 
-    def measure(self, role: str | None) -> dict[str, object] | None:
+    def measure(
+        self,
+        role: str | None,
+        executor: TurnExecutor | None = None,
+        quota: TurnExecutor | None = None,
+    ) -> dict[str, object] | None:
         """Messung für ``role``; ``None``, wenn der Zustand keine Rolle
         hat (keine Agentengrenzen) oder der Executor keine Messung
         deklariert (oder fehlt: den Fehler meldet die Übergabe)."""
-        executor = self.executors.get(role)
+        # Ohne Angabe gilt die Sitzung der Rolle, für das Kontingent
+        # die des Aufrufs.
+        if executor is None:
+            executor = self.executors.get(role)
         if role is None or executor is None:
             return None
         if not executor.spec.measures:
@@ -52,7 +60,11 @@ class Meter:
         if Measure.CONTEXT in measures:
             result["context"] = self._context(session, origin, gaps)
         if Measure.QUOTA in measures:
-            left, delta = self._quota(session, role, origin, gaps)
+            source = quota or executor
+            left, delta = self._quota(
+                cast(Measurable, source), role,
+                _origin(role, source), gaps,
+            )
             result["quota_left"] = left
             result["quota_delta"] = delta
         if Measure.BUDGET in measures:

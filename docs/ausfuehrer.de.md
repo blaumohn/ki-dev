@@ -124,6 +124,15 @@ zurückgestellt, und ein roter Schlussvorlauf geht an den Umsetzer zurück.
 - **Ohne `session_id`** legt ki-dev für die Rolle beim ersten Aufruf eine
   neue Sitzung an und setzt sie in den weiteren Runden fort, auch nach
   `resume` (abgelegt unter `<run>/sessions/<rolle>.json`).
+- **Mit `session = "fresh"`** an der Turn-Operation eines Zustands
+  ([Ablaufpakete](ablaufpakete.de.md)) beginnt jeder Aufruf dieses
+  Zustands eine neue Sitzung, auch wenn das Profil eine `session_id`
+  nennt (abgelegt unter `<run>/sessions/calls/<rolle>/<operation>.json`).
+  Wiederholungen und `resume` desselben Aufrufs setzen sie fort. Die
+  Sitzung der Rolle für andere Zustände bleibt unberührt.
+  Kontextmessung und `max_context_tokens` gelten je Sitzung. Das
+  Kontingent wird vor einem frischen Aufruf an der zuletzt angelegten
+  Sitzung der Rolle gemessen (sonst an der Rollen-Sitzung).
 - **Mit `session_id`** setzt ki-dev eine bestehende Sitzung fort; `worker`
   und `review` brauchen dann verschiedene.
 

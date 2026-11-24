@@ -168,6 +168,8 @@ _SCHEMA = {
                                 "cond": _GUARDS,
                                 "template": _TEMPLATE,
                                 "turn_key": _ID,
+                                # Wert prüft validation (mit Zustand)
+                                "session": {},
                                 "context": _CONTEXT,
                                 "require": _NAMES,
                                 "input": _INPUTS,

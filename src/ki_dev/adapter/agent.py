@@ -49,6 +49,18 @@ class AgentSession:
         if not isinstance(self.budget, TurnBudget):
             raise TypeError("budget muss ein TurnBudget sein")
 
+    def for_call(
+        self,
+        session_id: str | None,
+        on_session: Callable[[str], None],
+    ) -> AgentSession:
+        """Eigene Sitzung für einen Aufruf; die der Rolle bleibt
+        unberührt."""
+        return replace(
+            self, session_id=session_id, on_session=on_session,
+            last_result=None,
+        )
+
     def ask(self, request: TurnPrompt) -> str:
         return _send(
             self, request.prompt, request.workdir, request.env,
