@@ -36,21 +36,25 @@ make demo
 
 ```text
 Demo-Verlauf (Platzhalter-Agenten mit vorgegebenen Antworten):
-Lauf demo: passed nach 2 Runden
-  Runde 1  Umsetzer  geändert: MOCK.md
+Lauf demo: finished nach 2 Runden
+  Runde 1  Umsetzer  done
+  Runde 1  Tests     mock-datei bestanden
   Runde 1  Review    fix (AC1): vorgegebene Antwort
                      fake_only: nichts gefunden
                      invalid_input: nichts gefunden
                      open_notes: nichts gefunden
-  Runde 2  Umsetzer  geändert: MOCK.md
-  Runde 2  Review    PASS
-                     fake_only: nichts gefunden
-                     invalid_input: nichts gefunden
-                     open_notes: nichts gefunden
+                     out_of_scope: nichts gefunden
+  Runde 2  Umsetzer  done
+  Runde 2  Tests     mock-datei bestanden
+  Runde 2  Review    PASS…
+  Runde 2  ki-dev    frozen
+  Runde 2  ki-dev    history_finalized
+  Runde 2  ki-dev    final_ok
+  Runde 2  ki-dev    integrated
   Abschluss          Fast-forward integriert
 Datei auf main: ziel/MOCK.md
-  Runde 1
-  Runde 2
+  Runde demo:1
+  Runde demo:3
 ```
 
 The history comes from `ki-dev -f implement history`, as in

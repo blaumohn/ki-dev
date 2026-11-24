@@ -6,7 +6,7 @@ Coding agents implemented and reviewed ki-dev. This page shows what came
 from the human: the observation, the decision and the commit that
 followed. The sentences come from the working sessions of
 [@blaumohn](https://github.com/blaumohn) with the agents, translated
-from German; nothing is added.
+from German and shortened; no sentence is added.
 
 - [The idea](#the-idea)
 - [The start: a flow run by hand](#the-start-a-flow-run-by-hand)
@@ -109,14 +109,14 @@ He stayed with ki-dev and took the layers from the comparison:
 
 ## Who did what
 
-As of 23.11.2026, from `git log HEAD`:
+As of 24.11.2026, from `git log HEAD`:
 
 | What | Number |
 |---|---|
-| Commits since 27.08.2026 | 602 |
-| of these with a Claude model as co-author | 305 |
+| Commits since 27.08.2026 | 609 |
+| of these with a Claude model as co-author | 312 |
 | of these from runs of ki-dev (`Generated-by: ki-dev`) | 175 |
-| Lines of Python in `src/` and in `tests/` | 34,690 and 52,885 |
+| Lines of Python in `src/` and in `tests/` | 27,941 and 49,669 |
 
 - **Human:** the observations on the runs and the decisions on this
   page: states, layers, role permissions, limits; also the requirements

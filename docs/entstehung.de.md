@@ -6,7 +6,8 @@ Coding-Agenten haben ki-dev umgesetzt und geprüft. Diese Seite zeigt,
 was dabei vom Menschen kam: die Beobachtung, die Entscheidung und der
 Commit danach. Die Sätze stammen aus den Arbeitssitzungen von
 [@blaumohn](https://github.com/blaumohn) mit den Agenten;
-Rechtschreibung und Grammatik sind berichtigt, sonst nichts.
+Rechtschreibung und Grammatik sind berichtigt, lange Nachrichten
+gekürzt; kein Satz ist hinzugefügt.
 
 - [Die Idee](#die-idee)
 - [Der Anfang: ein Ablauf von Hand](#der-anfang-ein-ablauf-von-hand)
@@ -112,14 +113,14 @@ Er blieb bei ki-dev und nahm aus dem Vergleich die Schichten mit:
 
 ## Wer was gemacht hat
 
-Stand 23.11.2026, aus `git log HEAD`:
+Stand 24.11.2026, aus `git log HEAD`:
 
 | Was | Zahl |
 |---|---|
-| Commits seit dem 27.08.2026 | 602 |
-| davon mit einem Claude-Modell als Mitautor | 305 |
+| Commits seit dem 27.08.2026 | 609 |
+| davon mit einem Claude-Modell als Mitautor | 312 |
 | davon aus Läufen von ki-dev (`Generated-by: ki-dev`) | 175 |
-| Zeilen Python in `src/` und in `tests/` | 34 690 und 52 885 |
+| Zeilen Python in `src/` und in `tests/` | 27 941 und 49 669 |
 
 - **Mensch:** die Beobachtungen am Lauf und die Entscheidungen dieser
   Seite: Zustände, Schichten, Rollenrechte, Grenzen; dazu Vorgaben für
