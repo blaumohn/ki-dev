@@ -21,6 +21,7 @@ def write_snapshot(
     session_id: str,
     user_texts: list[str],
     start: str = START,
+    parser_version: str = "t1",
 ) -> Path:
     """Snapshot ``name`` mit je einer Antwort nach jeder user-Nachricht;
     Zeitstempel minütlich ab ``start``."""
@@ -45,7 +46,7 @@ def write_snapshot(
         agent="claude",
         session_id=session_id,
         source_digest=DIGEST,
-        parser_version="t1",
+        parser_version=parser_version,
         started_at=begin.isoformat(),
         last_activity_at=messages[-1].timestamp,
         messages=messages,

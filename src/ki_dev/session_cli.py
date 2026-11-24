@@ -42,6 +42,7 @@ from ki_dev.session_output import (
     print_rich,
     require_new_files,
     write_bytes,
+    write_new_files,
 )
 from ki_dev.session_snapshot import (
     SNAPSHOT_DIR,
@@ -373,8 +374,10 @@ def utterances(
     try:
         require_new_files(output, rejected)
         corpus = read_utterances(directory)
-        write_bytes(to_jsonl(corpus.utterances), output)
-        write_bytes(to_jsonl(corpus.rejected), rejected)
+        write_new_files(
+            (to_jsonl(corpus.utterances), output),
+            (to_jsonl(corpus.rejected), rejected),
+        )
     except (OutputExistsError, UtteranceError, SnapshotError) as exc:
         fail(str(exc), code=1)
     except OSError as exc:

@@ -103,6 +103,11 @@ class SnapshotError(RuntimeError):
     """
 
 
+class SnapshotContractError(SnapshotError):
+    """Das Transkript des Snapshots verletzt seinen Vertrag (etwa
+    nicht fortlaufende Positionen); die Zeilen selbst sind gültig."""
+
+
 class SnapshotTitleError(SnapshotError):
     """Angegebener Titel ist ungültig oder ergibt keinen Dateinamen."""
 
@@ -302,6 +307,6 @@ def _validate(transcript: SessionTranscript, path: Path) -> None:
     try:
         validate_transcript(transcript)
     except TranscriptError as exc:
-        raise SnapshotError(
+        raise SnapshotContractError(
             f"{path.name}: " + "; ".join(exc.problems)
         ) from None

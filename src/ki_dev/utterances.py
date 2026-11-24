@@ -5,8 +5,14 @@ Gelesen werden die user-Nachrichten aller Snapshots eines Ordners
 ki-dev-Übergaben (``flow``) und eingefügte Absätze (``pasted``, siehe
 :mod:`ki_dev.utterance_pasted`). Gleicher Text zählt einmal: Die
 früheste Nachricht bleibt, die übrigen Kennungen stehen in
-``also_in``. Die Zählung je Klasse erlaubt den Abgleich mit der
-Rohsumme.
+``also_in``. Bleibt nach Hülle und eingefügten Absätzen nur Leerraum
+und Platzhalter, ist die Nachricht ``empty``. Ein Snapshot, dessen
+Transkript den Vertrag verletzt, geht als ``unreadable`` nach
+``rejected``; der Lauf geht weiter. Kollidiert eine Kennung mit
+abweichendem Text zwischen zwei Parser-Versionen derselben Art
+(``claude-dialog-1``/``-2``), gilt die ganze Datei mit der höheren
+Nummer, die andere zählt als ``superseded``. Die Zählung je Klasse
+erlaubt den Abgleich mit der Rohsumme.
 
 Kennung: ``<YYMMDDTHH>_<Sitzungskennung>#<position>``. Die
 Sitzungskennung beginnt mit den ersten 8 Zeichen der Sitzungs-ID und
@@ -26,16 +32,18 @@ from pathlib import Path
 
 from ki_dev.flow.templates import SHIPPED
 from ki_dev.session_filter import GENERATED_PROMPT
-from ki_dev.session_snapshot import read_snapshot
-from ki_dev.utterance_pasted import split_pasted, unwrap
+from ki_dev.session_snapshot import SnapshotContractError, read_snapshot
+from ki_dev.utterance_pasted import MARKER, split_pasted, unwrap
 
 SOURCE = "transcript"
 FLOW = "flow"
 PASTED = "pasted"
+UNREADABLE = "unreadable"
 # Erste Zeilen der Übergabevorlagen, die eine Übergabe beginnen.
 _HANDOFF_LABELS = ("Schritt:", "Empfänger:")
 _SID_CHARS = 8
 _TIME_PART = re.compile(r"[0-9]{6}T[0-9]{2}")
+_PARSER_VERSION = re.compile(r"(?P<kind>.+)-(?P<number>[0-9]+)")
 
 
 class UtteranceError(RuntimeError):
@@ -55,6 +63,7 @@ class Message:
     file: str
     position: int
     text: str
+    parser_version: str
 
 
 @dataclass(frozen=True)
@@ -89,21 +98,31 @@ class Corpus:
     duplicates: Tally
     # Entfernte Hüllen <pasted_content …>: Nachrichten und Zeichen.
     wrappers: Tally
+    empty: Tally
+    superseded: Tally
     raw: Tally
 
     def tallies(self) -> dict[str, Tally]:
         """Zahl und Zeichen je Klasse; ``raw`` ist die Rohsumme.
 
         Ohne die Platzhalter ``[…]`` ergeben die übrigen Klassen
-        zusammen die Rohsumme."""
+        zusammen die Rohsumme. ``unreadable`` (Dateien) steht
+        außerhalb davon, siehe :meth:`unreadable`."""
         return {
             "utterances": _tally(u.text for u in self.utterances),
             FLOW: self._rejected(FLOW),
             PASTED: self._rejected(PASTED),
             "duplicate": self.duplicates,
             "wrapper": self.wrappers,
+            "empty": self.empty,
+            "superseded": self.superseded,
             "raw": self.raw,
         }
+
+    def unreadable(self) -> Tally:
+        """Snapshots mit verletztem Vertrag: Dateien und Zeichen der
+        Meldungen, nicht der Nachrichten."""
+        return self._rejected(UNREADABLE)
 
     def _rejected(self, reason: str) -> Tally:
         return _tally(
@@ -115,12 +134,20 @@ def read_utterances(directory: Path) -> Corpus:
     """Alle Snapshots ``*.jsonl`` des Ordners lesen und aufteilen."""
     if not directory.is_dir():
         raise UtteranceError(f"{directory}: kein Ordner")
-    messages = [
-        message
-        for path in sorted(directory.glob("*.jsonl"))
-        for message in snapshot_messages(path)
-    ]
-    return build_corpus(messages)
+    try:
+        paths = sorted(directory.glob("*.jsonl"))
+    except OSError as exc:
+        raise UtteranceError(
+            f"{directory}: nicht lesbar ({type(exc).__name__})"
+        ) from None
+    messages: list[Message] = []
+    unreadable: list[Rejected] = []
+    for path in paths:
+        try:
+            messages += snapshot_messages(path)
+        except SnapshotContractError as exc:
+            unreadable.append(Rejected(path.name, UNREADABLE, str(exc)))
+    return build_corpus(messages, unreadable)
 
 
 def snapshot_messages(path: Path) -> list[Message]:
@@ -135,39 +162,49 @@ def snapshot_messages(path: Path) -> list[Message]:
             file=path.name,
             position=message.position,
             text=message.text,
+            parser_version=transcript.parser_version,
         )
         for message in transcript.messages
         if message.role == "user"
     ]
 
 
-def build_corpus(messages: Sequence[Message]) -> Corpus:
-    """Übergaben aussondern, Doppelte zusammenfassen, eingefügte
-    Absätze abtrennen."""
+def build_corpus(
+    messages: Sequence[Message], unreadable: Sequence[Rejected] = ()
+) -> Corpus:
+    """Übergaben, leere und überholte Nachrichten aussondern, Doppelte
+    zusammenfassen, eingefügte Absätze abtrennen."""
+    current, superseded = _drop_superseded(messages)
     flow: list[Message] = []
     own: list[Message] = []
-    for message in messages:
+    for message in current:
         machine = is_machine(unwrap(message.text))
         (flow if machine else own).append(message)
     kept, duplicates = _deduplicate(own)
     utterances: list[Utterance] = []
     wrappers: list[int] = []
+    empty: list[str] = []
     rejected = [Rejected(m.id, FLOW, m.text) for m in flow]
     for message, also_in in kept:
         own_text = unwrap(message.text)
         if own_text != message.text:
             wrappers.append(len(message.text) - len(own_text))
         split = split_pasted(own_text)
-        utterances.append(_utterance(message, split.text, also_in))
+        if _is_empty(split.text):
+            empty.append(split.text)
+        else:
+            utterances.append(_utterance(message, split.text, also_in))
         rejected += [
             Rejected(message.id, PASTED, part) for part in split.pasted
         ]
     _require_unique(utterances)
     return Corpus(
         tuple(utterances),
-        tuple(rejected),
+        tuple(rejected) + tuple(unreadable),
         _tally(m.text for m in duplicates),
         Tally(len(wrappers), sum(wrappers)),
+        _tally(empty),
+        _tally(m.text for m in superseded),
         _tally(m.text for m in messages),
     )
 
@@ -206,10 +243,11 @@ def to_jsonl(records: Iterable[Utterance | Rejected]) -> bytes:
 
 def summary_line(corpus: Corpus) -> str:
     """Abschlusszeile: Zahl und Zeichen je Klasse und die Rohsumme."""
-    return "; ".join(
+    line = "; ".join(
         f"{name} {tally.count} ({tally.chars} Zeichen)"
         for name, tally in corpus.tallies().items()
     )
+    return f"{line}; unreadable {corpus.unreadable().count} Dateien"
 
 
 def _id_prefix(path: Path, session_id: str) -> str:
@@ -258,7 +296,55 @@ def _deduplicate(
 def _age(message: Message) -> tuple[bool, datetime | None, str]:
     if message.time is None:
         return (True, None, message.id)
-    return (False, datetime.fromisoformat(message.time), message.id)
+    try:
+        return (False, datetime.fromisoformat(message.time), message.id)
+    except ValueError:
+        raise UtteranceError(
+            f"{message.file}: Zeitstempel von {message.id} ungültig"
+        ) from None
+
+
+def _is_empty(text: str) -> bool:
+    """Nur Leerraum und Platzhalter."""
+    return not text.replace(MARKER, "").strip()
+
+
+def _drop_superseded(
+    messages: Sequence[Message],
+) -> tuple[list[Message], list[Message]]:
+    """Nachrichten der Dateien trennen, die eine Datei derselben
+    Sitzung mit höherer Parser-Nummer überholt: gleiche Kennung,
+    abweichender Text, gleiche Parser-Art, verschiedene Nummern."""
+    by_id: dict[str, list[Message]] = {}
+    for message in messages:
+        if not is_machine(unwrap(message.text)):
+            by_id.setdefault(message.id, []).append(message)
+    losers: set[str] = set()
+    for group in by_id.values():
+        texts = {" ".join(unwrap(m.text).split()) for m in group}
+        if len(texts) > 1:
+            losers |= _older_files(group)
+    return (
+        [m for m in messages if m.file not in losers],
+        [m for m in messages if m.file in losers],
+    )
+
+
+def _older_files(group: Sequence[Message]) -> set[str]:
+    """Dateien ohne die höchste Parser-Nummer; leer, wenn die Arten
+    verschieden oder die Nummern nicht eindeutig sind."""
+    numbered: dict[str, tuple[str, int]] = {}
+    for message in group:
+        match = _PARSER_VERSION.fullmatch(message.parser_version)
+        if match is None:
+            return set()
+        numbered[message.file] = (match["kind"], int(match["number"]))
+    kinds = {kind for kind, _ in numbered.values()}
+    numbers = [number for _, number in numbered.values()]
+    if len(kinds) != 1 or len(set(numbers)) != len(numbers):
+        return set()
+    top = max(numbers)
+    return {f for f, (_, number) in numbered.items() if number != top}
 
 
 def _utterance(

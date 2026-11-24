@@ -70,6 +70,27 @@ def write_bytes(data: bytes, output: Path | None) -> None:
         ) from None
 
 
+def write_new_files(*files: tuple[bytes, Path]) -> None:
+    """Alle Dateien neu schreiben oder keine: Scheitert eine, entfernt
+    der Aufruf die von ihm angelegten (auch die halb geschriebene)."""
+    created: list[Path] = []
+    for data, path in files:
+        try:
+            write_bytes(data, path)
+        except OutputExistsError:
+            _remove_all(created)
+            raise
+        except OSError:
+            _remove_all([*created, path])
+            raise
+        created.append(path)
+
+
+def _remove_all(paths: list[Path]) -> None:
+    for path in paths:
+        path.unlink(missing_ok=True)
+
+
 def require_new_files(*paths: Path) -> None:
     """Vorab prüfen, dass jede Ausgabedatei neu ist (auch paarweise
     verschieden), damit kein Teil einer Ausgabe liegen bleibt."""

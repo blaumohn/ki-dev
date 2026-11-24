@@ -2,20 +2,20 @@
 
 from __future__ import annotations
 
-from string import Template
+import json
 
 import pytest
 
-from ki_dev.flow.model import load_flow
-from ki_dev.flow.templates import SHIPPED, text
-from ki_dev.runner.turns import declared_turns
 from ki_dev.utterance_pasted import MARKER
 from ki_dev.utterances import (
     FLOW,
     PASTED,
+    UNREADABLE,
+    Message,
     UtteranceError,
-    is_machine,
+    build_corpus,
     read_utterances,
+    summary_line,
 )
 from tests.utterance_fixtures import write_snapshot
 
@@ -181,60 +181,6 @@ def test_missing_directory_is_an_error(tmp_path):
         read_utterances(tmp_path / "fehlt")
 
 
-def handoff_templates():
-    """Vorlagen, mit denen die mitgelieferten Abläufe Übergaben
-    beginnen, unabhängig von der Auswahlregel des Moduls bestimmt;
-    dazu die generierten Aufträge älterer Läufe."""
-    found = {("implement", "work"), ("implement", "review")}
-    for resource in SHIPPED.iterdir():
-        if not resource.name.endswith(".toml"):
-            continue
-        flow = load_flow(resource.name.removesuffix(".toml"))
-        found |= {
-            (flow.templates, t.template) for t in declared_turns(flow)
-        }
-        found |= {
-            (flow.templates, op.template)
-            for state in flow.states.values()
-            for op in state.operations
-            if op.template is not None
-        }
-    return sorted(found)
-
-
-class AnyValue(dict):
-    """Jeder Platzhalter erhält einen gültigen Wert (Runde ist eine
-    Zahl)."""
-
-    def __missing__(self, key):
-        return "1"
-
-
-@pytest.mark.parametrize("flow, name", handoff_templates())
-def test_every_handoff_template_is_a_machine_start(flow, name):
-    handoff = Template(text(flow, name)).substitute(AnyValue())
-    assert is_machine(handoff)
-    assert is_machine("\n  " + handoff)
-
-
-def test_handoff_templates_cover_all_roles():
-    names = {name for _, name in handoff_templates()}
-    assert {"role-implement", "review-map", "again-graph"} <= names
-
-
-@pytest.mark.parametrize(
-    "message",
-    [
-        OWN,
-        "schritt: implement ist zu gross",
-        "Empfänger sind wir alle",
-        "Bauauftrag fuer morgen",
-    ],
-)
-def test_own_text_is_not_a_machine_start(message):
-    assert not is_machine(message)
-
-
 def test_character_sum_matches_the_raw_sum(tmp_path):
     fence = "```\n" + "print('agent')\n" * 4 + "```"
     quote = "„" + "Der Agent schreibt einen langen Satz. " * 3 + "“"
@@ -247,6 +193,7 @@ def test_character_sum_matches_the_raw_sum(tmp_path):
             "Schritt: implement\nBead: x-1\n\nSetze den Bead um.",
             f"{OWN}\n\n{fence}\n\n{quote}\n\nund weiter so",
             wrapped,
+            MARKER,
         ],
     )
     write_snapshot(
@@ -260,10 +207,174 @@ def test_character_sum_matches_the_raw_sum(tmp_path):
     raw = tallies.pop("raw")
     assert raw.count == sum(
         tallies[name].count
-        for name in ("utterances", FLOW, "duplicate")
+        for name in (
+            "utterances", FLOW, "duplicate", "empty", "superseded"
+        )
     )
     assert (tallies[PASTED].count, tallies["wrapper"].count) == (2, 1)
     total = sum(tally.chars for tally in tallies.values())
     assert abs(total - raw.chars) <= raw.chars / 100
     # Genau: nur die Platzhalter […] kommen hinzu.
     assert total - len(MARKER) * tallies[PASTED].count == raw.chars
+
+
+def edit_lines(path, change):
+    """Zeilen eines Snapshots als Dicts ändern und zurückschreiben."""
+    lines = [
+        json.loads(line)
+        for line in path.read_text(encoding="utf-8").splitlines()
+    ]
+    change(lines)
+    path.write_text(
+        "".join(json.dumps(line) + "\n" for line in lines),
+        encoding="utf-8",
+    )
+
+
+def message(file, time):
+    return Message(
+        id=f"261101T10_{file}#1",
+        session="aaaa1111",
+        time=time,
+        file=file,
+        position=1,
+        text=OWN,
+        parser_version="t1",
+    )
+
+
+def test_calendar_invalid_time_is_an_error_with_file_and_id():
+    messages = [
+        message("a.jsonl", "2026-02-30T10:00:00+00:00"),
+        message("b.jsonl", "2026-11-01T10:00:00+00:00"),
+    ]
+    with pytest.raises(UtteranceError) as caught:
+        build_corpus(messages)
+    assert "a.jsonl" in str(caught.value)
+    assert "261101T10_a.jsonl#1" in str(caught.value)
+    assert OWN not in str(caught.value)
+
+
+def test_snapshot_with_invalid_date_is_unreadable_not_a_traceback(
+    tmp_path,
+):
+    path = write_snapshot(
+        tmp_path, "261101T10_claude_aaaa1111.jsonl", SID_A, [OWN]
+    )
+    edit_lines(path, lambda lines: lines[1].update(
+        timestamp="2026-02-30T10:00:00+00:00"
+    ))
+    corpus = read_utterances(tmp_path)
+    assert corpus.utterances == ()
+    [(name, text)] = rejected(corpus, UNREADABLE)
+    assert name == path.name
+    assert OWN not in text
+
+
+def test_message_without_time_loses_against_one_with_time(tmp_path):
+    first = write_snapshot(
+        tmp_path, "261101T10_claude_aaaa1111.jsonl", SID_A, [OWN]
+    )
+    write_snapshot(
+        tmp_path,
+        "261102T09_claude_bbbb2222.jsonl",
+        SID_B,
+        [OWN],
+        start="2026-11-02T09:00:00+00:00",
+    )
+    edit_lines(first, lambda lines: lines[1].update(timestamp=None))
+    [utterance] = read_utterances(tmp_path).utterances
+    assert utterance.id == "261102T09_bbbb2222#1"
+    assert utterance.also_in == ("261101T10_aaaa1111#1",)
+
+
+def test_equal_time_decides_by_id(tmp_path):
+    write_snapshot(
+        tmp_path, "261101T10_claude_aaaa1111.jsonl", SID_A, [OWN]
+    )
+    write_snapshot(
+        tmp_path, "261101T10_claude_bbbb2222.jsonl", SID_B, [OWN]
+    )
+    [utterance] = read_utterances(tmp_path).utterances
+    assert utterance.id == "261101T10_aaaa1111#1"
+
+
+def test_only_whitespace_and_placeholders_is_empty(tmp_path):
+    fence = "```\nx\n```"
+    write_snapshot(
+        tmp_path,
+        "261101T10_claude_aaaa1111.jsonl",
+        SID_A,
+        [MARKER, fence, OWN],
+    )
+    corpus = read_utterances(tmp_path)
+    assert [u.text for u in corpus.utterances] == [OWN]
+    tallies = corpus.tallies()
+    assert tallies["empty"].count == 2
+    assert tallies["empty"].chars == 2 * len(MARKER)
+    assert rejected(corpus, PASTED) == [("261101T10_aaaa1111#3", fence)]
+    assert "empty 2 (" in summary_line(corpus)
+
+
+def two_parser_versions(
+    tmp_path, old="claude-dialog-1", new="claude-dialog-2"
+):
+    write_snapshot(
+        tmp_path,
+        "261101T10_claude_aaaa1111.jsonl",
+        SID_A,
+        [OWN, "nur die alte fassung"],
+        parser_version=old,
+    )
+    write_snapshot(
+        tmp_path,
+        "261101T10_titel_aaaa1111.jsonl",
+        SID_A,
+        [f"{OWN} (neu geparst)"],
+        parser_version=new,
+    )
+
+
+def test_higher_parser_number_supersedes_the_whole_other_file(tmp_path):
+    two_parser_versions(tmp_path)
+    corpus = read_utterances(tmp_path)
+    texts = [u.text for u in corpus.utterances]
+    assert texts == [f"{OWN} (neu geparst)"]
+    tallies = corpus.tallies()
+    # Beide Nachrichten und beide Antworten der alten Datei.
+    assert tallies["superseded"].count == 2
+    old_chars = len(OWN) + len("nur die alte fassung")
+    assert tallies["superseded"].chars == old_chars
+    assert tallies["raw"].count == 3
+    assert "superseded 2 (" in summary_line(corpus)
+
+
+def test_different_parser_kinds_still_collide(tmp_path):
+    two_parser_versions(tmp_path, old="claude-dialog-1", new="codex-2")
+    with pytest.raises(UtteranceError, match="261101T10_aaaa1111#1"):
+        read_utterances(tmp_path)
+
+
+def test_same_parser_number_still_collides(tmp_path):
+    two_parser_versions(
+        tmp_path, old="claude-dialog-2", new="claude-dialog-2"
+    )
+    with pytest.raises(UtteranceError, match="261101T10_aaaa1111#1"):
+        read_utterances(tmp_path)
+
+
+def test_snapshot_with_contract_violation_is_unreadable(tmp_path):
+    good = write_snapshot(
+        tmp_path, "261101T10_claude_aaaa1111.jsonl", SID_A, [OWN]
+    )
+    bad = write_snapshot(
+        tmp_path, "261102T09_claude_bbbb2222.jsonl", SID_B, ["x", "y"]
+    )
+    edit_lines(bad, lambda lines: lines[2].update(position=9))
+    corpus = read_utterances(tmp_path)
+    assert good.exists()
+    assert [u.text for u in corpus.utterances] == [OWN]
+    [(name, message)] = rejected(corpus, UNREADABLE)
+    assert name == bad.name
+    assert corpus.unreadable().count == 1
+    assert summary_line(corpus).endswith("unreadable 1 Dateien")

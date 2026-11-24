@@ -323,12 +323,29 @@ bei Gleichstand nach `id`. Die übrigen Kennungen stehen in `also_in`. Das gilt
 auch für kurze Texte wie „ja“. Zwei verschiedene Texte unter derselben `id`
 sind ein Fehler.
 
-stderr enthält zum Schluss eine Zeile mit Zahl und Zeichen je Klasse:
-`utterances`, `flow`, `pasted`, `duplicate`, `wrapper` (entfernte Hüllen)
-und die Rohsumme `raw` aller user-Nachrichten. Ohne die Platzhalter `[…]`
-ergeben die Klassen zusammen die Rohsumme.
+Weitere Klassen:
 
-Beide Ausgabedateien müssen neu sein und werden nie überschrieben. Eine
-Snapshot-Zeile ohne gültiges JSON oder ohne Pflichtfeld wie `text` beendet den
-Aufruf mit Exit 1. Die Meldung nennt Datei und Zeile, nie Inhalte, und es
-entsteht keine Ausgabedatei.
+- **`empty`:** Bleibt nach Hülle und eingefügten Absätzen nur Leerraum und
+  Platzhalter `[…]`, entsteht keine Äußerung; die Nachricht zählt als `empty`.
+- **`superseded`:** Kollidiert eine `id` mit abweichendem Text und tragen die
+  zwei Snapshots `parser_version` derselben Art mit verschiedener Endnummer
+  (`claude-dialog-1`/`-2`), gilt die ganze Datei mit der höheren Nummer. Die
+  Nachrichten der anderen Datei zählen als `superseded` und gehen nicht in
+  die Äußerungen. Bei anderer Art oder gleicher Nummer bleibt es ein Fehler.
+- **`unreadable`:** Verletzt das Transkript eines Snapshots den Vertrag
+  (etwa nicht fortlaufende Positionen oder ein ungültiges Datum), steht die
+  Datei in `--rejected` (`id` = Dateiname, `text` = Meldung ohne Inhalt) und
+  der Lauf geht weiter.
+
+stderr enthält zum Schluss eine Zeile mit Zahl und Zeichen je Klasse:
+`utterances`, `flow`, `pasted`, `duplicate`, `wrapper` (entfernte Hüllen),
+`empty`, `superseded` und die Rohsumme `raw` aller user-Nachrichten. Ohne die
+Platzhalter `[…]` ergeben die Klassen zusammen die Rohsumme. `unreadable`
+folgt danach als Zahl der Dateien und liegt außerhalb der Rohsumme.
+
+Beide Ausgabedateien müssen neu sein und werden nie überschrieben. Scheitert
+das Schreiben einer Datei, entfernt der Aufruf die von ihm angelegten
+(Exit 1: „Ausgabe nicht schreibbar“). Ein nicht lesbarer Ordner ist Exit 1
+mit Pfad und Fehlerart. Eine Snapshot-Zeile ohne gültiges JSON oder ohne
+Pflichtfeld wie `text` beendet den Aufruf mit Exit 1. Die Meldung nennt Datei
+und Zeile, nie Inhalte, und es entsteht keine Ausgabedatei.

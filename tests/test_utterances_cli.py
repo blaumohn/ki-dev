@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+from pathlib import Path
 
 from typer.testing import CliRunner
 
@@ -130,3 +131,82 @@ def test_same_file_for_both_outputs_writes_nothing(tmp_path):
     assert result.exit_code != 0
     assert "mehrfach angegeben" in result.stderr
     assert not target.exists()
+
+
+def test_invalid_time_is_reported_without_traceback_or_content(
+    tmp_path,
+):
+    directory, path = snapshots(tmp_path, [SECRET])
+    lines = path.read_text(encoding="utf-8").splitlines()
+    message = json.loads(lines[1])
+    message["timestamp"] = "2026-02-30T10:00:00+00:00"
+    lines[1] = json.dumps(message)
+    path.write_text("\n".join(lines) + "\n", encoding="utf-8")
+    result, output, rejected = invoke(tmp_path, directory)
+    assert "Traceback" not in result.stderr
+    assert SECRET not in result.stderr
+    assert "unreadable 1 Dateien" in result.stderr
+    [row] = rejected.read_text(encoding="utf-8").splitlines()
+    assert json.loads(row)["id"] == NAME
+    assert SECRET not in row
+
+
+def test_unreadable_directory_is_reported_as_read_error(
+    tmp_path, monkeypatch
+):
+    directory, _ = snapshots(tmp_path, [SECRET])
+
+    def denied(self, pattern):
+        raise PermissionError("verboten")
+
+    monkeypatch.setattr(Path, "glob", denied)
+    result, output, rejected = invoke(tmp_path, directory)
+    assert result.exit_code == 1
+    assert str(directory) in result.stderr
+    assert "nicht lesbar (PermissionError)" in result.stderr
+    assert "nicht schreibbar" not in result.stderr
+    assert "Traceback" not in result.stderr
+    assert not output.exists()
+    assert not rejected.exists()
+
+
+def test_failing_rejected_write_removes_the_output_file(tmp_path):
+    directory, _ = snapshots(tmp_path, [SECRET])
+    output = tmp_path / "out.jsonl"
+    rejected = tmp_path / "fehlt" / "rejected.jsonl"
+    result = runner.invoke(
+        app,
+        [
+            "session", "utterances", str(directory),
+            "--output", str(output), "--rejected", str(rejected),
+        ],
+    )
+    assert result.exit_code == 1
+    assert "Ausgabe nicht schreibbar" in result.stderr
+    assert not output.exists()
+    assert not rejected.exists()
+
+
+def test_contract_violation_goes_to_rejected_and_run_goes_on(tmp_path):
+    directory, _ = snapshots(tmp_path, [SECRET])
+    bad = write_snapshot(
+        directory, "261102T09_claude_bbbb2222.jsonl",
+        "bbbb2222-0000-4000-8000-000000000002", ["x", "y"],
+    )
+    lines = bad.read_text(encoding="utf-8").splitlines()
+    message = json.loads(lines[2])
+    message["position"] = 9
+    lines[2] = json.dumps(message)
+    bad.write_text("\n".join(lines) + "\n", encoding="utf-8")
+    result, output, rejected = invoke(tmp_path, directory)
+    assert result.exit_code == 0, result.stderr
+    [line] = output.read_text(encoding="utf-8").splitlines()
+    assert json.loads(line)["text"] == SECRET
+    [entry] = [
+        json.loads(row)
+        for row in rejected.read_text(encoding="utf-8").splitlines()
+        if json.loads(row)["reason"] == "unreadable"
+    ]
+    assert entry["id"] == bad.name
+    assert bad.name in entry["text"]
+    assert "unreadable 1 Dateien" in result.stderr
