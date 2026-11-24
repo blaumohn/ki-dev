@@ -48,7 +48,8 @@ ordnet Verbrauch zu: `implementation` ist der Standard, `review` der
 Prüfzweck. Der Zweck und die Phasenart erteilen keine Rechte.
 
 Das Profil besetzt diese Rollen mit Executoren. `access_profile` begrenzt
-den Dateizugriff zusätzlich und kann Rollenrechte nur einschränken.
+den Dateizugriff zusätzlich und kann Rollenrechte nur einschränken;
+einzige Ausnahme ist `host` ([Profil und Start](ausfuehrer.de.md#profil-und-start)).
 `worker` und `review` sind Beispiele aus den mitgelieferten Abläufen;
 eigene Abläufe dürfen eigene Rollennamen definieren.
 
@@ -179,7 +180,8 @@ Für den Lauf enthält `mock.toml` ein Profil mit `worker` und `review`
 (jeweils `executor = "mock"`): Der Worker antwortet `{}`, das Review
 `{"event":"PASS","detail":"","requirement_ref":null}`.
 `workdir` und `[finalization]` bleiben Pflichtfelder des Laufprofils,
-ebenso die Einschränkung des Dateizugriffs `access_profile`; den
+ebenso die Einschränkung des Dateizugriffs `access_profile` (Ausnahme
+`host`: [Profil und Start](ausfuehrer.de.md#profil-und-start)); den
 Test-Finalizer setzt ausschließlich der Test ein.
 Die Suchreihenfolge ist lokale Ablaufdatei, `KI_DEV_FLOW_PATH`, Gerüst.
 Im Agent-Container [setzt Compose den Suchpfad](../docker/agent/README.md#ablaufpakete-ki_dev_flow_path).

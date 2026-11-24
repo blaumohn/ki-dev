@@ -150,12 +150,23 @@ Der Ablauf definiert die Rechte unter `[roles.NAME]`: `beads` steuert den
 Beads-Zugriff, `worktree` den Dateizugriff. In `implement` hat `worker`
 `worktree = "write"`, `review` hat `worktree = "read"`; beide lesen Beads.
 Das Profil besetzt die Rollen mit Executoren. Sein `access_profile` kann
-den Dateizugriff nur einschränken: `read` begrenzt auch eine schreibende
-Rolle auf Lesen, `write` erweitert keine Rollenrechte. Die Adapter
+den Dateizugriff einschränken: `read` begrenzt auch eine schreibende
+Rolle auf Lesen, `write` erweitert keine Rollenrechte. `host` gibt
+schreibenden Rollen eine volle Shell auf dem Host (siehe unten);
+lesende Rollen bleiben bei `read`. Die Adapter
 übersetzen die wirksamen Rechte in die Rechte ihrer CLI
 ([cli-adapters.md](cli-adapters.md)). Der optionale Rollenzweck `purpose`
 ordnet Verbrauch zu (`implementation` als Standard oder `review`);
 er erteilt keine Rechte.
+
+`access_profile = "host"` ist für Abläufe gedacht, deren Agent selbst
+`ki-dev`, `bd` und `git` bedient. Schreibende Rollen laufen dann mit
+`--permission-mode bypassPermissions` (Claude) bzw. der Sandbox
+`danger-full-access` (Codex). **Risiko:** Kein Container schützt den
+Host; der Agent kann ohne Rückfrage alles, was der aufrufende Benutzer
+darf, auch außerhalb des Arbeitsverzeichnisses. Der Wert gilt nur,
+wenn er ausdrücklich im Profil steht, und ist nur ohne `[container]`
+zulässig; mit `[container]` scheitert das Laden des Profils.
 
 Das Manifest eines Laufs hält Pfad und SHA-256 der Profildatei fest;
 `ki-dev -f implement status RUN_ID` zeigt sie unter `profile`.

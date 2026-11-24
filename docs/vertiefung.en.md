@@ -71,8 +71,10 @@ achieves is shown by the run in the minimal example.
 `implement` is included. Its roles are `worker` (implementer) and `review`
 (reviewer). The flow defines permissions (`beads`, `worktree`) and the
 usage purpose (`purpose`, default `implementation`) under `[roles.NAME]`.
-The profile assigns executors and may only restrict permissions. Names,
-phase kind and usage purpose do not grant permissions. An excerpt from
+The profile assigns executors and may only restrict permissions; the only
+exception is `host`
+([profile and start, German](ausfuehrer.de.md#profil-und-start)).
+Names, phase kind and usage purpose do not grant permissions. An excerpt from
 [`implement.toml`](../src/ki_dev/flow/implement.toml):
 
 ```toml
@@ -278,7 +280,7 @@ instead of the shared runner ([status](../README.en.md#status)).
 
 | Term | Job in the example |
 |---|---|
-| Role | Task and permissions defined by the flow; in `implement`, `worker` implements and `review` reviews. The profile assigns both and may only restrict permissions. |
+| Role | Task and permissions defined by the flow; in `implement`, `worker` implements and `review` reviews. The profile assigns both and may only restrict permissions; the only exception is `host` ([profile and start, German](ausfuehrer.de.md#profil-und-start)). |
 | Operation (Op) | Does work such as review or Git finalization; returns an event. |
 | Guard / action | Reads / changes run data at a transition, such as the round counter. |
 | Human | Carries handoffs with `manual`; decides at a decision halt. |

@@ -23,7 +23,10 @@ Ops-Logik und keine Git-Finalisierung.
 Der Ablauf definiert für `worker` und `review` jeweils `beads = "read"`
 und `worktree = "read"` unter `[roles.NAME]`. Das Profil ordnet diesen
 Rollen Executoren zu; `access_profile` kann den Dateizugriff nur weiter
-einschränken, keine Schreibrechte ergänzen. Unter `[container]` stehen
+einschränken, keine Schreibrechte ergänzen. Einzige Ausnahme ist `host`
+für schreibende Rollen
+([Profil und Start](ausfuehrer.de.md#profil-und-start)). Unter
+`[container]` stehen
 externe Belegordner, beispielsweise:
 
 ```toml

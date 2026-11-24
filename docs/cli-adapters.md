@@ -188,6 +188,8 @@ claude --print --output-format text \
   `WRITE` → `--permission-mode acceptEdits`: Dateiaenderungen ohne
   Rueckfrage; Shell-Befehle brauchen weiterhin eine Freigabe in den
   Claude-Einstellungen.
+  `HOST` → `--permission-mode bypassPermissions`: volle Shell auf dem
+  Host ([ausfuehrer.de.md](ausfuehrer.de.md#profil-und-start)).
 * `--model <model>` – Modellwahl unveraendert aus dem Vertrag.
 * `--effort <stufe>` – nativer Effort-Schalter der Claude-CLI
   (gueltige Werte in 2.1.272: `low`, `medium`, `high`, `xhigh`,
@@ -254,7 +256,7 @@ codex exec [resume <session_id>] \
   ihre ID kommt aus dem Ereignis `thread.started` der `--json`-Ausgabe
   (eine neue Sitzung braucht deshalb ein `TurnBudget`).
 * `-c sandbox_mode=…` – `access` `READ` → `read-only`, `WRITE` →
-  `workspace-write`; ohne `access` gilt die Codex-Einstellung (fuer
+  `workspace-write`, `HOST` → `danger-full-access`; ohne `access` gilt die Codex-Einstellung (fuer
   `codex exec` standardmaessig lesend).
 * `--model <model>` – Modellwahl unveraendert aus dem Vertrag.
 * `-c model_reasoning_effort=<stufe>` – direkte Uebersetzung von

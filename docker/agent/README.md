@@ -111,7 +111,9 @@ Prüfbefehle, wenn das Profil `[container]` setzt. Der Ablauf legt Beads-
 und Worktree-Rechte je Rolle fest. Bei `implement` darf `worker` im
 Worktree schreiben, `review` darf lesen. Bei `investigate` lesen beide Rollen
 den Worktree. Beide Abläufe geben beiden Rollen Beads-Lesezugriff. Das
-Profil kann den Worktree-Zugriff weiter einschränken.
+Profil kann den Worktree-Zugriff weiter einschränken. Einzige Ausnahme von
+der reinen Einschränkung ist `host`, nur ohne `[container]`
+([Profil und Start](../../docs/ausfuehrer.de.md#profil-und-start)).
 
 Die [Worktree-Mounts und Rollenrechte](betrieb.md#worktree-modus---workdir)
 erklären den Schreibschutz und die flüchtige Beads-Lesekopie.

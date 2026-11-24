@@ -115,7 +115,9 @@ check commands when the profile sets `[container]`. The flow defines
 Beads and worktree permissions per role. In `implement`, `worker` may
 write in the worktree and `review` may read. In `investigate` both
 roles read the worktree. Both flows give both roles read access to
-Beads. The profile can restrict worktree access further.
+Beads. The profile can restrict worktree access further. The only
+exception to pure restriction is `host`, allowed only without `[container]`
+([profile and start, German](../../docs/ausfuehrer.de.md#profil-und-start)).
 
 The [worktree mounts and role permissions](betrieb.md#worktree-modus---workdir)
 explain the write protection and the temporary read copy of Beads.

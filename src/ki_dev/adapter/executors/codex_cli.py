@@ -53,7 +53,11 @@ CLI_VERSION = load_tool_versions()["CODEX_VERSION"]
 # "codex-cli 0.154.0".
 _VERSION_OUTPUT = re.compile(r"^codex-cli\s+(\S+)")
 # Dateizugriff als Codex-Sandbox; gilt fuer ``exec`` und ``resume``.
-_SANDBOX = {Access.READ: "read-only", Access.WRITE: "workspace-write"}
+_SANDBOX = {
+    Access.READ: "read-only",
+    Access.WRITE: "workspace-write",
+    Access.HOST: "danger-full-access",
+}
 
 
 class CodexCliAdapter(CliAdapter):

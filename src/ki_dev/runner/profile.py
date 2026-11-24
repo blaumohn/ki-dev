@@ -195,6 +195,9 @@ def profile_schema() -> dict:
             "safety_limits": {"not": {}},
         },
         "additionalProperties": _role_schema(executor_specs()),
+        "if": {"properties": {"access_profile": {"const": "host"}}},
+        "then": {"properties": {"container": {"not": {},
+            "$comment": 'bei access_profile "host" unzulässig'}}},
     }
 
 
@@ -229,7 +232,9 @@ def _validate(raw: dict, schema: dict) -> None:
             k for k in error.validator_value if k not in error.instance
         ))
     path = ".".join(parts) or "$"
-    raise ProfileError(f"{path}: {error.validator}")
+    # Konvention: "$comment" einer Schemaregel nennt den Fehlergrund.
+    reason = error.schema.get("$comment", error.validator)
+    raise ProfileError(f"{path}: {reason}")
 
 
 def check_command_timeouts(
@@ -367,10 +372,8 @@ def _executor(
             for name in (*ROLE_DEFAULTS, "timeout_s")
         }),
         spec=spec,
-        on_session=(
-            None if session else partial(
-                store.save_session, role, spec.name
-            )
+        on_session=None if session else partial(
+            store.save_session, role, spec.name
         ),
     )
 

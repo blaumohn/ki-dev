@@ -213,7 +213,10 @@ class Dispatch:
             return self.access
         if self.access == Access.READ:
             return Access.READ
-        return Access(self.flow.roles[role]["worktree"])
+        worktree = Access(self.flow.roles[role]["worktree"])
+        if self.access == Access.HOST and worktree == Access.WRITE:
+            return Access.HOST
+        return worktree
 
     def _executor(self, handoff: Handoff) -> TurnExecutor:
         role = role_of(self.flow, handoff.state)

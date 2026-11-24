@@ -45,10 +45,12 @@ _VERSION_OUTPUT = re.compile(r"^(\S+)\s+\(Claude Code\)")
 DEFAULT_QUOTA_DIR = Path.home() / ".cache/ki-dev/claude-quota"
 # Dateizugriff als Claude-Rechte: außerhalb des Containers nur
 # Lesewerkzeuge; im Container gelten dessen Rechte samt Shell.
-# Schreiben mit automatisch angenommenen Dateiaenderungen.
+# Schreiben mit automatisch angenommenen Dateiaenderungen;
+# ``HOST`` gibt ohne Rueckfragen auch die Shell frei.
 _ACCESS_ARGS = {
     Access.READ: ["--tools", "Read,Grep,Glob"],
     Access.WRITE: ["--permission-mode", "acceptEdits"],
+    Access.HOST: ["--permission-mode", "bypassPermissions"],
 }
 
 

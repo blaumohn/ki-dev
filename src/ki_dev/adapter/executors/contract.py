@@ -26,15 +26,18 @@ class Effort(StrEnum):
 
 
 class Access(StrEnum):
-    """Dateizugriff eines Turns im Arbeitsverzeichnis.
+    """Zugriff eines Turns auf Arbeitsverzeichnis und Host.
 
     Der Adapter uebersetzt ihn in die Rechte seiner CLI (Codex:
     Sandbox, Claude: Werkzeuge und Berechtigungsmodus). ``None`` im
     ``TurnRequest`` laesst die Einstellung der CLI unveraendert.
+    ``HOST`` heisst volle Shell auf dem Host, ohne Schutz durch
+    einen Container.
     """
 
     READ = "read"
     WRITE = "write"
+    HOST = "host"
 
 
 class Measure(StrEnum):

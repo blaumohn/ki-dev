@@ -73,7 +73,9 @@ leistet, zeigt der Lauf im Minimalbeispiel.
 und `review` (Reviewer). Der Ablauf definiert unter `[roles.NAME]` die
 Rechte (`beads`, `worktree`) und den Verbrauchszweck (`purpose`, Standard
 `implementation`). Das Profil besetzt die Rollen und darf Rechte nur
-einschränken. Namen, Phasenart und Verbrauchszweck erteilen keine Rechte.
+einschränken; einzige Ausnahme ist `host`
+([Profil und Start](ausfuehrer.de.md#profil-und-start)).
+Namen, Phasenart und Verbrauchszweck erteilen keine Rechte.
 Ein Ausschnitt aus
 [`implement.toml`](../src/ki_dev/flow/implement.toml):
 
@@ -281,7 +283,7 @@ eigenen Ausführer statt über den Runner ([Stand](../README.md#stand)).
 
 | Begriff | Aufgabe im Beispiel |
 |---|---|
-| Rolle | Aufgabe und Rechte im Ablauf; bei `implement`: `worker` setzt um, `review` prüft. Das Profil besetzt beide und darf Rechte nur einschränken. |
+| Rolle | Aufgabe und Rechte im Ablauf; bei `implement`: `worker` setzt um, `review` prüft. Das Profil besetzt beide und darf Rechte nur einschränken; einzige Ausnahme ist `host` ([Profil und Start](ausfuehrer.de.md#profil-und-start)). |
 | Operation (Op) | Führt Arbeit aus, z. B. Review oder Git-Abschluss; liefert ein Ereignis. |
 | Wächter / Aktion | Prüft / ändert Laufdaten beim Übergang, z. B. den Rundenzähler. |
 | Mensch | Trägt bei `manual` Übergaben weiter; entscheidet bei einem Entscheidungshalt. |

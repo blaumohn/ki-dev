@@ -110,7 +110,9 @@ ImpossibleBench); als Auftrag in ki-dev heißt sie Auftrag.
    `review` sind Rollen des mitgelieferten Ablaufs. Das Profil besetzt sie;
    eigene Pakete dürfen eigene Rollen und Übergänge festlegen. Rechte
    stehen unter `[roles.NAME]` im Ablauf (`beads`, `worktree`), der
-   Verbrauchszweck unter `purpose`. Das Profil darf Rechte nur einschränken.
+   Verbrauchszweck unter `purpose`. Das Profil darf Rechte nur einschränken;
+   einzige Ausnahme ist `host`
+   ([Profil und Start](ausfuehrer.de.md#profil-und-start)).
 4. **Handlungen als Schritte.** Mehrere Handlungen werden eine Liste.
    „Review in eigener Sitzung“ braucht einen Akteur und den Hinweis, zu
    welchem Ablauf die Aussage gehört.

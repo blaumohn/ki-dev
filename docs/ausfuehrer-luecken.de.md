@@ -146,7 +146,8 @@ das Schema über `TurnPrompt` und `AgentSession` an `TurnRequest`
 weiter; Codex nutzt `--output-schema`, Claude `--json-schema`.
 Der Ablauf definiert den Zugriff je Rolle unter `[roles.NAME]` mit
 `beads` und `worktree`. Der Runner begrenzt den Dateizugriff zusätzlich
-durch das Profil; weder die Phasenart `kind = "review"` noch der Rollenname
+durch das Profil (einzige Ausnahme: `host`,
+[Profil und Start](ausfuehrer.de.md#profil-und-start)); weder die Phasenart `kind = "review"` noch der Rollenname
 bestimmen Rechte. Der optionale Rollenzweck `purpose` ordnet Verbrauch zu,
 auch er erteilt keine Rechte.
 manual, inbox und mock lassen das Schema unberücksichtigt.
