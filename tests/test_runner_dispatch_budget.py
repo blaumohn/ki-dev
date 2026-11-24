@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import json
 import re
+from dataclasses import replace
 
 import pytest
 
@@ -26,6 +27,7 @@ from ki_dev.run_store import RunStore
 from ki_dev.runner.bound import BoundOperations
 from ki_dev.runner.call_ledger import CallLedger
 from ki_dev.runner.dispatch import Dispatch
+from ki_dev.runner.handoff import Handoff
 from ki_dev.runner.meter import Meter
 from ki_dev.runner.package import PackageRunner
 from ki_dev.usage import (
@@ -135,6 +137,46 @@ def _booked_runner(tmp_path, executors, catalog=None):
 
 def _calls(tmp_path):
     return tmp_path / "b" / "calls"
+
+
+@pytest.mark.parametrize(
+    ("status", "exit_code", "error"),
+    [(TurnStatus.OK, 0, None), (TurnStatus.NONZERO_EXIT, 1, "Fehler")],
+    ids=["erfolg", "fehler"],
+)
+def test_dispatch_writes_usage_before_finish(
+    tmp_path, monkeypatch, status, exit_code, error,
+):
+    store = RunStore(tmp_path, "b")
+    ledger = CallLedger(store)
+    call_id = "call-1"
+    ledger.reserve(call_id, "op-1", True, BOOKED.transport)
+    worker = Booked()
+    worker.last_result = TurnResult(
+        status, exit_code, "", "", (), 1.0, error=error,
+        usage_event=replace(_event(), status=UsageStatus.PARTIAL),
+    )
+    dispatch = Dispatch(
+        FLOW, {"worker": worker}, lambda h: h.state, _read,
+        tmp_path, store, ledger=ledger,
+    )
+    finish = ledger.finish
+
+    def check_usage_then_finish(call_id, result, error):
+        (evidence,) = store.load_usage(call_id)
+        assert evidence["evidence_ref"] == f"turn:{call_id}"
+        finish(call_id, result, error)
+
+    monkeypatch.setattr(ledger, "finish", check_usage_then_finish)
+    handoff = Handoff("implement", "b:1", {}, call_id=call_id)
+
+    dispatch._book(handoff, worker, error)
+
+    result = json.loads(
+        (_calls(tmp_path) / f"{call_id}-result.json").read_text()
+    )
+    assert result["status"] == status.value
+    assert result["error"] == error
 
 
 def test_budget_reserves_before_start_and_books_after_ask(tmp_path):

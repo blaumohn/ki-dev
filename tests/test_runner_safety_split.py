@@ -15,7 +15,6 @@ USAGE = {
 
 
 def test_cost_limit_keeps_safety_stop_message(tmp_path):
-    # Grenzfall aus test_budget_blocks_next_paid_call: 0,2 > 0,1 USD.
     ledger = CallLedger(RunStore(tmp_path, "guard"))
     ledger.reserve("call-1", "worker", True, "claude-cli")
     ledger.finish(

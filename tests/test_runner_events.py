@@ -6,7 +6,7 @@ from __future__ import annotations
 import pytest
 
 from ki_dev.flow.model import Transition, load_flow
-from ki_dev.run_store import RunStore
+from ki_dev.run_store import RunStore, RunStoreError
 from ki_dev.runner.events import (
     EventLogError,
     check_conformance,
@@ -39,6 +39,25 @@ def test_replayed_transition_is_not_written_twice(tmp_path):
     assert store.append_event(_record()) is True
     assert store.append_event(_record()) is False
     assert len(store.load_events()) == 1
+
+
+def test_second_writer_leaves_record_and_events_intact(tmp_path):
+    store = RunStore(tmp_path, "r-1")
+    contender = RunStore(tmp_path, store.run_id)
+    record = {"state": "implement.preflight", "revision": 1}
+    event = _record()
+    with store.acquire_writer():
+        store.save_record(record)
+        assert store.append_event(event)
+
+        with (
+            pytest.raises(RunStoreError, match="Lauf r-1 .*bereits"),
+            contender.acquire_writer(),
+        ):
+            pass
+
+        assert contender.load_record() == record
+        assert contender.load_events() == [event]
 
 
 def test_conformance_names_undeclared_edges_and_gaps():

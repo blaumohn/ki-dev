@@ -344,10 +344,9 @@ def test_unattributed_call_stays_visible_and_separate_from_purposes(
 
 def test_aborted_attempt_still_counts_under_its_purpose(tmp_path):
     """AC3: ein abgebrochener Versuch bleibt unter seinem Zweck
-    sichtbar. Wie in runner.runtime._metered_operation
-    wird der bekannte Teilverbrauch verbucht, bevor der Fehler das
-    Ergebnis ohne Legacy-Summe abschliesst -- der Verbrauch
-    verschwindet nicht mit dem gescheiterten Versuch."""
+    sichtbar. Der bekannte Teilverbrauch wird vor dem Abschluss des
+    Aufrufs gebucht und bleibt ohne Verbrauchssumme im Ergebnis
+    erhalten."""
     ledger = _ledger(tmp_path)
     ledger.reserve(
         "call-aborted",

@@ -38,6 +38,46 @@ def verdict(event="fix", **extra):
     }
 
 
+@pytest.mark.parametrize(
+    ("status", "command"),
+    [
+        ("stopped", "resume r7"),
+        ("awaiting_input", "resume r7 --answer ANTWORT_JSON"),
+        ("uncertain", "reconcile r7 --reconcile-result DATEI"),
+        ("paused_interactive", "resume r7 --answer ANTWORT_JSON"),
+        ("waiting", "resume r7 --answer ANTWORT_JSON"),
+    ],
+)
+@pytest.mark.parametrize(
+    "bead_data", [{}, {"bead_id": ""}, {"bead_id": "x-1"}],
+    ids=["fehlend", "leer", "gesetzt"],
+)
+def test_handoff_names_halt_and_continuation(
+    tmp_path, status, command, bead_data,
+):
+    note = build_handoff(
+        store(tmp_path),
+        flow="example",
+        state="example.check",
+        status=status,
+        reason="Haltgrund",
+        pending="op-00000042",
+        data={"task": "privater Auftrag", **bead_data},
+    )
+    expected = {
+        "run_id": "r7",
+        "flow": "example",
+        "state": "example.check",
+        "status": status,
+        "reason": "Haltgrund",
+        "pending": "op-00000042",
+        "next": f"ki-dev -f example {command}",
+    }
+    if bead_data.get("bead_id"):
+        expected.update(bead_data)
+    assert note == expected
+
+
 @pytest.mark.parametrize("status", ["paused_interactive", "waiting"])
 def test_halt_hint_uses_registered_command(tmp_path, status):
     flow = load_flow("implement")

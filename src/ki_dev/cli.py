@@ -52,9 +52,6 @@ def config() -> None:
     Bezogen auf das aktuelle Verzeichnis; geprüft wird nur, ob eine
     Datei vorhanden ist, nicht ihr Inhalt.
     """
-    # Übergangsbestand bis ki-dev-ablauf-cak.7: config_cli liest den
-    # Profilort aus der implement-Kopie im Gerüst. Erst hier laden,
-    # damit `ki-dev -f` ein Paket von außen ohne diese Kopie fährt.
     from ki_dev.config_cli import config as show  # noqa: PLC0415
 
     show()

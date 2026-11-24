@@ -36,10 +36,22 @@ def test_root_help_names_flow_option_and_no_run_command():
     assert "loop" not in result.output
 
 
-def test_removed_planning_command_is_unknown(capsys):
-    code, _, err = _main(capsys, "planning")
+@pytest.mark.parametrize(
+    ("args", "message"),
+    [
+        (("planning",), "No such command 'planning'"),
+        (
+            ("-f", "implement", "planning", "extra"),
+            "unexpected extra argument",
+        ),
+    ],
+    ids=["global", "implement"],
+)
+def test_unknown_command_fails_without_traceback(capsys, args, message):
+    code, out, err = _main(capsys, *args)
     assert code != 0
-    assert "No such command 'planning'" in err
+    assert message in err
+    assert "Traceback" not in out + err
 
 
 def test_flow_help_lists_package_commands(capsys):
