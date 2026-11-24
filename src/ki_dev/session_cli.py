@@ -1,5 +1,5 @@
 """Kommandozeile ``ki-dev session``: auflisten, ablegen, anzeigen,
-exportieren.
+exportieren, Äußerungen ausgeben.
 
 Auswahl per expliziter ID und Anbieter, Nummer der Liste (``-n``)
 oder ausdruecklichem Snapshot; Suche und Katalog gehoeren zu 70u.3.
@@ -40,6 +40,7 @@ from ki_dev.session_output import (
     OutputExistsError,
     fail,
     print_rich,
+    require_new_files,
     write_bytes,
 )
 from ki_dev.session_snapshot import (
@@ -55,6 +56,12 @@ from ki_dev.session_view import (
     transcript_markdown,
     transcript_renderable,
 )
+from ki_dev.utterances import (
+    UtteranceError,
+    read_utterances,
+    summary_line,
+    to_jsonl,
+)
 
 
 class ExportFormat(StrEnum):
@@ -63,7 +70,10 @@ class ExportFormat(StrEnum):
 
 
 app = typer.Typer(
-    help="Sitzungen auflisten, ablegen, anzeigen oder exportieren.",
+    help=(
+        "Sitzungen auflisten, ablegen, anzeigen, exportieren oder "
+        "Äußerungen ausgeben."
+    ),
     no_args_is_help=True,
     add_completion=False,
 )
@@ -336,3 +346,37 @@ def _serialized(loaded: SessionTranscript, title: str | None) -> bytes:
         return serialize_snapshot(loaded, title)
     except SnapshotError as exc:
         fail(f"Export fehlgeschlagen: {exc}", code=1)
+
+
+@app.command("utterances")
+def utterances(
+    directory: Annotated[
+        Path, typer.Argument(metavar="DIR", help="Snapshot-Ordner.")
+    ],
+    output: Annotated[
+        Path,
+        typer.Option(metavar="DATEI", help="Neue Datei: Äußerungen."),
+    ],
+    rejected: Annotated[
+        Path,
+        typer.Option(
+            metavar="DATEI", help="Neue Datei: Ausgesondertes."
+        ),
+    ],
+) -> None:
+    """Äußerungen des Menschen aus Snapshots als JSONL ausgeben.
+
+    Übergaben und eingefügte Absätze gehen nach --rejected, doppelte
+    Texte zählen einmal. Vorhandene Dateien werden nie überschrieben.
+    Abschlusszeile auf stderr: Zahl und Zeichen je Klasse, Rohsumme.
+    """
+    try:
+        require_new_files(output, rejected)
+        corpus = read_utterances(directory)
+        write_bytes(to_jsonl(corpus.utterances), output)
+        write_bytes(to_jsonl(corpus.rejected), rejected)
+    except (OutputExistsError, UtteranceError, SnapshotError) as exc:
+        fail(str(exc), code=1)
+    except OSError as exc:
+        fail(f"Ausgabe nicht schreibbar ({type(exc).__name__})", code=1)
+    typer.echo(summary_line(corpus), err=True)

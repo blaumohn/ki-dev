@@ -215,8 +215,15 @@ def _check_document(lines: list, label: str) -> None:
         # Feldpfad [0] ist Zeile 1 usw.; Werte erscheinen nie.
         raise SnapshotError(
             f"{label}: "
-            + "; ".join(schema_problem(e) for e in errors[:5])
+            + "; ".join(_line_problem(e) for e in errors[:5])
         )
+
+
+def _line_problem(error) -> str:
+    path = error.absolute_path
+    if path and isinstance(path[0], int):
+        return f"Zeile {path[0] + 1}: {schema_problem(error)}"
+    return schema_problem(error)
 
 
 def _parse_lines(path: Path) -> list:

@@ -22,7 +22,7 @@ _DEFAULT_EXCLUDES = (
     "*/readme-walkthrough/*",
 )
 # Für Sitzungen ohne Herkunftsmerkmal (ältere Läufe, Codex ohne exec).
-_GENERATED_PROMPT = re.compile(
+GENERATED_PROMPT = re.compile(
     r"^(?:Bauauftrag fuer Lauf|Unabhaengiger Review fuer Lauf) "
     r"[^\n]+, Runde [0-9]+\.\nArbeitsverzeichnis:"
 )
@@ -43,5 +43,5 @@ def is_automatic_session(
         return True
     return (
         header.first_user_text is not None
-        and _GENERATED_PROMPT.match(header.first_user_text) is not None
+        and GENERATED_PROMPT.match(header.first_user_text) is not None
     )

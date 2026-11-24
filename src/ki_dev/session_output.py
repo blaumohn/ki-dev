@@ -70,6 +70,22 @@ def write_bytes(data: bytes, output: Path | None) -> None:
         ) from None
 
 
+def require_new_files(*paths: Path) -> None:
+    """Vorab prüfen, dass jede Ausgabedatei neu ist (auch paarweise
+    verschieden), damit kein Teil einer Ausgabe liegen bleibt."""
+    seen: set[Path] = set()
+    for path in paths:
+        if path.resolve() in seen:
+            raise OutputExistsError(
+                f"{path.name} mehrfach angegeben; nichts geschrieben"
+            )
+        if path.exists():
+            raise OutputExistsError(
+                f"{path.name} existiert bereits; nichts geschrieben"
+            )
+        seen.add(path.resolve())
+
+
 def silence_stdout() -> None:
     """Nach geschlossener Leseseite stdout auf devnull lenken, damit
     das Beenden des Interpreters keinen zweiten Schreibfehler meldet."""

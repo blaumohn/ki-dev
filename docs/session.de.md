@@ -221,6 +221,7 @@ umbenannt oder konvertiert.
 | `session show --snapshot DATEI [--pager]` | zeigt einen gespeicherten Snapshot an (auch `handoff-v0`) |
 | `session export ID --agent A --format markdown\|jsonl [--title T] [--output DATEI]` | Ausgabe auf stdout oder in eine **neue** Datei; kein Archiv |
 | `session export --snapshot DATEI --format …` | dasselbe aus einem Snapshot |
+| `session utterances DIR --output DATEI --rejected DATEI` | schreibt Äußerungen und Ausgesondertes in zwei **neue** Dateien, siehe [Äußerungen des Menschen](#äußerungen-des-menschen-session-utterances) |
 
 ```bash
 ki-dev session show 0de11ef0-1ad2-48ad-af5c-45fa89e5ecab --agent claude --pager
@@ -282,3 +283,52 @@ Exitcodes: `0` Erfolg; `1` Sitzung oder Snapshot nicht verwendbar (die
 Meldung nennt nur Prüfcode, Zeile und Feldpfad); `2` falscher Aufruf
 (Anbieter, ID, Titel, Format oder gemischte Auswahl), vor jedem
 Dateizugriff.
+
+## Äußerungen des Menschen (`session utterances`)
+
+`session utterances` liest alle Snapshots `*.jsonl` eines Ordners und gibt die
+user-Nachrichten des Menschen als JSONL aus, je Zeile mit Fundstelle:
+
+```bash
+ki-dev session utterances .local/var/transcripts \
+  --output aeusserungen.jsonl --rejected ausgesondert.jsonl
+```
+
+Eine Zeile in `--output` enthält `id`, `session` (erste 8 Zeichen der
+Sitzungs-ID), `time` (Zeitstempel der Nachricht oder `null`), `file`,
+`position`, `source` (`transcript`), `text` und `also_in`. Die `id` lautet
+`YYMMDDTHH_KENNUNG#POSITION`: Zeitteil des Dateinamens, dann die
+Sitzungskennung ab den 8 Zeichen der ID mit den Zusätzen des Dateinamens.
+Ein neuer Stand derselben Sitzung (`-` und Digest) und ein Teil (`-teilN`)
+behalten so eigene Kennungen; derselbe Stand unter mehreren Titeln ergibt
+dieselbe. Ein Dateiname außerhalb dieses Schemas ist ein Fehler.
+
+Ausgesondert werden, je Zeile mit `id`, `reason` und `text`:
+
+- **`flow`:** ki-dev-Übergaben. Maßgeblich ist der Anfang der Nachricht
+  nach Leerraum. Die Anfänge stammen aus der ersten Zeile jeder
+  mitgelieferten Vorlage, die mit `Schritt:` oder `Empfänger:` beginnt, bis
+  zum ersten Platzhalter oder einer Klammerangabe, etwa `Schritt: implement`
+  oder `Empfänger: Umsetzer`. Hinzu kommen die generierten Bau- und
+  Review-Aufträge älterer Läufe, die auch der Sitzungsfilter erkennt.
+- **`pasted`:** eingefügte Absätze. Das sind Code-Zäune, Absätze, deren
+  Zeilen alle mit `>`, `│`, `⏺` oder `$` beginnen, und ganze Zitate in „…“
+  über 80 Zeichen. Im Text steht an ihrer Stelle `[…]`. Hüllen
+  `<pasted_content …>` sind kein Fremdmerkmal: Nur die Hülle entfällt, der
+  Inhalt wird wie eigener Text geprüft.
+
+Gleicher Text nach Leerraum-Normalisierung zählt einmal. Es bleibt die
+früheste Nachricht nach Zeitstempel, Nachrichten ohne Zeitstempel zuletzt,
+bei Gleichstand nach `id`. Die übrigen Kennungen stehen in `also_in`. Das gilt
+auch für kurze Texte wie „ja“. Zwei verschiedene Texte unter derselben `id`
+sind ein Fehler.
+
+stderr enthält zum Schluss eine Zeile mit Zahl und Zeichen je Klasse:
+`utterances`, `flow`, `pasted`, `duplicate`, `wrapper` (entfernte Hüllen)
+und die Rohsumme `raw` aller user-Nachrichten. Ohne die Platzhalter `[…]`
+ergeben die Klassen zusammen die Rohsumme.
+
+Beide Ausgabedateien müssen neu sein und werden nie überschrieben. Eine
+Snapshot-Zeile ohne gültiges JSON oder ohne Pflichtfeld wie `text` beendet den
+Aufruf mit Exit 1. Die Meldung nennt Datei und Zeile, nie Inhalte, und es
+entsteht keine Ausgabedatei.
