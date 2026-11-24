@@ -79,6 +79,7 @@ from ki_dev.runner.call_ledger import CallLedger
 from ki_dev.runner.container import container_process
 from ki_dev.runner.dispatch import Dispatch, role_of
 from ki_dev.runner.history import run_history, status_document
+from ki_dev.runner.input_exit import InputRejections
 from ki_dev.runner.meter import Meter
 from ki_dev.runner.package import PackageRunner
 from ki_dev.runner.profile import (
@@ -122,9 +123,10 @@ def commands(flow: Flow, path: Path) -> typer.Typer:
         runs_dir: RUNS = None,
     ) -> None:
         """Neuen Lauf für BEAD starten."""
-        _execute(lambda: start_run(
+        _execute(lambda rejected: start_run(
             flow, bead_id, profile, run_id,
             runs_dir or default_runs_dir(), adapter=adapter,
+            rejected=rejected,
         ))
 
     @app.command()
@@ -158,7 +160,7 @@ def commands(flow: Flow, path: Path) -> typer.Typer:
         runs_dir: RUNS = None,
     ) -> None:
         """Angehaltenen Lauf mit seinen wirksamen Grenzen fortsetzen."""
-        def continue_run():
+        def continue_run(rejected):
             preflight = preflight_request(
                 PreflightValues(
                     preflight_args or [], preflight_skip or [],
@@ -171,7 +173,8 @@ def commands(flow: Flow, path: Path) -> typer.Typer:
                 flow, RunStore(
                     (runs_dir or default_runs_dir()).resolve(), run_id
                 ), profile, answer, accept_beads, reconcile_result,
-                build=partial(_runner, vet=False), adapter=adapter,
+                build=partial(_runner, vet=False, rejected=rejected),
+                adapter=adapter,
                 read_issue=read_issue,
                 next_step_lines=next_step_lines,
                 extra=preflight.extra, skip=preflight.skip,
@@ -182,7 +185,7 @@ def commands(flow: Flow, path: Path) -> typer.Typer:
     @app.command()
     def status(run_id: str, runs_dir: RUNS = None) -> None:
         """Status und Verbrauch lesen, ohne Executor-Aufruf."""
-        _execute(lambda: status_document(
+        _execute(lambda _: status_document(
             RunStore(runs_dir or default_runs_dir(), run_id)
         ))
 
@@ -205,6 +208,7 @@ def start_run(
     flow: Flow, bead_id: str, profile_name: str,
     run_id: str | None, runs_dir: Path,
     *, adapter: list[str] | None = None,
+    rejected: InputRejections | None = None,
 ) -> dict:
     """Profil prüfen und den Paket-Ausführer vollständig verbinden."""
     profile = load_profile(profile_path(profile_name))
@@ -223,7 +227,10 @@ def start_run(
     saved_profile = snapshot(profile)
     with chdir(profile.workdir.resolve()):
         issue = read_issue(bead_id, Path.cwd())
-        runner = _runner(flow, apply(profile, overrides), store, issue)
+        runner = _runner(
+            flow, apply(profile, overrides), store, issue,
+            rejected=rejected,
+        )
         data = {
             "profile": saved_profile,
             "adapter_overrides": overrides,
@@ -256,6 +263,7 @@ def _runner(
     flow: Flow, profile: Profile, store: RunStore, issue,
     *, extra: Mapping[str, tuple[str, ...]] | None = None,
     skip: Mapping[str, str] | None = None, vet: bool = True,
+    rejected: InputRejections | None = None,
 ) -> PackageRunner:
     """Gemeinsame Zusammenstellung für Start und Fortsetzung; die
     Fortsetzung übergibt ``vet=False``: nur der Start prüft die
@@ -302,17 +310,17 @@ def _runner(
         "human", executor_specs()["inbox"],
     )
     beads = BeadsMount(Path.cwd(), store.run_dir)
+    rejected = rejected or InputRejections(BeadInputInvalidError)
     dispatch = Dispatch(
         flow, agents,
-        render=lambda h: rendering.text(
+        render=rejected.watch(lambda h: rendering.text(
             h.state, h.data,
             h.path or recorded_turn_path(flow, store.load_events()),
             h.attempt,
             answered_handoff=isinstance(
                 agents.get(role_of(flow, h.state)), manual.ManualRelay
             ),
-        )
-        or "",
+        ) or ""),
         read=lambda h, raw: ops.read(call, h, raw),
         workdir=Path.cwd(), store=store, meter=Meter(store, agents),
         ledger=CallLedger(store),
@@ -357,8 +365,9 @@ def _finalizer(values: dict) -> RepositoryFinalizer:
 
 
 def _execute(action) -> None:
+    rejected = InputRejections(BeadInputInvalidError)
     try:
-        document = action()
+        document = action(rejected)
     except SourceHaltError as exc:
         Console(stderr=True).print_json(data={"error": str(exc)})
         raise typer.Exit(code=2) from exc
@@ -369,6 +378,7 @@ def _execute(action) -> None:
     except _ERRORS as exc:
         _abort(str(exc))
     Console().print_json(data=document)
+    rejected.choose_exit()
 
 
 def _abort(message: str) -> None:

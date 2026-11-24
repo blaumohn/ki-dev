@@ -151,7 +151,7 @@ def _fake_runner(monkeypatch, seen):
             seen.update(data=data, limits=limits,
                         manifest=manifest_extra)
 
-    def build(flow, profile, store, issue):
+    def build(flow, profile, store, issue, *, rejected=None):
         seen.update(profile=profile, store=store, issue=issue)
         return FakeRunner()
 

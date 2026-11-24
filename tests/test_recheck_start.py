@@ -58,7 +58,7 @@ def test_missing_table_stops_before_agent_and_resume_skips_check(
         "--run-id",
         "r1",
     )
-    assert result.exit_code == 0, (result.output, result.exception)
+    assert result.exit_code == 2, (result.output, result.exception)
     document = json.loads(result.stdout)
     assert document["status"] == "stopped", result.output
     assert "checks.recheck" in document["reason"]
@@ -127,7 +127,7 @@ def test_missing_check_entry_and_recheck_are_both_reported(
         tmp_path, _flow(), "start", "x-1", "--profile", str(path),
         "--run-id", "r4",
     )
-    assert result.exit_code == 0, (result.output, result.exception)
+    assert result.exit_code == 2, (result.output, result.exception)
     document = json.loads(result.stdout)
     assert document["status"] == "stopped"
     assert "sh -n missing.sh" in document["reason"]
@@ -178,7 +178,7 @@ def test_recheck_identified_by_do_without_preflight(
         tmp_path, flow, "start", "x-1", "--profile", str(path),
         "--run-id", "r5",
     )
-    assert result.exit_code == 0, (result.output, result.exception)
+    assert result.exit_code == 2, (result.output, result.exception)
     document = json.loads(result.stdout)
     assert document["status"] == "stopped"
     assert "checks.recheck" in document["reason"]

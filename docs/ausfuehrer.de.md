@@ -59,6 +59,14 @@ Titel, Beschreibung, Design und die Übersicht der Eltern-Epics werden
 `task`, `acceptance_criteria` (nummeriert `1.`, `2.` …) werden `AC1`,
 `AC2` …, `sources` ist `bd:BEAD` plus `metadata.handoff.source_refs`.
 
+Hält `start` oder `resume` vor dem ersten Agentenaufruf, weil die
+Bead-Eingabe ungültig ist, endet der Aufruf mit Exit 2: fehlende, leere
+oder ungültige Felder, Form der Abnahmekriterien, Befehl ohne
+`[[tests]]`-Eintrag oder fehlendes `[recheck]`. Ist der Lauf angelegt,
+nennt die Ausgabe `status` `stopped` und unter `reason` die Ursache;
+lehnt `start` den Bead schon vorher ab, steht nur die Meldung auf
+stderr. Andere Ergebnisse behalten ihren Exit-Code.
+
 Das Profil (TOML) enthält alles andere; Auftragsfelder darin sind ein
 Fehler:
 
