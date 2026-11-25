@@ -1,8 +1,7 @@
 """Claude-CLI-Adapter: neue oder bestehende Sitzung, ein Turn je Aufruf.
 
-Die unterstuetzte CLI-Syntax ist in ``docs/cli-adapters.md``
-dokumentiert. Der Adapter nutzt ausschliesslich die lokal
-installierte, bereits angemeldete ``claude``-CLI.
+Der Adapter nutzt ausschliesslich die lokal installierte, bereits
+angemeldete ``claude``-CLI.
 """
 
 from __future__ import annotations

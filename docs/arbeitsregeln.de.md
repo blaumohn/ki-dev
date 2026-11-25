@@ -136,7 +136,3 @@ Gesprächsinhalte, Prompts, Werkzeugausgaben und Zugangsdaten gehören weder in
 die Ausgabe noch in Fehlerdiagnosen. Auch Debug-Ausgaben begrenzen; Kürzungen
 und fehlende Messwerte ausdrücklich kennzeichnen. Keine vollständigen
 Ereignis-Dumps als Abkürzung verwenden.
-
-Architektur und Messvertrag:
-`docs/architecture/tokenmessung-estimatoren.de.md`
-(Tokenmessung und Estimatoren).

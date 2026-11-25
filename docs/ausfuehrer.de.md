@@ -24,15 +24,7 @@ Ein Halt beendet den Prozess, `resume` liest den Datensatz.
 **Inhalt:** [Profil und Start](#profil-und-start) ·
 [Installation](#ki-dev-getrennt-vom-ziel-repository-installieren) ·
 [Adapter je Rolle](#adapter-je-rolle) ·
-[Worker-Umgebung](#worker-umgebung) ·
-[Auftragsbindung](#auftragsbindung-für-changes) ·
-[Statusabfrage](#statusabfrage-ohne-fortschreiben) ·
-[Ereignisprotokoll](#ereignisprotokoll-je-übergang) ·
-[Verbrauchsschutz](#verbrauchsschutz) ·
-[Sitzungsübergabe](#kompakte-sitzungsübergabe-statt-unbegrenztem-resume) ·
-[Stillstand](#eskalation-bei-stillstand) ·
-[Abschluss](#geprüfter-abschluss) ·
-[Git und Beads](#git--und-beads-dolt-grenze)
+[Worker-Umgebung](#worker-umgebung)
 
 ## Profil und Start
 
@@ -54,7 +46,7 @@ gefundene Datei steht auf stderr.
 Der Einstieg verbindet den gewählten Ablauf mit den Paket-Ops und
 dem Ausführer in `ki_dev.runner.package`.
 
-Aus dem Bead ([Pflichtfelder](antworten.de.md#pflichtfelder-je-zustand)):
+Aus dem Bead:
 Titel, Beschreibung, Design und die Übersicht der Eltern-Epics werden
 `task`, `acceptance_criteria` (nummeriert `1.`, `2.` …) werden `AC1`,
 `AC2` …, `sources` ist `bd:BEAD` plus `metadata.handoff.source_refs`.
@@ -118,7 +110,6 @@ Parameter stehen beim Start fest. `resume` verwendet die
 gespeicherten Werte auch nach einer Änderung der Profildatei.
 `resume --profile` weist abweichende Parameter zurück. `status`
 zeigt die beim Start gesetzten Profilwerte unter `params` je Operation.
-[Beispiel für Paket und Profil](ablaufpakete.de.md#paket-mit-eigener-operation).
 
 Weist ki-dev eine Antwort als Protokollfehler ab, wiederholt der Ablauf
 die Operation (`protocol_attempts`, laufweit); die Wiederholung nennt der
@@ -138,8 +129,8 @@ zurückgestellt, und ein roter Schlussvorlauf geht an den Umsetzer zurück.
   neue Sitzung an und setzt sie in den weiteren Runden fort, auch nach
   `resume` (abgelegt unter `<run>/sessions/<rolle>.json`).
 - **Mit `session = "fresh"`** an der Turn-Operation eines Zustands
-  ([Ablaufpakete](ablaufpakete.de.md)) beginnt jeder Aufruf dieses
-  Zustands eine neue Sitzung, auch wenn das Profil eine `session_id`
+  beginnt jeder Aufruf dieses Zustands eine neue Sitzung, auch wenn
+  das Profil eine `session_id`
   nennt (abgelegt unter `<run>/sessions/calls/<rolle>/<operation>.json`).
   Wiederholungen und `resume` desselben Aufrufs setzen sie fort. Die
   Sitzung der Rolle für andere Zustände bleibt unberührt.
@@ -153,7 +144,7 @@ Optionale Felder dürfen entfallen; für Grenzen gelten dann die
 eingebauten Werte. Geprüft wird das Profil per JSON Schema
 ([`runner/profile.py`](../src/ki_dev/runner/profile.py)); die
 Felder einer Rolle folgen aus dem Transport ihres Executors (siehe
-[Executoren](#executoren)). Fehler nennen den Feldpfad, nie den Wert:
+[Adapter je Rolle](#adapter-je-rolle)). Fehler nennen den Feldpfad, nie den Wert:
 
 ```
 worker.model: required
@@ -167,8 +158,8 @@ den Dateizugriff einschränken: `read` begrenzt auch eine schreibende
 Rolle auf Lesen, `write` erweitert keine Rollenrechte. `host` gibt
 schreibenden Rollen eine volle Shell auf dem Host (siehe unten);
 lesende Rollen bleiben bei `read`. Die Adapter
-übersetzen die wirksamen Rechte in die Rechte ihrer CLI
-([cli-adapters.md](cli-adapters.md)). Der optionale Rollenzweck `purpose`
+übersetzen die wirksamen Rechte in die Rechte ihrer CLI. Der optionale
+Rollenzweck `purpose`
 ordnet Verbrauch zu (`implementation` als Standard oder `review`);
 er erteilt keine Rechte.
 
@@ -208,8 +199,7 @@ auf stderr zeigt, welche greift; sonst `env -u PYTHONPATH ki-dev …`.
 
 `[container]` im Profil startet Agenten und `[[tests]]` über
 `agent-container --workdir`; `launcher` nennt einen anderen Launcher als die
-Kopie aus `make setup-runtime`
-([Eigenentwicklung](self-development.de.md#agenten-und-prüfbefehle-im-container)).
+Kopie aus `make setup-runtime`.
 
 `references = ["/pfad/belege", "/pfad/protokolle"]` unter `[container]`
 bindet jeden Ordner mit `--mount-ro` schreibgeschützt unter
@@ -218,7 +208,7 @@ Nur ausdrücklich genannte Ordner werden zusätzlich eingebunden.
 `~` wird erweitert; relative Pfade beziehen sich auf das Arbeitsverzeichnis
 beim Laden des Profils. Fehlende Pfade und Dateien weisen den Start ab.
 Der Arbeitsordner bleibt separat eingebunden; Untersuchungsrollen lesen
-ihn gemäß ihrem Auftrag nur ([Untersuchungsablauf](ablauf-investigate.de.md)).
+ihn gemäß ihrem Auftrag nur.
 
 Der Arbeitsordner muss in den Docker-Dateifreigaben liegen
 (Docker Desktop: Einstellungen → Resources → File sharing).
@@ -238,8 +228,8 @@ Die übrigen Live-Tests verwenden weiterhin das pytest-Tempverzeichnis.
 
 | `executor` | Felder | Halt |
 | --- | --- | --- |
-| `claude`, `codex` | `model`, `effort`; optional `session_id`, `executable`, `timeout_s`, `max_turns`, `max_budget_usd`, `max_context_tokens`, `max_usage_delta_percentage_points` | Schutzhalt (`stopped`) bei erreichter Grenze ([Verbrauchsschutz](ausfuehrer-schutz.de.md#verbrauchsschutz)) |
-| `openai-http` | `base_url`, `model`, optional `timeout_s`, `max_tokens`, `temperature` | Fehlerergebnis, wenn der Modellserver nicht antwortet ([lokales Modell](ausfuehrer-schutz.de.md#lokales-modell-openai-http)) |
+| `claude`, `codex` | `model`, `effort`; optional `session_id`, `executable`, `timeout_s`, `max_turns`, `max_budget_usd`, `max_context_tokens`, `max_usage_delta_percentage_points` | Schutzhalt (`stopped`) bei erreichter Grenze |
+| `openai-http` | `base_url`, `model`, optional `timeout_s`, `max_tokens`, `temperature` | Fehlerergebnis, wenn der Modellserver nicht antwortet |
 | `manual` | – | Eingabe auf stdout, formale Antwort von stdin (Ende mit Strg-D); leere Antwort → `awaiting_input`, danach `ki-dev -f implement resume RUN_ID` |
 | `inbox` | – | Eingabe in `<runs>/<RUN_ID>/inbox/*.input.md` → `awaiting_input`; Antwort als `*.answer.md` daneben legen, dann `resume` |
 | `mock` | `answers`, optional `file` | Prozessfehler bei Listenende |
@@ -280,9 +270,8 @@ So entscheidet der Mensch:
   ihn neu und verlangt die Bestätigung des geänderten Beads-Stands
   (`--accept-beads STAND`, siehe unten).
 - **Antwort:** `--answer` nimmt ein JSON-Objekt mit dem Ereignis, etwa
-  `--answer '{"event":"correct"}'`. Welche Ereignisse der Halt zulässt,
-  steht in [Antworten im Review-Muster](antworten.de.md#antworten-im-review-muster);
-  eine ungültige Antwort weist `resume` ab und nennt die zulässigen.
+  `--answer '{"event":"correct"}'`. Eine ungültige Antwort weist `resume`
+  ab und nennt die zulässigen Ereignisse.
 - **Zähler:** `correct` zählt eine Runde und einen Schreibversuch und
   setzt nur den Zähler der erfolglosen Korrekturen zurück. Laufweite
   Grenzen (Versuche, Aufrufe, Tokens) zählen weiter.
@@ -388,68 +377,3 @@ ki-dev -f implement resume run-42 --reconcile-result abgeglichen.json
 ```
 
 Ohne diesen expliziten Abgleich bleibt der Lauf angehalten.
-
-## Weitere Kapitel
-
-- [Aufträge und Status](ausfuehrer-auftraege.de.md)
-- [Verbrauchsschutz](ausfuehrer-schutz.de.md)
-- [Sitzungen und Abschluss](ausfuehrer-abschluss.de.md)
-
-### Auftragsbindung für CHANGES
-
-[Weiterlesen](ausfuehrer-auftraege.de.md#auftragsbindung-für-changes)
-
-### Prüffragen und Beobachtungen
-
-[Weiterlesen](ausfuehrer-auftraege.de.md#prüffragen-und-beobachtungen)
-
-### Form der Abnahmekriterien
-
-[Weiterlesen](ausfuehrer-auftraege.de.md#form-der-abnahmekriterien)
-
-### Notizen des Beads
-
-[Weiterlesen](ausfuehrer-auftraege.de.md#notizen-des-beads)
-
-### Statusabfrage ohne Fortschreiben
-
-[Weiterlesen](ausfuehrer-auftraege.de.md#statusabfrage-ohne-fortschreiben)
-
-### Ereignisprotokoll je Übergang
-
-[Weiterlesen](ausfuehrer-auftraege.de.md#ereignisprotokoll-je-übergang)
-
-### Verbrauchsschutz
-[Weiterlesen](ausfuehrer-schutz.de.md#verbrauchsschutz)
-
-### Executoren
-[Weiterlesen](ausfuehrer-schutz.de.md#executoren)
-
-### Kontextvorprüfung
-
-[Weiterlesen](ausfuehrer-schutz.de.md#kontextvorprüfung)
-
-### Fünfstundenkontingent-Vorprüfung
-
-[Weiterlesen](ausfuehrer-schutz.de.md#fünfstundenkontingent-vorprüfung)
-
-### Kompakte Sitzungsübergabe statt unbegrenztem Resume
-
-[Weiterlesen](ausfuehrer-abschluss.de.md#kompakte-sitzungsübergabe-statt-unbegrenztem-resume)
-
-### Eskalation bei Stillstand
-
-[Weiterlesen](ausfuehrer-abschluss.de.md#eskalation-bei-stillstand)
-
-### Geprüfter Abschluss
-
-[Weiterlesen](ausfuehrer-abschluss.de.md#geprüfter-abschluss)
-
-### Autorenidentität des integrierten Commits
-
-[Weiterlesen](ausfuehrer-abschluss.de.md#autorenidentität-des-integrierten-commits)
-
-### Git- und Beads-/Dolt-Grenze
-
-[Weiterlesen](ausfuehrer-abschluss.de.md#git--und-beads-dolt-grenze)
-

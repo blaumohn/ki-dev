@@ -297,8 +297,8 @@ def _finding_fields(flow: Flow) -> dict[str, dict]:
 def cli_schema(flow: Flow) -> dict:
     """Das Schema in der Form, die Claude und Codex annehmen: beide
     weisen oberste ``allOf``-Regeln mit HTTP 400 ab (Claude Code
-    2.1.316, codex 0.166.0, docs/cli-adapters.md). Die Regeln zwischen
-    den Feldern prüft weiter :func:`parse_verdict`."""
+    2.1.316, codex 0.166.0). Die Regeln zwischen den Feldern
+    prüft weiter :func:`parse_verdict`."""
     schema = review_schema(flow, CONTROL_CLI_SCHEMA)
     schema["required"].extend(CONTROL_CLI_SCHEMA)
     del schema["allOf"]

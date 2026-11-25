@@ -337,7 +337,7 @@ def test_prepare_reports_search_on_stderr_and_matches_config(
 
     assert SEARCH_HEADER in result.stderr
     assert "vorhanden, benutzt" in result.stderr
-    assert "docs/readme-leitlinie.de.md" in result.stderr
+    assert "Bericht ist ein Hinweis, keine Abnahme." in result.stderr
     target = Path(result.stdout.strip())
     assert result.stdout.count("\n") == 1
     assert target.parent == tmp_path / "ziel"

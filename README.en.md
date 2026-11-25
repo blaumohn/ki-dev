@@ -22,7 +22,7 @@ Python function (op).
 > — blaumohn, 18.11.2026, translated from German
 
 <pre>
-            <a href="docs/ablaufpakete.en.md">Flow package</a>  &lt;flow&gt;.toml + ops in Python
+            Flow package  &lt;flow&gt;.toml + ops in Python
                           states, transitions, roles; own operations
                           e.g. implement_recheck: write → check → recompute
                                  │
@@ -43,7 +43,7 @@ Python function (op).
 | Flow | What for |
 |---|---|
 | [`implement`](src/ki_dev/flow/implement.toml) | code change: write, tests, review in a separate session, integration into `main` |
-| [`investigate`](docs/ablauf-investigate.de.md) | investigation: evidence is read-only, the result is in the answer (doc in German) |
+| `investigate` | investigation: evidence is read-only, the result is in the answer |
 | [`map`, `graph`, `materialize`](docs/vertiefung.en.md#another-example-planning) | planning: source → topics → tasks → a task ready to implement |
 | [`implement_recheck`](workflows/implement_recheck/) | like `implement`; before `main`, ki-dev rechecks with cases the implementer does not see |
 | [`schichten`](workflows/schichten/) | like `implement`; the review judges every acceptance criterion separately (the package's own review question) |
@@ -51,7 +51,7 @@ Python function (op).
 | [`kurz`](workflows/kurz/), [`umgebung`](workflows/umgebung/) | smallest packages: one own op; one op with its own Python environment |
 
 A flow of your own is a folder on the search path `KI_DEV_FLOW_PATH`,
-with no change to the framework ([package with its own operation](docs/ablaufpakete.en.md)).
+with no change to the framework.
 
 - **In operation:** since 12.11.2026 ki-dev has been restructuring
   itself with these flows; a manager agent starts and supervises the
@@ -60,8 +60,7 @@ with no change to the framework ([package with its own operation](docs/ablaufpak
   shows two runs with scripted answers: a shortcut halts before `main`,
   the solution is integrated ([try it](#try-it)).
 - **Why this way:** gates and limits live in the flow's code, not in
-  the prompt; the research behind this is in the
-  [design decision](docs/vertiefung.en.md#design-decision).
+  the prompt.
 - **By whom:** a one-person project by
   [@blaumohn](https://github.com/blaumohn): design, flows and checks;
   coding agents (Claude Code, Codex) implement and review
@@ -108,8 +107,7 @@ to the question why not Gas City.
 
 ## Problems and examples
 
-Four problems, with three
-[recordings](docs/beispiele/rounding/laeufe/README.en.md) of real runs.
+Four problems, with three recordings of real runs.
 They are individual cases, not a measure of effectiveness. Excerpts are
 in German ([glossary](#glossary)).
 
@@ -118,9 +116,8 @@ whole euros. It has four parts:
 
 - **Flow** [`implement_recheck.toml`](workflows/implement_recheck/implement_recheck.toml):
   write, check, recompute; knows no task.
-- **Ops:** a package is TOML plus optional Python functions
-  ([own operation](docs/ablaufpakete.en.md)); this one uses framework ops
-  such as [`checks.recheck`][recheck].
+- **Ops:** a package is TOML plus optional Python functions.
+  This one uses framework ops such as `checks.recheck`.
 - **Profile** [`profile.toml`](examples/rounding/profile.toml): agents,
   tests and check command with the cases from
   [`recheck_cases.py`](examples/rounding/recheck_cases.py), hidden from
@@ -153,8 +150,6 @@ Lauf rounding-1: finished nach 1 Runde
 
 The reviewer reported no finding here. A finding followed by a correction
 is shown in [schichten-2](docs/beispiele/schichten/laeufe/schichten-2/).
-
-[recheck]: docs/ablaufpakete.en.md#running-a-check-with-checksrecheck
 
 <p align="right"><a href="#contents">↑ Back to contents</a></p>
 
@@ -301,8 +296,6 @@ Opus) that follows fixed rules set by the human.
   write the code. No `git push`, no change to `main`.
 - **Without a manager:** you start the examples in this README yourself.
 
-Rules, files and open points: [manager](docs/verwalter.en.md).
-
 Commits with the `Generated-by: ki-dev` marker per day since 2026-11-12,
 counted from `git log HEAD` when writing this README:
 
@@ -350,8 +343,7 @@ Only step 3 calls models:
   tests run in the agent container (Docker). Beforehand run
   `make setup-runtime` (installs the launcher) and
   `./scripts/agent-container build`, and sign the CLIs in inside the
-  container ([container guide](docker/agent/README.en.md)). Without Docker,
-  step 2 remains.
+  container. Without Docker, step 2 remains.
 - **Cost:** The run calls real models and uses tokens; the profile assigns
   the cheapest Codex model to the implementer and Claude Sonnet to the
   reviewer, both with effort `low`.
@@ -470,8 +462,7 @@ shows a contradiction with a decision and `resume`.
   ([ki-dev on itself](#ki-dev-on-itself)).
 - **Usage protection while running:** ki-dev checks the usage limits
   before every agent call; it does not yet abort a running call that
-  exceeds a limit
-  ([usage protection](docs/ausfuehrer.de.md#verbrauchsschutz), German).
+  exceeds a limit.
   <!-- bead: wu0.10 wu0.3 -->
 
 Flattening is planned for planning sessions:
@@ -486,13 +477,11 @@ Flattening is planned for planning sessions:
 
 Custom flows combine TOML for steps, transitions and roles with Python
 for domain operations ([architecture](docs/vertiefung.en.md#architecture)).
-Example packages and the boundary between framework and package:
-[`workflows/`](workflows/README.en.md).
 
 | You want … | Place |
 |---|---|
-| a custom flow | package in the search path `KI_DEV_FLOW_PATH` ([create a package](docs/ablaufpakete.en.md#first-run-of-your-own)); run on their own with `ki-dev -f FLOW start` |
-| to connect another agent CLI | framework: an executor ([executors](docs/ausfuehrer.de.md#executoren), German) |
+| a custom flow | package in the search path `KI_DEV_FLOW_PATH`; run on their own with `ki-dev -f FLOW start` |
+| to connect another agent CLI | framework: an executor ([executors](docs/ausfuehrer.de.md#adapter-je-rolle), German) |
 | to change roles, models or limits | profile ([step 3](docs/beispiele/halt-bei-widerspruch.en.md#3-save-the-profile)) |
 
 <p align="right"><a href="#contents">↑ Back to contents</a></p>
@@ -526,8 +515,7 @@ needs authenticated agent CLIs and uses tokens.
 **Edit documentation:** Commands and explanations live in
 [`readme-scripts/`](readme-scripts), translations in
 [`readme-scripts/en/`](readme-scripts/en).
-`.venv/bin/python scripts/render-readme.py` updates README and deep dive
-([guidelines](docs/readme-leitlinie.de.md), German).
+`.venv/bin/python scripts/render-readme.py` updates README and deep dive.
 `make readme-check` sets status and output from the Docker run;
 `make readme-live` sets them for
 [steps 4 to 7](docs/beispiele/halt-bei-widerspruch.en.md) with real agents.
@@ -574,8 +562,7 @@ will meet in the output:
 
 [^versions]: ki-dev reads a call's usage from the CLI's output format,
     which differs between versions. It therefore starts calls with usage
-    limits only with the verified versions
-    ([usage protection](https://github.com/blaumohn/ki-dev/blob/main/docs/ausfuehrer.de.md#verbrauchsschutz), German).
+    limits only with the verified versions.
 
 [^bd]: It builds bd 1.3.0 with bead field length limits that apply to every
     repo with ki-dev tasks. Each issue is a handoff of limited size, and bd

@@ -1,8 +1,7 @@
 """Codex-CLI-Adapter: neue oder bestehende Sitzung, ein Turn je Aufruf.
 
-Die unterstuetzte CLI-Syntax ist in ``docs/cli-adapters.md``
-dokumentiert. Der Adapter nutzt ausschliesslich die lokal
-installierte, bereits angemeldete ``codex``-CLI.
+Der Adapter nutzt ausschliesslich die lokal installierte, bereits
+angemeldete ``codex``-CLI.
 """
 
 from __future__ import annotations
@@ -65,16 +64,13 @@ class CodexCliAdapter(CliAdapter):
     ``codex exec`` eine neue an (ID aus ``thread.started``), sonst
     setzt ``codex exec resume`` die genannte fort.
 
-    Ohne native Turn-/Kosten-/Kontextgrenzen (siehe
-    ``docs/cli-adapters.md``) bietet Codex keine lokale, vergleichbare
-    Kontextmessung wie Claudes Sitzungsprotokoll; ``measure_context``
-    bleibt deshalb bewusst beim ``UNSUPPORTED``-Standard aus
-    ``CliAdapter`` statt eine ungeprüfte Messquelle zu erfinden.
+    Ohne native Turn-/Kosten-/Kontextgrenzen bietet Codex keine lokale,
+    vergleichbare Kontextmessung wie Claudes Sitzungsprotokoll.
+    ``measure_context`` übernimmt ``UNSUPPORTED`` aus ``CliAdapter``.
 
-    ``measure_quota`` dagegen liest den zuletzt bekannten
+    ``measure_quota`` liest den zuletzt bekannten
     5h-Kontingentverbrauch aus der lokalen Rollout-Ablage
-    (``codex_quota``, verbrauchsfrei) -- Codex fuehrt diesen
-    Nachweis anders als den Kontext, siehe ``docs/cli-adapters.md``.
+    (``codex_quota``, verbrauchsfrei).
     """
 
     name = "codex-cli"

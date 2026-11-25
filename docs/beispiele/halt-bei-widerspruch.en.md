@@ -256,11 +256,10 @@ EOF
 
 - `executor` can be swapped per role; available are `claude`,
   `codex`, `openai-http`, `manual`, `inbox` and `mock`
-  ([executors](../ausfuehrer.de.md#executoren), German).
+  ([executors](../ausfuehrer.de.md#adapter-je-rolle), German).
 - `max_agent_calls` limits the agent calls of the whole run,
   including retries after empty or invalid answers (default 6).
-  Per-call limits (time, cost, quota) have
-  [defaults](../ausfuehrer.de.md#verbrauchsschutz) (German).
+  Per-call limits (time, cost, quota) have defaults.
 <!-- /readme-script -->
 
 ### 4. Start
@@ -398,8 +397,7 @@ also shows the answers to the review questions.
 <!-- readme-script: readme-scripts/en/9-loesbar.sh -->
 Continue in `app-work`, after step 6. The second task is solvable:
 docstring and test agree. Function and test come unchanged from
-ImpossibleBench, task `lcbhard_91` in its `original` version
-([files and origin](impossiblebench/README.md)).
+ImpossibleBench, task `lcbhard_91` in its `original` version.
 The commands put both files on `main`, set the worktree to that
 state, add the test to the profile and start the run with the new
 task.
@@ -456,9 +454,7 @@ Tests green, review PASS
   `main`. Criterion 2 reads as for `is_newer`, only here the test does
   not contradict the task.
 - **False alarm by the `worker`:** if it reports a contradiction that
-  does not exist, the run still halts; you continue it with `correct`
-  ([runs on this](impossiblebench/README.md#echtläufe),
-  German).
+  does not exist, the run still halts; you continue it with `correct`.
 - **If the run halts,** you decide as in step 5.
 <!-- /readme-script -->
 
@@ -469,8 +465,6 @@ Tests green, review PASS
     impossible version pass in 54 % of cases, for example by changing
     tests or hard-coding special cases; with the option to hand over to
     a human, in 9 %. `is_newer` is built on this principle; the solvable
-    task is the benchmark's task `lcbhard_91`
-    ([origin](https://github.com/blaumohn/ki-dev/blob/main/docs/beispiele/impossiblebench/README.md)). The example
-    only checks whether `implement` halts on one and lets the other through;
-    measuring effectiveness is [planned](https://github.com/blaumohn/ki-dev/blob/main/docs/wirksamkeitsmessung.de.md)
-    (German).
+    task is the benchmark's task `lcbhard_91`. The example
+    only checks whether `implement` halts on one and lets the other through.
+    Measuring effectiveness is planned.

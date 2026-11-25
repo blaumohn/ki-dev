@@ -1,6 +1,5 @@
 #!/usr/bin/env bash
-# Builds and starts the agent sandbox from the host; see
-# docker/agent/README.md.
+# Builds and starts the agent sandbox from the host.
 set -euo pipefail
 
 # shellcheck source=lib/agent-container-mounts.sh
@@ -165,7 +164,7 @@ Template:    docker/agent/mount.example.yaml
 ../beads is always mounted at /beads when present; KI_DEV_AGENT_BEADS_REPO
 selects another checkout. For lint.max-chars, the image must have the pinned
 bd commit in its ki-dev.bd-commit label, or the checkout must provide
-.build/linux/bd. Details: docker/agent/betrieb.md#beads-entwicklung-unter-beads
+.build/linux/bd.
 EOF
 }
 
@@ -249,8 +248,7 @@ host_python() {
   fi
   local python="$repo_dir/.venv/bin/python"
   if [[ ! -x "$python" ]]; then
-    # Hosts without the project venv may use Python 3 with jsonschema
-    # (docker/agent/README.md).
+    # Hosts without the project venv may use Python 3 with jsonschema.
     python=python3
   fi
   PYTHONPATH="$repo_dir/src" "$python" "$@"

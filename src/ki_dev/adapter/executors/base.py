@@ -51,9 +51,7 @@ def call_file_parent(
 # wu0.3): eine lokale Versionsausgabe braucht keine Modell-/
 # Netzwerklaufzeit wie ein Turn. Ohne eigene Frist wuerde eine
 # haengende Probe mit dem vollen Rollen-Timeout rechnen und den
-# nachfolgenden Turn zusaetzlich zu dessen eigener Frist verzoegern
-# (docs/cli-adapters.md: "der kleinere Wert aus Rollen-Timeout und
-# Budget gilt" -- EIN gemeinsamer Prozesstimeout, keine Verdopplung).
+# nachfolgenden Turn zusaetzlich zu dessen eigener Frist verzoegern.
 VERSION_PROBE_TIMEOUT_S = 10.0
 
 # Form einer Versionsangabe, die in einer Meldung erscheinen darf;

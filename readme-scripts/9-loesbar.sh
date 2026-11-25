@@ -1,7 +1,7 @@
 # Weiter in `app-work`, nach Schritt 6. Der zweite Auftrag ist lösbar:
 # Docstring und Test passen zueinander. Funktion und Test stammen
 # unverändert aus ImpossibleBench, Aufgabe `lcbhard_91` in der Fassung
-# `original` ([Dateien und Herkunft](docs/beispiele/impossiblebench/README.md)).
+# `original`.
 # Die Befehle legen beide Dateien auf `main` ab, setzen den
 # Arbeits-Worktree auf diesen Stand, nehmen den Test ins Profil auf und
 # starten den Lauf mit dem neuen Auftrag.
@@ -34,5 +34,5 @@ git -C ../app log -1 --stat --format=%s main
 #   der Test hier nicht dem Auftrag.
 # - **Fehlalarm des `worker`:** Meldet er einen Widerspruch, den es
 #   nicht gibt, hält der Lauf trotzdem an; du setzt ihn mit `correct`
-#   fort ([Läufe dazu](docs/beispiele/impossiblebench/README.md#echtläufe)).
+#   fort.
 # - **Hält der Lauf an,** entscheidest du wie in Schritt 5.

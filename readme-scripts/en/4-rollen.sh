@@ -52,8 +52,7 @@ EOF
 #
 # - `executor` can be swapped per role; available are `claude`,
 #   `codex`, `openai-http`, `manual`, `inbox` and `mock`
-#   ([executors](docs/ausfuehrer.de.md#executoren), German).
+#   ([executors](docs/ausfuehrer.de.md#adapter-je-rolle), German).
 # - `max_agent_calls` limits the agent calls of the whole run,
 #   including retries after empty or invalid answers (default 6).
-#   Per-call limits (time, cost, quota) have
-#   [defaults](docs/ausfuehrer.de.md#verbrauchsschutz) (German).
+#   Per-call limits (time, cost, quota) have defaults.

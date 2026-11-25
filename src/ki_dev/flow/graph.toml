@@ -1,5 +1,4 @@
-# Liegt noch im Gerüst-Paket; Ziel ist ein eigenes Paket-Repo
-# (docs/ablaufpakete.de.md).
+# Liegt noch im Gerüst-Paket. Ziel ist ein eigenes Paket-Repo.
 # Auflösung: Karte → dünne Vorgänge.
 # Paketablauf auf dem Review-Muster: Zustände und Kanten aus dem
 # Muster, gemeinsame Teile aus dem Katalog flow/patterns/review.toml;

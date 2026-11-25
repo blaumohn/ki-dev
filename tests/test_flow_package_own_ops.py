@@ -3,7 +3,6 @@ eigene Zustände ohne Muster, eigene Ops und eine Auftragsschleife,
 in der die Rolle reader drei Aufträge nacheinander bearbeitet."""
 
 import json
-from pathlib import Path
 
 import pytest
 from plumbum import local
@@ -283,15 +282,6 @@ def test_package_without_package_ops_is_a_load_error(
         line for line in err.splitlines() if "package_ops" in line
     )
     assert str(ops) in line
-
-
-def test_documented_example_is_taken_from_the_package():
-    doc = (
-        Path(__file__).parents[1] / "docs" / "ablaufpakete.de.md"
-    ).read_text(encoding="utf-8")
-    example = OPS[OPS.index("    def read("):]
-    assert f"```python\n{example}```" in doc
-    assert len(example.splitlines()) <= 25
 
 
 @pytest.mark.parametrize("params", ["{}", "{ cap = 3 }"])

@@ -80,7 +80,7 @@ der eigenen Schleife im Repo
 |---|---|---|
 | 03.09. | „Ein Vorgang soll nur enthalten, was man für die Umsetzung braucht.“ | Längengrenzen für die Felder eines Vorgangs ([PR an Beads](https://github.com/gastownhall/beads/pull/6902), Ende September) |
 | 08.09. | „Eine Planungssitzung hat nach der Kompaktion kein vollständiges Transkript: 80 % der Planung sind Müll.“ | Vorgänge und Doku halten den Stand, die Historie liegt in Git; die [Abflachung](#offen) fehlt noch |
-| 16.09. | „80 % der Tokens für fünf Stunden in einer halben Stunde: Das ist ein Token-Werfer. Kein Verhältnis zwischen Ergebnis und Verbrauch.“ | Grenzen für den Lauf, sechs Stunden später ([`0a89b28`](https://github.com/blaumohn/ki-dev/commit/0a89b28)); heute [Verbrauchsschutz](ausfuehrer.de.md#verbrauchsschutz) vor jedem Aufruf |
+| 16.09. | „80 % der Tokens für fünf Stunden in einer halben Stunde: Das ist ein Token-Werfer. Kein Verhältnis zwischen Ergebnis und Verbrauch.“ | Grenzen für den Lauf, sechs Stunden später ([`0a89b28`](https://github.com/blaumohn/ki-dev/commit/0a89b28)). Heute Verbrauchsschutz vor jedem Aufruf |
 | 19.09. | „Agenten hören in solchen Fällen nicht von selbst auf, sondern versuchen nur weitere Wege: hoher Token-Verbrauch.“ | Ein Hindernis ist eine zulässige Antwort (`blocked`) und führt in den Halt |
 | 22.09. | „Ist das nicht Overkill? Wer genau hat das bestellt?“ | Kriterien im Vorgang, Prüfer in eigener Sitzung, Tests als Tor vor `main` |
 | 05.10. | Drei Ebenen: „Workflow-Ebene, Loop-Mechanik-Ebene, Agent-Adapter.“ | Erste Zustandstabelle eines Ablaufs in TOML, am selben Abend ([`9ee96b7`](https://github.com/blaumohn/ki-dev/commit/9ee96b7)) |
@@ -187,4 +187,4 @@ done
   > — blaumohn, 29.09.2026
 
 - **Wirkung:** Ob ein Ablauf bessere Ergebnisse bringt als eine einzelne
-  Sitzung, ist nicht gemessen ([Plan](wirksamkeitsmessung.de.md)).
+  Sitzung, ist nicht gemessen.

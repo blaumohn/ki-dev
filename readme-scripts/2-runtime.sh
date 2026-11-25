@@ -1,6 +1,6 @@
 # Wer ki-dev mit ki-dev weiterentwickelt, installiert es getrennt vom
 # Quellbaum, ebenfalls im Ordner `ki-dev`; vor einem Update laufende Läufe
-# abschließen ([Details](docs/self-development.de.md)).
+# abschließen.
 #
 # ```bash
 make setup-runtime                    # venv + ~/.local/bin/ki-dev

@@ -15,7 +15,6 @@ von ki-dev zusammenarbeiten. Die Befehle setzen die
 - [Ablaufregeln](#ablaufregeln)
 - [Ereignisprotokoll](#ereignisprotokoll)
 - [Architektur](#architektur)
-- [Entwurfsentscheidung](#entwurfsentscheidung)
 - [Weiteres Beispiel: Planung](#weiteres-beispiel-planung)
 - [Betriebsinstallation für Entwicklungsläufe](#betriebsinstallation-für-entwicklungsläufe)
 
@@ -123,7 +122,7 @@ führt die Zustandsmaschine aus.
 
 **Eigene Abläufe:** Rollen und Übergänge definierst du in TOML, fachliche
 Operationen in Python. Ein Paketverzeichnis wird über `KI_DEV_FLOW_PATH`
-geladen. [Paket anlegen](ablaufpakete.de.md#paket-außerhalb-des-gerüsts)
+geladen.
 
 <p align="right"><a href="#inhalt">↑ Zum Inhalt</a></p>
 
@@ -142,8 +141,6 @@ steht dafür in Zeile 15, hier auf die entscheidenden Felder gekürzt:
 
 Das Review (`implement.review`) hat `fix` geliefert; ki-dev wechselt zur
 Korrektur durch den Umsetzer (`implement.correction`).
-[Alle Protokollfelder](ausfuehrer.de.md#ereignisprotokoll-je-übergang) ·
-[Sitzungen als Snapshot](session.de.md)
 
 <details>
 <summary>Implement-Ablauf als Zustandsdiagramm</summary>
@@ -271,14 +268,11 @@ dass der gemeinsame Kern keine Ablauf- oder Rollennamen kennt.
 |---|---|
 | Ablauf | [implement.toml](../src/ki_dev/flow/implement.toml), [Review-Muster](../src/ki_dev/flow/patterns/review.toml) |
 | Runner | [run.toml](../src/ki_dev/runner/run.toml) |
-| Wirkung | [Ops des Review-Musters](../src/ki_dev/flow_ops/review), [gemeinsame Ops](../src/ki_dev/ops), [Übergaben](ablaufpakete.de.md#parametrisierte-übergaben) |
+| Wirkung | [Ops des Review-Musters](../src/ki_dev/flow_ops/review), [gemeinsame Ops](../src/ki_dev/ops) |
 | Executor | [Anbindungen und Messungen](../src/ki_dev/adapter/executors.toml) |
 
-Die Skizze zeigt die Architektur von V1, wie sie
-[vereinbart](ausfuehrer-luecken.de.md#schichten-und-orte) ist; ◇ ist
-geplant. Diese zwei Aufgaben erledigt heute der
-[Verwalter](verwalter.de.md): ein Mensch oder eine Agenten-Sitzung über
-ki-dev.
+Die Skizze zeigt die Architektur von V1. ◇ ist geplant. Diese zwei Aufgaben
+erledigt heute der Verwalter, ein Mensch oder eine Agenten-Sitzung über ki-dev.
 <!-- bead: cak -->
 
 | Begriff | Aufgabe im Beispiel |
@@ -288,14 +282,7 @@ ki-dev.
 | Wächter / Aktion | Prüft / ändert Laufdaten beim Übergang, z. B. den Rundenzähler. |
 | Mensch | Trägt bei `manual` Übergaben weiter; entscheidet bei einem Entscheidungshalt. |
 
-[Paketformat und Bindungen](ablaufpakete.de.md) ·
 [Runner, Profile und Executoren](ausfuehrer.de.md)
-
-<p align="right"><a href="#inhalt">↑ Zum Inhalt</a></p>
-
-## Entwurfsentscheidung
-
-Siehe [Entwurfsentscheidung](entwurfsentscheidung.de.md).
 
 <p align="right"><a href="#inhalt">↑ Zum Inhalt</a></p>
 
@@ -381,7 +368,7 @@ Zustandsdiagramme mit ihren TOML-Quellen.
 <!-- readme-script: readme-scripts/2-runtime.sh -->
 Wer ki-dev mit ki-dev weiterentwickelt, installiert es getrennt vom
 Quellbaum, ebenfalls im Ordner `ki-dev`; vor einem Update laufende Läufe
-abschließen ([Details](self-development.de.md)).
+abschließen.
 
 ```bash
 make setup-runtime                    # venv + ~/.local/bin/ki-dev

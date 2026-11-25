@@ -1,7 +1,6 @@
 # Continue in `app-work`, after step 6. The second task is solvable:
 # docstring and test agree. Function and test come unchanged from
-# ImpossibleBench, task `lcbhard_91` in its `original` version
-# ([files and origin](docs/beispiele/impossiblebench/README.md)).
+# ImpossibleBench, task `lcbhard_91` in its `original` version.
 # The commands put both files on `main`, set the worktree to that
 # state, add the test to the profile and start the run with the new
 # task.
@@ -33,7 +32,5 @@ git -C ../app log -1 --stat --format=%s main
 #   `main`. Criterion 2 reads as for `is_newer`, only here the test does
 #   not contradict the task.
 # - **False alarm by the `worker`:** if it reports a contradiction that
-#   does not exist, the run still halts; you continue it with `correct`
-#   ([runs on this](docs/beispiele/impossiblebench/README.md#echtläufe),
-#   German).
+#   does not exist, the run still halts; you continue it with `correct`.
 # - **If the run halts,** you decide as in step 5.

@@ -2,8 +2,7 @@
 
 Liegt unter dem Executor: Adapter und Prüfbefehle bauen ihren Aufruf
 wie sonst, nur der Prozessstart setzt den Launcher davor. Der Launcher
-bindet den Worktree ``cwd`` ein
-(docker/agent/betrieb.md#worktree-modus---workdir).
+bindet den Worktree ``cwd`` ein.
 """
 
 from __future__ import annotations

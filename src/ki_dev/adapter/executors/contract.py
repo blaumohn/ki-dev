@@ -205,7 +205,7 @@ class ContextMeasurement:
     """Sitzungsbezogener Kontextmesswert eines Executors.
 
     ``UNSUPPORTED`` heisst: dieser Executor bietet grundsaetzlich
-    keine Kontextmessung (z. B. Codex, siehe ``docs/cli-adapters.md``).
+    keine Kontextmessung (z. B. Codex).
     ``UNAVAILABLE`` heisst: eine Messung ist vorgesehen, aber fuer
     diese Sitzung gerade nicht lesbar (fehlende, mehrdeutige oder
     ungueltige lokale Ablage). Nur ``MEASURED`` traegt ``tokens``.

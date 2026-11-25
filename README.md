@@ -22,7 +22,7 @@ Python-Funktion (Op).
 > — blaumohn, 18.11.2026
 
 <pre>
-            <a href="docs/ablaufpakete.de.md#gerüst-und-paket">Ablaufpaket</a>  &lt;ablauf&gt;.toml + Ops in Python
+            Ablaufpaket  &lt;ablauf&gt;.toml + Ops in Python
                          Zustände, Übergänge, Rollen; eigene Operationen
                          z. B. implement_recheck: Schreiben → Prüfen → Nachrechnen
                                  │
@@ -43,7 +43,7 @@ Python-Funktion (Op).
 | Ablauf | Wofür |
 |---|---|
 | [`implement`](src/ki_dev/flow/implement.toml) | Codeänderung: schreiben, Tests, Review in eigener Sitzung, Übernahme nach `main` |
-| [`investigate`](docs/ablauf-investigate.de.md) | Untersuchung: Belege schreibgeschützt, das Ergebnis steht in der Antwort |
+| `investigate` | Untersuchung: Belege schreibgeschützt, das Ergebnis steht in der Antwort |
 | [`map`, `graph`, `materialize`](docs/vertiefung.de.md#weiteres-beispiel-planung) | Planung: Quelle → Themen → Vorgänge → umsetzbarer Auftrag |
 | [`implement_recheck`](workflows/implement_recheck/) | wie `implement`; vor `main` rechnet ki-dev mit Fällen nach, die der Umsetzer nicht sieht |
 | [`schichten`](workflows/schichten/) | wie `implement`; das Review urteilt über jedes Abnahmekriterium einzeln (eigene Prüffrage des Pakets) |
@@ -51,7 +51,7 @@ Python-Funktion (Op).
 | [`kurz`](workflows/kurz/), [`umgebung`](workflows/umgebung/) | kleinste Pakete: eine eigene Op; eine Op mit eigener Python-Umgebung |
 
 Ein eigener Ablauf ist ein Ordner im Suchpfad `KI_DEV_FLOW_PATH`, ohne
-Änderung am Gerüst ([Paket anlegen](docs/ablaufpakete.de.md#paket-außerhalb-des-gerüsts)).
+Änderung am Gerüst.
 
 - **Im Betrieb:** Seit dem 12.11.2026 baut ki-dev sich mit diesen
   Abläufen selbst um; die Läufe startet und betreut ein Verwalter-Agent
@@ -60,8 +60,7 @@ Ein eigener Ablauf ist ein Ordner im Suchpfad `KI_DEV_FLOW_PATH`, ohne
   zwei Läufe mit vorgegebenen Antworten: Eine Abkürzung hält vor `main`,
   die Lösung wird übernommen ([Ausprobieren](#ausprobieren)).
 - **Warum so:** Tore und Grenzen stehen im Code des Ablaufs statt im
-  Prompt; die Forschung dazu nennt die
-  [Entwurfsentscheidung](docs/vertiefung.de.md#entwurfsentscheidung).
+  Prompt.
 - **Von wem:** Eigenentwicklung von
   [@blaumohn](https://github.com/blaumohn): Entwurf, Abläufe und
   Prüfungen; Coding-Agenten (Claude Code, Codex) setzen um und prüfen
@@ -107,18 +106,16 @@ verbrauchte, bis zur Frage, warum nicht Gas City.
 
 ## Probleme und Beispiele
 
-Vier Probleme, dazu drei
-[Aufnahmen](docs/beispiele/rounding/laeufe/README.md) echter Läufe. Es
-sind Einzelfälle, keine Wirksamkeitsmessung.
+Vier Probleme, dazu drei Aufnahmen echter Läufe. Es sind Einzelfälle,
+keine Wirksamkeitsmessung.
 
 Die drei Aufnahmen gehören zum Beispiel `rounding`: Cent auf volle Euro
 runden. Es besteht aus vier Teilen:
 
 - **Ablauf** [`implement_recheck.toml`](workflows/implement_recheck/implement_recheck.toml):
   schreiben, prüfen, nachrechnen; kennt keine Aufgabe.
-- **Ops:** Ein Paket ist TOML und auf Wunsch Python-Funktionen
-  ([eigene Operation](docs/ablaufpakete.de.md#paket-mit-eigener-operation));
-  dieses nutzt Gerüst-Operationen, darunter `checks.recheck`.
+- **Ops:** Ein Paket ist TOML und auf Wunsch Python-Funktionen.
+  Dieses nutzt Gerüst-Operationen, darunter `checks.recheck`.
 - **Profil** [`profile.toml`](examples/rounding/profile.toml): Agenten,
   Tests und Prüfbefehl mit den Fällen aus
   [`recheck_cases.py`](examples/rounding/recheck_cases.py), die der
@@ -150,8 +147,7 @@ Lauf rounding-1: finished nach 1 Runde
 <!-- /zitat -->
 
 Der Prüfer meldete hier keinen Befund. Einen Befund mit Korrektur zeigt
-[schichten-2](docs/beispiele/schichten/laeufe/schichten-2/)
-([alle Schichten-Läufe](docs/beispiele/schichten/laeufe/README.md)).
+[schichten-2](docs/beispiele/schichten/laeufe/schichten-2/).
 
 <p align="right"><a href="#inhalt">↑ Zum Inhalt</a></p>
 
@@ -298,8 +294,6 @@ Opus), die nach festen Regeln des Menschen arbeitet.
   schreiben die Läufe. Kein `git push`, keine Änderung an `main`.
 - **Ohne Verwalter:** Die Beispiele dieser README startest du selbst.
 
-Regeln, Dateien und offene Punkte: [Verwalter](docs/verwalter.de.md).
-
 Commits mit dem Vermerk `Generated-by: ki-dev` je Tag seit 2026-11-12,
 beim Schreiben dieser README aus `git log HEAD` gezählt:
 
@@ -346,8 +340,7 @@ Nur Schritt 3 ruft Modelle auf:
 - **Container:** Das Beispielprofil setzt `[container]`: Agenten und
   Tests laufen im Agent-Container (Docker). Vorher `make setup-runtime`
   (installiert den Launcher) und `./scripts/agent-container build`
-  ausführen und die CLIs im Container anmelden
-  ([Container-Anleitung](docker/agent/README.md)). Ohne Docker bleibt
+  ausführen und die CLIs im Container anmelden. Ohne Docker bleibt
   Schritt 2.
 - **Kosten:** Der Lauf ruft echte Modelle auf und verbraucht Tokens; das
   Profil besetzt den Umsetzer mit dem günstigsten Codex-Modell und den
@@ -447,9 +440,6 @@ ausgegebenen Vorgangs-ID.
 ki-dev workdir init datenlauf --bead-title "Datenlauf" --copy question.txt
 ```
 
-Die [Anleitung für Paketabläufe mit Datenordner](docs/ablaufpakete.de.md#paketabläufe-mit-datenordner)
-zeigt die Einrichtung mit mehreren Eingaben und einer eigenen Übergabegrenze.
-
 <p align="right"><a href="#inhalt">↑ Zum Inhalt</a></p>
 
 ## Stand
@@ -480,8 +470,7 @@ zeigt die Einrichtung mit mehreren Eingaben und einer eigenen Übergabegrenze.
   geplant ([ki-dev an sich selbst](#ki-dev-an-sich-selbst)).
 - **Laufender Verbrauchsschutz:** ki-dev prüft die Verbrauchsgrenzen vor
   jedem Agentenaufruf; einen laufenden Aufruf bricht es bei
-  Überschreitung noch nicht ab
-  ([Verbrauchsschutz](docs/ausfuehrer.de.md#verbrauchsschutz)).
+  Überschreitung noch nicht ab.
   <!-- bead: wu0.10 wu0.3 -->
 
 Für die Planung steht die Abflachung an:
@@ -497,13 +486,11 @@ Für die Planung steht die Abflachung an:
 Eigene Abläufe verbinden TOML für Schritte, Übergänge und Rollen mit
 Python für fachliche Operationen
 ([Architektur](docs/vertiefung.de.md#architektur)).
-Beispielpakete und die Grenze zwischen Gerüst und Paket:
-[`workflows/`](workflows/README.md).
 
 | Du willst … | Ort |
 |---|---|
-| einen eigenen Ablauf | Paket im Suchpfad `KI_DEV_FLOW_PATH` ([Paket anlegen](docs/ablaufpakete.de.md#paket-außerhalb-des-gerüsts)); selbsttätig mit `ki-dev -f ABLAUF start` |
-| eine weitere Agenten-CLI anbinden | Gerüst: ein Executor ([Executoren](docs/ausfuehrer.de.md#executoren)) |
+| einen eigenen Ablauf | Paket im Suchpfad `KI_DEV_FLOW_PATH`; selbsttätig mit `ki-dev -f ABLAUF start` |
+| eine weitere Agenten-CLI anbinden | Gerüst: ein Executor ([Executoren](docs/ausfuehrer.de.md#adapter-je-rolle)) |
 | Rollen, Modelle oder Grenzen ändern | Profil ([Schritt 3](docs/beispiele/halt-bei-widerspruch.de.md#3-profil-speichern)) |
 
 <p align="right"><a href="#inhalt">↑ Zum Inhalt</a></p>
@@ -539,7 +526,7 @@ verbraucht Tokens.
 [`readme-scripts/`](readme-scripts), Übersetzungen in
 [`readme-scripts/en/`](readme-scripts/en).
 `.venv/bin/python scripts/render-readme.py` aktualisiert README und
-Vertiefung ([Leitlinie](docs/readme-leitlinie.de.md)).
+Vertiefung.
 `make readme-check` setzt Prüfstatus und Ausgaben aus dem Docker-Lauf;
 `make readme-live` setzt sie für die
 [Schritte 4 bis 7](docs/beispiele/halt-bei-widerspruch.de.md) mit echten Agenten.
@@ -561,8 +548,7 @@ Fragen, Ideen, Zusammenarbeit: ein Issue öffnen oder
 [^versionen]: Den Verbrauch eines Aufrufs liest ki-dev aus dem
     Ausgabeformat der CLI, und das unterscheidet sich zwischen Versionen.
     Aufrufe mit Verbrauchsgrenzen startet ki-dev deshalb nur mit den
-    geprüften Versionen
-    ([Verbrauchsschutz](https://github.com/blaumohn/ki-dev/blob/main/docs/ausfuehrer.de.md#verbrauchsschutz)).
+    geprüften Versionen.
 
 [^bd]: Gebaut wird bd 1.3.0 mit Längengrenzen für Bead-Felder, die für jedes
     Repo mit ki-dev-Aufträgen gelten. Ein Vorgang ist eine Übergabe begrenzter

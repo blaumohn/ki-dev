@@ -179,5 +179,4 @@ done
   > — blaumohn, 29.09.2026, translated from German
 
 - **Effect:** whether a flow yields better results than a single
-  session has not been measured (plan, in German:
-  [wirksamkeitsmessung.de.md](wirksamkeitsmessung.de.md)).
+  session has not been measured.

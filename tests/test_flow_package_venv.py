@@ -1,7 +1,6 @@
 """Paket mit eigener Umgebung (ki-dev-ablauf-krn3): die Op des Pakets
 ``workflows/umgebung`` startet ``tool.py`` im Interpreter des
-Paket-``.venv``; der Exitstatus ergibt das Ereignis. Das Modul ist
-zugleich das Beispiel der Doku."""
+Paket-``.venv``; der Exitstatus ergibt das Ereignis."""
 
 import shutil
 import sys
@@ -15,31 +14,6 @@ from ki_dev.handoff.package_functions import Context
 
 ROOT = Path(__file__).parents[1]
 PACKAGE = ROOT / "workflows" / "umgebung"
-SECTIONS = {
-    "de": ("## Operation mit eigener Umgebung",
-           "## Prüfbefehl mit `checks.recheck`"),
-    "en": ("## Operation with its own environment",
-           "## Running a check with `checks.recheck`"),
-}
-
-
-def section(language):
-    doc = (ROOT / "docs" / f"ablaufpakete.{language}.md").read_text(
-        encoding="utf-8"
-    )
-    heading, following = SECTIONS[language]
-    rest = doc.split(f"\n{heading}\n", 1)[1]
-    body, after = rest.split("\n## ", 1)
-    assert f"## {after}".startswith(following)
-    return body
-
-
-@pytest.mark.parametrize("language", ["de", "en"])
-def test_documented_op_is_the_package_module(language):
-    source = (PACKAGE / "umgebung.py").read_text(encoding="utf-8")
-    body = section(language)
-    assert f"```python\n{source}```" in body
-    assert "```sh" not in body
 
 
 @pytest.fixture

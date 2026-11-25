@@ -1,4 +1,4 @@
-# Worktree mode of scripts/agent-container; see docker/agent/README.md.
+# Worktree mode of scripts/agent-container.
 # Host and container share the path, so gitdir files, session folders and
 # profile paths need no translation. Everything the host later executes or
 # git reads as configuration stays read-only inside the container.

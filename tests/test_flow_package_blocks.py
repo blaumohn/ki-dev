@@ -1,10 +1,8 @@
 """Paketeigene Felder und Kontextbausteine (ki-dev-ablauf-i7lf): ein
 Ops-Modul weist ``PLUG`` aus; dessen Bausteine lesen die Laufdaten,
-die eine vorige Op des Pakets zurückgab. Das Ops-Modul des
-Testpakets ist zugleich das Beispiel der Doku."""
+die eine vorige Op des Pakets zurückgab."""
 
 import json
-from pathlib import Path
 
 import pytest
 from plumbum import local
@@ -17,8 +15,6 @@ from ki_dev.ops.context.blocks import state_turn
 from ki_dev.ops.context.turn_input import TurnInput
 from ki_dev.run_store import RunStore
 from ki_dev.runner import cli
-
-DOCS = Path(__file__).parents[1] / "docs"
 
 FLOW = '''\
 name = "citations"
@@ -237,11 +233,3 @@ def test_plug_that_is_no_plug_is_a_load_error(package):
         bind_flow(flow)
     assert "citations.toml" in str(error.value)
     assert str(ops) in str(error.value)
-
-
-@pytest.mark.parametrize("language", ["de", "en"])
-def test_documented_example_is_the_ops_module(language):
-    doc = (DOCS / f"ablaufpakete.{language}.md").read_text(
-        encoding="utf-8"
-    )
-    assert f"```python\n{OPS}```" in doc

@@ -1,7 +1,6 @@
 """Externe Parameterpakete über KI_DEV_FLOW_PATH und die CLI."""
 
 import json
-from pathlib import Path
 
 import pytest
 from plumbum import local
@@ -154,16 +153,6 @@ def test_missing_external_flow_is_reported(
     assert not out
     assert "Ablauf external_only nicht gefunden" in err
     assert str(path) in err
-
-
-def test_documented_package_matches_the_fixture():
-    doc = (
-        Path(__file__).parents[1] / "docs" / "ablaufpakete.de.md"
-    ).read_text(encoding="utf-8")
-    assert f"```toml\n{FLOW}```" in doc
-    for name, content in TEMPLATES.items():
-        assert f"`templates/external/{name}.txt`" in doc
-        assert f"```text\n{content}```" in doc
 
 
 PAYLOAD_FLOW = '''\

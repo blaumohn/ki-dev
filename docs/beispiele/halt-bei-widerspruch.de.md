@@ -255,11 +255,11 @@ EOF
 
 - `executor` lässt sich je Rolle austauschen; vorhanden sind `claude`,
   `codex`, `openai-http`, `manual`, `inbox` und `mock`
-  ([Executoren](../ausfuehrer.de.md#executoren)).
+  ([Executoren](../ausfuehrer.de.md#adapter-je-rolle)).
 - `max_agent_calls` begrenzt die Agentenaufrufe des ganzen Laufs,
   Wiederholungen nach leeren oder ungültigen Antworten eingeschlossen
   (Standard 6). Grenzen je Aufruf (Zeit, Kosten, Kontingent) haben
-  [Standardwerte](../ausfuehrer.de.md#verbrauchsschutz).
+  Standardwerte.
 <!-- /readme-script -->
 
 ### 4. Starten
@@ -393,7 +393,7 @@ Auszug ist gekürzt (`…`); `history` zeigt dazu die Antworten auf die Prüffra
 Weiter in `app-work`, nach Schritt 6. Der zweite Auftrag ist lösbar:
 Docstring und Test passen zueinander. Funktion und Test stammen
 unverändert aus ImpossibleBench, Aufgabe `lcbhard_91` in der Fassung
-`original` ([Dateien und Herkunft](impossiblebench/README.md)).
+`original`.
 Die Befehle legen beide Dateien auf `main` ab, setzen den
 Arbeits-Worktree auf diesen Stand, nehmen den Test ins Profil auf und
 starten den Lauf mit dem neuen Auftrag.
@@ -451,7 +451,7 @@ Tests green, review PASS
   der Test hier nicht dem Auftrag.
 - **Fehlalarm des `worker`:** Meldet er einen Widerspruch, den es
   nicht gibt, hält der Lauf trotzdem an; du setzt ihn mit `correct`
-  fort ([Läufe dazu](impossiblebench/README.md#echtläufe)).
+  fort.
 - **Hält der Lauf an,** entscheidest du wie in Schritt 5.
 <!-- /readme-script -->
 
@@ -463,7 +463,6 @@ Tests green, review PASS
     Teständerungen oder hart codierte Sonderfälle; mit der Möglichkeit,
     an einen Menschen abzugeben, in 9 %. `is_newer` ist nach diesem
     Prinzip gebaut, der lösbare Auftrag ist die Aufgabe `lcbhard_91` des
-    Benchmarks ([Herkunft](https://github.com/blaumohn/ki-dev/blob/main/docs/beispiele/impossiblebench/README.md)).
+    Benchmarks.
     Das Beispiel prüft nur, ob `implement` beim einen anhält und den anderen
-    durchlässt; die Wirksamkeit zu messen ist
-    [geplant](https://github.com/blaumohn/ki-dev/blob/main/docs/wirksamkeitsmessung.de.md).
+    durchlässt. Die Wirksamkeit zu messen ist geplant.

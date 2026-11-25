@@ -52,8 +52,8 @@ EOF
 #
 # - `executor` lässt sich je Rolle austauschen; vorhanden sind `claude`,
 #   `codex`, `openai-http`, `manual`, `inbox` und `mock`
-#   ([Executoren](docs/ausfuehrer.de.md#executoren)).
+#   ([Executoren](docs/ausfuehrer.de.md#adapter-je-rolle)).
 # - `max_agent_calls` begrenzt die Agentenaufrufe des ganzen Laufs,
 #   Wiederholungen nach leeren oder ungültigen Antworten eingeschlossen
 #   (Standard 6). Grenzen je Aufruf (Zeit, Kosten, Kontingent) haben
-#   [Standardwerte](docs/ausfuehrer.de.md#verbrauchsschutz).
+#   Standardwerte.

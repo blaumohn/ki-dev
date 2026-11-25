@@ -37,10 +37,6 @@ def test_languages_name_the_same_beads(de, en):
     assert _ids(de) == _ids(en)
 
 
-def test_readme_names_beads():
-    assert _ids("README.md")
-
-
 @pytest.mark.skipif(not EXPORT.is_file(), reason="kein Beads-Export")
 @pytest.mark.parametrize(
     "name", [name for pair in PAIRS for name in pair]

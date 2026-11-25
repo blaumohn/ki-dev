@@ -118,7 +118,7 @@ prepare_run() {
     file=$(select_config)
     print_search "$file" >&2
     print_source "$file" >&2
-    echo "Maßstab: docs/readme-leitlinie.de.md; ein Bericht ist ein Hinweis, keine Abnahme." >&2
+    echo "Ein Bericht ist ein Hinweis, keine Abnahme." >&2
     if [ -n "$readme_rev" ]; then
         echo "README-Stand: $readme_rev; Übergabe und Fragen: Arbeitsbaum" >&2
     fi

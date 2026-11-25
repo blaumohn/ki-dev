@@ -26,6 +26,3 @@ def test_readme_script_writes_repo_config(tmp_path, language):
             args=["-eu", "-c", block[0]], retcode=0, timeout=10,
         )
     assert load_guideline_sources(tmp_path) == ()
-    suffix = "en.md" if language else "de.md"
-    readme = ROOT / f"docs/beispiele/halt-bei-widerspruch.{suffix}"
-    assert block[0] in readme.read_text()

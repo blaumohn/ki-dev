@@ -14,7 +14,6 @@ together. The commands assume the [setup](../README.en.md#1-set-up).
 - [Flow rules](#flow-rules)
 - [Event log](#event-log)
 - [Architecture](#architecture)
-- [Design decision](#design-decision)
 - [Another example: planning](#another-example-planning)
 - [Runtime installation for development runs](#runtime-installation-for-development-runs)
 
@@ -121,7 +120,6 @@ the state machine.
 
 **Custom flows:** Define roles and transitions in TOML and domain
 operations in Python. Load a package directory through `KI_DEV_FLOW_PATH`.
-[Create a package](ablaufpakete.en.md#first-run-of-your-own)
 
 <p align="right"><a href="#contents">↑ Back to contents</a></p>
 
@@ -140,8 +138,6 @@ shows this transition, reduced here to the relevant fields:
 
 The review (`implement.review`) returned `fix`; ki-dev moves to the
 correction by the implementer (`implement.correction`).
-[All log fields](ausfuehrer.de.md#ereignisprotokoll-je-übergang) (German) ·
-[Session snapshots](session.de.md) (German)
 
 <details>
 <summary>Implement flow as a state diagram</summary>
@@ -268,13 +264,11 @@ checks that the shared core knows no flow or role names.
 |---|---|
 | Flow | [implement.toml](../src/ki_dev/flow/implement.toml), [review pattern](../src/ki_dev/flow/patterns/review.toml) |
 | Runner | [run.toml](../src/ki_dev/runner/run.toml) |
-| Effect | [Review-pattern ops](../src/ki_dev/flow_ops/review), [shared ops](../src/ki_dev/ops), [handoffs](ablaufpakete.de.md#parametrisierte-übergaben) |
+| Effect | [Review-pattern ops](../src/ki_dev/flow_ops/review), [shared ops](../src/ki_dev/ops) |
 | Executor | [Connections and measurements](../src/ki_dev/adapter/executors.toml) |
 
-The sketch shows the V1 architecture as
-[agreed](ausfuehrer-luecken.de.md#schichten-und-orte); ◇ means planned.
-Today the [manager](verwalter.en.md) does these two jobs: a human or an
-agent session above ki-dev.
+The sketch shows the V1 architecture. ◇ means planned.
+Today the manager, a human or an agent session above ki-dev, does these two jobs.
 <!-- bead: cak -->
 
 | Term | Job in the example |
@@ -284,14 +278,7 @@ agent session above ki-dev.
 | Guard / action | Reads / changes run data at a transition, such as the round counter. |
 | Human | Carries handoffs with `manual`; decides at a decision halt. |
 
-[Package format and bindings](ablaufpakete.de.md) ·
 [Runner, profiles and executors](ausfuehrer.de.md) (German)
-
-<p align="right"><a href="#contents">↑ Back to contents</a></p>
-
-## Design decision
-
-See the [design decision](entwurfsentscheidung.en.md).
 
 <p align="right"><a href="#contents">↑ Back to contents</a></p>
 
@@ -377,8 +364,7 @@ diagrams with their TOML sources.
 
 <!-- readme-script: readme-scripts/en/2-runtime.sh -->
 To develop ki-dev with ki-dev, install it apart from the source tree,
-also in the folder `ki-dev`; finish running jobs before an update
-([details, German](self-development.de.md)).
+also in the folder `ki-dev`; finish running jobs before an update.
 
 ```bash
 make setup-runtime                    # venv + ~/.local/bin/ki-dev
