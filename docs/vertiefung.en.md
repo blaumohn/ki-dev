@@ -229,34 +229,34 @@ the runner executes it and saves the result. An operation does the work,
 such as handing a task to an agent session through an executor.
 
 The boxes show this control structure. Rows marked **Package** and
-**Scaffold** show where code belongs: domain logic in the flow package,
-shared mechanics in the scaffold. A [layer test](../tests/test_schichten.py)
+**Framework** show where code belongs: domain logic in the flow package,
+shared mechanics in the framework. A [layer test](../tests/test_schichten.py)
 checks that the shared core knows no flow or role names.
 
 <!-- architecture-sketch -->
 ```text
- ◇ bead graph walk   picks the next issue; a human does it today
- ◇ flow chain        joins flows; by hand today
+ ◇ bead graph walk   picks the next issue; the manager today
+ ◇ flow chain        joins flows; the manager today
 
 ┌─ flow ──────────────────────────────────────────────┐
 │ package   states, edges, roles, one op per state    │  rules
 │           guards, actions: Python, run data only    │
-│ scaffold  patterns: review pattern and variants     │
+│ framework patterns: review pattern and variants     │
 └─────────────────────────┬───────────────────────▲───┘
                           │ op of the state       │ event
 ┌─ runner ────────────────▼───────────────────────┴───┐
-│ scaffold  run.toml: halt, retries, safety           │  step 4
+│ framework run.toml: halt, retries, safety           │  step 4
 │           guards: measured value against limit      │
 └─────────────────────────┬───────────────────────▲───┘
                           │ starts the op         │ result
 ┌─ effect ────────────────▼───────────────────────┴───┐
 │ package   own ops, role templates                   │
-│ scaffold  ops catalog: preflight, git wrap-up       │
+│ framework ops catalog: preflight, git wrap-up       │
 │           handoff: template + blocks from bead      │
 └─────────────────────────┬───────────────────────▲───┘
                           │ handoff               │ answer
 ┌─ executor ──────────────▼───────────────────────┴───┐
-│ scaffold  claude · codex · manual · inbox · mock    │  step 4
+│ framework claude · codex · manual · inbox · mock    │  step 4
 │           measures context, quota, budget           │
 └─────────────────────────┬───────────────────────▲───┘
                           ▼                       │
@@ -274,9 +274,9 @@ checks that the shared core knows no flow or role names.
 
 The sketch shows the V1 architecture as
 [agreed](ausfuehrer-luecken.de.md#schichten-und-orte); ◇ means planned.
-Also missing until V1: `implement` runs through its own runner today
-instead of the shared runner ([status](../README.en.md#status)).
-<!-- bead: ige.6.4.13 5ch.4 cak -->
+Today the [manager](verwalter.en.md) does these two jobs: a human or an
+agent session above ki-dev.
+<!-- bead: cak -->
 
 | Term | Job in the example |
 |---|---|

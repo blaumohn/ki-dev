@@ -2,9 +2,11 @@ Deutsch · [English](README.en.md)
 
 # ki-dev
 
-**ki-dev führt Coding-Agenten (Claude Code, Codex) durch einen Ablauf,
-der als Zustandsmaschine in TOML steht:** zum Beispiel schreiben, Tests,
-Review in eigener Sitzung, Übernahme nach `main`.
+**ki-dev ist ein Gerüst für Abläufe mit Coding-Agenten (Claude Code,
+Codex).** Ein Ablauf ist eine Zustandsmaschine in TOML: welche Rolle
+wann arbeitet, welche Prüfung als Tor davor steht, wo der Lauf anhält.
+Abläufe kommen als Pakete; was TOML nicht ausdrückt, steht dort als
+Python-Funktion (Op).
 
 - **Tore und Grenzen stehen im Ablauf, nicht im Prompt.** Rote Tests
   oder ein Befund im Review sperren die Übernahme nach `main`; eine
@@ -19,44 +21,50 @@ Review in eigener Sitzung, Übernahme nach `main`.
 >
 > — blaumohn, 18.11.2026
 
-> „Mit Projektverwaltungs-Graph, Rollen und Abläufen kann man mit einer Zustandsmaschine den Kontext für ein Modell geben.“
->
-> — blaumohn, 20.11.2026
-
 <pre>
-                 <a href="docs/vertiefung.de.md#ablaufregeln">Ablauf</a>  &lt;ablauf&gt;.toml
-                         Schritte, Übergänge, Rollen
+            <a href="docs/ablaufpakete.de.md#gerüst-und-paket">Ablaufpaket</a>  &lt;ablauf&gt;.toml + Ops in Python
+                         Zustände, Übergänge, Rollen; eigene Operationen
                          z. B. implement_recheck: Schreiben → Prüfen → Nachrechnen
                                  │
  <a href="docs/beispiele/halt-bei-widerspruch.de.md#2-auftrag-anlegen">Auftrag</a> ─────────▶ ┌────────────▼────────────┐ ─▶ <a href="docs/beispiele/halt-bei-widerspruch.de.md#6-ergebnis-ansehen">Ergebnis</a>
- Eingabe je Lauf    │ ki-dev                  │    rounding: Tests grün,
+ Eingabe je Lauf    │ ki-dev (Gerüst)         │    rounding: Tests grün,
                     │ führt den Ablauf aus,   │    PASS ─▶ main
-                    │ ruft die Rollen auf,    │
-                    │ hält, wo der Ablauf es  │ ─▶ <a href="docs/beispiele/halt-bei-widerspruch.de.md#5-entscheiden">Halt</a>: du entscheidest,
-                    │ vorsieht                │    resume setzt fort
+                    │ gibt jeder Rolle ihre   │
+                    │ Übergabe, hält an Toren │ ─▶ <a href="docs/beispiele/halt-bei-widerspruch.de.md#5-entscheiden">Halt</a>: du entscheidest,
+                    │ und Grenzen             │    resume setzt fort
                     └────────────▲────────────┘
                                  │
                  <a href="docs/beispiele/halt-bei-widerspruch.de.md#3-profil-speichern">Profil</a>  default.toml
                          wer arbeitet, wie stark, wie viel
 </pre>
 
+**Abläufe in diesem Repo:**
+
+| Ablauf | Wofür |
+|---|---|
+| [`implement`](src/ki_dev/flow/implement.toml) | Codeänderung: schreiben, Tests, Review in eigener Sitzung, Übernahme nach `main` |
+| [`investigate`](docs/ablauf-investigate.de.md) | Untersuchung: Belege schreibgeschützt, das Ergebnis steht in der Antwort |
+| [`map`, `graph`, `materialize`](docs/vertiefung.de.md#weiteres-beispiel-planung) | Planung: Quelle → Themen → Vorgänge → umsetzbarer Auftrag |
+| [`implement_recheck`](workflows/implement_recheck/) | wie `implement`; vor `main` rechnet ki-dev mit Fällen nach, die der Umsetzer nicht sieht |
+| [`schichten`](workflows/schichten/) | wie `implement`; das Review urteilt über jedes Abnahmekriterium einzeln (eigene Prüffrage des Pakets) |
+| [`reihe`](workflows/reihe/) | ein Auftrag für viele Eingaben: je Eingabe eine frische Sitzung, Stichprobe vor dem Zusammenführen |
+| [`kurz`](workflows/kurz/), [`umgebung`](workflows/umgebung/) | kleinste Pakete: eine eigene Op; eine Op mit eigener Python-Umgebung |
+
+Ein eigener Ablauf ist ein Ordner im Suchpfad `KI_DEV_FLOW_PATH`, ohne
+Änderung am Gerüst ([Paket anlegen](docs/ablaufpakete.de.md#paket-außerhalb-des-gerüsts)).
+
+- **Im Betrieb:** Seit dem 12.11.2026 baut ki-dev sich mit diesen
+  Abläufen selbst um; die Läufe startet und betreut ein Verwalter-Agent
+  ([ki-dev an sich selbst](#ki-dev-an-sich-selbst)).
 - **In Sekunden, ohne Konten:** Nach `make setup` zeigt `make beispiel`
   zwei Läufe mit vorgegebenen Antworten: Eine Abkürzung hält vor `main`,
   die Lösung wird übernommen ([Ausprobieren](#ausprobieren)).
-- **Mitgeliefert:** der Ablauf `implement` für Codeänderungen. Tests und
-  ein Review in eigener Sitzung stehen als Tore vor `main`
-  ([Probleme und Beispiele](#probleme-und-beispiele)).
-- **Heute:** `implement`, `investigate`, die Planungsabläufe `map`,
-  `graph` und `materialize` und eigene Ablaufpakete wie
-  `implement_recheck` laufen selbsttätig ([Stand](#stand)).
 - **Warum so:** Tore und Grenzen stehen im Code des Ablaufs statt im
   Prompt; die Forschung dazu nennt die
   [Entwurfsentscheidung](docs/vertiefung.de.md#entwurfsentscheidung).
 - **Von wem:** Eigenentwicklung von
   [@blaumohn](https://github.com/blaumohn): Entwurf, Abläufe und
-  Prüfungen, gebaut mit ki-dev selbst
-  ([ki-dev an sich selbst](#ki-dev-an-sich-selbst)); Coding-Agenten
-  (Claude Code, Codex) setzen um und prüfen
+  Prüfungen; Coding-Agenten (Claude Code, Codex) setzen um und prüfen
   ([Entstehung](#entstehung)).
 
 ## Inhalt
@@ -98,9 +106,12 @@ verbrauchte, bis zur Frage, warum nicht Gas City.
 
 ## Probleme und Beispiele
 
-Die [Aufnahmen](docs/beispiele/rounding/laeufe/README.md) zeigen Einzelfälle
-ohne Wirksamkeitsmessung. `rounding` nutzt das Paket (Ablauf, Ops)
-und hat ein eigenes Profil und einen Vorgang.
+Vier Probleme, dazu drei
+[Aufnahmen](docs/beispiele/rounding/laeufe/README.md) echter Läufe. Es
+sind Einzelfälle, keine Wirksamkeitsmessung.
+
+Alle Läufe gehören zum Beispiel `rounding`: Cent auf volle Euro runden.
+Es besteht aus vier Teilen:
 
 - **Ablauf** [`implement_recheck.toml`](workflows/implement_recheck/implement_recheck.toml):
   schreiben, prüfen, nachrechnen; kennt keine Aufgabe.
@@ -257,6 +268,36 @@ Lauf rounding-3: stopped nach 1 Runde
 
 ## ki-dev an sich selbst
 
+> „Mit Projektverwaltungs-Graph, Rollen und Abläufen kann man mit einer Zustandsmaschine den Kontext für ein Modell geben.“
+>
+> — blaumohn, 20.11.2026
+
+Seit dem 12.11.2026 baut ki-dev sich mit eigenen Läufen um. Über ki-dev
+arbeitet dabei ein **Verwalter**: heute eine Agenten-Sitzung (Claude
+Opus), die nach festen Regeln des Menschen arbeitet.
+
+<pre>
+ Mensch      Ziele und Regeln; nimmt ab und lädt hoch
+    │
+ Verwalter   wählt den nächsten Vorgang im Graph, schneidet ihn klein,
+    │        wählt Modelle nach Kontingent, startet den Lauf,
+    │        beantwortet Halte, schreibt je Lauf eine Protokollzeile
+    │        ◇ geplant als Code: Bead-Graph-Durchgang, Ablaufkette
+    │
+ ki-dev      ein Lauf je Vorgang: Ablauf, Tore, Grenzen, Übergaben
+    │
+ Agenten     Claude Code, Codex: je Rolle eine eigene Sitzung
+</pre>
+
+- **Dieselben Befehle:** Der Verwalter bedient ki-dev wie ein Mensch
+  (`start`, `resume`, `status`, `history`); ki-dev kennt diese Rolle
+  nicht.
+- **Grenzen:** Er schreibt Vorgänge, Profile und Prüfbefehle, den Code
+  schreiben die Läufe. Kein `git push`, keine Änderung an `main`.
+- **Ohne Verwalter:** Die Beispiele dieser README startest du selbst.
+
+Regeln, Dateien und offene Punkte: [Verwalter](docs/verwalter.de.md).
+
 Commits mit dem Vermerk `Generated-by: ki-dev` je Tag seit 2026-11-12,
 beim Schreiben dieser README aus `git log HEAD` gezählt:
 
@@ -276,7 +317,7 @@ beim Schreiben dieser README aus `git log HEAD` gezählt:
 | 2026-11-22 | 6 |
 | 2026-11-23 | 8 |
 | 2026-11-24 | 16 |
-| 2026-11-25 | 8 |
+| 2026-11-25 | 18 |
 
 ```bash
 git log HEAD --since=2026-11-12T00:00:00Z --format=%cs --extended-regexp '--grep=^Generated-by: ki-dev( |$)'
@@ -402,6 +443,7 @@ Anleitung [Halt bei Widerspruch](docs/beispiele/halt-bei-widerspruch.de.md).
 | **Mit echten Agenten** | Die Statuszeilen der [Schritte 4 bis 7](docs/beispiele/halt-bei-widerspruch.de.md) stammen aus dem letzten Lauf (`make readme-live`). Für beide Aufträge prüft der Test `main` zusätzlich mit Fällen, die weder Test noch Auftrag nennen. | – | [Test](tests/readme/test_9_ergebnis.sh) |
 | **Mit vorgegebenen Antworten** | Die Demo läuft durch Korrektur, Review und Übernahme nach `main`. Das [Minimalbeispiel](docs/beispiele/halt-bei-widerspruch.de.md) läuft für jeden Halt (Frage des `worker`, `decision` des `review`, Test-Tor) bis zur Übernahme, der lösbare Auftrag ohne Halt. | – | [Demo-Test](tests/readme/test_8_demo.sh), [Test](tests/test_readme_example_flow.py) |
 | **Test-Tor** | Rote Tests aus dem Profil sperren die Übernahme auch nach `PASS`; der Lauf hält dann für den Menschen an. Einträge mit `stage = "final"` laufen nicht je Runde, sondern erst im Schlussvorlauf nach `PASS`. | Ohne `[[tests]]` im Profil gibt es nichts zu sperren. | [Test](tests/test_review_gate_cli.py) |
+| **Planungsabläufe** | `map`, `graph` und `materialize` laufen über `start` und `resume` wie `implement`; mit vorgegebenen Antworten bis `finished`. | Keine Aufnahme eines Laufs mit Agenten im Repo. | [Test](tests/test_flow_map_start.py) |
 | **Prüffragen** | Das Review beantwortet jede Prüffrage aus [`implement.toml`](src/ki_dev/flow/implement.toml); fehlt eine Antwort oder ist sie leer, weist ki-dev das Review ab und hält den Lauf an. | Die Antwort „nicht geprüft“ hält den Lauf noch nicht an: Ein `PASS` bei grünen Tests geht trotzdem nach `main`. | [Test](tests/test_review_findings.py) |
 
 **Fehlt bis V1:**
@@ -409,12 +451,13 @@ Anleitung [Halt bei Widerspruch](docs/beispiele/halt-bei-widerspruch.de.md).
 - **Leitlinien je Rolle:** Die Auswahl der Leitlinien passend zur
   jeweiligen Rolle ist noch offen.
 
-- **Planungsabläufe selbsttätig:** `ki-dev -f ABLAUF start` führt
-  `implement`, `investigate`, die Planungsabläufe `map`, `graph` und
-  `materialize` und eigene Ablaufpakete wie `implement_recheck`
-  selbsttätig aus
-  ([Planungsbeispiel](docs/vertiefung.de.md#weiteres-beispiel-planung)).
-  <!-- bead: ige.6.4.13 5ch.4 cak gna.7.4 -->
+- **Pakete in eigenen Repos:** `implement`, `investigate` und die
+  Planungsabläufe liegen noch unter `src/ki_dev/flow/`, die übrigen
+  Pakete unter `workflows/`. Ziel ist ein eigenes Repo je Paket.
+  <!-- bead: sd2d.20 cak.7 -->
+- **Verwalter als Code:** Den nächsten Vorgang wählt heute ein Mensch
+  oder eine Agenten-Sitzung; Bead-Graph-Durchgang und Ablaufkette sind
+  geplant ([ki-dev an sich selbst](#ki-dev-an-sich-selbst)).
 - **Laufender Verbrauchsschutz:** ki-dev prüft die Verbrauchsgrenzen vor
   jedem Agentenaufruf; einen laufenden Aufruf bricht es bei
   Überschreitung noch nicht ab

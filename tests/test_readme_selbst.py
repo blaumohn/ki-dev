@@ -107,7 +107,10 @@ def test_check_stays_green_after_another_marked_commit(repo):
 ))
 def test_check_rejects_missing_parts_without_writing(repo, name, part):
     path = repo / name
-    path.write_text(path.read_text().replace(part, "", 1))
+    text = path.read_text()
+    # Nur im Selbst-Block entfernen: Die README hat weitere Tabellen.
+    start = text.index("<!-- readme-selbst -->")
+    path.write_text(text[:start] + text[start:].replace(part, "", 1))
     before = path.read_bytes()
     code, _, err = render(repo, "--check")
     assert code == 1

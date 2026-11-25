@@ -238,8 +238,8 @@ dass der gemeinsame Kern keine Ablauf- oder Rollennamen kennt.
 
 <!-- architecture-sketch -->
 ```text
- ◇ Bead-Graph-Durchgang   wählt den nächsten Vorgang; heute der Mensch
- ◇ Ablaufkette            verbindet Abläufe; heute von Hand
+ ◇ Bead-Graph-Durchgang   wählt den nächsten Vorgang; heute Verwalter
+ ◇ Ablaufkette            verbindet Abläufe; heute Verwalter
 
 ┌─ Ablauf ──────────────────────────────────────────┐
 │ Paket   Zustände, Kanten, Rollen, Op je Zustand   │  Regeln
@@ -277,9 +277,10 @@ dass der gemeinsame Kern keine Ablauf- oder Rollennamen kennt.
 
 Die Skizze zeigt die Architektur von V1, wie sie
 [vereinbart](ausfuehrer-luecken.de.md#schichten-und-orte) ist; ◇ ist
-geplant. Bis V1 fehlt außerdem: `implement` läuft heute über einen
-eigenen Ausführer statt über den Runner ([Stand](../README.md#stand)).
-<!-- bead: ige.6.4.13 5ch.4 cak -->
+geplant. Diese zwei Aufgaben erledigt heute der
+[Verwalter](verwalter.de.md): ein Mensch oder eine Agenten-Sitzung über
+ki-dev.
+<!-- bead: cak -->
 
 | Begriff | Aufgabe im Beispiel |
 |---|---|

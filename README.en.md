@@ -2,9 +2,11 @@
 
 # ki-dev
 
-**ki-dev runs coding agents (Claude Code, Codex) through a flow that is
-a state machine written in TOML:** for example write, tests, review in
-a separate session, integration into `main`.
+**ki-dev is a framework for flows with coding agents (Claude Code,
+Codex).** A flow is a state machine written in TOML: which role works
+when, which check stands as a gate before it, where the run halts.
+Flows come as packages; what TOML cannot express lives there as a
+Python function (op).
 
 - **Gates and limits live in the flow, not in the prompt.** Red tests
   or a review finding block integration into `main`; a reached round
@@ -19,43 +21,49 @@ a separate session, integration into `main`.
 >
 > — blaumohn, 18.11.2026, translated from German
 
-> “With a project management graph, roles and flows, a state machine can give a model its context.”
->
-> — blaumohn, 20.11.2026, translated from German
-
 <pre>
-                 <a href="docs/vertiefung.en.md#flow-rules">Flow</a>     &lt;flow&gt;.toml
-                          steps, transitions, roles
+            <a href="docs/ablaufpakete.en.md">Flow package</a>  &lt;flow&gt;.toml + ops in Python
+                          states, transitions, roles; own operations
                           e.g. implement_recheck: write → check → recompute
                                  │
  <a href="docs/beispiele/halt-bei-widerspruch.en.md#2-create-the-task">Task</a> ────────────▶ ┌────────────▼────────────┐ ─▶ <a href="docs/beispiele/halt-bei-widerspruch.en.md#6-check-the-result">result</a>
- input per run      │ ki-dev                  │    rounding: tests green,
-                    │ runs the flow,          │    PASS ─▶ main
-                    │ calls the roles,        │
-                    │ halts where the flow    │ ─▶ <a href="docs/beispiele/halt-bei-widerspruch.en.md#5-decide">halt</a>: you decide,
-                    │ says so                 │    resume continues
+ input per run      │ ki-dev (framework)      │    rounding: tests green,
+                    │ runs the flow, gives    │    PASS ─▶ main
+                    │ each role its handoff,  │
+                    │ halts at gates and      │ ─▶ <a href="docs/beispiele/halt-bei-widerspruch.en.md#5-decide">halt</a>: you decide,
+                    │ limits                  │    resume continues
                     └────────────▲────────────┘
                                  │
                  <a href="docs/beispiele/halt-bei-widerspruch.en.md#3-save-the-profile">Profile</a>  default.toml
                           who works, how strong, how much
 </pre>
 
+**Flows in this repository:**
+
+| Flow | What for |
+|---|---|
+| [`implement`](src/ki_dev/flow/implement.toml) | code change: write, tests, review in a separate session, integration into `main` |
+| [`investigate`](docs/ablauf-investigate.de.md) | investigation: evidence is read-only, the result is in the answer (doc in German) |
+| [`map`, `graph`, `materialize`](docs/vertiefung.en.md#another-example-planning) | planning: source → topics → tasks → a task ready to implement |
+| [`implement_recheck`](workflows/implement_recheck/) | like `implement`; before `main`, ki-dev rechecks with cases the implementer does not see |
+| [`schichten`](workflows/schichten/) | like `implement`; the review judges every acceptance criterion separately (the package's own review question) |
+| [`reihe`](workflows/reihe/) | one assignment across many inputs: a fresh session per input, a sample is reviewed before merging |
+| [`kurz`](workflows/kurz/), [`umgebung`](workflows/umgebung/) | smallest packages: one own op; one op with its own Python environment |
+
+A flow of your own is a folder on the search path `KI_DEV_FLOW_PATH`,
+with no change to the framework ([package with its own operation](docs/ablaufpakete.en.md)).
+
+- **In operation:** since 12.11.2026 ki-dev has been restructuring
+  itself with these flows; a manager agent starts and supervises the
+  runs ([ki-dev on itself](#ki-dev-on-itself)).
 - **In seconds, no accounts:** after `make setup`, `make beispiel`
   shows two runs with scripted answers: a shortcut halts before `main`,
   the solution is integrated ([try it](#try-it)).
-- **Shipped:** the flow `implement` for code changes. Tests and a
-  review in its own session are the gates before `main`
-  ([problems and examples](#problems-and-examples)).
-- **Today:** `implement`, `investigate`, the planning flows `map`,
-  `graph` and `materialize`, and custom flow packages such as
-  `implement_recheck` run on their own ([status](#status)).
 - **Why this way:** gates and limits live in the flow's code, not in
   the prompt; the research behind this is in the
   [design decision](docs/vertiefung.en.md#design-decision).
 - **By whom:** a one-person project by
-  [@blaumohn](https://github.com/blaumohn): design, flows and checks,
-  built with ki-dev itself
-  ([ki-dev on itself](#ki-dev-on-itself));
+  [@blaumohn](https://github.com/blaumohn): design, flows and checks;
   coding agents (Claude Code, Codex) implement and review
   ([how it came about](#how-it-came-about)).
 
@@ -100,15 +108,18 @@ to the question why not Gas City.
 
 ## Problems and examples
 
-The [recordings](docs/beispiele/rounding/laeufe/README.en.md) show
-individual cases, not a measure of effectiveness. Excerpts are in German
-([glossary](#glossary)). The
-`rounding` example uses a package (flow and ops), a profile and a task.
+Four problems, with three
+[recordings](docs/beispiele/rounding/laeufe/README.en.md) of real runs.
+They are individual cases, not a measure of effectiveness. Excerpts are
+in German ([glossary](#glossary)).
+
+All runs belong to the `rounding` example: round cents to whole euros.
+It has four parts:
 
 - **Flow** [`implement_recheck.toml`](workflows/implement_recheck/implement_recheck.toml):
   write, check, recompute; knows no task.
 - **Ops:** a package is TOML plus optional Python functions
-  ([own operation](docs/ablaufpakete.en.md)); this one uses scaffold ops
+  ([own operation](docs/ablaufpakete.en.md)); this one uses framework ops
   such as [`checks.recheck`][recheck].
 - **Profile** [`profile.toml`](examples/rounding/profile.toml): agents,
   tests and check command with the cases from
@@ -261,6 +272,36 @@ Lauf rounding-3: stopped nach 1 Runde
 
 ## ki-dev on itself
 
+> “With a project management graph, roles and flows, a state machine can give a model its context.”
+>
+> — blaumohn, 20.11.2026, translated from German
+
+Since 12.11.2026 ki-dev has been restructuring itself with its own
+runs. Above ki-dev works a **manager**: today an agent session (Claude
+Opus) that follows fixed rules set by the human.
+
+<pre>
+ Human       goals and rules; accepts the work and pushes
+    │
+ Manager     picks the next task in the graph, cuts it small,
+    │        picks models by remaining quota, starts the run,
+    │        answers halts, writes one log line per run
+    │        ◇ planned as code: bead graph traversal, flow chain
+    │
+ ki-dev      one run per task: flow, gates, limits, handoffs
+    │
+ Agents      Claude Code, Codex: a separate session per role
+</pre>
+
+- **The same commands:** the manager drives ki-dev like a human does
+  (`start`, `resume`, `status`, `history`); ki-dev does not know this
+  role.
+- **Limits:** it writes tasks, profiles and check commands; the runs
+  write the code. No `git push`, no change to `main`.
+- **Without a manager:** you start the examples in this README yourself.
+
+Rules, files and open points: [manager](docs/verwalter.en.md).
+
 Commits with the `Generated-by: ki-dev` marker per day since 2026-11-12,
 counted from `git log HEAD` when writing this README:
 
@@ -280,7 +321,7 @@ counted from `git log HEAD` when writing this README:
 | 2026-11-22 | 6 |
 | 2026-11-23 | 8 |
 | 2026-11-24 | 16 |
-| 2026-11-25 | 8 |
+| 2026-11-25 | 18 |
 
 ```bash
 git log HEAD --since=2026-11-12T00:00:00Z --format=%cs --extended-regexp '--grep=^Generated-by: ki-dev( |$)'
@@ -405,10 +446,11 @@ shows a contradiction with a decision and `resume`.
 
 | What | Checked | Limit | Evidence |
 |---|---|---|---|
-| **Scaffold without flow knowledge** | Roles and steps such as `worker` or `review` live only in the flow package; the scaffold does not know them. | – | [test](tests/test_schichten.py) |
+| **Framework without flow knowledge** | Roles and steps such as `worker` or `review` live only in the flow package; the framework does not know them. | – | [test](tests/test_schichten.py) |
 | **With real agents** | The status lines of [steps 4 to 7](docs/beispiele/halt-bei-widerspruch.en.md) come from the last run (`make readme-live`). For both tasks the test also checks `main` with cases that neither the test nor the task names. | – | [test](tests/readme/test_9_ergebnis.sh) |
 | **With scripted answers** | The demo completes correction, review and integration into `main`. The [minimal example](docs/beispiele/halt-bei-widerspruch.en.md) runs through to integration for every halt (question from `worker`, `decision` from `review`, test gate), the solvable task without a halt. | – | [demo test](tests/readme/test_8_demo.sh), [test](tests/test_readme_example_flow.py) |
 | **Test gate** | Failing tests from the profile block integration even after `PASS`; the run then halts for a human. Entries with `stage = "final"` do not run every round, only in the final check run after `PASS`. | Without `[[tests]]` in the profile there is nothing to block. | [test](tests/test_review_gate_cli.py) |
+| **Planning flows** | `map`, `graph` and `materialize` run through `start` and `resume` like `implement`; with scripted answers they reach `finished`. | No recording of a run with agents in the repository. | [test](tests/test_flow_map_start.py) |
 | **Review questions** | The review answers every review question in [`implement.toml`](src/ki_dev/flow/implement.toml); if an answer is missing or empty, ki-dev rejects the response. | An answer of "not checked" does not halt the run yet: a `PASS` with green tests still goes to `main`. | [test](tests/test_review_findings.py) |
 
 **Missing until V1:**
@@ -416,11 +458,13 @@ shows a contradiction with a decision and `resume`.
 - **Guidelines per role:** Selecting guidelines for each role is still
   open.
 
-- **Planning flows on their own:** `ki-dev -f FLOW start` runs `implement`,
-  `investigate`, the planning flows `map`, `graph` and `materialize`, and
-  custom flow packages such as `implement_recheck` on their own
-  ([planning example](docs/vertiefung.en.md#another-example-planning)).
-  <!-- bead: ige.6.4.13 5ch.4 cak gna.7.4 -->
+- **Packages in their own repositories:** `implement`, `investigate`
+  and the planning flows still live under `src/ki_dev/flow/`, the other
+  packages under `workflows/`. The goal is one repository per package.
+  <!-- bead: sd2d.20 cak.7 -->
+- **Manager as code:** today a human or an agent session picks the
+  next task; bead graph traversal and the flow chain are planned
+  ([ki-dev on itself](#ki-dev-on-itself)).
 - **Usage protection while running:** ki-dev checks the usage limits
   before every agent call; it does not yet abort a running call that
   exceeds a limit
@@ -439,13 +483,13 @@ Flattening is planned for planning sessions:
 
 Custom flows combine TOML for steps, transitions and roles with Python
 for domain operations ([architecture](docs/vertiefung.en.md#architecture)).
-Example packages and the boundary between scaffold and package:
+Example packages and the boundary between framework and package:
 [`workflows/`](workflows/README.en.md).
 
 | You want … | Place |
 |---|---|
 | a custom flow | package in the search path `KI_DEV_FLOW_PATH` ([create a package](docs/ablaufpakete.en.md#first-run-of-your-own)); run on their own with `ki-dev -f FLOW start` |
-| to connect another agent CLI | scaffold: an executor ([executors](docs/ausfuehrer.de.md#executoren), German) |
+| to connect another agent CLI | framework: an executor ([executors](docs/ausfuehrer.de.md#executoren), German) |
 | to change roles, models or limits | profile ([step 3](docs/beispiele/halt-bei-widerspruch.en.md#3-save-the-profile)) |
 
 <p align="right"><a href="#contents">↑ Back to contents</a></p>
@@ -508,6 +552,7 @@ will meet in the output:
 | Ablaufpaket | flow package: a flow with its templates and optional Python operations |
 | Gerüst | framework: runs any flow and knows no roles or steps |
 | Vorgang | task: an issue in Beads with numbered criteria |
+| Verwalter | manager: whoever picks the next task and answers halts, a human or an agent session |
 | Profil | profile: who works, with which model and effort; tests and limits |
 | Umsetzer, Prüfer | implementer (`worker`), reviewer (`review`) |
 | Übergabe | handoff: the message a role gets for its step |
