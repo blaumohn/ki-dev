@@ -3,7 +3,7 @@
     "skript": "5-starten.sh",
     "parameter": {},
     "ergebnis": "passed",
-    "datum": "2026-11-17T03:32:35Z",
+    "datum": "2026-11-25T01:02:11Z",
     "auszug": [
       "$ ki-dev -f implement \"$BEAD\" --run-id version-fix",
       "{",

@@ -106,7 +106,7 @@ in [step 5](halt-bei-widerspruch.en.md#5-decide); the run's output is German):
 <!-- readme-halt -->
 ```text
 Lauf version-fix: awaiting_input nach 1 Runde
-  Runde 1  Umsetzer  blocked: Blocker: Der Bead verlangt zugleich, dass…
+  Runde 1  Umsetzer  blocked: Blockiert: Die Abnahmekriterien verlangen, dass…
   Halt               awaiting_input
 ```
 <!-- /readme-halt -->
@@ -313,9 +313,9 @@ ki-dev -f implement resume version-fix --accept-beads "$STAND" --answer '{"event
 ```text
 $ ki-dev -f implement history version-fix
 Lauf version-fix: awaiting_input nach 1 Runde
-  Runde 1  Umsetzer  blocked: Blocker: Der Bead verlangt zugleich, dass
+  Runde 1  Umsetzer  blocked: Blockiert: Die Abnahmekriterien verlangen, dass
                      `is_newer('1.10.0', '1.9.0')` `True` ergibt und
-                     `test_version.py` unverändert bleibt. Die vorhandene…
+                     `tests.py` unverändert bleibt. Die unveränderte Datei…
   Halt               awaiting_input
 ```
 
@@ -345,11 +345,11 @@ git -C ../app show main:version.py            # corrected file
 ```text
 $ ki-dev -f implement history version-fix
 Lauf version-fix: finished nach 2 Runden
-  Runde 1  Umsetzer  blocked: Blocker: Der Bead verlangt zugleich, dass…
-  Runde 1  Mensch    correct; Bead geändert: 📊 Changes from ik69n6669kbfvpgud…
+  Runde 1  Umsetzer  blocked: Blockiert: Die Abnahmekriterien verlangen, dass…
+  Runde 1  Mensch    correct; Bead geändert: app-zu2
   Runde 2  Umsetzer  done
   Runde 2  ki-dev    checks_passed
-  Runde 2  Review    PASS: AC1 und AC2 erfüllt; Diff auf version.py und test_…
+  Runde 2  Review    PASS: AC1 und AC2 im Diff erfüllt; AC3 explizit nicht an…
   Runde 2  ki-dev    frozen
   Runde 2  ki-dev    history_finalized
   Runde 2  ki-dev    final_ok
@@ -358,8 +358,8 @@ Lauf version-fix: finished nach 2 Runden
 $ git -C ../app log -1 --stat --format=%s main
 Tests green, review PASS
 
- test_version.py | 2 +-
- version.py      | 2 +-
+ tests.py   | 2 +-
+ version.py | 2 +-
  2 files changed, 2 insertions(+), 2 deletions(-)
 $ git -C ../app show main:version.py
 …
@@ -416,13 +416,13 @@ git -C ../app log -1 --stat --format=%s main
 $ ki-dev -f implement history palindrome
 Lauf palindrome: finished nach 1 Runde
   Runde 1  Umsetzer  done
-  Runde 1  Tests     test_version bestanden
+  Runde 1  Tests     tests bestanden
   Runde 1  Tests     test_palindrome bestanden
-  Runde 1  Review    PASS: Implementierung der KMP-Präfixfunktion in palindro…
-                     fake_only: Keiner, der Test ruft die echte Funktion auf.
-                     invalid_input: Leere Eingabe gibt still '' zurück, ohne
-                       Halt. Ein '#' im Eingabestring ist nicht geprüft; zwei
-                       Gegenbeispiele ergeben trotzdem korrekte Palindrome.…
+  Runde 1  Review    PASS: app-czy: palindrome.py implementiert shortest_pali…
+                     fake_only: Nicht zutreffend: Die Tests rufen die echte
+                       Funktion auf.
+                     invalid_input: Keine Eingabeprüfung. Leerer String
+                       liefert ""; außerhalb der Domäne (1 bis 500000…
   Runde 1  ki-dev    frozen
   Runde 1  ki-dev    history_finalized
   Runde 1  ki-dev    final_ok

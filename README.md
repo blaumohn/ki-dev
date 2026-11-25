@@ -275,6 +275,8 @@ beim Schreiben dieser README aus `git log HEAD` gezählt:
 | 2026-11-21 | 11 |
 | 2026-11-22 | 6 |
 | 2026-11-23 | 8 |
+| 2026-11-24 | 16 |
+| 2026-11-25 | 2 |
 
 ```bash
 git log HEAD --since=2026-11-12T00:00:00Z --format=%cs --extended-regexp '--grep=^Generated-by: ki-dev( |$)'
@@ -364,7 +366,13 @@ eval "$(examples/anlegen.sh rounding clean)"
 ki-dev -f implement_recheck start "$BEAD"
 ```
 
-<p align="right"><sub>Im letzten Prüflauf nicht ausgeführt · <a href="tests/readme/test_3_agenten.sh">Test</a></sub></p>
+<p align="right"><sub>✓ Mit echten Agenten ausgeführt · <a href="tests/readme/test_3_agenten.sh">Test</a></sub></p>
+
+```text
+{
+  "status": "finished"
+}
+```
 <!-- /readme-script -->
 
 `anlegen.sh` legt ein Wegwerf-Repo mit Arbeits-Worktree, Profil und Vorgang

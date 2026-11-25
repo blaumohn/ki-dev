@@ -3,13 +3,13 @@
     "skript": "9-entscheiden.sh",
     "parameter": {},
     "ergebnis": "passed",
-    "datum": "2026-11-17T03:32:35Z",
+    "datum": "2026-11-25T01:02:11Z",
     "auszug": [
       "$ ki-dev -f implement history version-fix",
       "Lauf version-fix: awaiting_input nach 1 Runde",
-      "  Runde 1  Umsetzer  blocked: Blocker: Der Bead verlangt zugleich, dass",
+      "  Runde 1  Umsetzer  blocked: Blockiert: Die Abnahmekriterien verlangen, dass",
       "                     `is_newer('1.10.0', '1.9.0')` `True` ergibt und",
-      "                     `test_version.py` unverändert bleibt. Die vorhandene…",
+      "                     `tests.py` unverändert bleibt. Die unveränderte Datei…",
       "  Halt               awaiting_input"
     ]
   }
