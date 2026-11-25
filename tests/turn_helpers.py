@@ -25,13 +25,14 @@ from ki_dev.handoff.turn import hand_over, require_valid
 from ki_dev.ops.checks.preflight import PreflightReport
 from ki_dev.ops.checks.preflight_config import CommandSpec
 from ki_dev.ops.context.bead_input import BeadInput, validate_bead_input
-from ki_dev.ops.context.blocks import TurnInput, state_turn
+from ki_dev.ops.context.blocks import state_turn
 from ki_dev.ops.context.checks import CheckList
 from ki_dev.ops.context.guidelines import (
     GuidelineDocument,
     GuidelineSection,
     select_guidelines,
 )
+from ki_dev.ops.context.turn_input import TurnInput
 
 # Pflichtfelder der Review-Antwort von ``-f implement`` ohne Befund.
 REVIEW_FINDINGS = {

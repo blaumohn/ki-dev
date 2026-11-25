@@ -13,9 +13,9 @@ from ki_dev.ops.checks.preflight_config import (
     PreflightConfigError,
 )
 from ki_dev.ops.context.bead_input import BeadInput
-from ki_dev.ops.context.blocks import MissingTurnData, TurnInput
 from ki_dev.ops.context.checks import CheckList
 from ki_dev.ops.context.guidelines import GuidelineSection
+from ki_dev.ops.context.turn_input import MissingTurnData, TurnInput
 
 Guidelines = Callable[[Turn], Sequence[GuidelineSection]]
 """Leitlinien des gerenderten Turns (Zustand oder Kante)."""
@@ -86,6 +86,7 @@ class Rendering:
                 else ()
             ),
             checks=checks,
+            data=dict(data),
         )
         self.subject = self.ops.subject(
             base, data, path if answered_handoff else ()

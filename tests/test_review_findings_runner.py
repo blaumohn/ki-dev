@@ -7,7 +7,7 @@ from ki_dev.adapter.mock import MockAnswers
 from ki_dev.handoff.package import Call
 from ki_dev.handoff.turn import hand_over
 from ki_dev.ops.context.bead_input import BeadInput
-from ki_dev.ops.context.blocks import TurnInput
+from ki_dev.ops.context.turn_input import TurnInput
 from ki_dev.run_store import RunStore
 from ki_dev.runner.dispatch import Dispatch
 from ki_dev.runner.history import run_history

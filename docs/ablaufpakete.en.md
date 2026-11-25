@@ -189,6 +189,42 @@ Shared context blocks in `ops/context/blocks.py` include `criteria`,
 `guidelines`, `next_steps`, and `checks`. The `checks` block lists the run's
 preflight checks with their source, command, stage, and time limit.
 
+### Own fields and blocks of a package
+
+A package adds its own fields and blocks with `PLUG` in its ops module:
+`Plug(FIELDS, {**BLOCKS, **own})`. Without `PLUG`, or without an ops
+module, the framework's plug applies. Loading fails with the flow and
+block name if a declared block is in neither. Fields and blocks receive
+`turn` ([`TurnInput`](../src/ki_dev/ops/context/turn_input.py)); `turn.data`
+holds the run data at the handoff, such as the fields a package op
+returned next to `event`. Here `collect_quotes` returns the quotes
+(`output = { quotes = ["quotes"] }`), and the next state declares
+`context = [{ use = "quotes" }]` and uses `${count}` in its template:
+
+```python
+"""Paket citations: eine Op sammelt Zitate, ein Baustein zeigt sie."""
+
+from ki_dev.ops.context.blocks import BLOCKS, FIELDS
+from ki_dev.runner.turns import Plug
+
+
+def collect_quotes(ctx):
+    text = (ctx.workdir / "quotes.txt").read_text(encoding="utf-8")
+    return {"event": "collected", "quotes": text.splitlines()}
+
+
+def _count(turn):
+    return len(turn.data["quotes"])
+
+
+def _quotes(turn):
+    quotes = turn.data["quotes"]
+    return ["", "Zitate:", *(f"> {quote}" for quote in quotes)]
+
+
+PLUG = Plug({**FIELDS, "count": _count}, {**BLOCKS, "quotes": _quotes})
+```
+
 ## Operation with its own environment
 
 Ops run in the ki-dev interpreter: [`_import_local`](../src/ki_dev/flow/package.py)

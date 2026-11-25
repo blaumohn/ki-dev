@@ -1,10 +1,16 @@
-"""Bindet Felder und Kontextbausteine und prüft die Basisgrenze."""
+"""Bindet Felder und Kontextbausteine und prüft die Basisgrenze.
+
+Felder und Bausteine eines Ablaufs liefert ``PLUG`` seines Ops-Moduls
+(:class:`~ki_dev.runner.turns.Plug`), sonst :data:`PLUG` des Gerüsts.
+"""
 
 from __future__ import annotations
 
 from collections.abc import Sequence
 
 from ki_dev.flow.model import Flow, FlowError, Operation, Turn
+from ki_dev.flow.package import import_ops
+from ki_dev.handoff.package_functions import module_location
 from ki_dev.handoff_limit import check_base_length
 from ki_dev.ops.checks.preflight_config import CommandSpec
 from ki_dev.ops.context.bead_input import (
@@ -17,10 +23,10 @@ from ki_dev.ops.context.blocks import (
     BLOCKS,
     FIELDS,
     OUTSIDE_BASE,
-    TurnInput,
     base_fields,
 )
 from ki_dev.ops.context.criteria_checks import criteria_without_checks
+from ki_dev.ops.context.turn_input import TurnInput
 from ki_dev.runner.turns import Plug, bind_turns, render_turn
 
 PLUG = Plug(FIELDS, BLOCKS)
@@ -34,7 +40,25 @@ def bind_flow(flow: Flow) -> None:
         for state in flow.states.values()
         for operation in state.operations
     }
-    bind_turns(flow, PLUG, used - set(flow.bindings))
+    bind_turns(flow, flow_plug(flow), used - set(flow.bindings))
+
+
+def flow_plug(flow: Flow) -> Plug[TurnInput]:
+    """``PLUG`` des Ops-Moduls; ein Ablauf ohne Ops-Modul oder ein
+    Modul ohne ``PLUG`` nutzt den des Gerüsts. Ein vorhandener Wert,
+    der kein :class:`Plug` ist, ist ein Ladefehler."""
+    if flow.ops is None:
+        return PLUG
+    module = import_ops(flow)
+    if not hasattr(module, "PLUG"):
+        return PLUG
+    if not isinstance(module.PLUG, Plug):
+        raise FlowError(
+            f"{flow.name}.toml: ops-Modul {flow.ops} "
+            f"({module_location(module)}): PLUG ist kein Plug "
+            "(ki_dev.runner.turns)"
+        )
+    return module.PLUG
 
 
 def require_valid(
@@ -80,7 +104,7 @@ def hand_over(
         raise FlowError(
             f"{flow.name}.toml: der Halt bestimmt keine Übergabe"
         )
-    rendered = render_turn(flow, turn, subject, PLUG)
+    rendered = render_turn(flow, turn, subject, flow_plug(flow))
     if base_max_chars is not None:
         check_base_length(
             rendered.text(OUTSIDE_BASE),

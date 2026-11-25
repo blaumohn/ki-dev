@@ -5,7 +5,7 @@ die Kontextbausteine in ihrer Reihenfolge. Was ein Platzhalter der
 Vorlage (:data:`FIELDS`) und was ein Baustein (:data:`BLOCKS`) unter
 seinem Namen liefert, steht hier; der Aufrufer steckt beides in den
 Ausführer (``runner.turns``). Beide erhalten dieselbe Eingabe,
-:class:`TurnInput`.
+:class:`~ki_dev.ops.context.turn_input.TurnInput`.
 """
 
 from __future__ import annotations
@@ -15,68 +15,26 @@ from collections.abc import (
     Callable,
     Collection,
     Iterable,
-    Mapping,
     Sequence,
 )
-from dataclasses import dataclass, field
 
 from ki_dev.flow.model import Flow, FlowError, Transition, Turn
 from ki_dev.flow.templates import lines as lines_of
 from ki_dev.flow.templates import render, text
 from ki_dev.ops.checks.options import ARGS_OPTION, SKIP_OPTION
 from ki_dev.ops.checks.preflight import (
-    PreflightReport,
     artifact_line,
     format_command_result,
 )
-from ki_dev.ops.context.bead_input import BeadInput, criterion_line
-from ki_dev.ops.context.checks import CheckList, check_lines
+from ki_dev.ops.context.bead_input import criterion_line
+from ki_dev.ops.context.checks import check_lines
 from ki_dev.ops.context.contract import TEXTS, one_line
-from ki_dev.ops.context.guidelines import (
-    GuidelineSection,
-    guideline_lines,
-)
+from ki_dev.ops.context.guidelines import guideline_lines
+from ki_dev.ops.context.turn_input import MissingTurnData, TurnInput
 from ki_dev.review_decision import ReviewVerdict
 
 OUTSIDE_BASE = frozenset({"report", "attempt", "guidelines"})
 """Bausteine, die nicht zur Basis der Übergabe zählen (Basisgrenze)."""
-
-
-class MissingTurnData(FlowError):
-    """Einer Übergabe fehlen Laufdaten, die ihr Ablauf nicht als
-    Eingabe deklariert (daher ohne Herkunft)."""
-
-    def __init__(self, name: str) -> None:
-        super().__init__(f"Übergabe braucht {name}")
-        self.name = name
-
-
-@dataclass(frozen=True)
-class TurnInput:
-    """Alles, was Felder und Bausteine einer Übergabe brauchen.
-
-    ``state`` und ``events`` wählen die Folgeschritte: die Kanten, die
-    aus ``state`` führen, bei ``events`` nur die dieser Ereignisse.
-    ``guards`` nennt die geltenden Wächter, nach denen unter mehreren
-    Kanten desselben Ereignisses gewählt wird."""
-
-    issue: BeadInput
-    flow: Flow
-    state: str
-    events: tuple[str, ...] | None = None
-    guidelines: Sequence[GuidelineSection] = ()
-    reading_hint: str | None = None
-    report: PreflightReport | None = None
-    feedback: str | None = None
-    feedback_limit: int | None = None
-    finding: str | None = None
-    pass_allowed: bool = True
-    attempt: str | None = None
-    verdict: ReviewVerdict | None = None
-    preflight_args: Mapping[str, str] = field(default_factory=dict)
-    preflight_skip: Mapping[str, str] = field(default_factory=dict)
-    guards: frozenset[str] = frozenset()
-    checks: CheckList | None = None
 
 
 # --- Felder -----------------------------------------------------------

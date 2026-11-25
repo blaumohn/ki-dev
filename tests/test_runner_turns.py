@@ -18,8 +18,9 @@ from ki_dev.flow.model import FlowError, parse_flow
 from ki_dev.flow.review_flow import load_review_flow
 from ki_dev.handoff import turn as step_turn
 from ki_dev.ops.context.bead_input import BeadInput
-from ki_dev.ops.context.blocks import BLOCKS, TurnInput, state_turn
+from ki_dev.ops.context.blocks import BLOCKS, state_turn
 from ki_dev.ops.context.guidelines import GuidelineSection
+from ki_dev.ops.context.turn_input import TurnInput
 from ki_dev.runner import turns
 from ki_dev.runner.turns import Plug, bind_turns, render_turn
 from tests.executor_specs import LOCAL

@@ -39,6 +39,7 @@ from ki_dev.handoff.options import (
 from ki_dev.handoff.package import Call, load_package_ops
 from ki_dev.handoff.projection import Package
 from ki_dev.handoff.rendering import Rendering
+from ki_dev.handoff.turn import bind_flow
 from ki_dev.handoff_limit_config import load_base_max_chars
 from ki_dev.ops.checks import PREFLIGHT
 from ki_dev.ops.checks.options import (
@@ -268,6 +269,7 @@ def _runner(
     Befehle der Kriterien."""
     preflight = PreflightRequest(dict(extra or {}), dict(skip or {}))
     process = container_process(profile.container)
+    bind_flow(flow)
     ops = load_package_ops(flow)
     call = Call(
         issue, preflight=preflight,

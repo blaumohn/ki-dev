@@ -10,12 +10,9 @@ from ki_dev.ops.checks.preflight import (
     load_preflight_config,
 )
 from ki_dev.ops.context.bead_input import BeadInput
-from ki_dev.ops.context.blocks import (
-    MissingTurnData,
-    TurnInput,
-    state_turn,
-)
+from ki_dev.ops.context.blocks import state_turn
 from ki_dev.ops.context.guidelines import GuidelineSection
+from ki_dev.ops.context.turn_input import MissingTurnData, TurnInput
 from tests.handoff_fixtures import _preflight_project
 from tests.handoff_fixtures import bd as bd
 from tests.turn_helpers import handoff_of

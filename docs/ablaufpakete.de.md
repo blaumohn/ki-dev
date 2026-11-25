@@ -513,8 +513,45 @@ operation = [{ do = "turn", template = "role-implement", context = [
 | Rollenvorlagen | `flow/templates/<satz>/` des Pakets | `review/role-implement.txt` |
 
 Ein Paket steckt `Plug(FIELDS, {**BLOCKS, **eigene})` ein und nutzt davon,
-was es deklariert; `bind_turns` prüft beim Laden, dass jeder deklarierte
-Baustein und jeder Platzhalter eingesteckt ist.
+was es deklariert. Der Plug steht als `PLUG` im Ops-Modul des Ablaufs
+(`ops`); fehlt er dort oder hat der Ablauf kein Ops-Modul, gilt der Plug
+des Gerüsts ([`handoff/turn.py`](../src/ki_dev/handoff/turn.py)).
+`bind_turns` prüft beim Laden, dass jeder deklarierte Baustein und jeder
+Platzhalter eingesteckt ist; sonst endet das Laden mit Ablauf- und
+Bausteinnamen.
+
+Felder und Bausteine erhalten die Eingabe `turn`
+([`TurnInput`](../src/ki_dev/ops/context/turn_input.py)). `turn.data`
+enthält die Laufdaten bei der Übergabe, etwa die Felder, die eine
+Paket-Op neben `event` zurückgab und die ihre Bindung unter `output`
+ablegt. Im folgenden Beispiel gibt `collect_quotes` die Zitate zurück
+(`output = { quotes = ["quotes"] }`). Der Zustand danach deklariert
+`context = [{ use = "quotes" }]` und `input = { quotes = "collect" }`.
+Seine Vorlage nutzt den Platzhalter `${count}`:
+
+```python
+"""Paket citations: eine Op sammelt Zitate, ein Baustein zeigt sie."""
+
+from ki_dev.ops.context.blocks import BLOCKS, FIELDS
+from ki_dev.runner.turns import Plug
+
+
+def collect_quotes(ctx):
+    text = (ctx.workdir / "quotes.txt").read_text(encoding="utf-8")
+    return {"event": "collected", "quotes": text.splitlines()}
+
+
+def _count(turn):
+    return len(turn.data["quotes"])
+
+
+def _quotes(turn):
+    quotes = turn.data["quotes"]
+    return ["", "Zitate:", *(f"> {quote}" for quote in quotes)]
+
+
+PLUG = Plug({**FIELDS, "count": _count}, {**BLOCKS, "quotes": _quotes})
+```
 
 Die Turn-Operation nimmt optional `session = "fresh"` an:
 

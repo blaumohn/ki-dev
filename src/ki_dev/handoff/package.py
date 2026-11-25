@@ -37,7 +37,7 @@ from ki_dev.ops.checks.preflight import CommandSpec
 from ki_dev.ops.checks.preflight_config import CommandRunner
 from ki_dev.ops.checks.recheck import Recheck
 from ki_dev.ops.context.bead_input import BeadInput
-from ki_dev.ops.context.blocks import TurnInput
+from ki_dev.ops.context.turn_input import TurnInput
 from ki_dev.ops.git.finalizer import Finalizer
 from ki_dev.runner.handoff import Handoff
 from ki_dev.runner.limits import EMPTY_FLOW_SCHEMA

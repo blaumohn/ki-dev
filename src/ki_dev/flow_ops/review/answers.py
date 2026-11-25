@@ -59,7 +59,7 @@ from ki_dev.ops.checks.recheck import RECHECK, recheck_spec
 from ki_dev.ops.checks.run import run_checks
 from ki_dev.ops.checks.source import resolve_preflight
 from ki_dev.ops.context.bead_input import criteria_with_refs
-from ki_dev.ops.context.blocks import TurnInput
+from ki_dev.ops.context.turn_input import TurnInput
 from ki_dev.ops.git import catalog as git_catalog
 from ki_dev.ops.git.finalizer import StaticFinalizer
 from ki_dev.review_decision import (
