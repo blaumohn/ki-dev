@@ -1,0 +1,38 @@
+name = "umgebung"
+ops = "./umgebung"
+start = "run"
+final = ["finished", "stopped"]
+
+[vocabulary]
+kinds = ["machine", "final"]
+events = ["produced", "failed"]
+operations = ["run"]
+
+[op.run]
+do = "run_tool"
+input = []
+output = {}
+events = ["produced", "failed"]
+
+[[state]]
+id = "run"
+kind = "machine"
+operation = [{ do = "run" }]
+
+[[state]]
+id = "finished"
+kind = "final"
+
+[[state]]
+id = "stopped"
+kind = "final"
+
+[[transition]]
+source = "run"
+event = "produced"
+target = "finished"
+
+[[transition]]
+source = "run"
+event = "failed"
+target = "stopped"

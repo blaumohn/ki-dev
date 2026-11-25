@@ -12,6 +12,7 @@ Ablauf aus und liefert gemeinsame Muster, Operationen und Texte.
 | [`kurz`](kurz/) | zählt die Zeilen einer Datei und übergibt an einen Agenten |
 | [`implement_recheck`](implement_recheck/) | schreiben, prüfen, vor der Übernahme nachrechnen |
 | [`schichten`](schichten/) | schreiben und prüfen mit eigenen Prüffragen, dann Übernahme |
+| [`umgebung`](umgebung/) | startet ein Werkzeug im Interpreter des Paket-`.venv` ([Operation mit eigener Umgebung](../docs/ablaufpakete.de.md#operation-mit-eigener-umgebung)) |
 
 **Aufruf:** `KI_DEV_FLOW_PATH` nennt den Paketordner, `-f` den Ablauf.
 Im ki-dev-Klon lädt dieser Befehl den Ablauf und zeigt die Hilfe

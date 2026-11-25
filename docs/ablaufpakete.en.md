@@ -189,6 +189,49 @@ Shared context blocks in `ops/context/blocks.py` include `criteria`,
 `guidelines`, `next_steps`, and `checks`. The `checks` block lists the run's
 preflight checks with their source, command, stage, and time limit.
 
+## Operation with its own environment
+
+Ops run in the ki-dev interpreter: [`_import_local`](../src/ki_dev/flow/package.py)
+loads the package module into the ki-dev process. There an op relies
+only on the standard library and ki-dev with its dependencies, such as
+Plumbum for processes. Heavy dependencies like torch or scikit-learn
+belong in a `.venv` of the package. The op starts that interpreter as a
+subprocess with an argument list, without a shell. Input and output are
+files in the working directory, and the exit status yields the event.
+
+The package [`workflows/umgebung`](../workflows/umgebung/) shows the
+pattern. The op in `umgebung.py` runs `tool.py` with the interpreter at
+`.venv/bin/python` next to the module. `tool.py` reads `input.txt` and
+writes `output.txt` into the working directory. Exit 0 yields
+`produced`, any other exit status `failed`; the flow `umgebung.toml`
+has a transition for both events. If the interpreter is missing or the
+tool exceeds the time limit, the op ends with an error instead of an
+event.
+
+```python
+"""Paket umgebung: die Op startet tool.py im Paket-.venv."""
+
+from pathlib import Path
+
+from plumbum import local
+
+PACKAGE = Path(__file__).parent
+PYTHON = PACKAGE / ".venv" / "bin" / "python"
+
+
+def run_tool(ctx):
+    code, _, _ = local[str(PYTHON)].run(
+        [str(PACKAGE / "tool.py"), "input.txt", "output.txt"],
+        cwd=ctx.workdir, retcode=None, timeout=600,
+    )
+    return "produced" if code == 0 else "failed"
+```
+
+The package sets up the `.venv`; ki-dev does not create it. In the
+package directory, `python -m venv .venv` and
+`.venv/bin/pip install PACKAGES` are enough. The package's `.gitignore`
+excludes `.venv/`.
+
 ## Running a check with `checks.recheck`
 
 A package function never runs agent code inside the ki-dev process. To

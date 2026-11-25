@@ -382,6 +382,50 @@ KI_DEV_FLOW_PATH="$package_dir" ki-dev -f kurz start "$bead" \
 Die Ausgabe meldet `"status": "finished"` und `"state": "finished"`.
 Fehlt `notiz.txt`, hält der Lauf bei `count` und meldet die fehlende Datei.
 
+## Operation mit eigener Umgebung
+
+Ops laufen im Interpreter von ki-dev: [`_import_local`](../src/ki_dev/flow/package.py)
+lädt das Paket-Modul in den ki-dev-Prozess. Dort setzt eine Op nur die
+Standardbibliothek und ki-dev mit seinen Abhängigkeiten voraus, etwa
+Plumbum für Prozesse. Schwere Abhängigkeiten wie torch oder
+scikit-learn gehören in ein `.venv` des Pakets. Die Op startet dessen
+Interpreter als Unterprozess mit einer Argumentliste, ohne Shell. Ein-
+und Ausgabe laufen als Dateien im Arbeitsordner, der Exitstatus ergibt
+das Ereignis.
+
+Das Paket [`workflows/umgebung`](../workflows/umgebung/) zeigt das
+Muster. Die Op in `umgebung.py` ruft `tool.py` mit dem Interpreter aus
+`.venv/bin/python` neben dem Modul auf. `tool.py` liest `input.txt` und
+schreibt `output.txt` in den Arbeitsordner. Exit 0 ergibt `produced`,
+jeder andere Exitstatus `failed`; der Ablauf `umgebung.toml` hat für
+beide Ereignisse eine Kante. Fehlt der Interpreter oder überschreitet
+das Werkzeug die Zeitgrenze, endet die Op mit einem Fehler statt mit
+einem Ereignis.
+
+```python
+"""Paket umgebung: die Op startet tool.py im Paket-.venv."""
+
+from pathlib import Path
+
+from plumbum import local
+
+PACKAGE = Path(__file__).parent
+PYTHON = PACKAGE / ".venv" / "bin" / "python"
+
+
+def run_tool(ctx):
+    code, _, _ = local[str(PYTHON)].run(
+        [str(PACKAGE / "tool.py"), "input.txt", "output.txt"],
+        cwd=ctx.workdir, retcode=None, timeout=600,
+    )
+    return "produced" if code == 0 else "failed"
+```
+
+Das `.venv` richtet das Paket ein, ki-dev legt es nicht an. Im
+Paketordner genügen `python -m venv .venv` und
+`.venv/bin/pip install PAKETE`. Die `.gitignore` des Pakets schließt
+`.venv/` aus.
+
 ## Prüfbefehl mit `checks.recheck`
 
 Eine Paketfunktion führt Code des Agenten nie im ki-dev-Prozess aus.

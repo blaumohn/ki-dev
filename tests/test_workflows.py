@@ -9,7 +9,7 @@ from plumbum import local
 from ki_dev.cli import main
 
 ROOT = Path(__file__).resolve().parents[1]
-PACKAGES = ("implement_recheck", "kurz", "schichten")
+PACKAGES = ("implement_recheck", "kurz", "schichten", "umgebung")
 # Zusammengesetzt, damit diese Datei selbst keine Fundstelle ist.
 OLD_LOCATIONS = ("/".join(("examples", "pakete")),
                  "/".join(("tests", "flow_packages")))
