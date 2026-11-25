@@ -226,10 +226,12 @@ Die Abläufe unter `src/ki_dev/flow/` sind bis
 
 ### Paket mit eigener Operation
 
-Das Paket-Modul enthält nur Funktionen; `[op.NAME] do = "FUNKTION"`
-zeigt auf eine davon. Fehlt `package_ops` im Modul, liefert das Gerüst
-den Rest: die Befehle `start`, `resume`, `status` und `history`, das
-Laufmodell, leere Ablaufgrenzen und die Standard-Deutung einer Antwort
+Das Paket-Modul enthält Funktionen und optional `PLUG`.
+`[op.NAME] do = "FUNKTION"` bindet eine dieser Funktionen als Operation.
+
+Fehlt `package_ops` im Paket-Modul, liefert das Gerüst die Befehle `start`,
+`resume`, `status` und `history`, das Laufmodell, leere Ablaufgrenzen und
+die Standard-Deutung einer Antwort
 (JSON-Objekt mit `event`, einem Ereignis, das aus dem Zustand
 hinausführt). Ein Paket, das `package_ops(flow)` selbst liefert, bleibt
 dabei unverändert.
@@ -261,18 +263,30 @@ kurz/
       read.txt
 ```
 
-Das Modul `kurz.py` zählt die Zeilen und liefert das Ereignis `counted`.
+Das Modul `kurz.py` zählt die Zeilen und liefert mit dem Ereignis `counted`
+die Anzahl. `PLUG` stellt sie der Vorlage als Feld `lines` bereit.
 
 ```python
 """Paket kurz: eine eigene Operation zählt die Zeilen von notiz.txt."""
+
+from ki_dev.ops.context.blocks import BLOCKS, FIELDS
+from ki_dev.runner.turns import Plug
 
 
 def count_lines(ctx):
     text = (ctx.workdir / "notiz.txt").read_text(encoding="utf-8")
     return {"event": "counted", "lines": len(text.splitlines())}
+
+
+def _lines(turn):
+    return turn.data["lines"]
+
+
+PLUG = Plug({**FIELDS, "lines": _lines}, BLOCKS)
 ```
 
-Der Ablauf `kurz.toml` startet die Operation und übergibt danach an `reader`.
+Der Ablauf `kurz.toml` startet die Operation. `read` nimmt ihr Ergebnis als
+Eingabe und übergibt an `reader`.
 
 ```toml
 name = "kurz"
@@ -303,7 +317,11 @@ operation = [{ do = "count" }]
 [[state]]
 id = "read"
 kind = "work"
-operation = [{ do = "turn", template = "read", role = "reader" }]
+[[state.operation]]
+do = "turn"
+template = "read"
+role = "reader"
+input = { lines = "count" }
 
 [[state]]
 id = "finished"
@@ -320,11 +338,13 @@ event = "done"
 target = "finished"
 ```
 
-Die Vorlage `templates/kurz/read.txt` setzt die Vorgangs-ID ein und zeigt
-die erwartete Antwort.
+Die Vorlage `templates/kurz/read.txt` setzt die Vorgangs-ID und die
+Zeilenzahl ein und zeigt die erwartete Antwort.
 
 ```text
 Auftrag ${bead}
+
+notiz.txt hat ${lines} Zeilen.
 
 Antwort: {"event": "done"}
 ```
@@ -376,10 +396,16 @@ verweist auf den Paketordner und `--profile` auf das Laufprofil.
 
 ```sh
 KI_DEV_FLOW_PATH="$package_dir" ki-dev -f kurz start "$bead" \
-  --profile ../mock.toml --runs-dir ../runs
+  --profile ../mock.toml --runs-dir ../runs --run-id kurz
 ```
 
 Die Ausgabe meldet `"status": "finished"` und `"state": "finished"`.
+Die gespeicherte Übergabe an `reader` enthält `notiz.txt hat 3 Zeilen.`
+
+```console
+$ cat ../runs/kurz/handoffs/turns/*-reader.md
+```
+
 Fehlt `notiz.txt`, hält der Lauf bei `count` und meldet die fehlende Datei.
 
 ## Operation mit eigener Umgebung

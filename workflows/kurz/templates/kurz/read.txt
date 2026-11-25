@@ -1,3 +1,5 @@
 Auftrag ${bead}
 
+notiz.txt hat ${lines} Zeilen.
+
 Antwort: {"event": "done"}

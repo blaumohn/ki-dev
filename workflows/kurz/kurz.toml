@@ -26,7 +26,11 @@ operation = [{ do = "count" }]
 [[state]]
 id = "read"
 kind = "work"
-operation = [{ do = "turn", template = "read", role = "reader" }]
+[[state.operation]]
+do = "turn"
+template = "read"
+role = "reader"
+input = { lines = "count" }
 
 [[state]]
 id = "finished"

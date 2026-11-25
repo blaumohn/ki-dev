@@ -12,10 +12,12 @@ The full description of bindings, the ops catalogue and shared patterns
 is available in German only. This page covers a package with its own
 operation in a few lines.
 
-The package module contains only functions; `[op.NAME] do = "FUNCTION"`
-points to one of them. If the module has no `package_ops`, the
-framework supplies the rest: the commands `start`, `resume`, `status`
-and `history`, the run model, empty flow limits and the default reading
+The package module contains functions and can define `PLUG`.
+`[op.NAME] do = "FUNCTION"` binds one of these functions as an operation.
+
+If the package module has no `package_ops`, the framework supplies the
+commands `start`, `resume`, `status` and `history`, the run model, empty
+flow limits and the default reading
 of an answer (a JSON object with `event`, an event leaving the state).
 A package that supplies `package_ops(flow)` itself keeps working as
 before.
@@ -48,18 +50,30 @@ kurz/
       read.txt
 ```
 
-The module `kurz.py` counts the lines and returns the `counted` event.
+The module `kurz.py` counts the lines and returns the count with the
+`counted` event. `PLUG` exposes the count to the template as `lines`.
 
 ```python
 """Paket kurz: eine eigene Operation zählt die Zeilen von notiz.txt."""
+
+from ki_dev.ops.context.blocks import BLOCKS, FIELDS
+from ki_dev.runner.turns import Plug
 
 
 def count_lines(ctx):
     text = (ctx.workdir / "notiz.txt").read_text(encoding="utf-8")
     return {"event": "counted", "lines": len(text.splitlines())}
+
+
+def _lines(turn):
+    return turn.data["lines"]
+
+
+PLUG = Plug({**FIELDS, "lines": _lines}, BLOCKS)
 ```
 
-The flow `kurz.toml` starts the operation and then hands off to `reader`.
+The flow `kurz.toml` starts the operation. `read` takes its result as input
+and hands off to `reader`.
 
 ```toml
 name = "kurz"
@@ -90,7 +104,11 @@ operation = [{ do = "count" }]
 [[state]]
 id = "read"
 kind = "work"
-operation = [{ do = "turn", template = "read", role = "reader" }]
+[[state.operation]]
+do = "turn"
+template = "read"
+role = "reader"
+input = { lines = "count" }
 
 [[state]]
 id = "finished"
@@ -107,11 +125,13 @@ event = "done"
 target = "finished"
 ```
 
-The template `templates/kurz/read.txt` inserts the task ID and shows the
-expected reply.
+The template `templates/kurz/read.txt` inserts the task ID and line count
+and shows the expected reply.
 
 ```text
 Auftrag ${bead}
+
+notiz.txt hat ${lines} Zeilen.
 
 Antwort: {"event": "done"}
 ```
@@ -163,10 +183,16 @@ run profile.
 
 ```sh
 KI_DEV_FLOW_PATH="$package_dir" ki-dev -f kurz start "$bead" \
-  --profile ../mock.toml --runs-dir ../runs
+  --profile ../mock.toml --runs-dir ../runs --run-id kurz
 ```
 
 The output reports `"status": "finished"` and `"state": "finished"`.
+The saved handoff to `reader` contains `notiz.txt hat 3 Zeilen.`
+
+```console
+$ cat ../runs/kurz/handoffs/turns/*-reader.md
+```
+
 If `notiz.txt` is missing, the run stops at `count` and reports the
 missing file.
 

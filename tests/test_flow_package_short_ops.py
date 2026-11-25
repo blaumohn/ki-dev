@@ -1,8 +1,6 @@
-"""Paket mit eigener Operation in wenigen Zeilen
-(ki-dev-ablauf-sd2d.15): das Modul nennt nur Funktionen; Befehle,
-Laufmodell, leere Ablaufgrenzen und die Standard-Deutung der Antwort
-liefert das Gerüst. Das Paket in Zielform liegt unter
-``workflows/kurz`` und ist zugleich das Beispiel der Doku."""
+"""Das Doku-Beispiel ``workflows/kurz`` bindet eine eigene Operation
+und ein eigenes Übergabefeld ein. Das Gerüst liefert Befehle, Laufmodell
+und die Standard-Deutung der Antwort."""
 
 import json
 import shutil
@@ -161,13 +159,6 @@ def start(capsys, tmp_path, flow, roles, run_id):
     return json.loads(out), RunStore(runs, run_id)
 
 
-def test_short_module_has_only_functions():
-    text = (SHORT / "kurz.py").read_text(encoding="utf-8")
-    assert len(text.splitlines()) <= 15
-    assert "import" not in text
-    assert "package_ops" not in text
-
-
 def test_short_package_finishes_with_mock(root, tmp_path, capsys):
     result, store = start(
         capsys, tmp_path, "kurz", {"reader": ['{"event": "done"}']},
@@ -176,6 +167,9 @@ def test_short_package_finishes_with_mock(root, tmp_path, capsys):
     assert result["status"] == "finished"
     assert result["state"] == "finished"
     assert store.load_record()["data"]["lines"] == 3
+    turns = store.run_dir / "handoffs" / "turns"
+    (handoff,) = turns.glob("*-reader.md")
+    assert "notiz.txt hat 3 Zeilen." in handoff.read_text("utf-8")
 
 
 def test_answer_without_event_is_a_protocol_error(
@@ -191,7 +185,10 @@ def test_answer_without_event_is_a_protocol_error(
 
 
 def test_projection_renders_the_handoff_of_the_short_package(root):
-    assert project_turn("kurz", "read").text.startswith("Auftrag x-1")
+    counted = '{"event": "counted", "lines": 3}'
+    text = project_turn("kurz", "read", (("count", counted),)).text
+    assert text.startswith("Auftrag x-1")
+    assert "notiz.txt hat 3 Zeilen." in text
 
 
 def test_pattern_with_own_state_and_function_finishes(
