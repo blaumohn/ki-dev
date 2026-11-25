@@ -312,22 +312,28 @@ returns `passed` or an object with `event = "rejected"` and a
 nonblank message in `meldung`. The example checks that `answer.name`
 contains text.
 
-Also use the `[op.take]`, `[op.publish]`, and `[op.merge]` bindings
-from the [example workflow](../workflows/reihe/reihe.toml). The package's
-ops module imports the supplied `take` function and the `PLUG` context
-plug. `publish` and `merge` call the catalog operations `series.publish`
-and `series.merge`. The `usage_group = ["package"]` projection in
+Also use the `[op.take]`, `[op.publish]`, `[op.sample]`,
+`[op.discard]`, and `[op.merge]` bindings from the
+[example workflow](../workflows/reihe/reihe.toml). The package's ops
+module imports the supplied `take` and `sample` functions and the
+`PLUG` context plug. `publish`, `discard`, and `merge` call the catalog
+operations `series.publish`, `series.discard`, and `series.merge`. The `usage_group = ["package"]` projection in
 `[op.take].output` associates calls in the run history with their input
 paths.
 
 The run profile can set the input glob, the assignment path, and the
-attempt limit under `[params.take]`. These are the example defaults.
+attempt limit under `[params.take]`, and the sample size `n` under
+`[params.sample]`. These are the example defaults. Besides `worker`,
+the profile also assigns an executor to the `review` role.
 
 ```toml
 [params.take]
 pakete = "packages/*.json"
 auftrag = "auftrag.md"
 versuche = 2
+
+[params.sample]
+n = 3
 
 [limits]
 max_steps = 1000
@@ -344,6 +350,21 @@ The workflow publishes accepted answers atomically under
 with an existing result file. `results/summary.json` contains the
 answers and skipped packages with their messages. `history RUN`
 reports the sum of fresh tokens across all calls for each package.
+
+After the last package, `sample` randomly draws `n` pairs of package
+and published result and stores them under `sample` in the run data.
+If the series has fewer results than `n`, the review reads all of
+them; without any result, the run merges without a review. The
+`review` role reads the pairs in a fresh session, without a diff. It
+answers `{"event":"PASS"}` to merge. A rejection names a reason for
+each drawn package, for example
+`{"event":"rejected","findings":[{"package":"packages/b.json","reason":"name missing"}]}`.
+The run then pauses with the pairs and reasons. With
+`{"event":"correct"}`, it discards only the named results, recomputes
+those packages in fresh sessions, and draws a new sample. With
+`{"event":"accept"}`, it merges anyway and records the rejection under
+`accepted_sample_rejection` in the run data and in
+`results/summary.json`.
 For long runs, increase `max_steps` and `max_agent_calls` under
 `[limits]`.
 

@@ -5,14 +5,19 @@ final = ["finished"]
 beads = "read"
 worktree = "read"
 
+[roles.review]
+beads = "read"
+worktree = "read"
+purpose = "review"
+
 [vocabulary]
-kinds = ["machine", "work", "decision", "final"]
-events = ["selected", "exhausted", "submitted", "passed", "rejected", "published", "skip", "retry", "merged"]
-operations = ["take", "turn", "pruefen", "publish", "ask", "merge"]
+kinds = ["machine", "work", "review", "decision", "final"]
+events = ["selected", "exhausted", "submitted", "passed", "rejected", "published", "skip", "retry", "drawn", "empty", "PASS", "correct", "accept", "discarded", "merged"]
+operations = ["take", "turn", "pruefen", "publish", "sample", "ask", "discard", "merge"]
 guards = ["attempts_left"]
-actions = ["reset_attempts", "remember_rejection", "note_exhausted", "skip_package", "clear_check_message"]
-escalations = ["package_attempts_exhausted"]
-context = ["check_feedback"]
+actions = ["reset_attempts", "remember_rejection", "note_exhausted", "skip_package", "clear_check_message", "note_sample_rejection", "accept_sample_rejection"]
+escalations = ["package_attempts_exhausted", "sample_rejected"]
+context = ["check_feedback", "sample_pairs"]
 
 [[state]]
 id = "finished"
@@ -49,6 +54,41 @@ local = "decision"
 kind = "decision"
 operation = [{ do = "ask", input = { package = "take", check_message = "check" } }]
 
+# Stichprobe nach dem letzten Paket: sample zieht n Paare aus Paket
+# und Ergebnis, review liest sie ohne Diff in einer frischen Sitzung.
+[[pattern.reihe.state]]
+local = "sample"
+kind = "machine"
+operation = [{ do = "sample", repeatable = true }]
+
+[[pattern.reihe.state]]
+local = "review"
+kind = "review"
+operation = [
+  { do = "turn", role = "review", session = "fresh", context = [{ use = "sample_pairs" }], input = { sample = "sample", assignment = "take" } },
+]
+
+# PASS ohne Befunde; rejected nennt je gezogenem Paket den Grund.
+[pattern.reihe.state.answer_schema]
+if = { properties = { event = { const = "rejected" } } }
+then = { required = ["findings"] }
+else = { not = { required = ["findings"] } }
+
+[pattern.reihe.state.answer_schema.properties.findings]
+type = "array"
+minItems = 1
+items = { type = "object", required = ["package", "reason"], additionalProperties = false, properties = { package = { type = "string", pattern = "\\S" }, reason = { type = "string", pattern = "\\S" } } }
+
+[[pattern.reihe.state]]
+local = "sample_decision"
+kind = "decision"
+operation = [{ do = "ask", input = { sample_rejection = "review" } }]
+
+[[pattern.reihe.state]]
+local = "discard"
+kind = "machine"
+operation = [{ do = "discard", repeatable = true }]
+
 [[pattern.reihe.state]]
 local = "merge"
 kind = "machine"
@@ -63,7 +103,7 @@ actions = ["reset_attempts", "clear_check_message"]
 [[pattern.reihe.transition]]
 source = "take"
 event = "exhausted"
-target = "merge"
+target = "sample"
 
 [[pattern.reihe.transition]]
 source = "work"
@@ -105,6 +145,48 @@ source = "decision"
 event = "retry"
 target = "work"
 actions = ["reset_attempts"]
+
+[[pattern.reihe.transition]]
+source = "sample"
+event = "drawn"
+target = "review"
+
+# Ohne veröffentlichtes Ergebnis (alle Pakete übersprungen) gibt es
+# nichts zu prüfen.
+[[pattern.reihe.transition]]
+source = "sample"
+event = "empty"
+target = "merge"
+
+[[pattern.reihe.transition]]
+source = "review"
+event = "PASS"
+target = "merge"
+
+[[pattern.reihe.transition]]
+source = "review"
+event = "rejected"
+target = "sample_decision"
+actions = ["note_sample_rejection"]
+escalation = "sample_rejected"
+
+# correct verwirft die genannten Ergebnisse; take rechnet sie frisch
+# neu, danach folgt eine neue Stichprobe.
+[[pattern.reihe.transition]]
+source = "sample_decision"
+event = "correct"
+target = "discard"
+
+[[pattern.reihe.transition]]
+source = "discard"
+event = "discarded"
+target = "take"
+
+[[pattern.reihe.transition]]
+source = "sample_decision"
+event = "accept"
+target = "merge"
+actions = ["accept_sample_rejection"]
 
 [[pattern.reihe.transition]]
 source = "merge"

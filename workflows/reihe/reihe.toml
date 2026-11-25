@@ -7,7 +7,7 @@ pattern_catalog = ["ki_dev:reihe"]
 id = "series"
 use = "reihe"
 next = "finished"
-template = { work = "work", decision = "decision" }
+template = { work = "work", decision = "decision", review = "review", sample_decision = "sample-decision" }
 
 [op.pruefen]
 do = "check_name"
@@ -28,9 +28,22 @@ input = ["package", "answer"]
 output = {}
 success = "published"
 
+[op.sample]
+do = "sample"
+input = ["packages", "skipped"]
+output = { sample = ["sample"] }
+events = ["drawn", "empty"]
+params = { n = 3 }
+
+[op.discard]
+do = "series.discard"
+input = ["sample_rejection"]
+output = {}
+success = "discarded"
+
 [op.merge]
 do = "series.merge"
-input = ["packages", "skipped"]
+input = ["packages", "skipped", "accepted_sample_rejection"]
 output = {}
 success = "merged"
 

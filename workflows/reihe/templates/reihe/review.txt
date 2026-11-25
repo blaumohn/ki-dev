@@ -1,0 +1,5 @@
+Prüfe eine Stichprobe der Reihe zum Auftrag ${assignment}. Lies je Paar
+das Eingabepaket und sein Ergebnis; einen Diff gibt es nicht.
+Antworte als JSON mit {"event":"PASS"}, wenn alle Ergebnisse den Auftrag
+erfüllen. Sonst antworte mit event = "rejected" und im Feld findings je
+abgelehntem Paket {"package": "PAKETPFAD", "reason": "GRUND"}.

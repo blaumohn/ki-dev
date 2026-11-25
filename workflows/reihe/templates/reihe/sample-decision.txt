@@ -1,0 +1,7 @@
+Die Review hat die Stichprobe abgelehnt:
+${sample_rejection}
+
+Antworte mit {"event":"correct"}, um nur diese Pakete zu verwerfen und
+frisch neu zu rechnen (danach folgt eine neue Stichprobe), oder mit
+{"event":"accept"}, um trotzdem zusammenzuführen; die Ablehnung steht
+dann in results/summary.json.

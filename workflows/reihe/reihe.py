@@ -1,6 +1,7 @@
 """Beispielpaket für einen Auftrag an mehrere Eingabedateien."""
 
 from ki_dev.flow_ops.reihe import PLUG as PLUG
+from ki_dev.flow_ops.reihe import sample as sample
 from ki_dev.flow_ops.reihe import take as take
 
 

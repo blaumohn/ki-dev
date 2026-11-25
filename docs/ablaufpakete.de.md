@@ -758,23 +758,30 @@ Sie gibt `passed` oder ein Objekt mit `event = "rejected"` und
 einem nichtleeren Text in `meldung` zurück. Im Beispiel prüft die
 Funktion, ob `answer.name` einen Text enthält.
 
-Übernimm auch die Bindungen `[op.take]`, `[op.publish]` und
-`[op.merge]` aus dem [Beispielablauf](../workflows/reihe/reihe.toml).
-Das Ops-Modul bindet die mitgelieferte Funktion `take` und den
-Kontext-Plug `PLUG` ein. `publish` und `merge` rufen die
-Katalogoperationen `series.publish` und `series.merge` auf.
+Übernimm auch die Bindungen `[op.take]`, `[op.publish]`,
+`[op.sample]`, `[op.discard]` und `[op.merge]` aus dem
+[Beispielablauf](../workflows/reihe/reihe.toml). Das Ops-Modul bindet
+die mitgelieferten Funktionen `take` und `sample` und den Kontext-Plug
+`PLUG` ein. `publish`, `discard` und `merge` rufen die
+Katalogoperationen `series.publish`, `series.discard` und
+`series.merge` auf.
 Die Projektion `usage_group = ["package"]` in `[op.take].output`
 ordnet die Aufrufe im Laufprotokoll ihrem Eingabepfad zu.
 
 Im Laufprofil setzt `[params.take]` den relativen Eingabe-Glob, die
-Auftragsdatei und die Zahl der Prüfversuche. Hier stehen die
-Startwerte des Beispiels.
+Auftragsdatei und die Zahl der Prüfversuche, `[params.sample]` den
+Umfang `n` der Stichprobe. Hier stehen die Startwerte des Beispiels.
+Das Profil weist neben `worker` auch der Rolle `review` einen
+Executor zu.
 
 ```toml
 [params.take]
 pakete = "packages/*.json"
 auftrag = "auftrag.md"
 versuche = 2
+
+[params.sample]
+n = 3
 
 [limits]
 max_steps = 1000
@@ -791,6 +798,21 @@ Der Ablauf veröffentlicht nur bestandene Antworten atomar unter
 überspringt er bei der Paketauswahl. `results/summary.json` enthält
 die Antworten und die übersprungenen Pakete mit ihren Meldungen.
 `history LAUF` summiert die frischen Tokens aller Aufrufe je Paket.
+
+Nach dem letzten Paket zieht `sample` zufällig `n` Paare aus Paket
+und veröffentlichtem Ergebnis und legt sie unter `sample` in den
+Laufdaten ab. Hat die Reihe weniger Ergebnisse als `n`, prüft die
+Review alle; ohne Ergebnis führt der Lauf ohne Review zusammen. Die
+Rolle `review` liest die Paare in einer frischen Sitzung, ohne Diff.
+Sie antwortet mit `{"event":"PASS"}`, dann führt der Lauf zusammen.
+Eine Ablehnung nennt je gezogenem Paket einen Grund, etwa
+`{"event":"rejected","findings":[{"package":"packages/b.json","reason":"Name fehlt"}]}`.
+Der Lauf hält dann mit den Paaren und Gründen. Mit
+`{"event":"correct"}` verwirft er nur die genannten Ergebnisse, rechnet
+diese Pakete in frischen Sitzungen neu und zieht danach eine neue
+Stichprobe. Mit `{"event":"accept"}` führt er trotzdem zusammen und
+vermerkt die Ablehnung unter `accepted_sample_rejection` in den
+Laufdaten und in `results/summary.json`.
 Für lange Reihen lassen sich `max_steps` und `max_agent_calls`
 unter `[limits]` erhöhen.
 
