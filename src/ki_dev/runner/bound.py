@@ -1,4 +1,4 @@
-"""Ausführung gebundener Katalogoperationen mit geprüften Nutzdaten."""
+"""Ausführung gebundener Operationen mit geprüften Nutzdaten."""
 
 from __future__ import annotations
 
@@ -20,9 +20,12 @@ class BoundOperations:
         self,
         bindings: Mapping[str, Binding],
         catalog: Mapping[str, OperationSpec],
+        *,
+        binding_specs: Mapping[str, OperationSpec] | None = None,
     ) -> None:
         self.bindings = bindings
         self.catalog = catalog
+        self._binding_specs = binding_specs or {}
         for name, binding in bindings.items():
             raw = {
                 k: v
@@ -33,7 +36,10 @@ class BoundOperations:
             if binding.events:
                 raw["events"] = list(binding.events)
             validate(raw, BINDING_SCHEMA, f"op.{name}")
-            if binding.do not in catalog:
+            if (
+                name not in self._binding_specs
+                and binding.do not in catalog
+            ):
                 raise BindingError(
                     f"op.{name}.do: unbekannte Operation"
                 )
@@ -44,15 +50,15 @@ class BoundOperations:
         Externe Erfassung bleibt außerhalb der Zustandsmaschine;
         explizite Eingaben haben Vorrang vor Katalog-Defaults.
         """
-        for binding in self.bindings.values():
-            defaults = self.catalog[binding.do].input_defaults or {}
+        for name, binding in self.bindings.items():
+            defaults = self._spec(name).input_defaults or {}
             for key in binding.input:
                 if data.get(key) is None and key in defaults:
                     data[key] = defaults[key]()
 
     def execute(self, name: str, data: Mapping[str, object]) -> object:
         args = self.inputs(name, data)
-        spec = self.catalog[self.bindings[name].do]
+        spec = self._spec(name)
         artifact = spec.execute(*args)
         self.accept(name, artifact)
         return artifact
@@ -64,14 +70,14 @@ class BoundOperations:
             if key not in data:
                 raise BindingError(f"op.{name}.input.{key}: fehlt")
             args.append(data[key])
-        spec = self.catalog[binding.do]
+        spec = self._spec(name)
         validate(args, spec.input_schema, f"op.{name}.input")
         return args
 
     def accept(self, name: str, artifact: object) -> tuple[dict, str]:
         """Auch persistierte Artefakte vor ihrer Übernahme prüfen."""
         binding = self.bindings[name]
-        spec = self.catalog[binding.do]
+        spec = self._spec(name)
         validate(artifact, spec.output_schema, f"op.{name}.output")
         if spec.normalize is not None:
             artifact = spec.normalize(artifact)
@@ -95,3 +101,8 @@ class BoundOperations:
             else project(artifact, binding.output)
         )
         return update, event
+
+    def _spec(self, name: str) -> OperationSpec:
+        if name in self._binding_specs:
+            return self._binding_specs[name]
+        return self.catalog[self.bindings[name].do]

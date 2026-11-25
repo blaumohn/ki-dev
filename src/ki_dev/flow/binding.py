@@ -1,4 +1,4 @@
-"""Bindungsvertrag eines Ablaufs: welche Katalogoperation ein
+"""Bindungsvertrag eines Ablaufs: welche Operation ein
 Zustand nutzt, welche Laufdaten sie liest und welche Ereignisse sie
 liefert. Reine Daten und JSON Schema; ausgeführt wird im Ausführer
 (:mod:`ki_dev.runner.bound`)."""
@@ -21,6 +21,12 @@ PROJECTION = {
     "propertyNames": NAME,
     "additionalProperties": PATH,
 }
+ParamValue = str | int | float | bool
+OpParams = dict[str, ParamValue]
+PARAMS_SCHEMA = {
+    "type": "object",
+    "additionalProperties": {"type": ["string", "number", "boolean"]},
+}
 BINDING_SCHEMA = {
     "type": "object",
     "required": ["do", "input", "output"],
@@ -29,6 +35,7 @@ BINDING_SCHEMA = {
         "do": QUALIFIED,
         "input": {"type": "array", "items": NAME},
         "output": {"oneOf": [NAME, PROJECTION]},
+        "params": PARAMS_SCHEMA,
         "payload": PROJECTION,
         "role": NAME,
         "success": NAME,
@@ -43,6 +50,11 @@ BINDING_SCHEMA = {
         {"required": ["success"], "not": {"required": ["events"]}},
         {"required": ["events"], "not": {"required": ["success"]}},
     ],
+    "if": {
+        "required": ["do"],
+        "properties": {"do": {"pattern": r"\."}},
+    },
+    "then": {"properties": {"params": {"not": {}}}},
 }
 BINDINGS_SCHEMA = {
     "type": "object",
@@ -79,6 +91,7 @@ class Binding:
     events: tuple[str, ...] = ()
     payload: Mapping[str, list[str]] | None = None
     role: str | None = None
+    params: OpParams | None = None
 
     @property
     def emitted(self) -> tuple[str, ...]:
@@ -96,6 +109,7 @@ def parse_bindings(raw: object) -> dict[str, Binding]:
             tuple(item.get("events", ())),
             item.get("payload"),
             item.get("role"),
+            item.get("params"),
         )
         for name, item in raw.items()
     }

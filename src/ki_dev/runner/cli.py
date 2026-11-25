@@ -88,6 +88,7 @@ from ki_dev.runner.profile import (
     limits,
     load_profile,
 )
+from ki_dev.runner.profile_params import validate_params
 from ki_dev.runner.resume import (
     SourceHaltError,
     profile_path,
@@ -211,6 +212,7 @@ def start_run(
 ) -> dict:
     """Profil prüfen und den Paket-Ausführer vollständig verbinden."""
     profile = load_profile(profile_path(profile_name))
+    validate_params(profile.params, flow.bindings)
     overrides = resolve(adapter or [], profile.roles)
     container_process(profile.container)
     roles = {
@@ -289,7 +291,7 @@ def _runner(
             resolve_checks().config, preflight.extra, preflight.skip,
         )
     call = replace(call, finalizer=_finalizer(profile.finalization))
-    package = Package.create(flow, ops, call)
+    package = Package.create(flow, ops, call, params=profile.params)
     rendering = Rendering(
         issue, flow, ops, guideline_choice(flow),
         load_base_max_chars(Path.cwd()),

@@ -20,7 +20,7 @@ from typing import Protocol
 from jsonschema import Draft202012Validator
 from jsonschema.exceptions import SchemaError
 
-from ki_dev.flow.binding import OperationSpec
+from ki_dev.flow.binding import OperationSpec, ParamValue
 from ki_dev.flow.model import Flow, FlowError, Transition
 from ki_dev.flow.package import import_ops
 from ki_dev.handoff.options import (
@@ -116,6 +116,18 @@ class PackageOps(Protocol):
 
 def load_package_ops(flow: Flow) -> PackageOps:
     """Ops und Antwortschemata des Pakets für den Ausführer laden."""
+    ops = _load_package_ops(flow)
+    functions = ops.functions if isinstance(ops, FunctionOps) else {}
+    for name, binding in flow.bindings.items():
+        if binding.params is not None and name not in functions:
+            raise FlowError(
+                f"{flow.name}.toml: op.{name}.params: "
+                "nur für Bindungen von Paketfunktionen zulässig"
+            )
+    return ops
+
+
+def _load_package_ops(flow: Flow) -> PackageOps:
     if flow.ops is None:
         raise FlowError(f"{flow.name}.toml: kein ops-Modul deklariert")
     module = import_ops(flow)
@@ -165,7 +177,7 @@ def _default_ops(flow: Flow, module: ModuleType) -> PackageOps:
     base: PackageOps = EventOps(flow)
     if flow.pattern_ops is not None:
         pattern = replace(flow, ops=flow.pattern_ops, pattern_ops=None)
-        base = load_package_ops(pattern)
+        base = _load_package_ops(pattern)
     functions = package_functions(
         flow, module, pattern=flow.pattern_ops is not None
     )
@@ -234,8 +246,7 @@ class EventOps:
 
 @dataclass(frozen=True)
 class FunctionOps:
-    """Ops der Basis, deren Katalog um die Funktionen des Moduls
-    ergänzt ist; der Arbeitsordner gilt ab dem Aufbau des Katalogs."""
+    """Ops der Basis, ergänzt um Paketfunktionen je Bindung."""
 
     base: PackageOps
     functions: Mapping[str, PackageFunction]
@@ -257,13 +268,15 @@ class FunctionOps:
         return self.base.output_schemas
 
     def catalog(self, call: Call) -> Mapping[str, OperationSpec]:
+        return self.base.catalog(call)
+
+    def binding_specs(
+        self, overrides: Mapping[str, Mapping[str, ParamValue]]
+    ) -> dict[str, OperationSpec]:
         workdir = Path.cwd()
         return {
-            **self.base.catalog(call),
-            **{
-                name: function.spec(workdir)
-                for name, function in self.functions.items()
-            },
+            name: function.spec(workdir, overrides.get(name, {}))
+            for name, function in self.functions.items()
         }
 
     def read(

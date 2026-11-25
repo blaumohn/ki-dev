@@ -30,6 +30,36 @@ names a catalogue operation of the pattern catalogue (for example
 `checks.preflight`). A missing function is a load error naming the
 package path and the name.
 
+`params` in `[op.NAME]` declares default values for a package function.
+Only bindings of package functions accept this field. A catalogue
+binding with `params` causes a load error naming the flow and operation.
+The function reads the effective values through `ctx.params`. With no
+defaults, the mapping is empty.
+
+```toml
+[op.score]
+do = "score"
+input = []
+output = "score"
+events = ["scored"]
+params = { threshold = 0.80, sample_size = 50 }
+```
+
+The profile can override individual defaults for the run:
+
+```toml
+[params.score]
+threshold = 0.87
+```
+
+The function receives `threshold = 0.87` and `sample_size = 50`.
+Defaults can be strings, numbers, or booleans. Each override must match
+the default's type. An integer is also accepted for a floating-point
+default. An unknown operation, a missing default, or an incompatible
+type produces a profile error before the run, naming the operation and
+key. `status` shows the profile values by operation under `params`.
+Catalogue operations receive their declared inputs through `input`.
+
 Next to a framework pattern (`pattern_catalog = ["ki_dev:review"]`),
 the flow's `[vocabulary]` adds its own names to the pattern's
 vocabulary (for example the state kind `machine` for an own state). A

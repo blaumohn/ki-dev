@@ -11,11 +11,11 @@ weiteren Laufdaten.
 from __future__ import annotations
 
 from collections.abc import Callable, Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 from types import ModuleType
 
-from ki_dev.flow.binding import OperationSpec
+from ki_dev.flow.binding import Binding, OperationSpec, ParamValue
 from ki_dev.flow.model import Flow, FlowError
 
 EVENT = "event"
@@ -23,24 +23,28 @@ EVENT = "event"
 
 @dataclass(frozen=True)
 class Context:
-    """Was eine Paketfunktion erhält: Arbeitsordner des Laufs und die
-    Eingaben ihrer Bindung (``input`` von ``[op.NAME]``) nach Namen."""
+    """Eingaben und wirksame Parameter der Bindung."""
 
     workdir: Path
     inputs: Mapping[str, object]
+    params: Mapping[str, ParamValue] = field(default_factory=dict)
 
 
 @dataclass(frozen=True)
 class PackageFunction:
     function: Callable[[Context], object]
-    inputs: tuple[str, ...]
+    binding: Binding
 
-    def spec(self, workdir: Path) -> OperationSpec:
-        """Katalogeintrag mit dem einmal erfassten Arbeitsordner."""
+    def spec(
+        self, workdir: Path, overrides: Mapping[str, ParamValue]
+    ) -> OperationSpec:
+        """Operation mit Arbeitsordner und Parametern dieses Laufs."""
+        params = {**(self.binding.params or {}), **overrides}
+
         def execute(*args: object) -> object:
-            inputs = dict(zip(self.inputs, args, strict=True))
-            result = self.function(Context(workdir, inputs))
-            return _event_object(result)
+            inputs = dict(zip(self.binding.input, args, strict=True))
+            context = Context(workdir, inputs, dict(params))
+            return _event_object(self.function(context))
 
         return OperationSpec(
             execute,
@@ -52,10 +56,11 @@ class PackageFunction:
 def package_functions(
     flow: Flow, module: ModuleType, *, pattern: bool
 ) -> dict[str, PackageFunction]:
-    """Funktionen, die die Bindungen des Ablaufs nennen; eine fehlende
+    """Funktionen je Bindung des Ablaufs; eine fehlende
     ist ein Ladefehler mit Paketpfad und Name. Ohne Musterkatalog
     (``pattern``) muss jede Bindung eine Funktion nennen."""
     found: dict[str, PackageFunction] = {}
+    inputs: dict[str, tuple[str, ...]] = {}
     for name, binding in flow.bindings.items():
         if "." in binding.do and pattern:
             continue
@@ -65,14 +70,13 @@ def package_functions(
                 f"{_label(flow, module)}: op.{name}.do {binding.do} "
                 "ist keine Funktion des Moduls"
             )
-        known = found.setdefault(
-            binding.do, PackageFunction(function, binding.input)
-        )
-        if known.inputs != binding.input:
+        known = inputs.setdefault(binding.do, binding.input)
+        if known != binding.input:
             raise FlowError(
                 f"{_label(flow, module)}: op.{name}.input weicht von "
                 f"einer anderen Bindung von {binding.do} ab"
             )
+        found[name] = PackageFunction(function, binding)
     return found
 
 

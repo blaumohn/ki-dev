@@ -105,7 +105,20 @@ process_retries = 3
 
 [flow_limits]            # Ablauf: Runden
 changes_rounds = 5
+
+# Beispiel für ein Paket mit eigener Operation score
+# [params.score]
+# threshold = 0.87
 ```
+
+`[params.NAME]` überschreibt einzelne Startwerte aus der Bindung
+`[op.NAME]` einer Paketfunktion. Operation und Schlüssel müssen im Ablauf
+deklariert sein, und der Wert muss zum Typ des Startwerts passen. Die
+Parameter stehen beim Start fest. `resume` verwendet die
+gespeicherten Werte auch nach einer Änderung der Profildatei.
+`resume --profile` weist abweichende Parameter zurück. `status`
+zeigt die beim Start gesetzten Profilwerte unter `params` je Operation.
+[Beispiel für Paket und Profil](ablaufpakete.de.md#paket-mit-eigener-operation).
 
 Weist ki-dev eine Antwort als Vertragsfehler ab, wiederholt der Ablauf
 die Operation (`protocol_attempts`, laufweit); die Wiederholung nennt der

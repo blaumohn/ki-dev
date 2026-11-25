@@ -244,6 +244,37 @@ ein `do` mit Punkt nennt eine Katalogoperation des Musterkatalogs
 (z. B. `checks.preflight`). Fehlt die Funktion, endet das Laden mit
 Paketpfad und Name.
 
+`params` in `[op.NAME]` legt die Startwerte einer Paketfunktion fest.
+Das Feld ist nur für Bindungen von Paketfunktionen zulässig. Eine
+Katalogbindung mit `params` führt zu einem Ladefehler mit Ablauf und Op.
+Die Funktion liest die wirksamen Werte über `ctx.params`. Ohne Startwerte
+ist das Mapping leer.
+
+```toml
+[op.score]
+do = "score"
+input = []
+output = "score"
+events = ["scored"]
+params = { threshold = 0.80, sample_size = 50 }
+```
+
+Das Profil kann einzelne Startwerte für den Lauf überschreiben:
+
+```toml
+[params.score]
+threshold = 0.87
+```
+
+Damit erhält die Funktion `threshold = 0.87` und `sample_size = 50`.
+Startwerte können Zeichenketten, Zahlen oder Wahrheitswerte sein. Ein
+Profilwert muss denselben Typ haben wie der Startwert. Für eine
+Kommazahl ist auch eine ganze Zahl zulässig. Unbekannte Operationen,
+fehlende Startwerte und falsche Typen führen vor dem Lauf zu einem
+Profilfehler mit Op und Schlüssel. `status` zeigt unter `params` die
+Profilwerte je Operation. Katalogoperationen erhalten ihre deklarierten
+Eingaben über `input`.
+
 Neben einem Muster des Gerüsts (`pattern_catalog = ["ki_dev:review"]`)
 ergänzt `[vocabulary]` des Ablaufs das Vokabular des Musters um eigene
 Namen (etwa die Zustandsart `machine` für einen eigenen Zustand). Ein

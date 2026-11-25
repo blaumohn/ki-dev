@@ -38,6 +38,7 @@ from ki_dev.runner.profile import (
     limits,
     load_profile,
 )
+from ki_dev.runner.profile_params import validate_params
 from ki_dev.runner.safety import SafetyStop
 from ki_dev.runner.session_handoff import (
     answer_examples,
@@ -98,7 +99,7 @@ def _stored(store: RunStore, record: dict) -> Profile:
 
 def refresh(old: Profile, new: Profile) -> Profile:
     """Nur Grenzwerte austauschen; Identität und Ausführung bewahren."""
-    for name in ("workdir", "access_profile", "container",
+    for name in ("workdir", "access_profile", "container", "params",
                  "finalization", "tests", "usage_task"):
         before, after = getattr(old, name), getattr(new, name)
         if name == "workdir":
@@ -216,9 +217,7 @@ def resume_run(
     if not isinstance(record, dict):
         raise RunStoreError(f"Lauf {store.run_id}: Datensatz fehlt")
     old = _stored(store, record) if adapter else None
-    overrides = (
-        resolve_adapter(adapter, old.roles) if old is not None else {}
-    )
+    overrides = resolve_adapter(adapter, old.roles) if old else {}
     status = record["status"]
     if (status == "awaiting_input"
             and flow.state(record["state"]).kind == "source"):
@@ -263,12 +262,13 @@ def resume_run(
             )
         except (OSError, UnicodeError, ValueError) as exc:
             raise ValueError(f"{reconcile_result}: {exc}") from exc
-    if old is None:
-        old = _stored(store, record)
-    profile = (
-        old if profile_name is None
-        else refresh(old, load_profile(profile_path(profile_name)))
-    )
+    old = old or _stored(store, record)
+    profile = old
+    if profile_name is not None:
+        profile = load_profile(profile_path(profile_name))
+    validate_params(profile.params, flow.bindings)
+    if profile is not old:
+        profile = refresh(old, profile)
     with chdir(profile.workdir):
         issue = read_issue(record["data"]["bead_id"], Path.cwd())
         runner = build(

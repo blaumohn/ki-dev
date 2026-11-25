@@ -12,7 +12,7 @@ import math
 import sys
 import tomllib
 from copy import deepcopy
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from functools import partial
 from pathlib import Path
 
@@ -31,6 +31,7 @@ from ki_dev.adapter.executors import (
 )
 from ki_dev.adapter.executors.contract import TurnBudget
 from ki_dev.adapter.registry import executor_specs
+from ki_dev.flow.binding import OpParams
 from ki_dev.run_store import RunStore
 from ki_dev.runner.container import container_process
 from ki_dev.runner.limits import (
@@ -40,13 +41,10 @@ from ki_dev.runner.limits import (
     RUN_DEFAULTS,
     RUN_SCHEMA,
 )
+from ki_dev.runner.profile_params import OVERRIDE_SCHEMA, ProfileError
 from ki_dev.usage_accounting import metadata
 
 DEFAULT_CHECK_TIMEOUT_S = 360.0
-
-
-class ProfileError(ValueError):
-    """Ungültiges Profil; Diagnosen nennen Feldpfade, keine Werte."""
 
 
 # JSON Schema zählt auch 1.0 als integer; die Python-Verträge der
@@ -72,6 +70,7 @@ class Profile:
     tests: list[dict]
     usage_task: dict[str, str] | None = None
     recheck: dict | None = None
+    params: dict[str, OpParams] = field(default_factory=dict)
 
 
 _TEXT = {"type": "string", "pattern": r"\S"}
@@ -175,6 +174,7 @@ def profile_schema() -> dict:
             "flow_limits": {
                 "type": "object", "additionalProperties": COUNT
             },
+            "params": OVERRIDE_SCHEMA,
             "container": _CONTAINER,
             "finalization": _FINALIZATION,
             "tests": {"type": "array", "items": _CHECK},
@@ -307,6 +307,7 @@ def load_profile(path: Path) -> Profile:
             {"timeout_s": DEFAULT_CHECK_TIMEOUT_S, **raw["recheck"]}
             if "recheck" in raw else None
         ),
+        params=raw.get("params", {}),
     )
 
 

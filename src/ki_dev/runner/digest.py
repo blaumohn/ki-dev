@@ -15,6 +15,10 @@ def flow_digest(flow: Flow) -> str:
     document.pop("edges")
     # Der Ort des Pakets gehört nicht zum Ablauf (verschiebbar).
     document.pop("root")
+    # Bindungen ohne Parameter behalten ihren Fingerabdruck.
+    for binding in document["bindings"].values():
+        if not binding["params"]:
+            binding.pop("params")
     encoded = json.dumps([document, RUN_DOC], sort_keys=True)
     return hashlib.sha256(encoded.encode()).hexdigest()
 

@@ -45,6 +45,7 @@ do = "count_lines"
 input = []
 output = { lines = ["lines"] }
 events = ["counted"]
+params = { threshold = 0.8 }
 
 [[phase]]
 id = "write"
@@ -277,3 +278,112 @@ def test_package_ops_that_is_not_callable_is_a_load_error(
     )
     assert str(module) in line
     assert "package_ops" in line
+
+
+@pytest.fixture
+def param_package(root):
+    module = root / "kurz.py"
+    module.write_text(
+        module.read_text(encoding="utf-8")
+        + '\n\n_original = count_lines\n\n'
+        'def count_lines(ctx):\n'
+        '    return {**_original(ctx), "seen_params": ctx.params}\n',
+        encoding="utf-8",
+    )
+    path = root / "kurz.toml"
+    path.write_text(path.read_text(encoding="utf-8").replace(
+        'output = { lines = ["lines"] }',
+        'output = { lines = ["lines"], seen_params = ["seen_params"] }',
+    ), encoding="utf-8")
+    return path
+
+
+DEFAULT_PARAMS = (
+    'threshold = 0.8, cap = 3, label = "Probe", enabled = true'
+)
+
+
+def add_binding_params(path, values):
+    path.write_text(path.read_text(encoding="utf-8").replace(
+        '[op.count]\n', f'[op.count]\nparams = {{ {values} }}\n',
+    ), encoding="utf-8")
+
+
+@pytest.mark.parametrize(("defaults", "override", "expected"), [
+    (None, "", {}),
+    (DEFAULT_PARAMS, "", {
+        "threshold": 0.8, "cap": 3, "label": "Probe", "enabled": True,
+    }),
+    (DEFAULT_PARAMS, "threshold = 2\nenabled = false\n", {
+        "threshold": 2, "cap": 3, "label": "Probe", "enabled": False,
+    }),
+])
+def test_function_receives_effective_params_and_status_shows_overrides(
+    param_package, tmp_path, capsys, defaults, override, expected,
+):
+    if defaults is not None:
+        add_binding_params(param_package, defaults)
+    path = profile(tmp_path, {"reader": ['{"event": "done"}']})
+    if override:
+        with path.open("a", encoding="utf-8") as target:
+            target.write("[params.count]\n" + override)
+    runs = tmp_path / "runs"
+    invoke(
+        capsys, "-f", "kurz", "start", "x-1",
+        "--profile", str(path), "--run-id", "params",
+        "--runs-dir", str(runs),
+    )
+    record = RunStore(runs, "params").load_record()
+    assert record["data"]["seen_params"] == expected
+    out, _ = invoke(
+        capsys, "-f", "kurz", "status", "params",
+        "--runs-dir", str(runs),
+    )
+    overrides = {"count": {"threshold": 2, "enabled": False}}
+    status = json.loads(out)
+    assert status.get("params", {}) == (overrides if override else {})
+
+
+@pytest.mark.parametrize(("defaults", "table", "setting", "field"), [
+    (True, "missing", 'cap = 3', "params.missing.cap"),
+    (True, "turn", 'cap = 3', "params.turn.cap"),
+    (False, "count", 'cap = 3', "params.count.cap"),
+    (True, "count", 'unknown = 3', "params.count.unknown"),
+    (True, "count", 'cap = "vertraulich"', "params.count.cap"),
+    (True, "count", 'threshold = true', "params.count.threshold"),
+    (True, "count", 'cap = 3.0', "params.count.cap"),
+    (True, "count", 'enabled = 1', "params.count.enabled"),
+    (True, "count", 'label = ["vertraulich"]', "params.count.label"),
+])
+def test_invalid_profile_params_are_rejected_before_effects(
+    param_package, tmp_path, capsys, monkeypatch,
+    defaults, table, setting, field,
+):
+    if defaults:
+        add_binding_params(param_package, DEFAULT_PARAMS)
+    path = profile(tmp_path, {"reader": []})
+    with path.open("a", encoding="utf-8") as target:
+        target.write(f"[params.{table}]\n{setting}\n")
+    monkeypatch.setattr(
+        cli, "read_issue", lambda *_: pytest.fail("Bead-Zugriff"),
+    )
+    runs = tmp_path / "runs"
+    _, err = invoke(
+        capsys, "-f", "kurz", "start", "x-1", "--profile", str(path),
+        "--runs-dir", str(runs), code=2,
+    )
+    assert f"{field}:" in err
+    assert "vertraulich" not in err
+    assert not runs.exists()
+
+
+@pytest.mark.parametrize(
+    "value", ["[1]", "{ nested = 1 }", "2026-11-25"]
+)
+def test_non_scalar_binding_param_names_flow_and_operation(
+    param_package, value,
+):
+    add_binding_params(param_package, f"threshold = {value}")
+    message = r"kurz\.toml:.*op\.count\.params"
+    with pytest.raises(FlowError, match=message):
+        load_flow_file(param_package)

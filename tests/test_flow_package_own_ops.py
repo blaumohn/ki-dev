@@ -9,6 +9,7 @@ import pytest
 from plumbum import local
 
 from ki_dev.cli import main
+from ki_dev.flow.model import FlowError, load_flow_file
 from ki_dev.ops.context.bead_input import BeadInput
 from ki_dev.run_store import RunStore
 from ki_dev.runner import cli
@@ -291,3 +292,75 @@ def test_documented_example_is_taken_from_the_package():
     example = OPS[OPS.index("    def read("):]
     assert f"```python\n{example}```" in doc
     assert len(example.splitlines()) <= 25
+
+
+@pytest.mark.parametrize("params", ["{}", "{ cap = 3 }"])
+def test_catalog_binding_params_are_a_load_error(package, params):
+    path = package / "zaehlen.toml"
+    path.write_text(FLOW.replace(
+        "[op.advance]\n", f"[op.advance]\nparams = {params}\n",
+    ), encoding="utf-8")
+    message = r"zaehlen\.toml:.*op\.advance\.params"
+    with pytest.raises(FlowError, match=message):
+        load_flow_file(path)
+
+
+def test_custom_catalog_cannot_silently_accept_params(
+    package, tmp_path, capsys,
+):
+    path = package / "zaehlen.toml"
+    path.write_text(FLOW.replace(
+        'do = "count.advance"', 'do = "advance"\nparams = { cap = 3 }',
+    ), encoding="utf-8")
+    module = package / "zaehlen" / "__init__.py"
+    module.write_text(OPS.replace('"count.advance":', '"advance":'),
+                      encoding="utf-8")
+    profile = write_profile(tmp_path, [])
+    _, err = invoke(
+        capsys, "-f", "zaehlen", "start", "x-1",
+        "--profile", str(profile), code=2,
+    )
+    assert "zaehlen.toml: op.advance.params:" in err
+
+
+def test_resume_uses_start_params_after_profile_file_changes(
+    package, tmp_path, capsys,
+):
+    (package / "zaehlen.toml").write_text(
+        FLOW.replace('do = "count.prepare"', 'do = "prepare"')
+        .replace('do = "count.advance"',
+                 'do = "advance"\nparams = { cap = 3 }')
+        .replace('input = ["tasks", "values"]', 'input = []')
+        .replace('context = [{ use = "reading_hint" }]\n', ''),
+        encoding="utf-8",
+    )
+    (package / "zaehlen" / "__init__.py").write_text(
+        'def prepare(ctx):\n'
+        '    return "prepared"\n'
+        '\ndef advance(ctx):\n'
+        '    return {"event": "done", "cap": ctx.params["cap"]}\n',
+        encoding="utf-8",
+    )
+    profile = write_profile(tmp_path, [])
+    profile_text = profile.read_text(encoding="utf-8").replace(
+        'executor = "mock"\nanswers = []', 'executor = "inbox"',
+    )
+    profile_text += "[params.advance]\ncap = 5\n"
+    profile.write_text(profile_text, encoding="utf-8")
+    result, store = start(capsys, tmp_path, profile, "params")
+    assert result["status"] == "awaiting_input"
+    before = store.record_path.read_bytes()
+    profile.write_text(profile_text.replace("cap = 5", "cap = 7"),
+                       encoding="utf-8")
+    resume = (
+        "-f", "zaehlen", "resume", "params", "--runs-dir",
+        str(store.root), "--answer", '{"event":"answered"}',
+    )
+    _, err = invoke(capsys, *resume, "--profile", str(profile), code=2)
+    assert "params: anderer Lauf" in err
+    assert store.record_path.read_bytes() == before
+    out, _ = invoke(capsys, *resume)
+    result = json.loads(out)
+    assert result["status"] == "finished"
+    assert result["params"] == {"advance": {"cap": 5}}
+    assert store.load_record()["data"]["progress"]["cap"] == 5

@@ -50,6 +50,8 @@ def status_document(store: RunStore) -> dict:
         f"rev{record['revision']:06d}-{status}.json"
     )
     hints = {}
+    if params := record["data"].get("profile", {}).get("params"):
+        hints["params"] = params
     if note.exists():
         handoff = store._load_json(note)
         if reason is None:

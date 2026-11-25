@@ -16,7 +16,7 @@ from typing import NamedTuple, cast
 
 from ki_dev.adapter.contract import AnswerPending, TurnPrompt
 from ki_dev.adapter.registry import executor_specs
-from ki_dev.flow.binding import BindingError
+from ki_dev.flow.binding import BindingError, ParamValue
 from ki_dev.flow.model import Flow, Transition
 from ki_dev.fsm import TransitionNotAllowed
 from ki_dev.handoff.boundary import handoff_checks
@@ -24,7 +24,12 @@ from ki_dev.handoff.options import (
     NO_PREFLIGHT_OPTIONS,
     PreflightRequest,
 )
-from ki_dev.handoff.package import AnswerError, Call, PackageOps
+from ki_dev.handoff.package import (
+    AnswerError,
+    Call,
+    FunctionOps,
+    PackageOps,
+)
 from ki_dev.handoff.rendering import (
     Guidelines,
     Rendering,
@@ -139,12 +144,16 @@ class Package:
     answered: tuple[str, str] | None = None
 
     @classmethod
-    def create(cls, flow: Flow, ops: PackageOps, call: Call) -> Package:
+    def create(
+        cls, flow: Flow, ops: PackageOps, call: Call, *,
+        params: Mapping[str, Mapping[str, ParamValue]] | None = None,
+    ) -> Package:
         used = {b.do for b in flow.bindings.values()}
-        catalog = ops.catalog(call)
         bound = BoundOperations(
             flow.bindings,
-            {k: v for k, v in catalog.items() if k in used},
+            {k: v for k, v in ops.catalog(call).items() if k in used},
+            binding_specs=ops.binding_specs(params or {})
+            if isinstance(ops, FunctionOps) else None,
         )
         return cls(flow, ops, call, bound)
 
