@@ -7,6 +7,7 @@ from dataclasses import asdict, replace
 from pathlib import Path
 
 from ki_dev.adapter.executors.contract import TurnResult, TurnStatus
+from ki_dev.flow.binding import validate
 from ki_dev.run_store import RunStore, RunStoreError
 from ki_dev.runner import call_usage
 from ki_dev.runner.limits import limit_reasons
@@ -40,6 +41,7 @@ class CallLedger:
         *,
         attribution: UsageAttribution | None = None,
         limits: SafetyLimits | None = None,
+        group: object = None,
     ) -> None:
         """Reservierung eines Aufrufs (Wirkung vor ``start``).
 
@@ -48,6 +50,11 @@ class CallLedger:
         ``limits`` setzt nur ein Aufrufer, der
         dieselbe Prüfung unter dem Sperrschloss selbst vornimmt.
         """
+        if group is not None:
+            validate(
+                group, {"type": "string", "pattern": r"\S"},
+                "usage_group",
+            )
         _log.info(
             "Aufruf %s startet (%s)", operation, provider or "lokal"
         )
@@ -63,24 +70,35 @@ class CallLedger:
                     "operation": operation,
                     "metered": metered,
                     "provider": provider,
+                    **({"group": group} if group is not None else {}),
                     "attribution": (
                         asdict(attribution) if attribution else None
                     ),
                 },
             )
 
-    def totals(self) -> dict[str, object]:
+    def totals(
+        self, *, include_groups: bool = False,
+    ) -> dict[str, object]:
         """Summen des Laufs: ``calls``, ``tokens``, ``cost_usd`` und
         ``gaps`` (ungeklärte Reservierung, unbekannter oder
         unvollständiger Verbrauch). Misst nur, vergleicht nichts
-        (Regel 4); die Grenzen prüft der Wächter des Laufs."""
+        (Regel 4); die Grenzen prüft der Wächter des Laufs.
+        Für Berichte zusätzlich frische Tokens je Aufrufgruppe."""
         starts = sorted(
             (self.store.run_dir / "calls").glob("*-start.json")
         )
         gaps: list[str] = []
         calls = 0
+        operations = {}
+        groups = {}
         for path in starts:
             start = self.store._load_json(path)
+            if include_groups and (group := start.get("group")):
+                operation = start["operation"]
+                groups[operation] = group
+                call_id = path.name.removesuffix("-start.json")
+                operations[call_id] = operation
             result_path = path.with_name(
                 path.name.replace("-start.json", "-result.json")
             )
@@ -114,7 +132,13 @@ class CallLedger:
         start_ids = {
             path.name.removesuffix("-start.json") for path in starts
         }
+        tokens_by_group: dict[str, int] = {}
         for call in report.calls:
+            if call.call_id in operations:
+                group = groups[operations[call.call_id]]
+                tokens_by_group[group] = (
+                    tokens_by_group.get(group, 0) + call.fresh
+                )
             # attribution_missing/start_missing sind fehlende
             # Provenienz, keine widerspruechliche Bilanz -- sie
             # bleiben im Bericht sichtbar, sperren aber keine
@@ -128,7 +152,7 @@ class CallLedger:
                     "Verbrauchsabgleich unvollstaendig: "
                     + ", ".join(sorted(blocking))
                 )
-        return {
+        totals = {
             "calls": calls,
             "tokens": report.fresh,
             "cost_usd": sum(
@@ -137,6 +161,9 @@ class CallLedger:
             ),
             "gaps": list(dict.fromkeys(gaps)),
         }
+        if tokens_by_group:
+            totals["tokens_by_group"] = tokens_by_group
+        return totals
 
     def _admit(self, operation: str, limits: SafetyLimits) -> None:
         totals = self.totals()

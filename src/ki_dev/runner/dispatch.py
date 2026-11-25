@@ -126,6 +126,7 @@ class Dispatch:
             Measure.BUDGET in executor.spec.measures,
             executor.spec.transport,
             attribution=self._attribution(handoff, executor),
+            group=handoff.data.get("usage_group"),
         )
         return call_id
 

@@ -271,8 +271,8 @@ def _runner(
     Befehle der Kriterien."""
     preflight = PreflightRequest(dict(extra or {}), dict(skip or {}))
     process = container_process(profile.container)
-    bind_flow(flow)
     ops = load_package_ops(flow)
+    bind_flow(flow)
     call = Call(
         issue, preflight=preflight,
         command_runner=(partial(_check, process) if process else None),

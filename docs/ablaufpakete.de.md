@@ -734,6 +734,66 @@ Korrektur, Entscheidung) und die Varianten `write_review` und
 gemeinsames Muster nicht überschreiben; eine Variante ist ein neues
 Muster mit `extends`, kein Schalter.
 
+## Ein Auftrag für viele Pakete mit `ki_dev:reihe`
+
+Das [Beispielpaket `workflows/reihe`](../workflows/reihe/) bindet das
+Muster `reihe` ein und liefert eigene Vorlagen für den Worker und die
+Entscheidung des Menschen. Lege im Arbeitsordner eine Datei `auftrag.md`
+mit dem gemeinsamen Auftrag und Eingaben wie `packages/a.json` an.
+Starte den Ablauf mit einem Bead aus diesem Arbeitsordner.
+
+```sh
+ki-dev -f /pfad/zu/reihe/reihe.toml start BEAD --profile profil.toml
+```
+
+Die Paketauswahl sortiert die passenden Eingabepfade. Die Rolle
+`worker` liest den Auftrag und jeweils eine Eingabedatei in einer
+frischen Sitzung. Sie gibt das Ergebnis im Feld `answer` zurück, etwa
+als `{"event":"submitted","answer":{"name":"Beispiel"}}`.
+
+Die Paketbindung `[op.pruefen]` ruft eine Paketfunktion mit den
+Eingaben `package` (relativer Paketpfad) und `answer` (Nutzlast) auf.
+Die Funktion erhält ihre wirksamen Op-Parameter über `ctx.params`.
+Sie gibt `passed` oder ein Objekt mit `event = "rejected"` und
+einem nichtleeren Text in `meldung` zurück. Im Beispiel prüft die
+Funktion, ob `answer.name` einen Text enthält.
+
+Übernimm auch die Bindungen `[op.take]`, `[op.publish]` und
+`[op.merge]` aus dem [Beispielablauf](../workflows/reihe/reihe.toml).
+Das Ops-Modul bindet die mitgelieferte Funktion `take` und den
+Kontext-Plug `PLUG` ein. `publish` und `merge` rufen die
+Katalogoperationen `series.publish` und `series.merge` auf.
+Die Projektion `usage_group = ["package"]` in `[op.take].output`
+ordnet die Aufrufe im Laufprotokoll ihrem Eingabepfad zu.
+
+Im Laufprofil setzt `[params.take]` den relativen Eingabe-Glob, die
+Auftragsdatei und die Zahl der Prüfversuche. Hier stehen die
+Startwerte des Beispiels.
+
+```toml
+[params.take]
+pakete = "packages/*.json"
+auftrag = "auftrag.md"
+versuche = 2
+
+[limits]
+max_steps = 1000
+```
+
+Bei einer Ablehnung enthält die nächste frische Sitzung die
+Prüfmeldung. Nach dem letzten Versuch hält der Lauf mit Paketpfad
+und Meldung. Setze ihn mit `resume LAUF --answer '{"event":"skip"}'`
+zum nächsten Paket fort. Mit `{"event":"retry"}` beginnt die
+Versuchszählung für dieses Paket erneut.
+
+Der Ablauf veröffentlicht nur bestandene Antworten atomar unter
+`results/accepted/<Eingabepfad>.json`. Eine vorhandene Ergebnisdatei
+überspringt er bei der Paketauswahl. `results/summary.json` enthält
+die Antworten und die übersprungenen Pakete mit ihren Meldungen.
+`history LAUF` summiert die frischen Tokens aller Aufrufe je Paket.
+Für lange Reihen lassen sich `max_steps` und `max_agent_calls`
+unter `[limits]` erhöhen.
+
 ## Ausführer
 
 - Übergaben (`handoff/`): Jede Übergabe (`turn`, `ask`) geht über

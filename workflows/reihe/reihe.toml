@@ -1,0 +1,36 @@
+name = "reihe"
+ops = "./reihe"
+start = "series"
+pattern_catalog = ["ki_dev:reihe"]
+
+[[phase]]
+id = "series"
+use = "reihe"
+next = "finished"
+template = { work = "work", decision = "decision" }
+
+[op.pruefen]
+do = "check_name"
+input = ["package", "answer"]
+output = "check"
+events = ["passed", "rejected"]
+
+[op.take]
+do = "take"
+input = ["skipped"]
+output = { package = ["package"], assignment = ["assignment"], attempt_limit = ["attempt_limit"], usage_group = ["package"], packages = ["packages"] }
+events = ["selected", "exhausted"]
+params = { pakete = "packages/*.json", auftrag = "auftrag.md", versuche = 2 }
+
+[op.publish]
+do = "series.publish"
+input = ["package", "answer"]
+output = {}
+success = "published"
+
+[op.merge]
+do = "series.merge"
+input = ["packages", "skipped"]
+output = {}
+success = "merged"
+

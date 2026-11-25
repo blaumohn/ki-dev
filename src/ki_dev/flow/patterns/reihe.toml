@@ -1,0 +1,112 @@
+ops = "ki_dev.flow_ops.reihe"
+final = ["finished"]
+
+[roles.worker]
+beads = "read"
+worktree = "read"
+
+[vocabulary]
+kinds = ["machine", "work", "decision", "final"]
+events = ["selected", "exhausted", "submitted", "passed", "rejected", "published", "skip", "retry", "merged"]
+operations = ["take", "turn", "pruefen", "publish", "ask", "merge"]
+guards = ["attempts_left"]
+actions = ["reset_attempts", "remember_rejection", "note_exhausted", "skip_package", "clear_check_message"]
+escalations = ["package_attempts_exhausted"]
+context = ["check_feedback"]
+
+[[state]]
+id = "finished"
+kind = "final"
+
+[pattern.reihe]
+entry = "take"
+
+[[pattern.reihe.state]]
+local = "take"
+kind = "machine"
+operation = [{ do = "take", repeatable = true }]
+
+[[pattern.reihe.state]]
+local = "work"
+kind = "work"
+operation = [
+  { do = "turn", role = "worker", session = "fresh", context = [{ use = "check_feedback" }], input = { package = "take", assignment = "take" } },
+]
+answer_schema = { required = ["answer"], properties = { answer = {} } }
+
+[[pattern.reihe.state]]
+local = "check"
+kind = "machine"
+operation = [{ do = "pruefen", repeatable = true }]
+
+[[pattern.reihe.state]]
+local = "publish"
+kind = "machine"
+operation = [{ do = "publish", repeatable = true }]
+
+[[pattern.reihe.state]]
+local = "decision"
+kind = "decision"
+operation = [{ do = "ask", input = { package = "take", check_message = "check" } }]
+
+[[pattern.reihe.state]]
+local = "merge"
+kind = "machine"
+operation = [{ do = "merge", repeatable = true }]
+
+[[pattern.reihe.transition]]
+source = "take"
+event = "selected"
+target = "work"
+actions = ["reset_attempts", "clear_check_message"]
+
+[[pattern.reihe.transition]]
+source = "take"
+event = "exhausted"
+target = "merge"
+
+[[pattern.reihe.transition]]
+source = "work"
+event = "submitted"
+target = "check"
+
+[[pattern.reihe.transition]]
+source = "check"
+event = "passed"
+target = "publish"
+
+[[pattern.reihe.transition]]
+source = "check"
+event = "rejected"
+target = "work"
+cond = ["attempts_left"]
+actions = ["remember_rejection"]
+
+[[pattern.reihe.transition]]
+source = "check"
+event = "rejected"
+target = "decision"
+actions = ["remember_rejection", "note_exhausted"]
+escalation = "package_attempts_exhausted"
+
+[[pattern.reihe.transition]]
+source = "publish"
+event = "published"
+target = "take"
+
+[[pattern.reihe.transition]]
+source = "decision"
+event = "skip"
+target = "take"
+actions = ["skip_package"]
+
+[[pattern.reihe.transition]]
+source = "decision"
+event = "retry"
+target = "work"
+actions = ["reset_attempts"]
+
+[[pattern.reihe.transition]]
+source = "merge"
+event = "merged"
+target = "@next"

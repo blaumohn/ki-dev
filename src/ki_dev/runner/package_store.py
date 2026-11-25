@@ -17,7 +17,7 @@ from ki_dev.runner.events import (
     run_event_record,
     validate_record,
 )
-from ki_dev.runner.limits import MEASUREMENT_SCHEMA
+from ki_dev.runner.limits import COUNT, MEASUREMENT_SCHEMA
 from ki_dev.runner.protocol import ProtocolError
 from ki_dev.runner.session_handoff import answers_in_halt, build_handoff
 
@@ -178,7 +178,6 @@ class PackageStore:
                 "revision": self.revision,
                 "line": self.line,
                 "attempts": self.attempts,
-                "max_steps": self.max_steps,
             }
         )
 
@@ -189,7 +188,7 @@ class PackageStore:
             raise RunStoreError("Paket wurde seit Laufbeginn verändert")
         self.data = record["data"]
         self.model = self.model_type(
-            record["pending"], self.data, record["limits"]
+            record["pending"], self.data, _record_limits(record)
         )
         self.model.halt_reason = record["halt_reason"]
         self.machine = Durable(
@@ -198,7 +197,6 @@ class PackageStore:
         self.revision = record["revision"]
         self.line = record["line"]
         self.attempts = record["attempts"]
-        self.max_steps = record["max_steps"]
 
     def _write_halt_note(self) -> None:
         pending = self.model.pending
@@ -243,6 +241,27 @@ class PackageStore:
         return None
 
 
+def _record_limits(record: dict) -> dict:
+    """Bei Altläufen die Schrittgrenze aus dem Datensatz übernehmen."""
+    limits = record["limits"]
+    run = limits.get("run")
+    if (
+        isinstance(run, dict)
+        and "max_steps" in record and "max_steps" not in run
+    ):
+        run = {**run, "max_steps": record["max_steps"]}
+    validate(
+        run,
+        {
+            "type": "object",
+            "required": ["max_steps"],
+            "properties": {"max_steps": COUNT},
+        },
+        "record.limits.run", property_paths=True,
+    )
+    return {**limits, "run": run}
+
+
 _RECORD = {
     "type": "object",
     "additionalProperties": False,
@@ -257,7 +276,6 @@ _RECORD = {
         "revision",
         "line",
         "attempts",
-        "max_steps",
     ],
     "properties": {
         "flow": {"type": "string"},
@@ -317,7 +335,7 @@ _RECORD = {
         "revision": {"type": "integer", "minimum": 0},
         "line": {"type": "integer", "minimum": 0},
         "attempts": {"type": "integer", "minimum": 0},
-        "max_steps": {"type": "integer", "minimum": 1},
+        "max_steps": COUNT,  # Ablageformat der Altläufe
     },
 }
 

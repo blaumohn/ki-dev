@@ -50,7 +50,6 @@ class PackageRunner(PackageStore):
         operations: BoundOperations,
         store: RunStore,
         *,
-        max_steps: int = 1000,
         resources: Callable[[], AbstractContextManager] = nullcontext,
         model: type[RunModel] = RunModel,
         turns: TurnRun | None = None,
@@ -62,9 +61,6 @@ class PackageRunner(PackageStore):
 
         ``input_errors`` reicht Aufruffehler unverändert weiter.
         """
-        validate(
-            max_steps, {"type": "integer", "minimum": 1}, "max_steps"
-        )
         used = {
             op.do for s in flow.states.values() for op in s.operations
         }
@@ -84,7 +80,6 @@ class PackageRunner(PackageStore):
         self.resources = resources
         self.turns = turns
         self.effects = Effects(operations, turns)
-        self.max_steps = max_steps
         self.model_type = model
         self.input_errors = input_errors
         self.flow_limits = dict(
@@ -254,7 +249,7 @@ class PackageRunner(PackageStore):
 
     def _drive_scoped(self) -> dict:
         while self.status == "running":
-            if self.revision >= self.max_steps:
+            if self.revision >= self.model.limits["run"]["max_steps"]:
                 raise RunStoreError("Technische Schrittgrenze erreicht")
             self._step()
             self._save()

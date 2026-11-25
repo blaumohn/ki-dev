@@ -86,17 +86,26 @@ def test_decreasing_sum_is_an_error(tmp_path):
         ledger.totals()
 
 
-def test_missing_session_is_charged_fully(tmp_path, monkeypatch):
+def test_missing_session_is_charged_fully(tmp_path):
     ledger = ledger_for(tmp_path)
     record(ledger, 1, 1.46, None)
     record(ledger, 11, 2.32, None)
     report = ledger.usage_report()
     assert sum(c.cost_usd for c in report.calls) == pytest.approx(3.78)
     assert all(c.cost_session_missing for c in report.calls)
-    monkeypatch.setattr(history, "status_document", lambda _: {
-        "status": "stopped", "reason": "Pause", "state": "halt",
+    ledger.store.save_record({
+        "flow": "flow",
+        "digest": "digest",
+        "machine": {},
+        "pending": None,
+        "data": {},
+        "limits": {},
+        "halt_reason": "Pause",
+        "revision": 0,
+        "line": 0,
+        "attempts": 0,
+        "status": "stopped",
+        "state": "halt",
     })
-    monkeypatch.setattr(RunStore, "load_record", lambda _: {"data": {}})
-    monkeypatch.setattr(RunStore, "load_events", lambda _: [])
     text = "\n".join(history.run_history(ledger.store))
     assert "Sitzung fehlt, Kosten voll gezählt" in text

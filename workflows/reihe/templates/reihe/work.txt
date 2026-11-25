@@ -1,0 +1,2 @@
+Lies den Auftrag ${assignment} und das Eingabepaket ${package}.
+Antworte als JSON mit event = "submitted" und dem Ergebnis im Feld answer.

@@ -1,0 +1,198 @@
+"""Paketwahl, Veröffentlichung und Übergaben des Musters reihe."""
+
+import json
+from collections.abc import Mapping
+from functools import partial
+from pathlib import Path
+
+from ki_dev.flow.binding import OperationSpec, validate
+from ki_dev.flow.model import Flow, FlowError
+from ki_dev.handoff.package import Call, EventOps
+from ki_dev.handoff.package_functions import Context
+from ki_dev.ops.context.blocks import BLOCKS, FIELDS
+from ki_dev.ops.context.turn_input import TurnInput
+from ki_dev.run_store import replace_json
+from ki_dev.runner.limits import COUNT
+from ki_dev.runner.protocol import RunModel
+from ki_dev.runner.turns import Plug
+
+_TEXT = {"type": "string", "pattern": r"\S"}
+_TAKE_PARAMS = {
+    "type": "object",
+    "required": ["pakete", "auftrag", "versuche"],
+    "properties": {
+        "pakete": _TEXT, "auftrag": _TEXT, "versuche": COUNT,
+    },
+}
+_SKIPPED = {"type": "object", "additionalProperties": _TEXT}
+_PACKAGES = {"type": "array", "items": _TEXT}
+_OBJECT = {"type": "object"}
+_RESULTS = Path("results")
+
+
+def package_ops(flow: Flow) -> EventOps:
+    binding = flow.bindings.get("pruefen")
+    label = f"{flow.name}.toml: op.pruefen"
+    if binding is None:
+        raise FlowError(f"{label}: Bindung der Paketprüfung fehlt")
+    if (
+        "." in binding.do or binding.input != ("package", "answer")
+        or binding.output != "check"
+        or set(binding.emitted) != {"passed", "rejected"}
+    ):
+        raise FlowError(
+            f"{label}: Paketfunktion mit input package, answer, "
+            "output check und Ereignissen passed, rejected erwartet"
+        )
+    return SeriesOps(flow, model=SeriesModel)
+
+
+class SeriesOps(EventOps):
+    def catalog(self, _call: Call) -> Mapping[str, OperationSpec]:
+        workdir = Path.cwd()
+        return {
+            "series.publish": OperationSpec(
+                partial(_publish, workdir), _args(_TEXT, {}), _OBJECT,
+            ),
+            "series.merge": OperationSpec(
+                partial(_merge, workdir), _args(_PACKAGES, _SKIPPED),
+                _OBJECT,
+                input_defaults={"skipped": dict},
+            ),
+        }
+
+
+class SeriesModel(RunModel):
+    def attempts_left(self) -> bool:
+        next_attempt = self.data["failed_attempts"] + 1
+        return next_attempt < self.data["attempt_limit"]
+
+    def remember_rejection(self) -> None:
+        validate(
+            self.data["check"],
+            {
+                "type": "object",
+                "required": ["meldung"],
+                "properties": {"meldung": _TEXT},
+            },
+            "op.pruefen.output", property_paths=True,
+        )
+        self.data["failed_attempts"] += 1
+        self.data["check_message"] = self.data["check"]["meldung"]
+
+    def reset_attempts(self) -> None:
+        self.data["failed_attempts"] = 0
+
+    def note_exhausted(self) -> None:
+        self.halt_reason = (
+            f"{self.data['package']}: {self.data['check_message']}"
+        )
+
+    def skip_package(self) -> None:
+        package = self.data["package"]
+        self.data["skipped"][package] = self.data["check_message"]
+
+    def clear_check_message(self) -> None:
+        self.data.pop("check_message", None)
+
+
+def take(ctx: Context) -> dict:
+    """Nächstes offenes Paket aus dem Glob wählen."""
+    validate(
+        ctx.params, _TAKE_PARAMS, "op.take.params", property_paths=True,
+    )
+    packages = _packages(ctx.workdir, ctx.params["pakete"])
+    current = next(
+        (path for path in packages
+         if path not in ctx.inputs["skipped"]
+         and not _result_path(ctx.workdir, path).is_file()),
+        None,
+    )
+    assignment = _work_path(ctx.workdir, ctx.params["auftrag"])
+    if current is not None and not (ctx.workdir / assignment).is_file():
+        raise ValueError("op.take.params.auftrag: Datei fehlt")
+    return {
+        "event": "selected" if current is not None else "exhausted",
+        "package": current,
+        "assignment": assignment.as_posix(),
+        "attempt_limit": ctx.params["versuche"],
+        "packages": packages if current is None else [],
+    }
+
+
+def _packages(workdir: Path, pattern: str) -> list[str]:
+    _work_path(workdir, pattern)
+    paths = (
+        path.relative_to(workdir)
+        for path in workdir.glob(pattern) if path.is_file()
+    )
+    return sorted(
+        _work_path(workdir, path).as_posix()
+        for path in paths if not path.is_relative_to(_RESULTS)
+    )
+
+
+def _work_path(workdir: Path, value: str | Path) -> Path:
+    path = Path(value)
+    inside = (workdir / path).resolve().is_relative_to(workdir)
+    if (
+        path.is_absolute() or ".." in path.parts
+        or not inside
+    ):
+        raise ValueError("reihe: Pfad muss im Arbeitsordner liegen")
+    return path
+
+
+def _result_path(workdir: Path, package: str) -> Path:
+    relative = _work_path(workdir, package)
+    output = _work_path(
+        workdir, _RESULTS / "accepted" / relative.parent
+        / f"{relative.name}.json",
+    )
+    return workdir / output
+
+
+def _publish(workdir: Path, package: str, answer: object) -> dict:
+    replace_json(_result_path(workdir, package), answer)
+    return {}
+
+
+def _merge(workdir: Path, packages: list[str], skipped: dict) -> dict:
+    summary = {
+        "results": {
+            package: _read_result(workdir, package)
+            for package in packages if package not in skipped
+        },
+        "skipped": skipped,
+    }
+    destination = _work_path(workdir, _RESULTS / "summary.json")
+    replace_json(workdir / destination, summary)
+    return {}
+
+
+def _read_result(workdir: Path, package: str) -> object:
+    path = _result_path(workdir, package)
+    return json.loads(path.read_text(encoding="utf-8"))
+
+
+def _args(*items: dict) -> dict:
+    return {
+        "type": "array", "prefixItems": items,
+        "minItems": len(items), "maxItems": len(items),
+    }
+
+
+def _check_feedback(turn: TurnInput) -> tuple[str, ...]:
+    message = turn.data.get("check_message")
+    return ("", f"Prüfmeldung: {message}") if message else ()
+
+
+PLUG = Plug(
+    {
+        **FIELDS,
+        "package": lambda turn: turn.data["package"],
+        "assignment": lambda turn: turn.data["assignment"],
+        "check_message": lambda turn: turn.data["check_message"],
+    },
+    {**BLOCKS, "check_feedback": _check_feedback},
+)

@@ -288,6 +288,65 @@ Every call of this state then starts a new session of the role, and
 of the same call continue its session. Without the field, a role keeps
 one session per run. Any other value is a load error.
 
+## One assignment across many packages with `ki_dev:reihe`
+
+The [example package `workflows/reihe`](../workflows/reihe/) uses
+the `reihe` pattern and provides templates for the worker and the
+human decision. In the working directory, create `auftrag.md` with
+the shared assignment and inputs such as `packages/a.json`. Start
+the workflow with a bead from that directory.
+
+```sh
+ki-dev -f /path/to/reihe/reihe.toml start BEAD --profile profile.toml
+```
+
+The selection operation sorts the matching input paths. The read-only
+`worker` role receives the assignment and one input file per fresh
+session. It returns the result in `answer`, for example
+`{"event":"submitted","answer":{"name":"Example"}}`.
+
+The `[op.pruefen]` binding calls a package function with `package`
+(the relative input path) and `answer` (the payload). The function
+receives its effective operation parameters in `ctx.params`. It
+returns `passed` or an object with `event = "rejected"` and a
+nonblank message in `meldung`. The example checks that `answer.name`
+contains text.
+
+Also use the `[op.take]`, `[op.publish]`, and `[op.merge]` bindings
+from the [example workflow](../workflows/reihe/reihe.toml). The package's
+ops module imports the supplied `take` function and the `PLUG` context
+plug. `publish` and `merge` call the catalog operations `series.publish`
+and `series.merge`. The `usage_group = ["package"]` projection in
+`[op.take].output` associates calls in the run history with their input
+paths.
+
+The run profile can set the input glob, the assignment path, and the
+attempt limit under `[params.take]`. These are the example defaults.
+
+```toml
+[params.take]
+pakete = "packages/*.json"
+auftrag = "auftrag.md"
+versuche = 2
+
+[limits]
+max_steps = 1000
+```
+
+After a rejection, the next fresh session receives the check message.
+When attempts run out, the run pauses with the package path and the
+message. Use `resume RUN --answer '{"event":"skip"}'` to move to the
+next package. Use `{"event":"retry"}` to reset the attempt count for
+the current package.
+
+The workflow publishes accepted answers atomically under
+`results/accepted/<input-path>.json`. Package selection skips inputs
+with an existing result file. `results/summary.json` contains the
+answers and skipped packages with their messages. `history RUN`
+reports the sum of fresh tokens across all calls for each package.
+For long runs, increase `max_steps` and `max_agent_calls` under
+`[limits]`.
+
 ## Handoff context blocks
 
 Shared context blocks in `ops/context/blocks.py` include `criteria`,

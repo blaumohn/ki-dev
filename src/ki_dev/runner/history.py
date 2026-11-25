@@ -70,7 +70,8 @@ def status_document(store: RunStore) -> dict:
                 ]
     return {
         "run_id": store.run_id, "status": status, "state": state,
-        "reason": reason, "usage": CallLedger(store).totals(),
+        "reason": reason,
+        "usage": CallLedger(store).totals(include_groups=True),
         "profile": store.load_manifest().get("profile"),
         **hints,
     }
@@ -164,6 +165,12 @@ def run_history(store: RunStore) -> list[str]:
     else:
         lines.append(_line(
             "Halt", "", status["reason"] or status["status"]
+        ))
+    for group, tokens in sorted(
+        status["usage"].get("tokens_by_group", {}).items()
+    ):
+        lines.append(_line(
+            "Verbrauch", "", f"{group}: {tokens} frische Tokens"
         ))
     for call in CallLedger(store).usage_report().calls:
         if call.cost_session_missing:

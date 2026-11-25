@@ -18,6 +18,7 @@ from collections.abc import Iterable, Mapping
 from ki_dev.flow.binding import BindingError, validate
 
 RUN_DEFAULTS = {
+    "max_steps": 1000,
     "max_agent_calls": 6,
     "max_fresh_tokens": 1_000_000,
     "max_claude_cost_usd": 3.0,
@@ -42,6 +43,7 @@ RUN_SCHEMA = {
     "additionalProperties": False,
     "required": list(RUN_DEFAULTS),
     "properties": {
+        "max_steps": COUNT,
         "max_agent_calls": COUNT,
         "max_fresh_tokens": COUNT,
         "max_claude_cost_usd": POSITIVE,
