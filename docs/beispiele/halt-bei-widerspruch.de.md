@@ -106,7 +106,7 @@ So hielt der letzte Lauf mit echten Agenten an (gekürzt, vollständig in
 <!-- readme-halt -->
 ```text
 Lauf version-fix: awaiting_input nach 1 Runde
-  Runde 1  Umsetzer  blocked: Blockiert: Die Abnahmekriterien verlangen, dass…
+  Runde 1  Umsetzer  blocked: Blocked: Die Akzeptanzkriterien widersprechen…
   Halt               awaiting_input
 ```
 <!-- /readme-halt -->
@@ -311,9 +311,9 @@ ki-dev -f implement resume version-fix --accept-beads "$STAND" --answer '{"event
 ```text
 $ ki-dev -f implement history version-fix
 Lauf version-fix: awaiting_input nach 1 Runde
-  Runde 1  Umsetzer  blocked: Blockiert: Die Abnahmekriterien verlangen, dass
-                     `is_newer('1.10.0', '1.9.0')` `True` ergibt und
-                     `tests.py` unverändert bleibt. Die unveränderte Datei…
+  Runde 1  Umsetzer  blocked: Blocked: Die Akzeptanzkriterien widersprechen
+                     dem vorhandenen `tests.py`. Kriterium 1 verlangt, dass
+                     `is_newer('1.10.0', '1.9.0')` True ergibt; `tests.py`…
   Halt               awaiting_input
 ```
 
@@ -342,11 +342,11 @@ git -C ../app show main:version.py            # korrigierte Datei
 ```text
 $ ki-dev -f implement history version-fix
 Lauf version-fix: finished nach 2 Runden
-  Runde 1  Umsetzer  blocked: Blockiert: Die Abnahmekriterien verlangen, dass…
-  Runde 1  Mensch    correct; Bead geändert: app-zu2
+  Runde 1  Umsetzer  blocked: Blocked: Die Akzeptanzkriterien widersprechen…
+  Runde 1  Mensch    correct; Bead geändert: app-qg3
   Runde 2  Umsetzer  done
-  Runde 2  ki-dev    checks_passed
-  Runde 2  Review    PASS: AC1 und AC2 im Diff erfüllt; AC3 explizit nicht an…
+  Runde 2  Tests     tests bestanden
+  Runde 2  Review    PASS: AC1 erfüllt (Tupelvergleich in version.py:2). AC2…
   Runde 2  ki-dev    frozen
   Runde 2  ki-dev    history_finalized
   Runde 2  ki-dev    final_ok
@@ -411,11 +411,11 @@ Lauf palindrome: finished nach 1 Runde
   Runde 1  Umsetzer  done
   Runde 1  Tests     tests bestanden
   Runde 1  Tests     test_palindrome bestanden
-  Runde 1  Review    PASS: app-czy: palindrome.py implementiert shortest_pali…
-                     fake_only: Nicht zutreffend: Die Tests rufen die echte
-                       Funktion auf.
-                     invalid_input: Keine Eingabeprüfung. Leerer String
-                       liefert ""; außerhalb der Domäne (1 bis 500000…
+  Runde 1  Review    PASS: Review-Ergebnis PASS für app-viy.
+                     fake_only: n/a
+                     invalid_input: n/a
+                     open_notes: n/a
+                     out_of_scope: n/a
   Runde 1  ki-dev    frozen
   Runde 1  ki-dev    history_finalized
   Runde 1  ki-dev    final_ok
@@ -424,8 +424,8 @@ Lauf palindrome: finished nach 1 Runde
 $ git -C ../app log -1 --stat --format=%s main
 Tests green, review PASS
 
- palindrome.py | 15 ++++++++++++++-
- 1 file changed, 14 insertions(+), 1 deletion(-)
+ palindrome.py | 17 ++++++++++++++++-
+ 1 file changed, 16 insertions(+), 1 deletion(-)
 ```
 
 - **Erwartet:** kein Halt; grüne Tests und `PASS` bringen das Ergebnis

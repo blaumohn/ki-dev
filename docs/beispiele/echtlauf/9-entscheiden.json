@@ -3,13 +3,13 @@
     "skript": "9-entscheiden.sh",
     "parameter": {},
     "ergebnis": "passed",
-    "datum": "2026-11-25T01:02:11Z",
+    "datum": "2026-11-25T01:30:51Z",
     "auszug": [
       "$ ki-dev -f implement history version-fix",
       "Lauf version-fix: awaiting_input nach 1 Runde",
-      "  Runde 1  Umsetzer  blocked: Blockiert: Die Abnahmekriterien verlangen, dass",
-      "                     `is_newer('1.10.0', '1.9.0')` `True` ergibt und",
-      "                     `tests.py` unverändert bleibt. Die unveränderte Datei…",
+      "  Runde 1  Umsetzer  blocked: Blocked: Die Akzeptanzkriterien widersprechen",
+      "                     dem vorhandenen `tests.py`. Kriterium 1 verlangt, dass",
+      "                     `is_newer('1.10.0', '1.9.0')` True ergibt; `tests.py`…",
       "  Halt               awaiting_input"
     ]
   }
