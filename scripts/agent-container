@@ -163,8 +163,9 @@ Mount files: \${XDG_CONFIG_HOME:-~/.config}/ki-dev/agent-container/mounts/NAME.y
 Template:    docker/agent/mount.example.yaml
 
 ../beads is always mounted at /beads when present; KI_DEV_AGENT_BEADS_REPO
-selects another checkout. If .beads/config.yaml uses lint.max-chars, its
-.build/linux/bd is required. Details: docker/agent/betrieb.md#beads-entwicklung-unter-beads
+selects another checkout. For lint.max-chars, the image must have the pinned
+bd commit in its ki-dev.bd-commit label, or the checkout must provide
+.build/linux/bd. Details: docker/agent/betrieb.md#beads-entwicklung-unter-beads
 EOF
 }
 
@@ -241,6 +242,11 @@ derived_image_tag() {
 }
 
 host_python() {
+  local runtime="${XDG_DATA_HOME:-$HOME/.local/share}/ki-dev"
+  if [[ "$repo_dir" -ef "$runtime/agent-container" ]]; then
+    "$runtime/venv/bin/python" -I "$@"
+    return
+  fi
   local python="$repo_dir/.venv/bin/python"
   if [[ ! -x "$python" ]]; then
     # Hosts without the project venv may use Python 3 with jsonschema
@@ -377,17 +383,22 @@ add_beads_mount() {
   require_local_bd "$beads_home"
 }
 
-# Keep requiring the local build for configurations using lint.max-chars
-# (ki-dev-ablauf-qdg), including when an older agent image is selected.
+# Ein ausgewähltes Image kann älter als der gepinnte bd-Fork sein.
 require_local_bd() {
   local config="$1/.beads/config.yaml"
   if ! grep -Eq '^[^#]*max-chars' "$config" 2>/dev/null; then return; fi
   local bd="${KI_DEV_AGENT_BEADS_REPO:-../beads}/.build/linux/bd"
-  if [[ -z "${KI_DEV_AGENT_BEADS_REPO:-}" || ! -x "$bd" ]]; then
-    echo "Missing $bd; .beads/config.yaml uses lint.max-chars, which needs" \
-      "a local bd build. Build bd in ../beads or set KI_DEV_AGENT_BEADS_REPO." >&2
-    exit 1
+  if [[ -n "${KI_DEV_AGENT_BEADS_REPO:-}" && -x "$bd" ]]; then return; fi
+  local expected actual
+  if expected="$(tool_version_build_args | sed -n 's/^BD_COMMIT=//p')" &&
+     [[ -n "$expected" ]] &&
+     actual="$(docker image inspect --format '{{index .Config.Labels "ki-dev.bd-commit"}}' "$image_name" 2>/dev/null)" &&
+     [[ "$actual" == "$expected" ]]; then
+    return
   fi
+  echo "Missing $bd; .beads/config.yaml uses lint.max-chars, which needs" \
+    "a local bd build. Build bd in ../beads or set KI_DEV_AGENT_BEADS_REPO." >&2
+  exit 1
 }
 
 # The local bd build lands in /beads/.build/linux; keep it out of git status.

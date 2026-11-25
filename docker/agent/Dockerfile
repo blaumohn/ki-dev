@@ -77,6 +77,7 @@ RUN --mount=type=cache,target=/tmp/gopath/pkg/mod \
         -ldflags "-X main.Build=${build} -X main.Commit=${BD_COMMIT}" \
         -o /usr/local/bin/bd ./cmd/bd \
     && cd / && rm -rf /tmp/beads-source
+LABEL ki-dev.bd-commit=${BD_COMMIT}
 RUN (getent group ${AGENT_GID} || groupadd -g ${AGENT_GID} agent) \
     && useradd -m -u ${AGENT_UID} -g ${AGENT_GID} -s /bin/bash agent
 # Agent CLIs change most often, so they come last among the tool layers.

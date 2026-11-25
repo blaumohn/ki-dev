@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import json
 import os
-import re
 import shutil
 import sys
 import tempfile
@@ -25,6 +24,7 @@ FAKE_DOCKER = """#!/bin/sh
 if [ "$1 $2" = "buildx version" ]; then exit 0; fi
 if [ "$1" = image ]; then
   echo "$*" >> "$FAKE_LOG/image-calls"
+  if [ "$2" = inspect ]; then cat "$FAKE_LOG/bd-commit"; fi
   exit "$(cat "$FAKE_LOG/image-exit" 2>/dev/null || echo 0)"
 fi
 if [ "$1" = ps ]; then
@@ -383,26 +383,40 @@ def test_beads_mount(sandbox, source):
         assert sandbox.logged("beads") == [str(beads)]
 
 
-@pytest.mark.parametrize(
-    "config, setup, retcode",
-    [
-        ("lint:\n    max-chars:\n        notes: 600\n", "absent", 1),
-        ("lint:\n    max-chars:\n        notes: 600\n", "unbuilt", 1),
-        ("lint:\n    max-chars:\n        notes: 600\n", "built", 0),
-        ("lint.max-chars.notes: 600\n", "absent", 1),
-        ("# lint.max-chars.notes: 600\n", "absent", 0),
-        ("export.auto: false\n", "absent", 0),
-    ],
-)
-def test_max_chars_requires_local_bd(sandbox, config, setup, retcode):
-    (sandbox.repo / ".beads").mkdir()
-    (sandbox.repo / ".beads/config.yaml").write_text(config)
+@pytest.mark.parametrize("config, setup, label, retcode", [
+    ("lint:\n  max-chars:\n    notes: 600\n", "absent", "pinned", 0),
+    ("lint:\n  max-chars:\n    notes: 600\n", "runtime", "pinned", 0),
+    ("lint:\n  max-chars:\n    notes: 600\n", "absent", "", 1),
+    ("lint:\n  max-chars:\n    notes: 600\n", "absent", "old", 1),
+    ("lint:\n  max-chars:\n    notes: 600\n", "unbuilt", "", 1),
+    ("lint:\n  max-chars:\n    notes: 600\n", "built", "old", 0),
+    ("lint.max-chars.notes: 600\n", "absent", "", 1),
+    ("# lint.max-chars.notes: 600\n", "absent", "", 0),
+    ("export.auto: false\n", "absent", "", 0),
+])
+def test_max_chars_requires_compatible_bd(
+    sandbox, config, setup, label, retcode,
+):
+    path = sandbox.repo / ".beads/config.yaml"
+    path.parent.mkdir()
+    path.write_text(config)
+    (sandbox.log / "bd-commit").write_text(label)
+    python = sandbox.repo / ".venv/bin/python"
+    fake_python(sandbox, python, "BD_COMMIT=pinned")
+    if setup == "runtime":
+        runtime = sandbox.state / "ki-dev"
+        (runtime / "venv/bin").mkdir(parents=True)
+        (runtime / "agent-container").symlink_to(sandbox.repo)
+        python.rename(runtime / "venv/bin/python")
     beads = sandbox.repo.parent / "beads"
-    if setup != "absent":
+    if setup == "unbuilt":
         beads.mkdir()
-    if setup == "built":
+    elif setup == "built":
         sandbox.add_executable(beads / ".build/linux/bd", "exit 0")
-    _, _, stderr = sandbox.run("run", "true", retcode=retcode)
+    _, _, stderr = sandbox.run(
+        "run", "true", retcode=retcode,
+        env={"XDG_DATA_HOME": str(sandbox.state)},
+    )
     if retcode:
         assert "uses lint.max-chars" in stderr
         assert not (sandbox.log / "args").exists()
@@ -835,20 +849,6 @@ def test_beads_build_is_git_excluded(sandbox, git):
         assert not (beads / ".git").exists()
     else:
         assert exclude.read_text().splitlines().count(".build/") == 1
-
-
-def test_beads_path_extends_image_path():
-    dockerfile = (ROOT / "docker/agent/Dockerfile").read_text()
-    image_path = re.search(r"\bPATH=(\S+)", dockerfile).group(1)
-    beads = (ROOT / "compose.beads.yaml").read_text()
-    beads_path = re.search(r"^\s+PATH: (\S+)$", beads, re.M).group(1)
-    entries = image_path.split(":")
-    assert entries[0] == "/opt/agent-bin"
-    assert beads_path.split(":") == [
-        entries[0],
-        "/beads/.build/linux",
-        *entries[1:],
-    ]
 
 
 def test_login_shell_keeps_container_path():

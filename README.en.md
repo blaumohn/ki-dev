@@ -529,6 +529,7 @@ will meet in the output:
     limits only with the verified versions
     ([usage protection](https://github.com/blaumohn/ki-dev/blob/main/docs/ausfuehrer.de.md#verbrauchsschutz), German).
 
-[^bd]: It builds bd 1.3.0 with length limits for bead fields, which this
-    repo uses for its own tasks
+[^bd]: It builds bd 1.3.0 with bead field length limits that apply to every
+    repo with ki-dev tasks. Each issue is a handoff of limited size, and bd
+    reports fields that exceed the limits
     ([open PR](https://github.com/gastownhall/beads/pull/6902)).

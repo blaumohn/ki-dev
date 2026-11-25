@@ -21,9 +21,36 @@ import sys
 from pathlib import Path
 
 import pytest
+from plumbum import local
+
+from tests.bead_field_limits import check_field_limits
 
 ROOT = Path(__file__).resolve().parents[1]
 SCRIPTS = ROOT / "readme-scripts"
+
+
+@pytest.mark.parametrize(
+    "directory", [SCRIPTS, SCRIPTS / "en"], ids=["de", "en"],
+)
+def test_readme_setup_installs_bead_field_limits(tmp_path, directory):
+    ancestor = tmp_path / ".beads"
+    ancestor.mkdir(mode=0o700)
+    config = ancestor / "config.yaml"
+    config.write_bytes(b"no-git-ops: false\n")
+    home = tmp_path / "home"
+    home.mkdir()
+    with local.env(
+        TMPDIR=str(tmp_path), HOME=str(home),
+        XDG_CONFIG_HOME=str(home / ".config"),
+    ):
+        _, output, _ = local["bash"].run(
+            ["-euo", "pipefail", "-c", 'source "$1"; pwd',
+             "bash", directory / "3-auftrag.sh"],
+            cwd=ROOT, retcode=0, timeout=60,
+        )
+        assert config.read_bytes() == b"no-git-ops: false\n"
+        check_field_limits(Path(output.splitlines()[-1]), home)
+
 
 # Ein Besucher im selben Terminal; Rollen über inbox. Antworten an die
 # aktuelle Übergabe reichen wir auch nach Bead-Änderung über resume ein.
@@ -193,6 +220,8 @@ def test_readme_example_halts_then_merges_after_answer(
             str(ROOT / "src"), env.get("PYTHONPATH"),
         ))),
         "TMPDIR": str(tmp_path),
+        "HOME": str(tmp_path / "home"),
+        "XDG_CONFIG_HOME": str(tmp_path / "home/.config"),
         "XDG_STATE_HOME": str(tmp_path / "state"),
         "SCRIPTS": str(SCRIPTS),
         "REVIEW": review,

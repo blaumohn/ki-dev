@@ -12,6 +12,11 @@ import yaml
 from ki_dev.adapter.executors import CodexCliAdapter
 from ki_dev.cli import main
 from ki_dev.runner import container
+from ki_dev.tool_versions import load_tool_versions
+from tests.bead_field_limits import (
+    assert_matching_lint_settings,
+    check_field_limits,
+)
 
 ROOT = Path(__file__).resolve().parents[1]
 SCRIPT = ROOT / "examples/anlegen.sh"
@@ -50,12 +55,35 @@ def anlegen(tmp_path: Path, args: tuple[str, ...], *, relative=False):
                 "beispiele" if relative else str(tmp_path / "beispiele")
             ),
             "HOME": str(tmp_path / "home"),
+            "XDG_CONFIG_HOME": str(tmp_path / "home/.config"),
         },
         capture_output=True,
         text=True,
         check=True,
     )
     return result.stdout.splitlines()
+
+
+def test_anlegen_installs_bead_field_limits(tmp_path):
+    work, *_ = anlegen(tmp_path, ("schichten",))
+    check_field_limits(Path(work), tmp_path / "home")
+
+
+@pytest.mark.parametrize(
+    ("target_limits", "reported_value"),
+    [({"design": 41}, "41"), ({}, "'<fehlt>'")],
+    ids=["abweichend", "fehlend"],
+)
+def test_lint_config_mismatch_reports_field_and_values(
+    target_limits, reported_value,
+):
+    source = {"max-chars": {"design": 40}, "max-chars-hint": {}}
+    target = {"max-chars": target_limits, "max-chars-hint": {}}
+    with pytest.raises(AssertionError) as error:
+        assert_matching_lint_settings(source, target)
+    assert str(error.value).splitlines()[0] == (
+        f"lint.max-chars.design: Ziel-Repo {reported_value}, ki-dev 40"
+    )
 
 
 @pytest.mark.parametrize("args", list(SOURCES), ids="-".join)
@@ -179,6 +207,7 @@ def launcher_trace(tmp_path, monkeypatch):
     binary = tmp_path / "docker"
     trace = tmp_path / "worker.json"
     version = CodexCliAdapter().cli_version_pin
+    bd_commit = load_tool_versions()["BD_COMMIT"]
     binary.write_text(f"""#!{sys.executable}
 import json
 import os
@@ -186,6 +215,9 @@ import sys
 from pathlib import Path
 
 args = sys.argv[1:]
+if args[:2] == ["image", "inspect"]:
+    print("{bd_commit}")
+    sys.exit(0)
 command = args[args.index("agent") + 5:]
 if command[:2] == ["test", "-f"]:
     sys.exit(not Path(command[2]).is_file())
@@ -217,6 +249,7 @@ else:
     binary.chmod(0o755)
     monkeypatch.setenv("PATH", str(tmp_path), prepend=os.pathsep)
     monkeypatch.setenv("KI_DEV_AGENT_AUTH_HOME", str(home))
+    monkeypatch.setenv("XDG_CONFIG_HOME", str(home / ".config"))
     monkeypatch.setenv("XDG_CACHE_HOME", str(tmp_path / "cache"))
     monkeypatch.setenv("KI_DEV_AGENT_CONTAINER", "0")
     monkeypatch.setenv("KI_DEV_AGENT_BEADS_REPO", "")
@@ -283,6 +316,7 @@ def test_default_location_uses_home(tmp_path: Path):
     env = {
         **os.environ,
         "HOME": str(tmp_path / "home"),
+        "XDG_CONFIG_HOME": str(tmp_path / "home/.config"),
         "TMPDIR": str(ROOT),
     }
     env.pop("KI_DEV_BEISPIELE", None)

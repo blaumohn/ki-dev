@@ -61,15 +61,31 @@ print(tomllib.load(open(sys.argv[1], "rb"))[sys.argv[2]].strip())' \
   fi
   printf '%s\n' .ki-dev/ .beads.gate.lock __pycache__/ >>.git/info/exclude
   git add . && git commit -q -m "$beispiel: Ausgangsstand"
+  mkdir -m 700 .beads
+  printf '{}\n' >.beads/config.yaml  # bd init an die lokale Konfiguration binden
+  BEADS_DIR="$PWD/.beads" BEADS_DB= BD_DB= \
+    bd init --quiet --prefix app --stealth --non-interactive
+  python3 - "$klon/.beads/config.yaml" <<'PY'
+import sys
+from pathlib import Path
+
+import yaml
+
+source = yaml.safe_load(Path(sys.argv[1]).read_text(encoding="utf-8"))
+target = Path(".beads/config.yaml")
+config = yaml.safe_load(target.read_text(encoding="utf-8"))
+for key in ("max-chars", "max-chars-hint"):
+    config.setdefault("lint", {})[key] = source["lint"][key]
+target.write_text(yaml.safe_dump(config, allow_unicode=True), encoding="utf-8")
+PY
   git worktree add -q -b work ../app-work
   cd ../app-work
   mkdir -p .ki-dev/profiles
   cp "$profil" .ki-dev/profiles/default.toml
   printf '[guidelines]\nsources = []\n' >.ki-dev/config.toml
-  bd init --quiet --prefix app --stealth --non-interactive
 } >&2
 
-bead="$(bd create "$(feld title)" \
+bead="$(BEADS_DIR="$PWD/../app/.beads" BEADS_DB= BD_DB= bd create "$(feld title)" \
   --description "$(feld description)" \
   --design "$(feld design)" \
   --acceptance "$(feld acceptance)" \

@@ -501,6 +501,7 @@ Fragen, Ideen, Zusammenarbeit: ein Issue öffnen oder
     geprüften Versionen
     ([Verbrauchsschutz](https://github.com/blaumohn/ki-dev/blob/main/docs/ausfuehrer.de.md#verbrauchsschutz)).
 
-[^bd]: Gebaut wird bd 1.3.0 mit Längengrenzen für Bead-Felder, die dieses
-    Repo für seine eigenen Aufträge nutzt
+[^bd]: Gebaut wird bd 1.3.0 mit Längengrenzen für Bead-Felder, die für jedes
+    Repo mit ki-dev-Aufträgen gelten. Ein Vorgang ist eine Übergabe begrenzter
+    Größe, und bd meldet Überschreitungen selbst
     ([offener PR](https://github.com/gastownhall/beads/pull/6902)).

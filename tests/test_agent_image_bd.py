@@ -1,12 +1,13 @@
 """Der Agent baut bd aus dem gepinnten Beads-Quellstand."""
 
+import re
 from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
 
 
 def test_agent_image_builds_pinned_bd():
-    path = Path(__file__).resolve().parents[1] / "docker/agent"
-    path = path / "Dockerfile"
-    dockerfile = path.read_text()
+    dockerfile = (ROOT / "docker/agent/Dockerfile").read_text()
     assert "steveyegge" not in dockerfile
     assert "ARG BD_REPOSITORY" in dockerfile
     assert "ARG BD_COMMIT" in dockerfile
@@ -26,3 +27,19 @@ def test_agent_image_builds_pinned_bd():
     positions = [step.index(command) for command in commands]
     assert positions == sorted(positions)
     assert '&& test "$(git rev-parse HEAD)" = "$BD_COMMIT" \\' in step
+    label = "LABEL ki-dev.bd-commit=${BD_COMMIT}"
+    assert step.index(label) > positions[-1]
+
+
+def test_local_beads_build_precedes_pinned_image_bd():
+    dockerfile = (ROOT / "docker/agent/Dockerfile").read_text()
+    image_path = re.search(r"\bPATH=(\S+)", dockerfile).group(1)
+    beads = (ROOT / "compose.beads.yaml").read_text()
+    beads_path = re.search(r"^\s+PATH: (\S+)$", beads, re.M).group(1)
+    entries = image_path.split(":")
+    assert entries[0] == "/opt/agent-bin"
+    assert beads_path.split(":") == [
+        entries[0],
+        "/beads/.build/linux",
+        *entries[1:],
+    ]

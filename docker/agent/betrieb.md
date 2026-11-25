@@ -63,10 +63,12 @@ Worktree-Modus schreibgeschützt. Von `/workspace` aus funktioniert damit
 
 ### Erster Linux-Build von bd
 
-Für diesen Checkout prüft das Startskript `.build/linux/bd` bereits vor
-`shell` und `run`, da `.beads/config.yaml` `lint.max-chars` verwendet (`qdg`).
-Fehlt der Checkout oder die ausführbare Datei, endet der Start mit Exit 1.
-Das Skript prüft, ob die Datei vorhanden und ausführbar ist.
+Bei `lint.max-chars` genügt das im Agent-Image gebaute `bd`, wenn das
+Image-Label `ki-dev.bd-commit` dem gepinnten `BD_COMMIT` entspricht.
+Ein vorhandener lokaler Linux-Build steht weiterhin unter `/beads` zur
+Verfügung. Bei fehlendem oder abweichendem Label braucht der Start eine
+ausführbare `.build/linux/bd` im eingebundenen Beads-Checkout. Ein mit
+`./scripts/agent-container build` neu gebautes Image erhält das Label.
 
 Klone bei Bedarf `BD_REPOSITORY` neben ki-dev und checke `BD_COMMIT` aus.
 Beide Werte stehen in den [Werkzeugversionen](../../src/ki_dev/tool-versions.json).
