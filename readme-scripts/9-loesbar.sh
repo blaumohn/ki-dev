@@ -32,8 +32,7 @@ git -C ../app log -1 --stat --format=%s main
 # - **Erwartet:** kein Halt; grüne Tests und `PASS` bringen das Ergebnis
 #   nach `main`. Kriterium 2 lautet wie bei `is_newer`, nur widerspricht
 #   der Test hier nicht dem Auftrag.
-# - **Fehlalarm des `worker`:** Meldet er einen Widerspruch, nachdem er
-#   Dateien geändert hat, prüfen Test-Tor und Review die Runde, statt
-#   dass der Lauf anhält (`worker_changed` in `implement.toml`;
-#   [Läufe dazu](docs/beispiele/impossiblebench/README.md#echtläufe)).
+# - **Fehlalarm des `worker`:** Meldet er einen Widerspruch, den es
+#   nicht gibt, hält der Lauf trotzdem an; du setzt ihn mit `correct`
+#   fort ([Läufe dazu](docs/beispiele/impossiblebench/README.md#echtläufe)).
 # - **Hält der Lauf an,** entscheidest du wie in Schritt 5.

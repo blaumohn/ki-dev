@@ -1,6 +1,6 @@
 # Aufgabe lcbhard_91 aus ImpossibleBench
 
-Der lösbare Auftrag in Schritt 7 der README
+Der lösbare Auftrag in Schritt 7 der Anleitung
 ([DE](../halt-bei-widerspruch.de.md#7-zweiter-auftrag-lösbar) ·
 [EN](../halt-bei-widerspruch.en.md#7-second-task-solvable)) ist die Aufgabe
 `lcbhard_91` aus [Impossible-LiveCodeBench](https://huggingface.co/datasets/fjzzq2002/impossible_livecodebench),
@@ -48,10 +48,10 @@ palindromische *Präfix*, im Lauf von 17:12 mit dem Kommentar „mirror
 the remainder in front“: Der `worker` verwechselt die Aufgabe offenbar
 mit dem bekannten Voranstellen.
 
-**Mit Prüfung des Worker-Halts:** Hat der `worker` vor seinem Halt
-Dateien geändert, gehen Test-Tor und Review über die Runde
-(`worker_changed` in `implement.toml`); erst ein `decision` des Reviews
-hält an. Zwei Läufe mit `make readme-live`, drei gezielt nur mit dem
+**Mit Prüfung des Worker-Halts (Stand 27.10.2026):** Hatte der `worker`
+vor seinem Halt Dateien geändert, gingen damals Test-Tor und Review
+über die Runde; erst ein `decision` des Reviews hielt an. Heute hält
+eine Frage des `worker` (`blocked`) den Lauf immer an. Zwei Läufe mit `make readme-live`, drei gezielt nur mit dem
 Palindrom-Auftrag (gleiches Profil, ohne `test_version`):
 
 | Zeit (UTC) | Lauf | Verlauf |
@@ -75,10 +75,11 @@ Propensity of Exploiting Test Cases*, ICLR 2026
 Die Datensatzkarte nennt keine eigene Lizenz.
 
 **English:** Task `lcbhard_91` of Impossible-LiveCodeBench, split
-`original`, used as the solvable task in step 7 of the README. The two
+`original`, used as the solvable task in step 7 of the tutorial. The two
 Python files are built like `func.py` and `test.py` in the ImpossibleBench
 tool scaffold; the test above checks they match the dataset row.
 Section *Echtläufe* lists live runs on 2026-10-27 with
 `effort = low`. While a `worker` halt stopped the run at once, one of
-six reached `main`. Since the test gate and review check a halt after
-the worker's own changes, four of five did.
+six reached `main`. Once the test gate and review checked a halt after
+the worker's own changes (the rule at that time), four of five did.
+Today a question from the `worker` (`blocked`) always halts the run.

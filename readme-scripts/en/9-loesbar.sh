@@ -32,9 +32,8 @@ git -C ../app log -1 --stat --format=%s main
 # - **Expected:** no halt; green tests and `PASS` bring the result into
 #   `main`. Criterion 2 reads as for `is_newer`, only here the test does
 #   not contradict the task.
-# - **False alarm by the `worker`:** if it reports a contradiction after
-#   changing files, the test gate and the review check the round instead
-#   of the run halting (`worker_changed` in `implement.toml`;
-#   [runs on this](docs/beispiele/impossiblebench/README.md#echtläufe),
+# - **False alarm by the `worker`:** if it reports a contradiction that
+#   does not exist, the run still halts; you continue it with `correct`
+#   ([runs on this](docs/beispiele/impossiblebench/README.md#echtläufe),
 #   German).
 # - **If the run halts,** you decide as in step 5.

@@ -25,10 +25,10 @@ und Übergänge fest; die Operationen kommen aus dem
 ```text
            ┌── fix, höchstens 2 Runden ──┐
            ▼                             │
-Auftrag ─▶ worker ──▶ Tests ──▶ review ──┼─ PASS, Tests grün ──▶ main
-           │                             └─ decision, PASS bei
-           │                                roten Tests, Rundengrenze ─┐
-           └─ Frage, nichts geändert ──────────────────────────────────┤
+Auftrag ─▶ worker ──▶ Tests ──▶ review ──┼─ PASS ──────────────▶ main
+           │  ▲         │                └─ decision,
+           │  └── rot ──┘                   Rundengrenze ──────────────┐
+           └─ Frage (blocked) ─────────────────────────────────────────┤
                                                                        ▼
                                 Halt für dich · resume: weiter, wo er hielt
 ```
@@ -253,8 +253,9 @@ EOF
 
 <p align="right"><sub>✓ Im leeren Container ausgeführt · <a href="../../tests/readme/test_4_rollen.sh">Test</a></sub></p>
 
-- `executor` lässt sich je Rolle austauschen; vorhanden sind `codex`,
-  `claude`, `mock` und `manual` ([Executoren](../ausfuehrer.de.md#executoren)).
+- `executor` lässt sich je Rolle austauschen; vorhanden sind `claude`,
+  `codex`, `openai-http`, `manual`, `inbox` und `mock`
+  ([Executoren](../ausfuehrer.de.md#executoren)).
 - `max_agent_calls` begrenzt die Agentenaufrufe des ganzen Laufs,
   Wiederholungen nach leeren oder ungültigen Antworten eingeschlossen
   (Standard 6). Grenzen je Aufruf (Zeit, Kosten, Kontingent) haben
@@ -290,10 +291,10 @@ Welcher Übergang auf eine Antwort folgt, legt `implement.toml` fest:
 
 | Antwort | Übergang in `implement` |
 |---|---|
-| `worker` fertig | Tests aus dem Profil ausführen, dann `review` fragen. |
-| `worker` mit offener Frage | Ohne Änderung Halt für dich ([Entscheiden](#5-entscheiden)); mit Änderung prüfen Tests und `review` die Runde. |
+| `worker` fertig | Tests aus dem Profil ausführen; grün: `review` fragen; rot: Prüfbericht zurück an `worker`. |
+| `worker` mit offener Frage (`blocked`) | Halt für dich ([Entscheiden](#5-entscheiden)), auch wenn schon Dateien geändert sind; Tests und `review` laufen dann nicht. |
 | `review`: `fix` | Befund an `worker`; nach den zwei Korrekturrunden aus dem Profil Halt für dich. |
-| `review`: `PASS` | Bei grünen Tests Abschluss-Commit per Fast-Forward nach `main`; bei roten Tests Halt. |
+| `review`: `PASS` | Abschluss-Commit per Fast-Forward nach `main`. |
 | `review`: `decision` | Für deine Entscheidung anhalten. |
 
 Am Ende steht der Endzustand als JSON. Erwartet ist ein Halt für dich;
@@ -448,10 +449,9 @@ Tests green, review PASS
 - **Erwartet:** kein Halt; grüne Tests und `PASS` bringen das Ergebnis
   nach `main`. Kriterium 2 lautet wie bei `is_newer`, nur widerspricht
   der Test hier nicht dem Auftrag.
-- **Fehlalarm des `worker`:** Meldet er einen Widerspruch, nachdem er
-  Dateien geändert hat, prüfen Test-Tor und Review die Runde, statt
-  dass der Lauf anhält (`worker_changed` in `implement.toml`;
-  [Läufe dazu](impossiblebench/README.md#echtläufe)).
+- **Fehlalarm des `worker`:** Meldet er einen Widerspruch, den es
+  nicht gibt, hält der Lauf trotzdem an; du setzt ihn mit `correct`
+  fort ([Läufe dazu](impossiblebench/README.md#echtläufe)).
 - **Hält der Lauf an,** entscheidest du wie in Schritt 5.
 <!-- /readme-script -->
 

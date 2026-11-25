@@ -24,10 +24,10 @@ secrets.
 | Agent in the container | A running agent can start another CLI process, for example Claude from Codex. Both have the same access to credentials and network. |
 
 For foreign checkouts and prompts with unknown content you can use the
-[example without agents](../../README.en.md#2-example-without-agents).
-It needs no model access. Further isolation is recorded as tasks: the
-CLI sandbox inside the container (`w9j`) and Docker Sandboxes with
-separate credential and network access (`8e1`).
+[example with scripted answers](../../docs/vertiefung.en.md#demo-without-model-access).
+It needs no model access. Further isolation is not implemented yet: the
+CLI sandbox inside the container and Docker Sandboxes with separate
+credential and network access.
 
 The sign-in directories are writable too. If needed, use separate
 directories for the container via `KI_DEV_AGENT_AUTH_HOME`, so that an
@@ -42,9 +42,11 @@ agent does not write changes into your host configuration.
 - The host directories `.claude`, `.codex` and `.gemini` in the home
   directory or under `KI_DEV_AGENT_AUTH_HOME`. An empty directory is
   enough for CLIs you do not use.
-- A Beads checkout next to `ki-dev` or under `KI_DEV_AGENT_BEADS_REPO`.
-  This repo configuration needs a local Linux build of `bd`. The next
-  section walks through the first build.
+- Optional: a Beads checkout next to `ki-dev` or under
+  `KI_DEV_AGENT_BEADS_REPO`. The required `bd` ships with the image
+  built by `./scripts/agent-container build`. A local Linux build is
+  needed only for an image whose `ki-dev.bd-commit` label does not
+  match the pinned revision.
 
 Run `scripts/agent-container` in the cloned repository on the host.
 Inside the container (`KI_DEV_AGENT_CONTAINER=1`) the script stops
@@ -61,8 +63,8 @@ there, for example `bd prime` or `python -m pytest`.
    ./scripts/agent-container image
    ```
 
-2. If the Beads checkout has no matching `.build/linux/bd` yet, build
-   it with the image you just built. The
+2. Only for an older image without a matching label: if the Beads
+   checkout has no `.build/linux/bd` yet, build it with the image. The
    [first Linux build of bd](betrieb.md#erster-linux-build-von-bd)
    shows the command and how the source revision is chosen.
 

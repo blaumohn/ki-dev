@@ -25,10 +25,10 @@ and transitions; the operations come from the
 ```text
            ┌── fix, at most 2 rounds ────┐
            ▼                             │
-Task ────▶ worker ──▶ Tests ──▶ review ──┼─ PASS, tests green ──▶ main
-           │                             └─ decision, PASS with
-           │                                red tests, round limit ────┐
-           └─ question, nothing changed ───────────────────────────────┤
+Task ────▶ worker ──▶ Tests ──▶ review ──┼─ PASS ───────────────▶ main
+           │  ▲         │                └─ decision,
+           │  └── red ──┘                   round limit ───────────────┐
+           └─ question (blocked) ──────────────────────────────────────┤
                                                                        ▼
                          halt for you · resume: continue where it halted
 ```
@@ -254,8 +254,8 @@ EOF
 
 <p align="right"><sub>✓ Run in an empty container · <a href="../../tests/readme/test_4_rollen.sh">test</a></sub></p>
 
-- `executor` can be swapped per role; available are `codex`,
-  `claude`, `mock` and `manual`
+- `executor` can be swapped per role; available are `claude`,
+  `codex`, `openai-http`, `manual`, `inbox` and `mock`
   ([executors](../ausfuehrer.de.md#executoren), German).
 - `max_agent_calls` limits the agent calls of the whole run,
   including retries after empty or invalid answers (default 6).
@@ -292,10 +292,10 @@ Which transition follows an answer is set in `implement.toml`:
 
 | Answer | Transition in `implement` |
 |---|---|
-| `worker` done | Run the tests from the profile, then ask `review`. |
-| `worker` with an open question | Without changes, halt for you ([Decide](#5-decide)); with changes, tests and `review` check the round. |
+| `worker` done | Run the tests from the profile; green: ask `review`; red: check report back to `worker`. |
+| `worker` with an open question (`blocked`) | Halt for you ([Decide](#5-decide)), even if files were already changed; tests and `review` do not run then. |
 | `review`: `fix` | Send findings to `worker`; halt for you after the two correction rounds set in the profile. |
-| `review`: `PASS` | With green tests, fast-forward the final commit into `main`; with failing tests, halt. |
+| `review`: `PASS` | Fast-forward the final commit into `main`. |
 | `review`: `decision` | Halt for your decision. |
 
 The end state follows as JSON. A halt for you is expected; which
@@ -455,10 +455,9 @@ Tests green, review PASS
 - **Expected:** no halt; green tests and `PASS` bring the result into
   `main`. Criterion 2 reads as for `is_newer`, only here the test does
   not contradict the task.
-- **False alarm by the `worker`:** if it reports a contradiction after
-  changing files, the test gate and the review check the round instead
-  of the run halting (`worker_changed` in `implement.toml`;
-  [runs on this](impossiblebench/README.md#echtläufe),
+- **False alarm by the `worker`:** if it reports a contradiction that
+  does not exist, the run still halts; you continue it with `correct`
+  ([runs on this](impossiblebench/README.md#echtläufe),
   German).
 - **If the run halts,** you decide as in step 5.
 <!-- /readme-script -->

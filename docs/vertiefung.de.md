@@ -110,7 +110,7 @@ source = "review"
 event = "fix"
 target = "correction"
 cond = ["rounds_left", "attempts_left"]
-actions = ["note_verdict", "count_round", "count_attempt"]
+actions = ["note_verdict", "count_round", "count_failed_correction", "count_attempt"]
 ```
 
 Die erste passende Transition gilt. Bedingungen wie `rounds_left`
@@ -132,17 +132,16 @@ geladen. [Paket anlegen](ablaufpakete.de.md#paket-außerhalb-des-gerüsts)
 ki-dev speichert Übergänge und Zwischenstände im Laufverzeichnis. Damit
 lässt sich etwa prüfen, warum ein Auftrag erneut beim Umsetzer gelandet ist.
 
-Der bisherige Agentenausführer bleibt bis ige.6.4.13 aktiv.
-Im [Protokoll eines Demo-Laufs](beispiele/demo-lauf.events.jsonl)
-steht dafür in Zeile 16, hier auf die entscheidenden Felder gekürzt:
+Im [Protokoll des Laufs schichten-2](beispiele/schichten/laeufe/schichten-2/events.jsonl)
+steht dafür in Zeile 15, hier auf die entscheidenden Felder gekürzt:
 
 ```json
-{"state": "controller_step", "event": "fix",
- "target": "worker_step_prepare", "adapter": "mock"}
+{"state": "implement.review", "event": "fix",
+ "target": "implement.correction", "adapter": "claude"}
 ```
 
-Das Review (`controller_step`) hat `fix` geliefert; ki-dev wechselt zur
-Vorbereitung der nächsten Umsetzung (`worker_step_prepare`).
+Das Review (`implement.review`) hat `fix` geliefert; ki-dev wechselt zur
+Korrektur durch den Umsetzer (`implement.correction`).
 [Alle Protokollfelder](ausfuehrer.de.md#ereignisprotokoll-je-übergang) ·
 [Sitzungen als Snapshot](session.de.md)
 

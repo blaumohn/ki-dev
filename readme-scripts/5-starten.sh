@@ -11,10 +11,10 @@ ki-dev -f implement "$BEAD" --run-id version-fix  # Profil default
 #
 # | Antwort | Übergang in `implement` |
 # |---|---|
-# | `worker` fertig | Tests aus dem Profil ausführen, dann `review` fragen. |
-# | `worker` mit offener Frage | Ohne Änderung Halt für dich ([Entscheiden](#5-entscheiden)); mit Änderung prüfen Tests und `review` die Runde. |
+# | `worker` fertig | Tests aus dem Profil ausführen; grün: `review` fragen; rot: Prüfbericht zurück an `worker`. |
+# | `worker` mit offener Frage (`blocked`) | Halt für dich ([Entscheiden](#5-entscheiden)), auch wenn schon Dateien geändert sind; Tests und `review` laufen dann nicht. |
 # | `review`: `fix` | Befund an `worker`; nach den zwei Korrekturrunden aus dem Profil Halt für dich. |
-# | `review`: `PASS` | Bei grünen Tests Abschluss-Commit per Fast-Forward nach `main`; bei roten Tests Halt. |
+# | `review`: `PASS` | Abschluss-Commit per Fast-Forward nach `main`. |
 # | `review`: `decision` | Für deine Entscheidung anhalten. |
 #
 # Am Ende steht der Endzustand als JSON. Erwartet ist ein Halt für dich;

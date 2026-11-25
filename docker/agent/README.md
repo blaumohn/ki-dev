@@ -22,9 +22,9 @@ enthält keine Geheimnisse.
 
 Für fremde Checkouts und Prompts mit unbekanntem Inhalt kannst du das
 [Beispiel mit vorgegebenen Antworten](../../docs/vertiefung.de.md#demo-ohne-modellzugang)
-verwenden. Es braucht keinen Modellzugang. Für weitere Isolation sind die
-CLI-Sandbox im Container (`w9j`) und Docker Sandboxes mit getrenntem
-Anmelde- und Netzzugriff (`8e1`) als Aufträge erfasst.
+verwenden. Es braucht keinen Modellzugang. Weitere Isolation ist noch
+nicht umgesetzt: die CLI-Sandbox im Container und Docker Sandboxes mit
+getrenntem Anmelde- und Netzzugriff.
 
 Auch Anmeldeverzeichnisse sind schreibbar. Verwende bei Bedarf über
 `KI_DEV_AGENT_AUTH_HOME` eigene Verzeichnisse für den Container, damit ein
@@ -39,9 +39,11 @@ Agent Änderungen daran nicht in deine Host-Konfiguration schreibt.
 - Die Host-Ordner `.claude`, `.codex` und `.gemini` im Benutzerverzeichnis
   oder unter `KI_DEV_AGENT_AUTH_HOME`. Für ungenutzte CLIs reicht ein leerer
   Ordner.
-- Ein Beads-Checkout neben `ki-dev` oder unter `KI_DEV_AGENT_BEADS_REPO`.
-  Diese Repo-Konfiguration braucht einen lokalen Linux-Build von `bd`.
-  Der nächste Abschnitt führt durch den ersten Build.
+- Optional: ein Beads-Checkout neben `ki-dev` oder unter
+  `KI_DEV_AGENT_BEADS_REPO`. Das nötige `bd` bringt das mit
+  `./scripts/agent-container build` gebaute Image mit. Einen lokalen
+  Linux-Build braucht nur ein Image, dessen Label `ki-dev.bd-commit`
+  nicht zum festgelegten Stand passt.
 
 Führe `scripts/agent-container` im geklonten Repository auf dem Host aus.
 Im Container (`KI_DEV_AGENT_CONTAINER=1`) bricht das Skript vor dem
@@ -58,8 +60,8 @@ direkt aus, etwa `bd prime` oder `python -m pytest`.
    ./scripts/agent-container image
    ```
 
-2. Liegt noch kein passendes `.build/linux/bd` im Beads-Checkout, baue es mit
-   dem eben gebauten Image. Der
+2. Nur für ein älteres Image ohne passendes Label: Liegt noch kein
+   `.build/linux/bd` im Beads-Checkout, baue es mit dem Image. Der
    [erste Linux-Build von bd](betrieb.md#erster-linux-build-von-bd) zeigt
    den Befehl und die Auswahl des Quellstands.
 

@@ -1,5 +1,5 @@
-# Übergangsbestand bis ki-dev-ablauf-cak.7: dieselbe Datei liegt im
-# Ablaufpaket außerhalb des Gerüsts (docs/ablaufpakete.de.md).
+# Liegt noch im Gerüst-Paket; Ziel ist ein eigenes Paket-Repo
+# (docs/ablaufpakete.de.md).
 # Auflösung: Karte → dünne Vorgänge.
 # Paketablauf auf dem Review-Muster: Zustände und Kanten aus dem
 # Muster, gemeinsame Teile aus dem Katalog flow/patterns/review.toml;

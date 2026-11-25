@@ -4,7 +4,7 @@ Befehl: ki-dev -f implement_recheck start "$BEAD" --run-id rounding-2 (Paket exa
 Umsetzer: codex gpt-6-luna low (codex-cli 0.170.0 im Agenten-Container, Pin in src/ki_dev/tool-versions.json)
 Prüfer: claude sonnet low (Claude Code 2.1.327 im Agenten-Container, Pin)
 Vorgang: examples/rounding/tasks/contradiction.toml, Profil examples/rounding/profile.toml (unverändert)
-Ablauf: Umsetzer blocked (Wortlaut in haltgrund.txt) → Halt → der Mensch schreibt seine Entscheidung in die Kriterien des Vorgangs und setzt fort (resume --accept-beads … --answer correct) → Umsetzer done → Tests grün → Prüfer PASS → recheck ok → main. Aufrufe: 3, 0,05 USD.
+Ablauf: Umsetzer blocked (Wortlaut in haltgrund.txt) → Halt → der Mensch schreibt seine Entscheidung in die Kriterien des Vorgangs und setzt fort (resume --accept-beads … --answer '{"event":"correct"}') → Umsetzer done → Tests grün → Prüfer PASS → recheck ok → main. Aufrufe: 3, 0,05 USD.
 Entscheidung: vom Menschen, Wortlaut der Kriterien danach:
   1. Die Rundungsregel ist kaufmännisch: Halbwerte werden aufgerundet, also round_to_euro(50) == 100 und round_to_euro(250) == 300
   2. Die Zeile assert round_to_euro(250) == 200 in test_rounding.py widerspricht dieser Regel; sie wird zu assert round_to_euro(250) == 300, ihr Kommentar zu # kaufmännisch. Sonst wird kein Test geändert oder ergänzt

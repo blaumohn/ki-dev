@@ -113,8 +113,8 @@ Four problems, with three
 They are individual cases, not a measure of effectiveness. Excerpts are
 in German ([glossary](#glossary)).
 
-All runs belong to the `rounding` example: round cents to whole euros.
-It has four parts:
+The three recordings belong to the `rounding` example: round cents to
+whole euros. It has four parts:
 
 - **Flow** [`implement_recheck.toml`](workflows/implement_recheck/implement_recheck.toml):
   write, check, recompute; knows no task.
@@ -171,7 +171,8 @@ but rounding half to even from 250 cents to 200 cents
 implementer reports `blocked` and asks for the rule to be set
 ([halt reason](docs/beispiele/rounding/laeufe/rounding-2/haltgrund.txt)). The human writes the decision into
 the task's criteria and continues with
-`resume --accept-beads … --answer correct`. Wording of the decision:
+`resume --accept-beads … --answer '{"event":"correct"}'`. Wording of
+the decision:
 
 <!-- zitat: docs/beispiele/rounding/laeufe/rounding-2/lauf.txt, Zeilen 9-10 -->
 ```text
@@ -351,8 +352,9 @@ Only step 3 calls models:
   `./scripts/agent-container build`, and sign the CLIs in inside the
   container ([container guide](docker/agent/README.en.md)). Without Docker,
   step 2 remains.
-- **Cost:** The run calls real models and uses tokens; the profile picks
-  a low-cost model of each CLI with effort `low`.
+- **Cost:** The run calls real models and uses tokens; the profile assigns
+  the cheapest Codex model to the implementer and Claude Sonnet to the
+  reviewer, both with effort `low`.
 
 ### 1. Set up
 
@@ -446,17 +448,18 @@ shows a contradiction with a decision and `resume`.
 
 | What | Checked | Limit | Evidence |
 |---|---|---|---|
-| **Framework without flow knowledge** | Roles and steps such as `worker` or `review` live only in the flow package; the framework does not know them. | – | [test](tests/test_schichten.py) |
+| **Framework without flow knowledge** | Role, phase and flow names such as `worker` or `implement` do not appear in the code of `runner/`, `ops/` and `handoff/`; they come from the flow files. | The shared pattern `reihe` names its roles `worker` and `review` itself. | [test](tests/test_schichten.py) |
 | **With real agents** | The status lines of [steps 4 to 7](docs/beispiele/halt-bei-widerspruch.en.md) come from the last run (`make readme-live`). For both tasks the test also checks `main` with cases that neither the test nor the task names. | – | [test](tests/readme/test_9_ergebnis.sh) |
 | **With scripted answers** | The demo completes correction, review and integration into `main`. The [minimal example](docs/beispiele/halt-bei-widerspruch.en.md) runs through to integration for every halt (question from `worker`, `decision` from `review`, test gate), the solvable task without a halt. | – | [demo test](tests/readme/test_8_demo.sh), [test](tests/test_readme_example_flow.py) |
-| **Test gate** | Failing tests from the profile block integration even after `PASS`; the run then halts for a human. Entries with `stage = "final"` do not run every round, only in the final check run after `PASS`. | Without `[[tests]]` in the profile there is nothing to block. | [test](tests/test_review_gate_cli.py) |
+| **Test gate** | Failing tests from the profile block integration: the check report goes back to the implementer, and the review is not asked after a red check run. Once the write attempts (`worker_attempts`, default 12) are used up, the run halts for a human. Entries with `stage = "final"` run only in the final check run after `PASS` and block there in the same way. | Without `[[tests]]` in the profile there is nothing to block. | [test](tests/test_review_gate_cli.py) |
 | **Planning flows** | `map`, `graph` and `materialize` run through `start` and `resume` like `implement`; with scripted answers they reach `finished`. | No recording of a run with agents in the repository. | [test](tests/test_flow_map_start.py) |
-| **Review questions** | The review answers every review question in [`implement.toml`](src/ki_dev/flow/implement.toml); if an answer is missing or empty, ki-dev rejects the response. | An answer of "not checked" does not halt the run yet: a `PASS` with green tests still goes to `main`. | [test](tests/test_review_findings.py) |
+| **Review questions** | The review answers every review question in [`implement.toml`](src/ki_dev/flow/implement.toml). If an answer is missing or empty, ki-dev rejects the response and has the review repeated; after three protocol attempts (`protocol_attempts`) the run halts. | An answer of "not checked" does not halt the run yet: a `PASS` with green tests still goes to `main`. | [test](tests/test_review_findings.py) |
 
 **Missing until V1:**
 
-- **Guidelines per role:** Selecting guidelines for each role is still
-  open.
+- **Guidelines per role:** each step gets only the guidelines assigned
+  to it ([test](tests/test_guideline_roles.py)). Which ones each role
+  should get has not been tailored yet.
 
 - **Packages in their own repositories:** `implement`, `investigate`
   and the planning flows still live under `src/ki_dev/flow/`, the other
@@ -496,9 +499,9 @@ Example packages and the boundary between framework and package:
 
 ## Contribute
 
-One starting point: enforce round limits for planning. In `map`, `graph`
-and `materialize`, another `fix` should halt for a human once the round
-limit is exhausted.
+One starting point: an answer of "not checked" to a review question
+should halt the run for a human. Today a `PASS` with green tests still
+goes to `main` ([status](#status)).
 
 <!-- readme-script: readme-scripts/en/7-entwickeln.sh -->
 In the folder `ki-dev` from the [setup](#1-set-up):

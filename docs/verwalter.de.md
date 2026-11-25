@@ -46,9 +46,9 @@ Die Sitzung beginnt mit einer Startdatei. Ihre Regeln, sinngemäß:
 - **Kontextgrenze:** Über 20 % Kontext startet die Sitzung keine neuen
   Läufe und schreibt die Übergabe für die nächste Sitzung.
 - **Nicht erlaubt:** `git push`, Änderungen an `main`, Tests oder Doku
-  löschen, Grenzen ändern.
+  löschen, Regeln des Projekts ändern.
 
-Grenzen je Lauf wählt der Verwalter nach der Größe des Vorgangs:
+Die Grenzen je Lauf stehen in den Regeln, nach Größe des Vorgangs:
 
 | Größe | Umsetzer | je Aufruf | je Lauf |
 |---|---|---|---|

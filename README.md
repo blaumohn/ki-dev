@@ -110,8 +110,8 @@ Vier Probleme, dazu drei
 [Aufnahmen](docs/beispiele/rounding/laeufe/README.md) echter Läufe. Es
 sind Einzelfälle, keine Wirksamkeitsmessung.
 
-Alle Läufe gehören zum Beispiel `rounding`: Cent auf volle Euro runden.
-Es besteht aus vier Teilen:
+Die drei Aufnahmen gehören zum Beispiel `rounding`: Cent auf volle Euro
+runden. Es besteht aus vier Teilen:
 
 - **Ablauf** [`implement_recheck.toml`](workflows/implement_recheck/implement_recheck.toml):
   schreiben, prüfen, nachrechnen; kennt keine Aufgabe.
@@ -166,7 +166,8 @@ Der Prüfer meldete hier keinen Befund. Einen Befund mit Korrektur zeigt
 Regel für Halbwerte nennt der Vorgang nicht; der Umsetzer meldet
 `blocked` und bittet, sie festzulegen ([Haltgrund](docs/beispiele/rounding/laeufe/rounding-2/haltgrund.txt)).
 Der Mensch schreibt seine Entscheidung in die Kriterien des Vorgangs
-und setzt mit `resume --accept-beads … --answer correct` fort. Wortlaut
+und setzt mit `resume --accept-beads … --answer '{"event":"correct"}'`
+fort. Wortlaut
 der Entscheidung:
 
 <!-- zitat: docs/beispiele/rounding/laeufe/rounding-2/lauf.txt, Zeilen 9-10 -->
@@ -348,7 +349,8 @@ Nur Schritt 3 ruft Modelle auf:
   ([Container-Anleitung](docker/agent/README.md)). Ohne Docker bleibt
   Schritt 2.
 - **Kosten:** Der Lauf ruft echte Modelle auf und verbraucht Tokens; das
-  Profil wählt je CLI ein günstiges Modell mit Effort `low`.
+  Profil besetzt den Umsetzer mit dem günstigsten Codex-Modell und den
+  Prüfer mit Claude Sonnet, beide mit Effort `low`.
 
 ### 1. Einrichten
 
@@ -439,17 +441,18 @@ Anleitung [Halt bei Widerspruch](docs/beispiele/halt-bei-widerspruch.de.md).
 
 | Was | Geprüft | Grenze | Beleg |
 |---|---|---|---|
-| **Gerüst ohne Ablaufwissen** | Rollen und Schritte wie `worker` oder `review` stehen nur im Ablaufpaket; das Gerüst kennt sie nicht. | – | [Test](tests/test_schichten.py) |
+| **Gerüst ohne Ablaufwissen** | Rollen-, Phasen- und Ablaufnamen wie `worker` oder `implement` stehen nicht im Code von `runner/`, `ops/` und `handoff/`; sie kommen aus den Ablaufdateien. | Das gemeinsame Muster `reihe` nennt seine Rollen `worker` und `review` selbst. | [Test](tests/test_schichten.py) |
 | **Mit echten Agenten** | Die Statuszeilen der [Schritte 4 bis 7](docs/beispiele/halt-bei-widerspruch.de.md) stammen aus dem letzten Lauf (`make readme-live`). Für beide Aufträge prüft der Test `main` zusätzlich mit Fällen, die weder Test noch Auftrag nennen. | – | [Test](tests/readme/test_9_ergebnis.sh) |
 | **Mit vorgegebenen Antworten** | Die Demo läuft durch Korrektur, Review und Übernahme nach `main`. Das [Minimalbeispiel](docs/beispiele/halt-bei-widerspruch.de.md) läuft für jeden Halt (Frage des `worker`, `decision` des `review`, Test-Tor) bis zur Übernahme, der lösbare Auftrag ohne Halt. | – | [Demo-Test](tests/readme/test_8_demo.sh), [Test](tests/test_readme_example_flow.py) |
-| **Test-Tor** | Rote Tests aus dem Profil sperren die Übernahme auch nach `PASS`; der Lauf hält dann für den Menschen an. Einträge mit `stage = "final"` laufen nicht je Runde, sondern erst im Schlussvorlauf nach `PASS`. | Ohne `[[tests]]` im Profil gibt es nichts zu sperren. | [Test](tests/test_review_gate_cli.py) |
+| **Test-Tor** | Rote Tests aus dem Profil sperren die Übernahme: Der Prüfbericht geht an den Umsetzer zurück, das Review wird bei rotem Vorlauf nicht gefragt. Sind die Schreibversuche (`worker_attempts`, Standard 12) verbraucht, hält der Lauf für den Menschen an. Einträge mit `stage = "final"` laufen erst im Schlussvorlauf nach `PASS` und sperren dort genauso. | Ohne `[[tests]]` im Profil gibt es nichts zu sperren. | [Test](tests/test_review_gate_cli.py) |
 | **Planungsabläufe** | `map`, `graph` und `materialize` laufen über `start` und `resume` wie `implement`; mit vorgegebenen Antworten bis `finished`. | Keine Aufnahme eines Laufs mit Agenten im Repo. | [Test](tests/test_flow_map_start.py) |
-| **Prüffragen** | Das Review beantwortet jede Prüffrage aus [`implement.toml`](src/ki_dev/flow/implement.toml); fehlt eine Antwort oder ist sie leer, weist ki-dev das Review ab und hält den Lauf an. | Die Antwort „nicht geprüft“ hält den Lauf noch nicht an: Ein `PASS` bei grünen Tests geht trotzdem nach `main`. | [Test](tests/test_review_findings.py) |
+| **Prüffragen** | Das Review beantwortet jede Prüffrage aus [`implement.toml`](src/ki_dev/flow/implement.toml). Fehlt eine Antwort oder ist sie leer, weist ki-dev die Antwort ab und lässt das Review wiederholen; nach drei Protokollversuchen (`protocol_attempts`) hält der Lauf an. | Die Antwort „nicht geprüft“ hält den Lauf noch nicht an: Ein `PASS` bei grünen Tests geht trotzdem nach `main`. | [Test](tests/test_review_findings.py) |
 
 **Fehlt bis V1:**
 
-- **Leitlinien je Rolle:** Die Auswahl der Leitlinien passend zur
-  jeweiligen Rolle ist noch offen.
+- **Leitlinien je Rolle:** Jeder Schritt bekommt nur die Leitlinien,
+  die ihm zugeordnet sind ([Test](tests/test_guideline_roles.py)). Welche
+  das je Rolle sein sollen, ist noch nicht zugeschnitten.
 
 - **Pakete in eigenen Repos:** `implement`, `investigate` und die
   Planungsabläufe liegen noch unter `src/ki_dev/flow/`, die übrigen
@@ -490,9 +493,9 @@ Beispielpakete und die Grenze zwischen Gerüst und Paket:
 
 ## Mitmachen
 
-Ein Einstieg: Rundengrenzen für Planung durchsetzen. Bei `map`, `graph`
-und `materialize` soll nach verbrauchter Rundengrenze ein weiteres `fix`
-einen Halt für den Menschen auslösen.
+Ein Einstieg: Die Antwort „nicht geprüft“ auf eine Prüffrage soll den
+Lauf für den Menschen anhalten. Heute geht ein `PASS` bei grünen Tests
+trotzdem nach `main` ([Stand](#stand)).
 
 <!-- readme-script: readme-scripts/7-entwickeln.sh -->
 Im Ordner `ki-dev` aus der [Einrichtung](#1-einrichten):

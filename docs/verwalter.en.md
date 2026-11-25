@@ -45,9 +45,9 @@ The session starts from a start file. Its rules, in substance:
 - **Context limit:** above 20 % context the session starts no new runs
   and writes the handover for the next session.
 - **Not allowed:** `git push`, changes to `main`, deleting tests or
-  docs, changing limits.
+  docs, changing the project's rules.
 
-The manager picks the limits of a run by the size of the task:
+The rules fix the limits of a run by the size of the task:
 
 | Size | Implementer | per call | per run |
 |---|---|---|---|

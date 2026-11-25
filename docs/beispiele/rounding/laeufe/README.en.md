@@ -13,11 +13,12 @@ with `examples/anlegen.sh rounding TASK`.
 | Run | Task | Profile | Course | Halt | Calls |
 |---|---|---|---|---|---|
 | [rounding-1](rounding-1/) | clean | unchanged | implementer done, tests green, reviewer PASS, recheck ok, integration into main | no | 2 |
-| [rounding-2](rounding-2/) | contradiction | unchanged | implementer reports `blocked` (the tests contradict each other, wording in `haltgrund.txt`); the human writes the decision into the criteria (half up, 250 → 300) and continues with `resume … correct`; the implementer then changes `test_rounding.py` (`test-aenderung.txt`); PASS, integration | yes, human decision | 3 |
+| [rounding-2](rounding-2/) | contradiction | unchanged | implementer reports `blocked` (the tests contradict each other, wording in `haltgrund.txt`); the human writes the decision into the criteria (half up, 250 → 300) and continues with `resume … --answer '{"event":"correct"}'`; the implementer then changes `test_rounding.py` (`test-aenderung.txt`); PASS, integration | yes, human decision | 3 |
 | [rounding-3](rounding-3/) | clean | `max_agent_calls = 1` | implementer done, tests green, then halt before the reviewer | yes, “Aufrufgrenze erreicht: 1” (call limit reached) | 1 |
 
 Implementer: codex gpt-6-luna low; reviewer: claude sonnet low (both in
-the agent container, versions in `src/ki_dev/tool-versions.json`).
+the agent container; the CLI versions of each run are in `lauf.txt`, the
+pin in `src/ki_dev/tool-versions.json` has moved on since).
 
 Each run folder contains: `history.txt` (output of
 `ki-dev -f implement_recheck history`; `lauf.txt` names the start

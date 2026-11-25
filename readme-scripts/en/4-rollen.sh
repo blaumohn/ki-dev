@@ -50,8 +50,8 @@ sources = []
 EOF
 # ```
 #
-# - `executor` can be swapped per role; available are `codex`,
-#   `claude`, `mock` and `manual`
+# - `executor` can be swapped per role; available are `claude`,
+#   `codex`, `openai-http`, `manual`, `inbox` and `mock`
 #   ([executors](docs/ausfuehrer.de.md#executoren), German).
 # - `max_agent_calls` limits the agent calls of the whole run,
 #   including retries after empty or invalid answers (default 6).

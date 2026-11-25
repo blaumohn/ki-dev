@@ -221,8 +221,8 @@ def package_ops(_flow):
     return CountOps()
 ```
 
-Die Abläufe unter `src/ki_dev/flow/` sind bis
-`ki-dev-ablauf-cak.7` Übergangsbestand.
+Die Abläufe unter `src/ki_dev/flow/` liegen noch im Gerüst-Paket; Ziel
+ist ein eigenes Repo je Paket ([Stand](../README.md#stand)).
 
 ### Paket mit eigener Operation
 
@@ -714,8 +714,8 @@ die Folgeschritte einen Commit erwarten.
 
 ## Gemeinsame Muster
 
-Jeder Review-Ablauf (`map`, `graph`, `materialize`, `implement`)
-lädt seine Review-Topologie und die gemeinsamen Teile (Vokabular,
+Jeder Review-Ablauf (`map`, `graph`, `materialize`, `investigate`,
+`implement`) lädt seine Review-Topologie und die gemeinsamen Teile (Vokabular,
 Befundklassen, `source`/`finished`) aus dem Katalog:
 
 ```toml
@@ -724,12 +724,13 @@ pattern_catalog = ["ki_dev:review"]
 [[phase]]
 id = "graph"
 use = "write_review"
-next = "materialize"
+next = "finished"
 ```
 
 `flow/patterns/review.toml` enthält `review_core` (Schreiben, Review,
-Korrektur, Entscheidung) und die Varianten `write_review` und
-`write_review_preflight` einmal. Eine Phase liefert nur Parameter
+Korrektur, Entscheidung) und die Variante `write_review` einmal;
+`write_review_preflight` steht in `review_preflight.toml`,
+`write_review_preflight_finalize` in `finalize.toml`. Eine Phase liefert nur Parameter
 (nächste Phase, Akteure, Hinweise, Vorlagen). Ein Ablauf darf ein
 gemeinsames Muster nicht überschreiben; eine Variante ist ein neues
 Muster mit `extends`, kein Schalter.

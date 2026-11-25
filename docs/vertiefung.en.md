@@ -108,7 +108,7 @@ source = "review"
 event = "fix"
 target = "correction"
 cond = ["rounds_left", "attempts_left"]
-actions = ["note_verdict", "count_round", "count_attempt"]
+actions = ["note_verdict", "count_round", "count_failed_correction", "count_attempt"]
 ```
 
 The first matching transition applies. Conditions such as `rounds_left`
@@ -130,17 +130,16 @@ operations in Python. Load a package directory through `KI_DEV_FLOW_PATH`.
 ki-dev stores transitions and intermediate results in the run directory.
 This lets you trace, for example, why a task returned to the implementer.
 
-Agent commands retain the legacy executor until ige.6.4.13.
-Line 16 of a [recorded demo run](beispiele/demo-lauf.events.jsonl)
+Line 15 of the [log of run schichten-2](beispiele/schichten/laeufe/schichten-2/events.jsonl)
 shows this transition, reduced here to the relevant fields:
 
 ```json
-{"state": "controller_step", "event": "fix",
- "target": "worker_step_prepare", "adapter": "mock"}
+{"state": "implement.review", "event": "fix",
+ "target": "implement.correction", "adapter": "claude"}
 ```
 
-The review (`controller_step`) returned `fix`; ki-dev moves to preparing
-the next implementation round (`worker_step_prepare`).
+The review (`implement.review`) returned `fix`; ki-dev moves to the
+correction by the implementer (`implement.correction`).
 [All log fields](ausfuehrer.de.md#ereignisprotokoll-je-übergang) (German) ·
 [Session snapshots](session.de.md) (German)
 
