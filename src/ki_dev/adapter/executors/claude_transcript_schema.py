@@ -104,20 +104,22 @@ TASK_NOTIFICATION = Draft202012Validator(
 )
 
 # Zusammenfassung nach einer Kontextverdichtung: Claude schreibt sie als
-# user-Zeile mit beiden Kennzeichen und ohne jede Herkunftsangabe. Ein
-# Kennzeichen allein oder ein Herkunftsfeld daneben belegt nichts.
+# user-Zeile mit beiden Kennzeichen. Ab Claude-CLI 2.1.331 beschreibt
+# turnOrigin den Zug der Verdichtung und belegt keine menschliche
+# Herkunft der Zeile.
 COMPACT_SUMMARY = Draft202012Validator(
     {
         "required": ["isCompactSummary", "isVisibleInTranscriptOnly"],
         "properties": {
             "isCompactSummary": {"const": True},
             "isVisibleInTranscriptOnly": {"const": True},
+            "turnOrigin": {"enum": ["human", "task_notification"]},
             "message": {"properties": {"content": {"type": "string"}}},
         },
         "not": {
             "anyOf": [
-                {"required": [key]}
-                for key in ("origin", "turnOrigin", "promptSource")
+                {"required": ["origin"]},
+                {"required": ["promptSource"]},
             ]
         },
     }

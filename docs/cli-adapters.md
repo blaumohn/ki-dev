@@ -443,10 +443,12 @@ Der Transkriptadapter liest und extrahiert den Dialog;
   (`origin.kind=task-notification`, `promptSource=system`,
   `turnOrigin=task_notification`) ausgelassen und gezaehlt; bei
   aelteren Claude-Versionen darf `turnOrigin` fehlen, dann belegen
-  `origin.kind` und `promptSource` die Herkunft allein,
-  Slash-Befehlszeilen und Verdichtungszusammenfassungen (beide
-  Kennzeichen `isCompactSummary`/`isVisibleInTranscriptOnly`) nur ohne
-  jede Herkunftsangabe; menschliche Zitate
+  `origin.kind` und `promptSource` die Herkunft allein.
+  Slash-Befehlszeilen werden nur ohne jede Herkunftsangabe ausgelassen.
+  Der Adapter lässt Verdichtungszusammenfassungen mit beiden Kennzeichen
+  (`isCompactSummary` und `isVisibleInTranscriptOnly`) ohne `origin` und
+  `promptSource` aus. Ab Claude-CLI 2.1.331 darf `turnOrigin` mit dem Wert
+  `human` oder `task_notification` dabeistehen. Menschliche Zitate
   (auch mit fuehrendem Tag) bleiben. Jede `sessionId` muss der
   angeforderten Sitzung entsprechen. Unbekannte Herkunft, ungueltiges
   JSON, Schema- und Kettenfehler sowie leere Transkripte sind Fehler.

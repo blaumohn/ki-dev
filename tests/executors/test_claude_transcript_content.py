@@ -122,32 +122,49 @@ def test_notification_with_foreign_turn_origin_is_an_error(turn_origin):
     assert SECRET not in text
 
 
-def test_compact_summary_is_excluded_and_counted():
+@pytest.mark.parametrize(
+    "override",
+    [{}, {"turnOrigin": "human"}, {"turnOrigin": "task_notification"}],
+)
+def test_compact_summary_is_excluded_and_counted(override):
     rows = chain(
-        [human(), reply(), compact_summary(SECRET), human(), reply()]
+        [
+            human(),
+            reply(),
+            compact_summary(SECRET) | override,
+            human("Weiter"),
+            reply("Fertig"),
+        ]
     )
     transcript = extract(rows)
     assert [m.text for m in transcript.messages] == [
         "Frage",
         "Antwort",
-        "Frage",
-        "Antwort",
+        "Weiter",
+        "Fertig",
     ]
     assert transcript.diagnostics["compact_summaries_excluded"] == 1
 
 
 @pytest.mark.parametrize(
-    "override",
+    "drop, override",
     [
-        {"isCompactSummary": False},
-        {"isVisibleInTranscriptOnly": False},
-        {"origin": {"kind": "human"}},
-        {"turnOrigin": "human"},
-        {"promptSource": "typed"},
+        (("isCompactSummary",), {"turnOrigin": "human"}),
+        (
+            ("isVisibleInTranscriptOnly",),
+            {"turnOrigin": "task_notification"},
+        ),
+        ((), {"isCompactSummary": False}),
+        ((), {"isVisibleInTranscriptOnly": False}),
+        ((), {"origin": {"kind": "human"}, "turnOrigin": "human"}),
+        ((), {"turnOrigin": "sdk"}),
+        ((), {"promptSource": "typed", "turnOrigin": "human"}),
     ],
 )
-def test_compact_summary_needs_both_marks_and_no_origin(override):
+def test_compact_summary_needs_both_marks_and_no_origin(drop, override):
     entry = compact_summary(SECRET) | override
+    for key in drop:
+        del entry[key]
     text = problems_of(chain([human(), reply(), entry, reply()]))
     assert "Zeile 3" in text
     assert SECRET not in text
