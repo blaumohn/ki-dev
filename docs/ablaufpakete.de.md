@@ -815,6 +815,10 @@ vermerkt die Ablehnung unter `accepted_sample_rejection` in den
 Laufdaten und in `results/summary.json`.
 Für lange Reihen lassen sich `max_steps` und `max_agent_calls`
 unter `[limits]` erhöhen.
+Die Arbeit einer Reihe kann auch ein lokales Modell übernehmen
+(Executor [`openai-http`](ausfuehrer-schutz.de.md#lokales-modell-openai-http)),
+wenn die Vorlage des Workers den Inhalt der Eingabe in den Prompt
+setzt: Das Modell hat keinen Dateizugriff.
 
 ## Ausführer
 

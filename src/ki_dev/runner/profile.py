@@ -20,6 +20,7 @@ from jsonschema import Draft202012Validator, validators
 
 from ki_dev.adapter import manual, mock
 from ki_dev.adapter.agent import AgentSession
+from ki_dev.adapter.chat import ChatCompletion
 from ki_dev.adapter.contract import TurnExecutor
 from ki_dev.adapter.executors import (
     Access,
@@ -27,7 +28,7 @@ from ki_dev.adapter.executors import (
     ExecutorSpec,
     ProcessRunner,
     build_executor,
-    cli_transports,
+    openai_http,
 )
 from ki_dev.adapter.executors.contract import TurnBudget
 from ki_dev.adapter.registry import executor_specs
@@ -37,11 +38,16 @@ from ki_dev.runner.container import container_process
 from ki_dev.runner.limits import (
     COUNT,
     ROLE_DEFAULTS,
-    ROLE_SCHEMA,
     RUN_DEFAULTS,
     RUN_SCHEMA,
 )
 from ki_dev.runner.profile_params import OVERRIDE_SCHEMA, ProfileError
+from ki_dev.runner.profile_roles import (
+    OPENAI_HTTP_FIELDS,
+    POSITIVE,
+    TEXT,
+    role_schema,
+)
 from ki_dev.usage_accounting import metadata
 
 DEFAULT_CHECK_TIMEOUT_S = 360.0
@@ -73,13 +79,11 @@ class Profile:
     params: dict[str, OpParams] = field(default_factory=dict)
 
 
-_TEXT = {"type": "string", "pattern": r"\S"}
-_TEXTS = {"type": "array", "items": _TEXT}
-_POSITIVE = {"type": "number", "exclusiveMinimum": 0}
+_TEXTS = {"type": "array", "items": TEXT}
 _CONTAINER = {
     "type": "object",
     "additionalProperties": False,
-    "properties": {"launcher": _TEXT, "references": _TEXTS},
+    "properties": {"launcher": TEXT, "references": _TEXTS},
 }
 _FINALIZATION = {
     "type": "object",
@@ -87,12 +91,12 @@ _FINALIZATION = {
     "required": ["target_workdir", "target_ref", "commit_message"],
     "properties": dict.fromkeys(
         ("target_workdir", "target_ref", "commit_message", "data_mode"),
-        _TEXT,
+        TEXT,
     ),
 }
 _COMMAND_FIELDS = {
     "argv": {**_TEXTS, "minItems": 1},
-    "timeout_s": _POSITIVE,
+    "timeout_s": POSITIVE,
 }
 # Prüfstufen wie ``Stage`` des Vorlaufs (ops darf hier nicht
 # importiert werden); tests/test_runner_profile.py hält beide gleich.
@@ -101,65 +105,18 @@ _CHECK = {
     "type": "object",
     "additionalProperties": False,
     "required": ["name", "argv"],
-    "properties": {"name": _TEXT, **_COMMAND_FIELDS, "stage": _STAGE},
+    "properties": {"name": TEXT, **_COMMAND_FIELDS, "stage": _STAGE},
 }
 _RECHECK = {
     "type": "object",
     "additionalProperties": False,
     "required": ["argv"],
-    "properties": {**_COMMAND_FIELDS, "stdin_file": _TEXT},
+    "properties": {**_COMMAND_FIELDS, "stdin_file": TEXT},
 }
 
 
 def _partial(schema: dict) -> dict:
     return {k: v for k, v in schema.items() if k != "required"}
-
-
-def _role_schema(specs: dict) -> dict:
-    return {
-        "type": "object",
-        "required": ["executor"],
-        "properties": {"executor": {"enum": sorted(specs)}},
-        "allOf": [
-            {
-                "if": {
-                    "required": ["executor"],
-                    "properties": {"executor": {"const": name}},
-                },
-                "then": _role_fields(spec),
-            }
-            for name, spec in sorted(specs.items())
-        ],
-    }
-
-
-def _role_fields(spec: ExecutorSpec) -> dict:
-    properties = {
-        "executor": {"const": spec.name},
-        **ROLE_SCHEMA["properties"],
-        "timeout_s": _POSITIVE,
-    }
-    required = []
-    if spec.transport in cli_transports():
-        required = ["model", "effort"]
-        properties.update({
-            "session_id": _TEXT,
-            "model": _TEXT,
-            "effort": {"enum": [item.value for item in Effort]},
-            "executable": _TEXT,
-        })
-    elif spec.transport == mock.NAME:
-        properties["answers"] = {
-            "type": "array", "items": {"type": "string"}
-        }
-        properties["file"] = _TEXT
-    elif spec.transport not in (manual.CONSOLE, manual.INBOX):
-        raise ProfileError(f"executor.{spec.name}: transport")
-    return {
-        "additionalProperties": False,
-        "required": required,
-        "properties": properties,
-    }
 
 
 def profile_schema() -> dict:
@@ -168,7 +125,7 @@ def profile_schema() -> dict:
         "type": "object",
         "required": ["workdir", "access_profile", "finalization"],
         "properties": {
-            "workdir": _TEXT,
+            "workdir": TEXT,
             "access_profile": {"enum": [a.value for a in Access]},
             "limits": _partial(RUN_SCHEMA),
             "flow_limits": {
@@ -194,7 +151,7 @@ def profile_schema() -> dict:
             },
             "safety_limits": {"not": {}},
         },
-        "additionalProperties": _role_schema(executor_specs()),
+        "additionalProperties": role_schema(executor_specs()),
         "if": {"properties": {"access_profile": {"const": "host"}}},
         "then": {"properties": {"container": {"not": {},
             "$comment": 'bei access_profile "host" unzulässig'}}},
@@ -357,6 +314,11 @@ def _executor(
             )
         )
         return manual.ManualRelay(transport, role, spec)
+    if spec.transport == openai_http.NAME:
+        fields = (*OPENAI_HTTP_FIELDS, "timeout_s")
+        return ChatCompletion(spec, openai_http.OpenAIHttpAdapter(**{
+            key: value[key] for key in fields if key in value
+        }))
     kwargs = {"timeout_s": value["timeout_s"]}
     if process is not None:
         kwargs["runner"] = process

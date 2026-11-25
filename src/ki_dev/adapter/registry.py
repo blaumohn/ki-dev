@@ -24,6 +24,7 @@ from ki_dev.adapter.executors import (
     ExecutorSpec,
     Measure,
     cli_transports,
+    openai_http,
 )
 
 DECLARATIONS = "executors.toml"
@@ -42,6 +43,7 @@ def transport_capabilities() -> dict[str, frozenset[Measure]]:
     table[manual.CONSOLE] = manual.CAPABILITIES
     table[manual.INBOX] = manual.CAPABILITIES
     table[mock.NAME] = mock.CAPABILITIES
+    table[openai_http.NAME] = openai_http.CAPABILITIES
     return table
 
 

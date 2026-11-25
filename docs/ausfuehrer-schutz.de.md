@@ -99,6 +99,7 @@ den Namen.
 | --- | --- | --- |
 | `claude` | `claude-cli` | `context`, `quota`, `budget` |
 | `codex` | `codex-cli` | `quota`, `budget` |
+| `openai-http` | `openai-http` | `budget` |
 | `manual` | `console` | – |
 | `inbox` | `inbox` | – |
 | `mock` | `mock` | – |
@@ -113,6 +114,51 @@ Aufruf weder reserviert noch gezählt noch gebucht. Beim Laden prüft
 [executor.manual] transport = "console", measures = ["quota"]
 → executor.manual.measures: Transport console misst kein quota
 ```
+
+#### Lokales Modell: `openai-http`
+
+`openai-http` spricht ein Modell über die OpenAI-kompatible
+Schnittstelle `/v1/chat/completions` an, wie sie llama.cpp-Server,
+Ollama und MLX anbieten. Wo der Server läuft (Container oder nativ),
+liegt außerhalb von ki-dev; die Gesprächsinhalte bleiben auf dem
+Rechner des Servers.
+
+```toml
+[worker]
+executor = "openai-http"
+base_url = "http://127.0.0.1:8080/v1"   # llama.cpp-Server in Docker
+model = "qwen2.5-7b-instruct"
+timeout_s = 300       # optional, Standard 180
+max_tokens = 1024     # optional, sonst Grenze des Servers
+temperature = 0       # optional, Standard 0
+```
+
+- **Ein Aufruf je Übergabe:** Der gerenderte Prompt geht als einzige
+  Nachricht an das Modell, ohne Sitzung. Hat der Zustand ein
+  `answer_schema`, geht das Antwortschema als `response_format`
+  (`json_schema`) mit. Die Antwort durchläuft dieselbe Antwortprüfung
+  wie bei den übrigen Executoren.
+- **Keine Werkzeuge, kein Dateizugriff:** Der Executor taugt nur für
+  Turns, deren Ergebnis in den Antwortfeldern steht, etwa die Arbeit
+  in [`ki_dev:reihe`](ablaufpakete.de.md#ein-auftrag-für-viele-pakete-mit-ki_devreihe).
+  Der Prompt muss alles enthalten, was das Modell braucht; eine
+  Vorlage, die nur Pfade nennt, reicht nicht. Zugriffsrechte,
+  Arbeitsverzeichnis und Container gelten für diese Rolle nicht.
+- **Verbrauch:** Die Tokens aus `usage` der Antwort stehen in der
+  Laufbilanz, die Kosten sind 0. Die Anbieterfamilie heißt `local`;
+  eine Kontingentprüfung gibt es nicht.
+- **Fehler:** Ist der Server nicht erreichbar, antwortet er mit einem
+  HTTP-Fehler, überschreitet er die Zeitgrenze, bricht die Verbindung
+  ab oder ist der Body seiner Antwort kein gültiges JSON in der Form
+  einer Chat-Completion (`choices`, `usage`), endet der Aufruf mit
+  einem Fehlerergebnis und Grund, und der Lauf hält an. Außer bei
+  einem nicht erreichbaren Server ist der Verbrauch dann unbekannt;
+  wie bei den übrigen Executoren startet kein weiterer Aufruf ohne
+  Abgleich.
+- **Antworttext außerhalb des Schemas:** Erfüllt der Text des Modells
+  das `answer_schema` nicht, ist der Aufruf gelungen und gebucht; die
+  Antwortprüfung meldet einen Protokollfehler, und der nächste Versuch
+  erhält dessen Meldung.
 
 ### Kontextvorprüfung
 

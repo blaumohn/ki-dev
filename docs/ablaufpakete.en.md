@@ -367,6 +367,10 @@ those packages in fresh sessions, and draws a new sample. With
 `results/summary.json`.
 For long runs, increase `max_steps` and `max_agent_calls` under
 `[limits]`.
+The work of a series can also be done by a local model
+([`openai-http` executor](#local-model-openai-http)) if the worker
+template puts the input's content into the prompt: the model has no
+file access.
 
 ## Handoff context blocks
 
@@ -505,3 +509,52 @@ The file is hidden from the implementer only with `[container]`: the check
 protects the working directory, the shared Git directory and the directories
 in `[container].references`, including through symlinks. ki-dev does not
 know or protect other launcher mounts, such as `/beads`.
+
+## Executors
+
+The profile assigns an executor to each role by name; the names, their
+transports and the measurements they require are declared in
+[`executors.toml`](../src/ki_dev/adapter/executors.toml).
+
+### Local model: `openai-http`
+
+The `openai-http` executor sends a turn to a model through the
+OpenAI-compatible `/v1/chat/completions` interface offered by the
+llama.cpp server, Ollama, and MLX. Where the server runs (container or
+native) is outside ki-dev; conversation content stays on the server's
+machine.
+
+```toml
+[worker]
+executor = "openai-http"
+base_url = "http://127.0.0.1:8080/v1"   # llama.cpp server in Docker
+model = "qwen2.5-7b-instruct"
+timeout_s = 300       # optional, default 180
+max_tokens = 1024     # optional, otherwise the server's limit
+temperature = 0       # optional, default 0
+```
+
+- **One call per handoff:** The rendered prompt is the only message,
+  without a session. If the state has an `answer_schema`, it is sent as
+  `response_format` (`json_schema`). The answer goes through the same
+  answer check as with the other executors.
+- **No tools, no file access:** The executor only suits turns whose
+  result is in the answer fields, such as the work in `ki_dev:reihe`.
+  The prompt must contain everything the model needs; a template that
+  only names paths is not enough. Access rights, the working directory,
+  and the container do not apply to this role.
+- **Usage:** Tokens from the response's `usage` appear in the run's
+  usage totals at a cost of 0. The provider family is `local`; there is
+  no quota check.
+- **Errors:** If the server is unreachable, returns an HTTP error,
+  times out, drops the connection, or the response body is not valid
+  JSON in the form of a chat completion (`choices`, `usage`), the call
+  ends with an error result and a reason, and the run pauses. Except
+  for an unreachable server, the usage is then unknown; as with the
+  other executors, no further call starts without reconciliation.
+- **Answer text outside the schema:** If the model's text does not
+  satisfy the `answer_schema`, the call succeeded and is booked; the
+  answer check reports a protocol error, and the next attempt receives
+  its message.
+
+See the [executor section (German)](ausfuehrer-schutz.de.md#lokales-modell-openai-http).

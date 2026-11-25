@@ -31,6 +31,8 @@ LEGACY_CATEGORIES = (
 PROVIDER_FAMILY_BY_EXECUTOR = {
     "codex-cli": "codex",
     "claude-cli": "claude",
+    # Modellserver mit OpenAI-kompatibler Schnittstelle, ohne Kosten.
+    "openai-http": "local",
 }
 
 

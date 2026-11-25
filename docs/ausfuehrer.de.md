@@ -239,6 +239,7 @@ Die übrigen Live-Tests verwenden weiterhin das pytest-Tempverzeichnis.
 | `executor` | Felder | Halt |
 | --- | --- | --- |
 | `claude`, `codex` | `session_id`, `model`, `effort`, optional `timeout_s`, `budget` | Schutzhalt (`execution_stopped`) bei Kontext-/Kontingentgrenze |
+| `openai-http` | `base_url`, `model`, optional `timeout_s`, `max_tokens`, `temperature` | Fehlerergebnis, wenn der Modellserver nicht antwortet ([lokales Modell](ausfuehrer-schutz.de.md#lokales-modell-openai-http)) |
 | `manual` | – | Eingabe auf stdout, formale Antwort von stdin (Ende mit Strg-D); leere Antwort → `awaiting_input`, danach `ki-dev -f implement resume RUN_ID` |
 | `inbox` | – | Eingabe in `<runs>/<RUN_ID>/inbox/*.input.md` → `awaiting_input`; Antwort als `*.answer.md` daneben legen, dann `resume` |
 | `mock` | `answers`, optional `file` | Prozessfehler bei Listenende |

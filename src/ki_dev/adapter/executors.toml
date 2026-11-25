@@ -12,6 +12,12 @@ measures = ["context", "quota", "budget"]
 transport = "codex-cli"
 measures = ["quota", "budget"]
 
+# Modellserver mit OpenAI-kompatibler Schnittstelle (llama.cpp-Server,
+# Ollama, MLX): Kosten 0, kein Kontingent.
+[executor.openai-http]
+transport = "openai-http"
+measures = ["budget"]
+
 [executor.manual]
 transport = "console"
 measures = []
