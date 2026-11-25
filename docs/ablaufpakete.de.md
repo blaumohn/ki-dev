@@ -734,6 +734,38 @@ Korrektur, Entscheidung) und die Varianten `write_review` und
 gemeinsames Muster nicht überschreiben; eine Variante ist ein neues
 Muster mit `extends`, kein Schalter.
 
+## Paketabläufe mit Datenordner
+
+Lege für jeden Datenlauf einen eigenen Arbeitsordner an. In diesem
+Beispiel braucht das Paket die Datei `question.txt` und eine Audiodatei.
+Git, `bd` und `ki-dev` müssen im `PATH` liegen. Der Befehl liest den
+Git-Autor wie Git am Aufrufort und setzt ihn lokal im neuen Repo.
+Wenn die Identität fehlt, setze `user.name` und `user.email` mit
+`git config`.
+
+```sh
+ki-dev workdir init lauf4 --bead-title "Datenlauf 4" --prefix stimme \
+  --copy /pfad/zu/question.txt --copy /pfad/zu/aufnahme.wav \
+  --handoff-max-chars 12000
+```
+
+Der Zielordner muss fehlen oder leer sein. Ohne `--prefix` verwendet
+`bd` den Ordnernamen als Präfix. Gib `--copy` für jede benötigte Datei
+an. Die Dateien landen unter ihrem jeweiligen Dateinamen im Ziel und
+bleiben uncommittet. Ist eine angegebene Datei nicht verfügbar, endet
+die Initialisierung mit einem Fehler. `--handoff-max-chars` schreibt
+`[tool.ki-dev.handoff].base_max_chars` in die `pyproject.toml` des
+Arbeitsordners. Ohne die Option wird keine `pyproject.toml` angelegt.
+
+Die Ausgabe nennt den Zielpfad und die ID des offenen Spiegelvorgangs
+aus dem lokalen Beads-Speicher. Wechsle in den Arbeitsordner und
+verwende diese ID beim Start des Pakets.
+
+```sh
+cd lauf4
+ki-dev -f /pfad/zum/paket/stimme.toml start BEAD --profile /pfad/zu/profil.toml
+```
+
 ## Ein Auftrag für viele Pakete mit `ki_dev:reihe`
 
 Das [Beispielpaket `workflows/reihe`](../workflows/reihe/) bindet das

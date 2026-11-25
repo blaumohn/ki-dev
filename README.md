@@ -74,6 +74,7 @@ Review in eigener Sitzung, Übernahme nach `main`.
   1. [Einrichten](#1-einrichten)
   2. [Beispiel ohne Agenten](#2-beispiel-ohne-agenten)
   3. [Beispiel mit Agenten](#3-beispiel-mit-agenten)
+- [Paketabläufe mit Datenordner](#paketabläufe-mit-datenordner)
 - [Stand](#stand)
 - [Weiterbauen](#weiterbauen)
 - [Mitmachen](#mitmachen)
@@ -389,6 +390,22 @@ dann vor `main`, statt `finished` zu melden.
 
 Einen Widerspruch mit Entscheidung und `resume` zeigt die ausführliche
 Anleitung [Halt bei Widerspruch](docs/beispiele/halt-bei-widerspruch.de.md).
+
+<p align="right"><a href="#inhalt">↑ Zum Inhalt</a></p>
+
+## Paketabläufe mit Datenordner
+
+`ki-dev workdir init` richtet je Datenlauf ein eigenes Git-Repo mit
+einem offenen Spiegelvorgang ein. Gib jede Eingabedatei mit
+`--copy` an und starte das Paket aus dem neuen Ordner mit der
+ausgegebenen Vorgangs-ID.
+
+```sh
+ki-dev workdir init datenlauf --bead-title "Datenlauf" --copy question.txt
+```
+
+Die [Anleitung für Paketabläufe mit Datenordner](docs/ablaufpakete.de.md#paketabläufe-mit-datenordner)
+zeigt die Einrichtung mit mehreren Eingaben und einer eigenen Übergabegrenze.
 
 <p align="right"><a href="#inhalt">↑ Zum Inhalt</a></p>
 

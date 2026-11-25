@@ -22,6 +22,7 @@ from ki_dev.flow_cli import app as flow_app
 from ki_dev.flow_ops import load_ops
 from ki_dev.runner.cli import commands as framework_commands
 from ki_dev.session_cli import app as session_app
+from ki_dev.workdir_cli import app as workdir_app
 
 FILE_OPTIONS = ("-f", "--file")
 _HELP_WORDS = ("--help", "-h")
@@ -43,6 +44,7 @@ app = typer.Typer(
 )
 app.add_typer(flow_app, name="flow")
 app.add_typer(session_app, name="session")
+app.add_typer(workdir_app, name="workdir")
 
 
 @app.command("config")
