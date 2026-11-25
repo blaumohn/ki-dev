@@ -5,10 +5,22 @@ build-backend = "hatchling.build"
 [project]
 name = "ki-dev"
 version = "0.0.1"
-description = "Deklarative Abläufe für Agentensitzungen: Ablauf, Ausführer, Adapter"
+description = "Gerüst für Abläufe mit Coding-Agenten: Zustandsmaschinen in TOML mit Toren, Halt und Verbrauchsgrenzen"
+readme = "README.md"
 license = "MIT"
 license-files = ["LICENSE"]
+authors = [{ name = "blaumohn" }]
 requires-python = ">=3.12"
+keywords = ["ai-agents", "coding-agents", "workflow", "state-machine", "toml", "claude-code", "codex"]
+classifiers = [
+  "Development Status :: 3 - Alpha",
+  "Environment :: Console",
+  "Intended Audience :: Developers",
+  "Natural Language :: German",
+  "Programming Language :: Python :: 3",
+  "Programming Language :: Python :: 3.12",
+  "Topic :: Software Development",
+]
 dependencies = [
   "typer>=0.12",
   "rich>=13.7",
@@ -26,6 +38,10 @@ test = [
   "hypothesis>=6.100",
   "ruff>=0.16,<0.17",
 ]
+
+[project.urls]
+Repository = "https://github.com/blaumohn/ki-dev"
+Documentation = "https://github.com/blaumohn/ki-dev#readme"
 
 [project.scripts]
 ki-dev = "ki_dev.cli:main"

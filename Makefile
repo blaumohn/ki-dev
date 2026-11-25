@@ -24,24 +24,7 @@ IMAGE_PRUNE := docker image prune -f --filter label=ki-dev.image=readme-check
 
 .PHONY: help
 help:
-	@echo "ki-dev Makefile - Verfügbare Ziele:"
-	@echo ""
-	@echo "  make setup          Erstelle venv, ki-dev und bd"
-	@echo "  make setup-agents   Geprüfte Codex- und Claude-CLI nach .venv/bin (braucht npm)"
-	@echo "  make setup-runtime  Betriebs-venv und ~/.local/bin/ki-dev einrichten"
-	@echo "  make beispiel       Beispiel rounding ohne Agenten und Konten vorführen (Sekunden)"
-	@echo "  make demo           Mock-Lauf ohne Anbieterzugang"
-	@echo "  make test           Führen Sie Tests und Lint aus"
-	@echo "  make live-test      pytest-Live-Tests mit KI_DEV_LIVE=1"
-	@echo "  make spec-test      Anforderungstests mit Ergebnismatrix (dürfen rot sein)"
-	@echo "  make readme-check   README-Befehle im Wegwerf-Container, setzt Statuszeilen (braucht Docker)"
-	@echo "  make readme-live    README-Beispiel mit echten Agenten (verbraucht Tokens; codex und claude angemeldet)"
-	@echo "  make beads-comments-lint  Kommentare in bd und Kommentar-Journal prüfen"
-	@echo "  make clean          Entfernen Sie venv und temporäre Dateien"
-	@echo ""
-	@echo "Beispiele:"
-	@echo "  make setup          # Initialisierung durchführen"
-	@echo "  make test           # Tests ausführen"
+	@sed -n '1,/^$$/s/^# \{0,1\}//p' $(firstword $(MAKEFILE_LIST))
 
 .PHONY: setup setup-agents setup-runtime beispiel demo test spec-test readme-check readme-live beads-comments-lint clean
 
