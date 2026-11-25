@@ -117,16 +117,87 @@ def test_codex_low_cost_model_is_listed_for_the_pinned_version():
 
 def test_claude_low_cost_model_is_an_alias_of_the_local_catalog():
     """Der Modellpin ist ein Alias im lokalen Claude-Modellkatalog."""
-    pins = load_tool_versions()
-    catalogs = sorted(
-        (Path.home() / ".claude/cache/model-catalog").glob("*.json")
-    )
-    if not catalogs:
-        pytest.skip("kein lokaler Claude-Modellkatalog")
-    for catalog in catalogs:
+    model = load_tool_versions()["CLAUDE_LOW_COST_MODEL"]
+    catalog_dir = Path.home() / ".claude/cache/model-catalog"
+    checked_catalog = False
+    for catalog in sorted(catalog_dir.glob("*.json")):
         data = json.loads(catalog.read_text(encoding="utf-8"))
-        if "catalog" not in data:
-            # Die CLI legt daneben signierte published-*.json ab.
+        config = data.get("catalog", {}).get("config", {})
+        if "provider_alias_targets" not in config:
             continue
-        aliases = data["catalog"]["config"]["provider_alias_targets"]
-        assert pins["CLAUDE_LOW_COST_MODEL"] in aliases
+        aliases = config["provider_alias_targets"]
+        assert isinstance(aliases, dict), (
+            f"{catalog}: "
+            "JSON-Objekt für provider_alias_targets erwartet"
+        )
+        assert model in aliases, (
+            f"{catalog}: Modellalias {model!r} fehlt"
+        )
+        checked_catalog = True
+    if not checked_catalog:
+        pytest.skip(
+            "kein Claude-Modellkatalog mit provider_alias_targets"
+        )
+
+
+@pytest.fixture
+def claude_catalog_dir(tmp_path, monkeypatch):
+    monkeypatch.setenv("HOME", str(tmp_path))
+    catalog_dir = tmp_path / ".claude/cache/model-catalog"
+    catalog_dir.mkdir(parents=True)
+    config = {"id": "badges", "models": []}
+    (catalog_dir / "a.badges.json").write_text(
+        json.dumps({"catalog": {"config": config}}), encoding="utf-8"
+    )
+    return catalog_dir
+
+
+def test_claude_catalog_check_ignores_badges(claude_catalog_dir):
+    model = load_tool_versions()["CLAUDE_LOW_COST_MODEL"]
+    _write_claude_alias_catalog(
+        claude_catalog_dir / "b.models.json", {model: model}
+    )
+    test_claude_low_cost_model_is_an_alias_of_the_local_catalog()
+
+
+def test_claude_catalog_check_reports_missing_alias(claude_catalog_dir):
+    catalog = claude_catalog_dir / "b.models.json"
+    _write_claude_alias_catalog(catalog, {})
+    with pytest.raises(
+        AssertionError, match="Modellalias.*fehlt"
+    ) as error:
+        test_claude_low_cost_model_is_an_alias_of_the_local_catalog()
+    assert str(catalog) in str(error.value)
+
+
+@pytest.mark.parametrize("alias_type", ["string", "null"])
+def test_claude_catalog_check_rejects_invalid_alias_table(
+    claude_catalog_dir, alias_type
+):
+    model = load_tool_versions()["CLAUDE_LOW_COST_MODEL"]
+    aliases = {"string": f"not-{model}", "null": None}[alias_type]
+    catalog = claude_catalog_dir / "b.models.json"
+    _write_claude_alias_catalog(catalog, aliases)
+    with pytest.raises(
+        AssertionError, match="JSON-Objekt für provider_alias_targets"
+    ) as error:
+        test_claude_low_cost_model_is_an_alias_of_the_local_catalog()
+    assert str(catalog) in str(error.value)
+
+
+def test_claude_catalog_check_skips_without_aliases(claude_catalog_dir):
+    (claude_catalog_dir / "published-models.json").write_text(
+        json.dumps({"signature": "test"}), encoding="utf-8"
+    )
+    with pytest.raises(
+        pytest.skip.Exception,
+        match="kein Claude-Modellkatalog mit provider_alias_targets",
+    ):
+        test_claude_low_cost_model_is_an_alias_of_the_local_catalog()
+
+
+def _write_claude_alias_catalog(path, aliases):
+    config = {"provider_alias_targets": aliases}
+    path.write_text(
+        json.dumps({"catalog": {"config": config}}), encoding="utf-8"
+    )

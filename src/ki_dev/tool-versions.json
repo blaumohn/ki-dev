@@ -5,7 +5,7 @@
   "BD_COMMIT": "a22785e1eb7e62f5515bc5c739bce2d2091938fc",
   "BD_REPOSITORY": "https://github.com/blaumohn/beads",
   "CODEX_VERSION": "0.172.0",
-  "CLAUDE_VERSION": "2.1.331",
+  "CLAUDE_VERSION": "2.1.332",
   "CODEX_LOW_COST_MODEL": "gpt-6-luna",
   "CLAUDE_LOW_COST_MODEL": "haiku",
   "DOLT_VERSION": "2.1.4",
