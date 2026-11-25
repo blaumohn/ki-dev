@@ -141,9 +141,11 @@ temperature = 0       # optional, Standard 0
 - **Keine Werkzeuge, kein Dateizugriff:** Der Executor taugt nur für
   Turns, deren Ergebnis in den Antwortfeldern steht, etwa die Arbeit
   in [`ki_dev:reihe`](ablaufpakete.de.md#ein-auftrag-für-viele-pakete-mit-ki_devreihe).
-  Der Prompt muss alles enthalten, was das Modell braucht; eine
-  Vorlage, die nur Pfade nennt, reicht nicht. Zugriffsrechte,
-  Arbeitsverzeichnis und Container gelten für diese Rolle nicht.
+  Der Prompt muss alles enthalten, was das Modell braucht. Setze in
+  `ki_dev:reihe` die Variablen `${package_text}` und `${assignment_text}`
+  in die Arbeitsvorlage ein, um Eingabe und Auftrag mitzugeben.
+  Zugriffsrechte, Arbeitsverzeichnis und Container gelten für diese
+  Rolle nicht.
 - **Verbrauch:** Die Tokens aus `usage` der Antwort stehen in der
   Laufbilanz, die Kosten sind 0. Die Anbieterfamilie heißt `local`;
   eine Kontingentprüfung gibt es nicht.

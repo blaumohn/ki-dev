@@ -18,9 +18,9 @@ events = ["passed", "rejected"]
 [op.take]
 do = "take"
 input = ["skipped"]
-output = { package = ["package"], assignment = ["assignment"], attempt_limit = ["attempt_limit"], usage_group = ["package"], packages = ["packages"] }
+output = { package = ["package"], assignment = ["assignment"], package_text = ["package_text"], assignment_text = ["assignment_text"], attempt_limit = ["attempt_limit"], usage_group = ["package"], packages = ["packages"] }
 events = ["selected", "exhausted"]
-params = { pakete = "packages/*.json", auftrag = "auftrag.md", versuche = 2 }
+params = { pakete = "packages/*.json", auftrag = "auftrag.md", versuche = 2, inline_chars = 20000 }
 
 [op.publish]
 do = "series.publish"

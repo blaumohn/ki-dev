@@ -767,10 +767,14 @@ Katalogoperationen `series.publish`, `series.discard` und
 `series.merge` auf.
 Die Projektion `usage_group = ["package"]` in `[op.take].output`
 ordnet die Aufrufe im Laufprotokoll ihrem Eingabepfad zu.
+Ergänze in bestehenden Bindungen der mitgelieferten Funktion `take`
+den Startwert `inline_chars` in `params` und bei Bedarf beide Textfelder
+in `output`.
 
 Im Laufprofil setzt `[params.take]` den relativen Eingabe-Glob, die
-Auftragsdatei und die Zahl der Prüfversuche, `[params.sample]` den
-Umfang `n` der Stichprobe. Hier stehen die Startwerte des Beispiels.
+Auftragsdatei, die Zahl der Prüfversuche und die Zeichengrenze je Datei.
+`[params.sample]` setzt den Umfang `n` der Stichprobe. Hier stehen die
+Startwerte des Beispiels.
 Das Profil weist neben `worker` auch der Rolle `review` einen
 Executor zu.
 
@@ -779,6 +783,7 @@ Executor zu.
 pakete = "packages/*.json"
 auftrag = "auftrag.md"
 versuche = 2
+inline_chars = 20000
 
 [params.sample]
 n = 3
@@ -816,9 +821,15 @@ Laufdaten und in `results/summary.json`.
 Für lange Reihen lassen sich `max_steps` und `max_agent_calls`
 unter `[limits]` erhöhen.
 Die Arbeit einer Reihe kann auch ein lokales Modell übernehmen
-(Executor [`openai-http`](ausfuehrer-schutz.de.md#lokales-modell-openai-http)),
-wenn die Vorlage des Workers den Inhalt der Eingabe in den Prompt
-setzt: Das Modell hat keinen Dateizugriff.
+(Executor [`openai-http`](ausfuehrer-schutz.de.md#lokales-modell-openai-http)).
+Setze für Executoren ohne Dateizugriff `${package_text}` und
+`${assignment_text}` in die Arbeitsvorlage ein. `take` liest beide
+Dateien als UTF-8 und die Beispielbindung übernimmt die Texte in die
+Laufdaten. Überschreitet eine Datei `inline_chars`, endet `take` mit
+einem Fehler, der den Dateipfad und die Grenze nennt. Für längere
+Prompts setze `[tool.ki-dev.handoff].base_max_chars` in der
+`pyproject.toml` des Arbeitsordners passend zur gesamten Basisübergabe
+(Standard 5000 Zeichen).
 
 ## Ausführer
 

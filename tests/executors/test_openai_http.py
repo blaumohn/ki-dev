@@ -19,6 +19,12 @@ from ki_dev.run_store import RunStore
 from ki_dev.runner.call_ledger import CallLedger
 from ki_dev.runner.profile import ProfileError, load_profile
 from ki_dev.usage import UsageStatus
+from tests.series_fixtures import (
+    PASS,
+    answer,
+    invoke_series,
+    series_fixture,  # noqa: F401
+)
 from tests.test_flow_package_external import (
     VALID_ANSWER,
     init_workdir,
@@ -291,6 +297,52 @@ def test_reply_without_json_pauses_with_unknown_usage(
         "Verbrauch eines Agentenaufrufs unbekannt" in gap
         for gap in CallLedger(store).totals()["gaps"]
     )
+
+
+def test_series_sends_package_and_assignment_text(
+    capsys, series, server,
+):
+    workdir, store, package = series
+    package_text = json.dumps({
+        "name": "Özlem", "literal": "${assignment}", "text": "ä" * 6000,
+    }, ensure_ascii=False)
+    assignment_text = "Übernimm den Namen aus dem Paket."
+    (workdir / "packages/a.json").write_text(package_text, "utf-8")
+    (workdir / "auftrag.md").write_text(assignment_text, "utf-8")
+    (workdir / "pyproject.toml").write_text(
+        "[tool.ki-dev.handoff]\nbase_max_chars = 8000\n", "utf-8",
+    )
+    (package / "templates/reihe/work.txt").write_text(
+        "Auftrag:\n${assignment_text}\n\nPaket:\n${package_text}\n",
+        "utf-8",
+    )
+    profile = workdir.parent / "profile.toml"
+    profile.write_text(
+        f'workdir = {json.dumps(str(workdir))}\n'
+        'access_profile = "read"\n'
+        '[worker]\nexecutor = "openai-http"\nmodel = "lokal"\n'
+        f'base_url = {json.dumps(server.base_url)}\n'
+        '[review]\nexecutor = "mock"\n'
+        f'answers = {json.dumps([PASS])}\n'
+        '[params.take]\npakete = "packages/a.json"\n'
+        '[finalization]\n'
+        f'target_workdir = {json.dumps(str(workdir))}\n'
+        'target_ref = "HEAD"\ncommit_message = "Ergebnis"\n',
+        "utf-8",
+    )
+    server.replies.append((200, completion(answer("Özlem"))))
+
+    out, _ = invoke_series(
+        capsys, store, "start", "x-1", "--run-id", store.run_id,
+        "--profile", str(profile),
+    )
+
+    assert json.loads(out)["status"] == "finished"
+    (request,) = server.requests
+    (message,) = request["messages"]
+    assert message["role"] == "user"
+    assert f"Auftrag:\n{assignment_text}\n" in message["content"]
+    assert f"Paket:\n{package_text}\n" in message["content"]
 
 
 @pytest.mark.parametrize(

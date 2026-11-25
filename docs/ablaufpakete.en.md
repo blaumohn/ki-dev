@@ -319,18 +319,21 @@ module imports the supplied `take` and `sample` functions and the
 `PLUG` context plug. `publish`, `discard`, and `merge` call the catalog
 operations `series.publish`, `series.discard`, and `series.merge`. The `usage_group = ["package"]` projection in
 `[op.take].output` associates calls in the run history with their input
-paths.
+paths. For existing bindings of the supplied `take` function, add the
+`inline_chars` default to `params` and include both text fields in
+`output` when needed.
 
-The run profile can set the input glob, the assignment path, and the
-attempt limit under `[params.take]`, and the sample size `n` under
-`[params.sample]`. These are the example defaults. Besides `worker`,
-the profile also assigns an executor to the `review` role.
+The run profile can set the input glob, the assignment path, the
+attempt limit, and the character limit per file under `[params.take]`.
+It sets the sample size `n` under `[params.sample]`. These are the
+example defaults. The profile assigns executors to `worker` and `review`.
 
 ```toml
 [params.take]
 pakete = "packages/*.json"
 auftrag = "auftrag.md"
 versuche = 2
+inline_chars = 20000
 
 [params.sample]
 n = 3
@@ -368,9 +371,14 @@ those packages in fresh sessions, and draws a new sample. With
 For long runs, increase `max_steps` and `max_agent_calls` under
 `[limits]`.
 The work of a series can also be done by a local model
-([`openai-http` executor](#local-model-openai-http)) if the worker
-template puts the input's content into the prompt: the model has no
-file access.
+([`openai-http` executor](#local-model-openai-http)). For executors
+without file access, insert `${package_text}` and `${assignment_text}`
+in the worker template. `take` reads both files as UTF-8 and the
+example binding copies the texts into the run data. If either file
+exceeds `inline_chars`, `take` fails with the file path and limit.
+For longer prompts, set `[tool.ki-dev.handoff].base_max_chars` in the
+working directory's `pyproject.toml` to fit the entire base handoff
+(default 5000 characters).
 
 ## Handoff context blocks
 
@@ -540,9 +548,10 @@ temperature = 0       # optional, default 0
   answer check as with the other executors.
 - **No tools, no file access:** The executor only suits turns whose
   result is in the answer fields, such as the work in `ki_dev:reihe`.
-  The prompt must contain everything the model needs; a template that
-  only names paths is not enough. Access rights, the working directory,
-  and the container do not apply to this role.
+  Put everything the model needs in the prompt. In `ki_dev:reihe`,
+  insert `${package_text}` and `${assignment_text}` in the worker
+  template to include the input and assignment. Access rights, the
+  working directory, and the container do not apply to this role.
 - **Usage:** Tokens from the response's `usage` appear in the run's
   usage totals at a cost of 0. The provider family is `local`; there is
   no quota check.

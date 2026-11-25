@@ -12,6 +12,8 @@ from ki_dev.adapter.executors import (
     TurnStatus,
 )
 from ki_dev.cli import main
+from ki_dev.flow_ops.reihe import take
+from ki_dev.handoff.package_functions import Context
 from ki_dev.runner import cli
 from tests.agent_session_factory import agent_session
 from tests.executor_specs import BOOKED
@@ -137,8 +139,11 @@ def test_series_retries_in_fresh_session_and_reports_tokens(
     assert "packages/c.json: 5 frische Tokens" in history
 
 
-@pytest.mark.parametrize("decision", ["skip", "retry"])
-def test_series_halt_and_resume(capsys, series, decision):
+@pytest.mark.parametrize(
+    ("decision", "legacy_data"),
+    [("skip", False), ("retry", False), ("retry", True)],
+)
+def test_series_halt_and_resume(capsys, series, decision, legacy_data):
     workdir, store, _ = series
     remaining = ["C"] if decision == "skip" else ["", "B", "C"]
     out, _ = start_series(
@@ -154,6 +159,12 @@ def test_series_halt_and_resume(capsys, series, decision):
     original = accepted.stat().st_ino
     assert not result_path(workdir, "b").exists()
     assert not result_path(workdir, "c").exists()
+
+    if legacy_data:
+        record = store.load_record()
+        del record["data"]["package_text"]
+        del record["data"]["assignment_text"]
+        store.save_record(record)
 
     out, _ = invoke_series(
         capsys, store, "resume", store.run_id,
@@ -219,6 +230,7 @@ def test_series_resumes_with_stored_step_limit(
     [
         ("versuche = 0", "op.take.params.versuche"),
         ('pakete = ""', "op.take.params.pakete"),
+        ("inline_chars = 0", "op.take.params.inline_chars"),
     ],
 )
 def test_series_rejects_invalid_take_params(
@@ -271,6 +283,43 @@ def test_series_requires_assignment_before_turn(capsys, series):
     out, _ = start_series(capsys, series, [])
     _assert_selection_failed(
         out, workdir, "op.take.params.auftrag: Datei fehlt",
+    )
+
+
+@pytest.mark.parametrize("limit", [3, 2**63 - 1])
+def test_take_returns_utf8_text(tmp_path, limit):
+    package_text, assignment_text = "ä\r\n", "Öl\n"
+    (tmp_path / "a.json").write_bytes(package_text.encode())
+    (tmp_path / "auftrag.md").write_bytes(assignment_text.encode())
+    ctx = Context(tmp_path, {"skipped": {}}, {
+        "pakete": "*.json", "auftrag": "auftrag.md",
+        "versuche": 2, "inline_chars": limit,
+    })
+
+    selected = take(ctx)
+
+    assert selected["event"] == "selected"
+    assert selected["package_text"] == package_text
+    assert selected["assignment_text"] == assignment_text
+
+
+@pytest.mark.parametrize("path", ["packages/a.json", "auftrag.md"])
+def test_series_stops_when_a_file_exceeds_inline_chars(
+    capsys, series, path,
+):
+    workdir, store, _ = series
+    (workdir / "auftrag.md").write_text("", encoding="utf-8")
+    (workdir / path).write_text("äöüß", encoding="utf-8")
+    profile = series_profile(workdir, [])
+    set_params(profile, "take", "inline_chars = 3")
+
+    out, _ = invoke_series(
+        capsys, store, "start", "x-1", "--run-id", store.run_id,
+        "--profile", str(profile),
+    )
+
+    _assert_selection_failed(
+        out, workdir, f"{path}: mehr als 3 Zeichen (inline_chars)",
     )
 
 

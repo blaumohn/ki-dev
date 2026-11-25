@@ -12,7 +12,7 @@ from ki_dev.flow.model import Flow, FlowError
 from ki_dev.handoff.package import Call, EventOps
 from ki_dev.handoff.package_functions import Context
 from ki_dev.ops.context.blocks import BLOCKS, FIELDS
-from ki_dev.ops.context.turn_input import TurnInput
+from ki_dev.ops.context.turn_input import MissingTurnData, TurnInput
 from ki_dev.run_store import replace_json
 from ki_dev.runner.limits import COUNT
 from ki_dev.runner.protocol import RunModel
@@ -21,9 +21,10 @@ from ki_dev.runner.turns import Plug
 _TEXT = {"type": "string", "pattern": r"\S"}
 _TAKE_PARAMS = {
     "type": "object",
-    "required": ["pakete", "auftrag", "versuche"],
+    "required": ["pakete", "auftrag", "versuche", "inline_chars"],
     "properties": {
         "pakete": _TEXT, "auftrag": _TEXT, "versuche": COUNT,
+        "inline_chars": COUNT,
     },
 }
 _SAMPLE_PARAMS = {
@@ -150,7 +151,7 @@ def _check_findings_drawn(findings: list, sample: list) -> None:
 
 
 def take(ctx: Context) -> dict:
-    """Nächstes offenes Paket aus dem Glob wählen."""
+    """Nächstes offenes Paket wählen und Texte für den Turn lesen."""
     validate(
         ctx.params, _TAKE_PARAMS, "op.take.params", property_paths=True,
     )
@@ -162,15 +163,42 @@ def take(ctx: Context) -> dict:
         None,
     )
     assignment = _work_path(ctx.workdir, ctx.params["auftrag"])
-    if current is not None and not (ctx.workdir / assignment).is_file():
-        raise ValueError("op.take.params.auftrag: Datei fehlt")
+    package_text = assignment_text = None
+    if current is not None:
+        if not (ctx.workdir / assignment).is_file():
+            raise ValueError("op.take.params.auftrag: Datei fehlt")
+        limit = int(ctx.params["inline_chars"])
+        package_text = _inline_text(ctx.workdir, Path(current), limit)
+        assignment_text = _inline_text(ctx.workdir, assignment, limit)
     return {
         "event": "selected" if current is not None else "exhausted",
         "package": current,
         "assignment": assignment.as_posix(),
+        "package_text": package_text,
+        "assignment_text": assignment_text,
         "attempt_limit": ctx.params["versuche"],
         "packages": packages if current is None else [],
     }
+
+
+def _inline_text(workdir: Path, path: Path, limit: int) -> str:
+    remaining = limit + 1
+    chunks = []
+    source = workdir / path
+    try:
+        with source.open(encoding="utf-8", newline="") as file:
+            while remaining and (
+                chunk := file.read(min(8192, remaining))
+            ):
+                chunks.append(chunk)
+                remaining -= len(chunk)
+    except UnicodeDecodeError as exc:
+        raise ValueError(f"{path}: kein gültiges UTF-8") from exc
+    if remaining == 0:
+        raise ValueError(
+            f"{path}: mehr als {limit} Zeichen (inline_chars)"
+        )
+    return "".join(chunks)
 
 
 def sample(ctx: Context) -> dict:
@@ -290,11 +318,19 @@ def _sample_rejection(turn: TurnInput) -> str:
     return "\n".join(f"- {line}" for line in _rejected_pairs(turn.data))
 
 
+def _turn_text(name: str, turn: TurnInput) -> object:
+    if name not in turn.data:
+        raise MissingTurnData(name)
+    return turn.data[name]
+
+
 PLUG = Plug(
     {
         **FIELDS,
         "package": lambda turn: turn.data["package"],
         "assignment": lambda turn: turn.data["assignment"],
+        "package_text": partial(_turn_text, "package_text"),
+        "assignment_text": partial(_turn_text, "assignment_text"),
         "check_message": lambda turn: turn.data["check_message"],
         "sample_rejection": _sample_rejection,
     },

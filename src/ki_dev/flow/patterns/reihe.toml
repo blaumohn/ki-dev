@@ -35,7 +35,7 @@ operation = [{ do = "take", repeatable = true }]
 local = "work"
 kind = "work"
 operation = [
-  { do = "turn", role = "worker", session = "fresh", context = [{ use = "check_feedback" }], input = { package = "take", assignment = "take" } },
+  { do = "turn", role = "worker", session = "fresh", context = [{ use = "check_feedback" }], input = { package = "take", assignment = "take", package_text = { from = "take", optional = true }, assignment_text = { from = "take", optional = true } } },
 ]
 answer_schema = { required = ["answer"], properties = { answer = {} } }
 
