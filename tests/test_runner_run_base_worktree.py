@@ -8,6 +8,7 @@ import pytest
 
 from ki_dev.deltas import beads_changes
 from ki_dev.deltas.command import CommandOutput, DeltaCommandError
+from ki_dev.ops.checks.empty import resolve_run_base
 from ki_dev.ops.context.bead_input import BeadInput
 from ki_dev.ops.git.finalizer import RepositoryFinalizer
 from ki_dev.ops.git.support import FinalizationFailure
@@ -29,8 +30,12 @@ def git(repo, *args):
 @pytest.fixture
 def worktree(tmp_path, monkeypatch):
     target = tmp_path / "ziel"
-    source = tmp_path / "arbeit"
+    # Der Bau liegt im Baum eines fremden Beads-Projekts.
+    foreign = tmp_path / "fremd"
+    source = foreign / "arbeit"
     target.mkdir()
+    (foreign / ".beads").mkdir(parents=True)
+    (foreign / ".beads" / "test-ref").write_text("fremd-base")
     _preflight_project(
         target, checks=f'[{_command("ok", "print(1)")}]'
     )
@@ -47,15 +52,26 @@ def worktree(tmp_path, monkeypatch):
     calls = []
 
     def bd_command(argv):
-        assert argv[:3] == ["bd", "-C", str(source)]
+        assert argv[:2] == ["bd", "-C"]
         calls.append(argv)
-        common = Path(git(source, "rev-parse", "--git-common-dir"))
-        store = common.parent / ".beads"
+        # Wie bd: das erste .beads aufwärts ab dem -C-Ordner.
+        start = Path(argv[2])
+        store = next(
+            folder / ".beads" for folder in (start, *start.parents)
+            if (folder / ".beads").is_dir()
+        )
+        ref = (store / "test-ref").read_text()
         if argv[3:] == ["where", "--json"]:
             payload = {"path": str(store)}
+        elif argv[3:5] == ["vc", "status"]:
+            payload = {"commit": ref}
         else:
-            assert argv[3:] == ["vc", "status", "--json"]
-            payload = {"commit": (store / "test-ref").read_text()}
+            assert argv[3] == "diff"
+            if argv[-1] != "--json":
+                return CommandOutput(
+                    tuple(argv), 0, f"Bead x-1 geändert ({ref})", "",
+                )
+            payload = [{"IssueID": "x-1", "DiffType": "modified"}]
         return CommandOutput(tuple(argv), 0, json.dumps(payload), "")
 
     monkeypatch.setattr(beads_changes, "run_command", bd_command)
@@ -94,6 +110,8 @@ def test_worktree_run_base_finishes(tmp_path, worktree):
     assert data["run_base"]["beads"]["value"] == "beads-base"
     assert data["reviewed_refs"]["beads"] == data["run_base"]["beads"]
     assert len(calls) >= 2
+    # Laufbasis, Schrittdelta und Finalisierung: derselbe Beads-Ort.
+    assert {argv[2] for argv in calls} == {str(target)}
     final = data["final"]["final_commit"]
     assert git(target, "rev-parse", "HEAD") == final
     assert git(target, "rev-parse", "HEAD^") == base
@@ -182,10 +200,47 @@ def test_existing_store_errors_remain_errors(
     assert not (source / "MOCK.md").exists()
 
 
+def test_preflight_run_base_uses_own_store(worktree):
+    source, target, _, calls = worktree
+    base = resolve_run_base(source, None)
+    assert base == {
+        "git": git(source, "rev-parse", "HEAD"), "beads": "beads-base",
+    }
+    assert {argv[2] for argv in calls} == {str(target)}
+
+
+def test_package_beads_change_requires_accept(tmp_path, worktree):
+    _, target, path, calls = worktree
+    path.write_text(path.read_text().replace(
+        "max_agent_calls = 6", "max_agent_calls = 1",
+    ))
+    result = invoke(
+        tmp_path, "start", "x-1", "--profile", str(path),
+        "--run-id", "fremder-baum",
+    )
+    assert result.exit_code == 0, result.output
+    assert json.loads(result.stdout)["status"] == "stopped"
+    store = RunStore(tmp_path / "runs", "fremder-baum")
+    run_base = store.load_record()["data"]["run_base"]
+    assert run_base["beads"]["value"] == "beads-base"
+    (target / ".beads" / "test-ref").write_text("beads-neu")
+    path.write_text(path.read_text().replace(
+        "max_agent_calls = 1", "max_agent_calls = 6",
+    ))
+    result = invoke(
+        tmp_path, "resume", "fremder-baum", "--profile", str(path),
+    )
+    assert result.exit_code == 2, result.output
+    assert "--accept-beads beads-neu" in result.output
+    assert {argv[2] for argv in calls} == {str(target)}
+
+
 @pytest.mark.parametrize("raw", ["not-json", "{}", '{"path": ""}'])
 def test_store_discovery_requires_valid_response(
     tmp_path, monkeypatch, raw,
 ):
+    git(tmp_path, "init", "-q")
+    (tmp_path / ".beads").mkdir()
     monkeypatch.setattr(
         beads_changes, "run_command",
         lambda argv: CommandOutput(tuple(argv), 0, raw, ""),

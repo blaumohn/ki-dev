@@ -162,6 +162,7 @@ def _fake_runner(monkeypatch, seen):
     ))
     monkeypatch.setattr(cli, "capture_git_ref",
                         lambda _: type("Ref", (), {"value": "base"})())
+    monkeypatch.setattr(cli, "beads_store_exists", lambda _: False)
     monkeypatch.setattr(cli, "status_document",
                         lambda _: {"status": "finished"})
 

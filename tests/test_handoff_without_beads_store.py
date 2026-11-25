@@ -37,6 +37,9 @@ def beads_ref_double(clone_project, monkeypatch):
     calls = []
 
     def run(argv):
+        if argv == ["bd", "-C", str(clone_project), "where", "--json"]:
+            store = json.dumps({"path": str(clone_project / ".beads")})
+            return CommandOutput(tuple(argv), 0, store, "")
         assert argv == [
             "bd", "-C", str(clone_project), "vc", "status", "--json",
         ]

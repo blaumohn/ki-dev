@@ -27,6 +27,17 @@ def capture_git_ref(repo: Path) -> VcsRef:
     return VcsRef(ChangeMedium.GIT, out.strip())
 
 
+def main_worktree(repo: Path) -> Path:
+    """Hauptarbeitsbaum zu ``repo``, auch aus verknuepftem Worktree.
+
+    Er ist der Elternordner des gemeinsamen Git-Verzeichnisses.
+    """
+    out = _git(
+        repo, "rev-parse", "--path-format=absolute", "--git-common-dir"
+    )
+    return Path(out.strip()).parent
+
+
 def checkpoint_git_step(repo: Path, *, message: str) -> VcsRef:
     """Haenge den Schrittstand als genau einen Commit an.
 

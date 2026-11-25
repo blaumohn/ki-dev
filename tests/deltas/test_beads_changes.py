@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import subprocess
 from pathlib import Path
 
 import pytest
@@ -18,8 +19,9 @@ from ki_dev.deltas import (
     run_command,
     verify_bd_version,
 )
+from ki_dev.deltas.beads_changes import beads_project
 
-from .conftest import run_bd
+from .conftest import _init_git_repo, run_bd
 
 
 def _bd_available() -> bool:
@@ -102,3 +104,58 @@ def test_beads_delta_errors_on_unknown_ref(work_repo: Path):
     bogus = VcsRef(ChangeMedium.BEADS, "deadbeefdeadbeef")
     with pytest.raises(DeltaCommandError):
         _delta(work_repo, bogus, ref)
+
+
+def _bd_project(repo: Path) -> Path:
+    repo.mkdir()
+    _init_git_repo(repo)
+    subprocess.run(
+        ["bd", "init", "--quiet", "--non-interactive"],
+        check=True, capture_output=True, cwd=repo,
+    )
+    return repo
+
+
+def test_worktree_in_foreign_tree_reads_own_store(
+    work_repo: Path, tmp_path: Path,
+):
+    foreign = _bd_project(tmp_path / "fremd")
+    run_bd(foreign, "q", "Fremde Aufgabe")
+    run_bd(work_repo, "q", "Eigene Aufgabe")
+    build = foreign / "bau"
+    subprocess.run(
+        ["git", "-C", str(work_repo), "worktree", "add", "-q",
+         "-b", "bau", str(build)],
+        check=True, capture_output=True,
+    )
+    # Der Bau trägt nur die versionierte Beads-Konfiguration, keine DB.
+    assert not (build / ".beads" / "embeddeddolt").exists()
+    own = capture_beads_ref(work_repo)
+    assert capture_beads_ref(foreign) != own
+    assert capture_beads_ref(build) == own
+
+
+@pytest.mark.parametrize(
+    "own_dir", [False, True], ids=["fehlt", "leer"],
+)
+def test_own_store_does_not_fall_back(tmp_path: Path, own_dir: bool):
+    foreign = _bd_project(tmp_path / "fremd")
+    repo = foreign / "ohne-beads"
+    repo.mkdir()
+    _init_git_repo(repo)
+    if own_dir:
+        (repo / ".beads").mkdir()
+    with pytest.raises(DeltaCommandError) as caught:
+        capture_beads_ref(repo)
+    assert str(repo / ".beads") in str(caught.value)
+    assert "Beads-Ort nicht ermittelbar" in str(caught.value)
+
+
+def test_beads_location_requires_git_repo(tmp_path: Path):
+    (tmp_path / ".beads").mkdir()
+    plain = tmp_path / "kein-git"
+    plain.mkdir()
+    with pytest.raises(DeltaCommandError) as caught:
+        beads_project(plain)
+    assert str(plain) in str(caught.value)
+    assert "Git-Verzeichnis" in str(caught.value)

@@ -24,7 +24,7 @@ from typing import TypeGuard
 
 from ki_dev.tool_versions import load_tool_versions
 
-from .command import DeltaCommandError, run_command
+from .command import CommandOutput, DeltaCommandError, run_command
 from .contract import (
     BeadsDelta,
     BeadsIssueChange,
@@ -32,6 +32,7 @@ from .contract import (
     RefBoundary,
     VcsRef,
 )
+from .git_changes import main_worktree
 
 SUPPORTED_BD_VERSION = load_tool_versions()["BD_VERSION"]
 BD_DIFF_INTERFACE = ("bd", "diff", "FROM_REF", "TO_REF")
@@ -69,26 +70,79 @@ def verify_bd_version(bd: str = "bd") -> None:
 
 
 def beads_store_exists(repo: Path) -> bool:
-    """bd entscheidet über den Speicher, auch außerhalb des Worktrees.
+    """Hat der Hauptarbeitsbaum von ``repo`` einen eigenen Speicher?
 
-    Nur die ausdrückliche Nicht-gefunden-Antwort bedeutet Abwesenheit.
-    Andere Fehler (etwa Zugriff oder defekte Konfiguration) bleiben
-    Fehler; eine unerreichbare Datenbank ist kein fehlender Speicher.
+    Fehlt ``.beads`` dort oder meldet ``bd`` ausdruecklich kein
+    Projekt, hat der Lauf keinen Speicher. Andere Fehler (etwa Zugriff,
+    defekte Konfiguration oder ein fremder Speicher) bleiben Fehler.
     """
-    result = run_command(["bd", "-C", str(repo), "where", "--json"])
+    root = _main_worktree(repo)
+    if not (root / ".beads").is_dir():
+        return False
+    result = _where(root)
     missing = (
-        f'Error: cannot use -C directory "{repo}": '
+        f'Error: cannot use -C directory "{root}": '
         'no beads project found'
     )
     if (result.exit_code == 1 and not result.stdout.strip()
             and result.stderr.strip() == missing):
         return False
-    raw = result.require_success()
-    payload = _load_json(raw, "bd where --json")
+    _require_own_store(root, result)
+    return True
+
+
+def has_own_beads_dir(repo: Path) -> bool:
+    """Liegt ``.beads`` im Hauptarbeitsbaum von ``repo``?"""
+    return (_main_worktree(repo) / ".beads").is_dir()
+
+
+def beads_project(repo: Path) -> Path:
+    """Projektordner mit dem ``.beads``, den ``repo`` nutzt.
+
+    Gleiche Regel wie der Container-Zugriff (``runner/beads.py``): Die
+    Datenbank liegt im Hauptarbeitsbaum neben dem gemeinsamen
+    Git-Verzeichnis. ``bd -C`` sucht dagegen aufwaerts ab dem Pfad und
+    faende fuer einen Worktree im Baum eines anderen Repos dessen
+    Datenbank, ebenso fuer ein ``.beads`` ohne Projekt. Deshalb muss
+    ``bd where`` genau dieses ``.beads`` melden; einen Rueckfall auf
+    eine umgebende Datenbank gibt es nicht.
+    """
+    root = _main_worktree(repo)
+    store = root / ".beads"
+    if not store.is_dir():
+        raise DeltaCommandError(
+            f"Beads-Ort nicht ermittelbar: {store} fehlt"
+        )
+    _require_own_store(root, _where(root))
+    return root
+
+
+def _where(root: Path) -> CommandOutput:
+    return run_command(["bd", "-C", str(root), "where", "--json"])
+
+
+def _require_own_store(root: Path, result: CommandOutput) -> None:
+    payload = _load_json(result.require_success(), "bd where --json")
     if (not isinstance(payload, dict)
             or not _filled_text(payload.get("path"))):
         raise DeltaCommandError("bd where --json ohne Speicherpfad")
-    return True
+    store = root / ".beads"
+    found = Path(payload["path"])
+    if found.resolve() != store.resolve():
+        raise DeltaCommandError(
+            f"Beads-Ort nicht ermittelbar: {store} ist kein "
+            f"Beads-Projekt, bd fände {found}"
+        )
+
+
+def _main_worktree(repo: Path) -> Path:
+    try:
+        return main_worktree(repo)
+    except DeltaCommandError as exc:
+        raise DeltaCommandError(
+            "Beads-Ort nicht ermittelbar: Git-Verzeichnis zu "
+            f"{repo} nicht bestimmbar"
+        ) from exc
 
 
 def capture_beads_ref(repo: Path) -> VcsRef:
@@ -174,5 +228,5 @@ def _load_json(raw: str, label: str) -> object:
 
 
 def _bd(repo: Path, *args: str) -> str:
-    argv = ["bd", "-C", str(repo), *args]
+    argv = ["bd", "-C", str(beads_project(repo)), *args]
     return run_command(argv).require_success()

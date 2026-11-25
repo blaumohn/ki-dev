@@ -13,6 +13,7 @@ from pathlib import Path
 from ki_dev.deltas.beads_changes import (
     build_beads_delta,
     capture_beads_ref,
+    has_own_beads_dir,
 )
 from ki_dev.deltas.command import HOST_GIT, run_command
 from ki_dev.deltas.contract import ChangeMedium, RefBoundary, VcsRef
@@ -34,7 +35,7 @@ def resolve_run_base(project_root: Path, run_base: object) -> object:
     if head.exit_code:
         return None
     git_base = head.stdout.strip()
-    if (project_root / ".beads").exists():
+    if has_own_beads_dir(project_root):
         return {
             "git": git_base,
             "beads": capture_beads_ref(project_root).value,
@@ -50,7 +51,7 @@ def run_delta_empty(project_root: Path, run_base: object) -> bool:
     if isinstance(run_base, str) and run_base:
         git_base = run_base
         # Ohne Dolt-Laufbasis ist keine Aussage über Beads möglich.
-        if (project_root / ".beads").exists():
+        if has_own_beads_dir(project_root):
             return False
     elif isinstance(run_base, Mapping):
         git_base = _ref(run_base.get("git"))
