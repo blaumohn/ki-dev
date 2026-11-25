@@ -6,7 +6,7 @@ ihnen verwendete CLI-Syntax.
 
 ## Gemeinsamer Turn-Vertrag
 
-Modul: `ki_dev.executors.contract`
+Modul `ki_dev.adapter.executors.contract`
 
 Ein *Turn* ist genau ein synchroner Prozessaufruf. Das Prozessende
 ist die Schrittgrenze. Die Kontrollschleife kennt nur die folgenden
@@ -14,18 +14,18 @@ Typen und keinerlei Claude-/Codex-spezifische Argumente.
 
 | Typ | Zweck |
 | --- | --- |
-| `TurnRequest` | Eingabe: `session_id` (`None`: neue Sitzung anlegen), `message`, `model`, `effort`, optional `budget` und `access` |
-| `Access` | `READ` / `WRITE`: Dateizugriff des Turns im Arbeitsverzeichnis, je Adapter in CLI-Rechte uebersetzt; `None` laesst die CLI-Einstellung |
+| `TurnRequest` | Pflichteingaben sind `session_id` (`None` für eine neue Sitzung), `message`, `model`, `effort` und `workdir`. Optional sind `env`, `budget`, `access`, `output_schema` und `process`. |
+| `Access` | `READ` / `WRITE` / `HOST`. Der Adapter setzt die CLI-Rechte für lesenden oder schreibenden Zugriff beziehungsweise vollen Hostzugriff. Mit `None` gilt die CLI-Einstellung. |
 | `TurnBudget` | Interne Claude-Turn-/Kosten-/Kontextgrenzen, gemeinsamer Timeout und `max_usage_delta_percentage_points` (Aufgaben-Delta-Budget des 5h-Kontingents, siehe unten) |
 | `Effort` | `LOW` / `MEDIUM` / `HIGH` |
-| `TurnResult` | Ausgabe: `status`, `exit_code`, `stdout`, `stderr`, `argv`, `duration_s`, `error`, optional `usage` und `session_id` (bei neuer Sitzung die von der CLI genannte ID) |
+| `TurnResult` | Ausgabe mit `status`, `exit_code`, `stdout`, `stderr`, `argv`, `duration_s` und `error`, optional `usage`, `usage_event` und `session_id` (bei neuer Sitzung die von der CLI genannte ID) |
 | `TurnStatus` | `OK` / `NONZERO_EXIT` / `TIMEOUT` / `START_ERROR` |
 | `ContextMeasurement` | Sitzungsbezogener Kontextmesswert: `status` (`ContextStatus`), optional `tokens`, `detail` |
 | `ContextStatus` | `MEASURED` / `UNSUPPORTED` / `UNAVAILABLE` |
 | `QuotaMeasurement` | Kontobezogener 5h-Kontingentmesswert: `status` (`QuotaStatus`), optional `used_percent`, `resets_at`, `detail` |
-| `QuotaStatus` | `MEASURED` / `UNSUPPORTED` / `UNAVAILABLE` -- anders als `ContextStatus` blockieren hier alle drei Nicht-"unter Grenze"-Faelle |
-| `Executor` | Protokoll mit `name`, `capabilities`, `send_turn(request) -> TurnResult`, `measure_context(session_id) -> ContextMeasurement` und `measure_quota(session_id) -> QuotaMeasurement` |
-| `Measure` | `context` / `quota` / `budget` -- was ein Transport messen kann (`capabilities`) und ein Executor deklariert (`measures`) |
+| `QuotaStatus` | `MEASURED` / `PENDING` / `UNSUPPORTED` / `UNAVAILABLE`. Bei deklarierter Kontingentmessung prüft der Ausführer `MEASURED` gegen die Grenzen. `PENDING` lässt den Aufruf zur Messung zu. `UNSUPPORTED` und `UNAVAILABLE` halten den Lauf an. |
+| `Executor` | Protokoll mit `name`, `capabilities`, `send_turn(request: TurnRequest) -> TurnResult`, `measure_context(session_id: str) -> ContextMeasurement` und `measure_quota(session_id: str \| None) -> QuotaMeasurement` |
+| `Measure` | `context` / `quota` / `budget` / `calls`. Ein Transport nennt mögliche Messungen in `capabilities`, ein Executor deklariert verlangte Messungen in `measures`. |
 | `ExecutorSpec` | Deklarierter Executor: `name`, `transport`, `measures` |
 
 Ein Adapter liefert mit `measure_context`/`measure_quota` nur den
@@ -43,25 +43,38 @@ stillen Fallbacks; jeder Nicht-Erfolg traegt eine `error`-Meldung.
 
 ### Executor-unabhaengiger Einstieg
 
-Modul: `ki_dev.adapter.executors.dispatch`
+Modul `ki_dev.adapter.executors.dispatch`
 
-Die Kontrollschleife waehlt keine Adapterklasse aus. Sie nennt nur
-den Transportnamen und die vier Vertragswerte:
+Die Kontrollschleife arbeitet mit dem Transportnamen. Die Hilfsfunktion
+für einen Turn in einer bestehenden CLI-Sitzung wählt anhand dieses
+Namens die konkrete Adapterklasse.
 
+```python
+def send_turn(
+    transport: str,
+    *,
+    session: str,
+    message: str,
+    model: str,
+    effort: Effort,
+    workdir: Path,
+    env: dict[str, str] | None = None,
+    **adapter_kwargs: object,
+) -> TurnResult:
+    ...
 ```
-send_turn(transport, *, session, message, model, effort) -> TurnResult
-```
 
-* `transport` ist `"claude-cli"` oder `"codex-cli"` (`cli_transports()`).
-* `build_executor(transport, **adapter_kwargs)` liefert bei Bedarf den
-  Adapter allein.
-* Ein unbekannter Transport bricht mit `ValueError` ab; es gibt
-  keinen stillen Standard-Transport.
+* `cli_transports()` liefert die Zuordnung von Transportnamen
+  (`claude-cli` und `codex-cli`) zu Adapterklassen.
+* `send_turn` reicht `**adapter_kwargs` an
+  `build_executor(transport, **adapter_kwargs)` weiter, das den Adapter erzeugt.
+* `build_executor` setzt einen bekannten Transportnamen voraus. Bei jedem
+  unbekannten Namen bricht die Auswahl mit `ValueError` ab.
 
-Welcher Executor-Name (`claude`, `codex`, `manual`, `inbox`, `mock`)
+Welcher Executor-Name (`claude`, `codex`, `openai-http`, `manual`, `inbox`, `mock`)
 welchen Transport nutzt und welche Messungen der Ausfuehrer verlangt,
 steht als Daten in `src/ki_dev/adapter/executors.toml`
-(`adapter/registry.py`, siehe
+(`ki_dev.adapter.registry`, siehe
 [ausfuehrer.de.md](ausfuehrer.de.md#executoren)).
 
 Jedes executor-spezifische CLI-Argument bleibt vollstaendig im
@@ -69,14 +82,11 @@ jeweiligen Adapter.
 
 ### Gemeinsamer Prozesslauf
 
-Modul: `ki_dev.executors.process` (`run_cli_turn`)
+Modul `ki_dev.adapter.executors.process` (`run_cli_turn`)
 
-* Der externe Prozess wird ueber **Plumbum** gestartet
-  (`plumbum.local[...]`), gemaess vorgesehenem Python-Werkzeugsatz aus
-  Quellen-Bead 9p4a.
-* `message` wird der CLI ueber **stdin** uebergeben (Plumbum
-  `command << message`), nicht als Argument – keine Escaping-/
-  Laengenprobleme, saubere `argv`.
+* `run_cli_turn` startet den externen Prozess über **Plumbum**
+  (`plumbum.local[...]`) und übergibt `stdin` mit `command << stdin`.
+  Die CLI liest darüber die Nachricht.
 * Der Prozess erbt die Umgebung des Aufrufers samt der bereits
   eingerichteten CLI-Anmeldung. Es findet keine
   API-Schluesselverwaltung und kein Login statt.
@@ -90,13 +100,13 @@ Modul: `ki_dev.executors.process` (`run_cli_turn`)
 
 Der Standard-Timeout ist `DEFAULT_TIMEOUT_S = 900` Sekunden und pro
 Adapterinstanz ueberschreibbar.
-`ki-dev -f implement` uebergibt immer ein `TurnBudget`; dessen Standardtimeout
-betraegt 180 Sekunden und begrenzt den Adaptertimeout zusaetzlich.
+`AgentSession` übergibt ein `TurnBudget`. Dessen Standardtimeout beträgt
+180 Sekunden. Für den Aufruf gilt die kürzere Frist aus Budget und Adapter.
 Alle Zeit- und Kostengrenzen muessen positiv und endlich sein.
 
 ### Versionsprobe teilt sich die Zeitgrenze mit dem Turn
 
-Modul: `ki_dev.executors.base` (`CliAdapter.send_metered_turn`)
+Modul `ki_dev.adapter.executors.base` (`CliAdapter.send_metered_turn`)
 
 Ein budgetierter Turn (`TurnRequest.budget` gesetzt) fuehrt vor dem
 eigentlichen Prozessaufruf `<cli> --version` aus, um die tatsaechlich
@@ -115,16 +125,22 @@ oben) statt sie zu verdoppeln:
   `claude_result()`/`codex_result()`-Nachbearbeitung (die ist fuer ein
   tatsaechliches Prozessergebnis gebaut).
 
-Meldet die Probe eine andere Version als `cli_version_pin` (oder keine
-lesbare), startet ebenfalls kein Turn: das Ergebnis ist
-`TurnStatus.START_ERROR` mit „`codex 0.170.0 ist nicht geprüft, erwartet
-0.164.0`“. Der Verbrauch einer ungeprüften Version waere nur ein
+Meldet die Probe eine andere Version als `cli_version_pin` oder keine
+lesbare Version, liefert der Adapter `TurnStatus.START_ERROR`. Die Meldung
+setzt für eine nicht lesbare Version `unbekannt` ein.
+
+```text
+<CLI> <ermittelte Version> ist nicht geprüft, erwartet <geprüfte Version> (tool-versions.json); Aufruf nicht gestartet
+```
+
+Der Verbrauch einer ungeprüften Version waere nur ein
 `PARTIAL`-Beleg, der jede weitere Reservierung des Laufs sperrt
 (Sicherheitsvertrag: ein unverifizierter Anbieterstand sperrt reale
-Ausfuehrung). Ein nicht gestarteter Aufruf hat nachweislich nichts
-verbraucht (`started: false` im Aufrufergebnis) und sperrt die Bilanz
-nicht: nach `make setup-agents` (geprueften Stand nach `.venv/bin`)
-setzt `resume --answer "…"` den Lauf fort.
+Ausfuehrung). Bei dieser Ablehnung vermerkt die Bilanz `started: false`.
+Ein so gekennzeichneter Aufruf zählt als verbrauchsfrei und bleibt bei
+der Bilanzprüfung für weitere Reservierungen außer Ansatz.
+Nach `make setup-agents` (geprüfter Stand in `.venv/bin`) setzt
+`resume --answer "…"` den Lauf fort.
 
 ## Antwortschema
 
@@ -136,22 +152,21 @@ Worktrees). Beides gilt auch beim Fortsetzen einer Sitzung.
 Beobachtet mit Claude Code 2.1.316 und codex 0.166.0 (Fixtures:
 `tests/golden/executors/`):
 
-* Oberstes `allOf`/`anyOf`/`oneOf`/`enum`/`not` lehnen beide mit HTTP 400
-  ab. Codex verlangt zudem jedes Feld in `required` und für jedes
-  Objekt `additionalProperties: false`. Optionale Felder sind in der
-  CLI-Form Pflicht mit nullablem Typ; `null` bedeutet „nicht angegeben“.
-  `cli_schema` entfernt die `if`/`then`-Regeln; `pattern` und
-  `minLength` nehmen beide an.
+* Beide CLIs lehnen ein oberstes `allOf` mit HTTP 400 ab. Für das
+  Review-Schema entfernt `cli_schema` daher das oberste `allOf` mit den
+  `if`/`then`-Regeln. Die CLI-Form für Codex führt jedes Feld in
+  `required` und setzt für jedes Objekt `additionalProperties: false`.
+  Optionale Angaben stehen in der CLI-Form als Pflichtfelder, die
+  `null` annehmen.
 * Claude liefert die Antwort über ein eigenes Werkzeug
   (`StructuredOutput`) und legt sie in `structured_output` des
   `result`-Ereignisses ab; `claude_result` bevorzugt dieses Feld. Es läuft
   auch mit `--tools Read,Grep,Glob`.
 * Codex liefert sie als letzte `agent_message`.
 
-Ein abgelehntes Schema ist ein gewöhnlicher Turn-Fehler, kein leerer
-Erfolg. ki-dev prüft die Antwort immer selbst (zweite Sicherung); genau ein
-umschließender Codeblock bleibt für freie Antworten erlaubt
-(`unwrap_json_fence`: Worker, Mensch als Bote).
+Ein abgelehntes Schema führt zu einem Turn-Fehler. ki-dev prüft die
+Review-Antwort selbst. `unwrap_json_fence` entfernt vor dem Einlesen
+einen einzelnen umschließenden Codeblock.
 
 ## ClaudeCliAdapter
 
@@ -164,11 +179,13 @@ Verwendete CLI: **Claude Code CLI** (`claude`), nachweisbar per
 Gebildeter Aufruf:
 
 ```
-claude --print --output-format text \
+claude --print --output-format <text|stream-json> \
        --model <model> \
-       --resume <session_id> | --session-id <neue UUID> \
+       (--resume <session_id> | --session-id <neue UUID>) \
        --effort <low|medium|high> \
-       [--tools Read,Grep,Glob | --permission-mode acceptEdits]
+       [--tools Read,Grep,Glob | --permission-mode <acceptEdits|bypassPermissions>] \
+       [--verbose --max-turns <max_turns> --max-budget-usd <max_budget_usd>] \
+       [--json-schema <JSON>]
 # message -> stdin
 ```
 
@@ -195,7 +212,7 @@ claude --print --output-format text \
   (gueltige Werte in 2.1.272: `low`, `medium`, `high`, `xhigh`,
   `max`). Die drei Vertragsstufen werden unveraendert durchgereicht.
 
-Mit `TurnBudget` (immer in `ki-dev -f implement`) verwendet der Adapter stattdessen
+Mit `TurnBudget` verwendet der Adapter
 `--output-format stream-json --verbose --max-turns 12
 --max-budget-usd 1.0`, mit den jeweils konfigurierten Grenzwerten.
 Die Antwort steht im `result`-Ereignis, der 5h-Wert im
@@ -246,7 +263,8 @@ Gebildeter Aufruf:
 codex exec [resume <session_id>] \
       --model <model> \
       -c model_reasoning_effort=<low|medium|high> \
-      [-c sandbox_mode="read-only|workspace-write"] \
+      [-c sandbox_mode="read-only|workspace-write|danger-full-access"] \
+      [--json] [--output-schema <Datei>] \
       -
 # message -> stdin
 ```
@@ -255,9 +273,9 @@ codex exec [resume <session_id>] \
   bestehenden Sitzung. Ohne `session_id` legt `codex exec` eine neue an;
   ihre ID kommt aus dem Ereignis `thread.started` der `--json`-Ausgabe
   (eine neue Sitzung braucht deshalb ein `TurnBudget`).
-* `-c sandbox_mode=…` – `access` `READ` → `read-only`, `WRITE` →
-  `workspace-write`, `HOST` → `danger-full-access`; ohne `access` gilt die Codex-Einstellung (fuer
-  `codex exec` standardmaessig lesend).
+* `-c sandbox_mode=…` setzt für `READ` den Wert `read-only`, für `WRITE`
+  `workspace-write` und für `HOST` `danger-full-access`. Ohne `access`
+  gilt die Codex-Einstellung.
 * `--model <model>` – Modellwahl unveraendert aus dem Vertrag.
 * `-c model_reasoning_effort=<stufe>` – direkte Uebersetzung von
   `effort` in den Codex-Konfigurationsschluessel.
@@ -268,8 +286,8 @@ letzte abgeschlossene Agentenantwort und den Verbrauch aus
 `turn.completed`. Fehlerereignisse oder fehlende Verbrauchswerte
 sind kein Erfolg. `cached_input_tokens` ist eine Teilmenge von
 `input_tokens`; in der gemeinsamen Bilanz wird dieser Anteil genau
-einmal gezaehlt. Nach `exec resume` ist `turn.completed.usage` eine
-Sitzungssumme (belegt mit CLI 0.167.1). Der Adapter kennzeichnet sie als
+einmal gezaehlt. Nach `exec resume` behandelt der Adapter `turn.completed.usage`
+als Sitzungssumme und kennzeichnet sie als
 `cumulative_session`; die Bilanz persistiert den letzten vorher belegten
 CLI-Stand derselben Sitzung als Baseline und bucht nur die Differenz.
 Der erste Turn einer neuen Sitzung bleibt eine Aufrufsumme. Ohne bekannte
@@ -317,9 +335,8 @@ Strings (unterschiedliche Nachkommastellen-Laenge sortiert als Text
 falsch) und nicht ueber die physische Zeilenreihenfolge (eine
 chronologisch sortierte Zeilenfolge ist technisch nicht garantiert).
 
-Ein Messwert gilt nur als aktuell, wenn sein Fenster nicht abgelaufen
-und er juenger als `MAX_MEASUREMENT_AGE_S` (Standard 1800 s) ist -- ein
-noch nicht abgelaufenes Fenster allein beweist keine Aktualitaet. Fehlt
+Ein Messwert gilt als aktuell, wenn sein Fenster noch läuft und er
+höchstens `MAX_MEASUREMENT_AGE_S` (1800 s) alt ist. Fehlt
 ein aktueller Wert, misst wie bei claude-cli erst die Antwort: `PENDING`
 fuer eine neue Sitzung (auch ohne jeden Messwert) und nach einem
 abgelaufenen oder zu alten Wert; der Aufruf laeuft ungemessen, danach
@@ -329,18 +346,19 @@ fuer eine genannte Sitzung keinen, liefert Codex fuer dieses Konto keinen
 Nachweis: `UNAVAILABLE` statt einer Folge ungemessener Aufrufe. Ein
 Ereignis-Zeitstempel merklich in der Zukunft (jenseits
 `CLOCK_SKEW_TOLERANCE_S`) gilt als unplausibel (`UNAVAILABLE`). Die
-Kontozuordnung der durchsuchten Ablage (`CODEX_HOME` bildet
-durchgehend ein Konto ab) ist eine dokumentierte, technisch nicht
-pruefbare Betriebsvoraussetzung; weder `session_meta` noch
-`rate_limits` tragen ein Kontomerkmal, die Altersschwelle mindert das
-Risiko zusaetzlich. Anders als bei `measure_context` blockiert ein
+Kontozuordnung der durchsuchten Ablage ist eine Betriebsvoraussetzung.
+Die Ablage muss durchgehend demselben Konto zugeordnet sein. Das gilt
+auch für eine über `CODEX_HOME` eingerichtete Sitzungsablage. Die
+Zuordnung lässt sich technisch nicht prüfen, weil `session_meta` und
+`rate_limits` kein Kontomerkmal tragen. Die Altersschwelle mindert das
+Risiko zusätzlich. Anders als bei `measure_context` blockiert ein
 fehlender Nachweis (`UNAVAILABLE`) hier den naechsten Aufruf
 (siehe
 [ausfuehrer.de.md](ausfuehrer.de.md#fünfstundenkontingent-vorprüfung)).
 
 ## Sitzungstranskripte (Adaptergrenze)
 
-`adapter/executors/transcript.py` liest die lokale Sitzung eines Anbieters als
+`ki_dev.adapter.executors.transcript` liest die lokale Sitzung eines Anbieters als
 neutrales `SessionTranscript` (`agent`, `session_id`, `source_digest`,
 `parser_version`, optional belegte `started_at`/`last_activity_at`,
 optionaler Projektordner `project` (Claude),
@@ -350,9 +368,9 @@ normalisierte Reihenfolge, `ordinal` die Herkunftsnummer (Claude:
 `None`). `validate_transcript` prueft den Typ als Daten im Speicher
 gegen einen gemeinsamen JSON-Schema-Vertrag; `require_started_at`
 laesst datumsbasierte Ablage ohne belegten Start sichtbar scheitern.
-Die Faehigkeit ist unabhaengig von `available_executors()`: sie haengt
-nur an `read_session_transcript(agent, session_id)` und einer eigenen
-Dispatch-Tabelle. Unterstuetzt sind `codex` und `claude`.
+`read_session_transcript(agent, session_id)` verwendet eine eigene
+Anbieterzuordnung, unabhängig von `cli_transports()`. `transcript_agents()`
+nennt die unterstützten Anbieter `codex` und `claude`.
 
 Alle Codex-Einzelheiten liegen in `codex_sessions.py` (ID-Regeln,
 Verzeichnis, Dateisuche) und `codex_transcript.py` (Filter, Pruefungen,
@@ -368,8 +386,8 @@ kontoweite Quota-Semantik (`_freshest_account_window`) liegt dort.
   Glob-Metazeichen. Genau ein Treffer, kein neuester-Treffer-Fallback.
 - **Formaterkennung:** Je Datei an den Daten, nie an `cli_version`,
   Datum oder Dateiname. Traegt keine Zeile das Feld `ordinal`, gilt das
-  aeltere Format (CLI bis 0.146, `parser_version` `codex-legacy-1`);
-  sonst das heutige (ab 0.147, `codex-dialog-2`) mit allen Pruefungen,
+  aeltere Format (CLI bis 0.146, `parser_version` `codex-legacy-1`),
+  sonst das heutige (`codex-dialog-2`) mit allen Pruefungen,
   auch T3, wenn `ordinal` nur auf einem Teil der Nachrichtenzeilen
   fehlt.
 - **Aelteres Format:** Benutzer sind `event_msg` mit
@@ -385,9 +403,8 @@ kontoweite Quota-Semantik (`_freshest_account_window`) liegt dort.
   oder am Dateiende. Reihenfolge ist die Zeilenreihenfolge, `ordinal`
   ist `None` (kein T3); ohne `turn_id` greift T7 nicht.
 - **Eingangsvertrag (heutiges Format):** Benutzer-`UserMessage` und
-  Assistenten-`final_answer`. Die strenge cg1-Annahme (strikter Wechsel, gleiche
-  Anzahl) ist abgeloest: T1 (nur eine Rolle), T2 (ungleiche Anzahl) und
-  T4 (Rollenbrueche) sind nur Zaehler in `diagnostics`. Fehler bleiben
+  Assistenten-`final_answer`. T1 (nur eine Rolle), T2 (ungleiche Anzahl) und
+  T4 (Rollenbrueche) erscheinen als Zaehler in `diagnostics`. Fehler sind
   T0 (keine Nachricht), T3 (endliches eindeutiges `ordinal`), T5
   (Beinahe-Treffer), T6 (leere Texte), T7 (`turn_id`-Paare bei sauberem
   Wechsel), T8 (ungueltiger Zeitstempel, widerspruechlicher Start) und
@@ -404,7 +421,7 @@ kontoweite Quota-Semantik (`_freshest_account_window`) liegt dort.
 
 Claude-Einzelheiten liegen in `claude_sessions.py` (ID-Regeln,
 Projektwurzel, Dateisuche; geteilt mit `claude_context_tokens`) und
-`claude_transcript.py` (fachlich aus `mdman-ai-session` uebernommen).
+`claude_transcript.py`.
 
 Der Transkriptadapter liest und extrahiert den Dialog;
 `claude_transcript_schema.py` buendelt die Datenvertraege,
@@ -433,9 +450,8 @@ Der Transkriptadapter liest und extrahiert den Dialog;
   `commandMode=prompt` ist sie ein Mensch-Beitrag an ihrer Stelle im
   Protokoll (gezaehlt als `queued_human_prompts`), andere
   Warteschlangen-Eintraege werden nur gezaehlt
-  (`queued_commands_excluded`). Seit dieser Regel heisst der Parser
-  `claude-dialog-2`; ein erneuter Export legt daher fuer jede
-  Claude-Sitzung einen neuen Snapshot an. Assistant-Text
+  (`queued_commands_excluded`). Das Transkript führt `claude-dialog-2`
+  als `parser_version`. Assistant-Text
   mit `stop_reason=tool_use` oder explizitem `stop_reason=null`
   (laufende/unterbrochene Antwort) wird als Zwischenstand gezaehlt
   und ausgelassen; die Eingabe bleibt ohne `end_turn` offen.
@@ -480,6 +496,5 @@ der Angabe.
 ## Nicht abgedeckt
 
 Controller-/Worker-Zustandsmaschine, Schleifenverkabelung, direkte
-OpenAI-/Anthropic-APIs, API-Schluesselverwaltung, Login bzw.
-Sitzungserzeugung, PTY-/Terminalfernsteuerung und die Pages-PM-
-Integration sind nicht Teil dieser Adapter.
+OpenAI-/Anthropic-APIs, API-Schluesselverwaltung, Login und
+PTY-/Terminalfernsteuerung.
