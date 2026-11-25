@@ -31,41 +31,44 @@ erfolgt getrennt von den Tests der Aufrufargumente.
 
 Ein CLI-Aufruf kann viele interne Modellanfragen enthalten.
 Deshalb gelten zusätzlich zu den Maschinenzählern folgende
-konfigurierbare Standardgrenzen:
+Grenzen. Sie stehen im Profil an drei Stellen:
 
-| Grenze | Standard | Wirkung |
-| --- | ---: | --- |
-| `safety_limits.max_agent_calls` | 6 | Bau und Review zusammen, inkl. fehlgeschlagener Aufrufe |
-| `safety_limits.max_fresh_tokens` | 1.000.000 | Input, Cache-Schreiben und Output, ohne Cache-Lesen (das begrenzt die Kostengrenze); Prüfung vor dem nächsten Aufruf |
-| `safety_limits.max_claude_cost_usd` | 3 | Summe der von Claude gemeldeten API-Kostenwerte |
-| `safety_limits.max_failed_corrections` | 2 | Nach zwei abgelehnten Korrekturen seit Start oder letzter Entscheidung des Menschen kein weiterer automatischer Bau |
-| `safety_limits.max_stagnant_changes` | 3 | Bei so vielen CHANGES in Folge an derselben `requirement_ref` (die aktuelle Runde eingeschlossen) kein weiterer automatischer Bau |
-| `safety_limits.min_remaining_percent` | 10 | Zentrale, rollenunabhängige Schutzreserve des Fünfstundenkontingents (siehe unten); betrifft nicht `max_claude_cost_usd` (bezahlte Zusatznutzung) |
-| `budget.max_usage_delta_percentage_points` je Rolle | 20 | Aufgaben-Delta-Budget des Fünfstundenkontingents (siehe unten) |
-| `worker.budget.max_turns` / `review.budget.max_turns` | 12 | Native Claude-Turn-Grenze pro Aufruf |
-| `budget.max_budget_usd` je Rolle | 1 | Native Claude-Kostengrenze pro Aufruf |
-| `budget.max_context_tokens` je Rolle | 80.000 | Kontextvorprüfung durch die Orchestrierung vor jedem Bau-/Review-Aufruf und bei Resume (siehe unten) |
-| `budget.timeout_s` je Rolle | 180 s | Prozesstimeout für beide Adapter; der kleinere Wert aus Rollen-Timeout und Budget gilt. Eine vorgeschaltete CLI-Versionsprobe teilt sich diese Frist mit dem Turn, statt sie zu verdoppeln (siehe [cli-adapters.md](cli-adapters.md#versionsprobe-teilt-sich-die-zeitgrenze-mit-dem-turn)) |
+| Grenze | Ort im Profil | Standard | Wirkung |
+| --- | --- | ---: | --- |
+| `max_agent_calls` | `[limits]` | 6 | Bau und Review zusammen, inkl. fehlgeschlagener Aufrufe |
+| `max_fresh_tokens` | `[limits]` | 1.000.000 | Input, Cache-Schreiben und Output, ohne Cache-Lesen (das begrenzt die Kostengrenze); Prüfung vor dem nächsten Aufruf |
+| `max_claude_cost_usd` | `[limits]` | 3 | Summe der von Claude gemeldeten API-Kostenwerte |
+| `min_remaining_percent` | `[limits]` | 10 | Zentrale, rollenunabhängige Schutzreserve des Fünfstundenkontingents (siehe unten); betrifft nicht `max_claude_cost_usd` (bezahlte Zusatznutzung) |
+| `max_failed_corrections` | `[flow_limits]` | 2 | Nach zwei abgelehnten Korrekturen seit Start oder letzter Entscheidung des Menschen kein weiterer automatischer Bau |
+| `max_stagnant_changes` | `[flow_limits]` | 3 | Bei so vielen Befunden in Folge an derselben `requirement_ref` (die aktuelle Runde eingeschlossen) kein weiterer automatischer Bau |
+| `max_usage_delta_percentage_points` | Rolle, z. B. `[worker]` | 20 | Aufgaben-Delta-Budget des Fünfstundenkontingents (siehe unten) |
+| `max_turns` | Rolle | 12 | Native Claude-Turn-Grenze pro Aufruf |
+| `max_budget_usd` | Rolle | 1 | Native Claude-Kostengrenze pro Aufruf |
+| `max_context_tokens` | Rolle | 80.000 | Kontextvorprüfung durch die Orchestrierung vor jedem Bau-/Review-Aufruf und bei Resume (siehe unten) |
+| `timeout_s` | Rolle | 180 s | Prozesstimeout des Aufrufs. Eine vorgeschaltete CLI-Versionsprobe teilt sich diese Frist mit dem Turn, statt sie zu verdoppeln (siehe [cli-adapters.md](cli-adapters.md#versionsprobe-teilt-sich-die-zeitgrenze-mit-dem-turn)) |
 
-Beispiel für eine bewusst kleinere Schranke auf oberster Konfigurationsebene:
+Beispiel für bewusst kleinere Grenzen:
 
-```json
-"safety_limits": {
-  "max_agent_calls": 4,
-  "max_fresh_tokens": 500000,
-  "max_claude_cost_usd": 2,
-  "max_failed_corrections": 1,
-  "min_remaining_percent": 10
-}
+```toml
+[limits]
+max_agent_calls = 4
+max_fresh_tokens = 500000
+max_claude_cost_usd = 2
+min_remaining_percent = 10
+
+[flow_limits]
+max_failed_corrections = 1
+
+[worker]
+executor = "claude"
+model = "sonnet"
+effort = "low"
+max_turns = 8
 ```
 
-Die Rolle kann ein `budget`-Objekt mit den fünf oben genannten Feldern
-(inklusive `max_usage_delta_percentage_points`) enthalten. Nicht
-angegebene Werte erhalten die Standardwerte; wirksame Rollenbudgets und
-Laufgrenzen werden beim Start im Manifest gespeichert. `safety_limits`
-ist ein vollständiger Satz: ein Altlauf, dessen gespeichertes Manifest
-`min_remaining_percent` noch nicht enthält, startet nicht automatisch
-neu (siehe `CallLedger.limits`).
+Nicht angegebene Werte erhalten die Standardwerte; die wirksamen Grenzen
+stehen ab dem Start des Laufs fest. Die früheren Tabellen
+`[safety_limits]` und `[ROLLE.budget]` weist der Lader ab.
 
 **Zähler:** `max_agent_calls`, `max_fresh_tokens`, `max_claude_cost_usd`,
 `max_failed_corrections` und `max_stagnant_changes` sind konservative
@@ -79,13 +82,6 @@ Fünfstundenkontingent erreicht (`rate_limit`/HTTP 429/`five_hour`).
 `min_remaining_percent` sind deshalb keine weiteren Tokenzähler, sondern
 echte, vom Executor gemeldete Prozentgrößen des Kontokontingents; siehe
 "Fünfstundenkontingent-Vorprüfung" unten.
-
-**Herkunft:** Eine erste Fassung dieser Prüfung maß einen absoluten
-Kontostand-Schwellenwert (`max_five_hour_used_percent`,
-ki-dev-ablauf-hju). Das war inkonsistent mit jedem anderen Feld dieser
-Tabelle (alle sind kumulative Budgets ab Laufstart, keine
-Kontostand-Momentaufnahmen) und wurde durch das unten beschriebene
-Delta-/Reserve-Paar ersetzt (ki-dev-ablauf-dqv).
 
 ### Executoren
 
@@ -102,7 +98,7 @@ den Namen.
 | `openai-http` | `openai-http` | `budget` |
 | `manual` | `console` | – |
 | `inbox` | `inbox` | – |
-| `mock` | `mock` | – |
+| `mock` | `mock` | `calls` |
 
 Deklariert heißt Pflicht: fehlt der Messwert, hält der Lauf. Nicht
 deklariert heißt, der Wächter gilt nicht -- ohne `budget` wird der
@@ -192,24 +188,21 @@ Aufruf zur Pause:
   jeder anderen Eskalation.
 - **Kleiner Kontext ohne weiteren Blocker:** Dieselbe Sitzung läuft
   unverändert weiter.
-- **Anderer Pausegrund** (z. B. `NEEDS_DECISION`): Er kann trotz kleinem
+- **Anderer Pausegrund** (z. B. der Befund `decision`): Er kann trotz kleinem
   Kontext ein Handoff erzeugen.
 - **Kein Sitzungswechsel:** Keiner der beiden Fälle erzwingt ihn, und
   automatische Sitzungsrotation ist nicht Teil dieses Mechanismus (siehe
-  "Kompakte Sitzungsübergabe" oben).
+  [Kompakte Sitzungsübergabe](ausfuehrer-abschluss.de.md#kompakte-sitzungsübergabe-statt-unbegrenztem-resume)).
 - **Resume:** prüft den dann aktuellen Messwert erneut, nicht den
   ursprünglichen.
 
 ### Fünfstundenkontingent-Vorprüfung
 
-Geplanter Ausbau (2026-09-17):
+Geplanter Ausbau:
 [Tokenmessung und Estimatoren](architecture/tokenmessung-estimatoren.de.md)
 beschreibt normalisierte Verbrauchsbilanzen, Mehrmodell-Schnittprüfung und
-kalibrierte Prognosen. Diese Erweiterungen sind noch kein Runtime-Verhalten.
-Vor dem nächsten echten Laufnachweis ist zusätzlich der manuelle Messabgleich
-`ki-dev-ablauf-wu0.1` erforderlich; er blockiert in Beads `ki-dev-ablauf-uar.2`.
-Die nachfolgend beschriebenen bestehenden Guards bleiben unabhängig davon
-wirksam.
+kalibrierte Prognosen. Diese Erweiterungen sind noch kein
+Laufzeitverhalten; die folgenden Wächter gelten unabhängig davon.
 
 Vor jedem Bau-/Review-Aufruf eines Executors mit `quota` und bei
 Resume misst der zuständige Adapter
@@ -225,14 +218,14 @@ Zwei unabhängige, gemeinsam ausgegebene Pausengründe (keine
 Kurzschluss-Auswertung -- eine erreichte Grenze verdeckt nicht, dass
 auch die andere greift, `runner/limits.py:limit_reasons`):
 
-1. **Aufgaben-Delta-Budget** (`budget.max_usage_delta_percentage_points`,
+1. **Aufgaben-Delta-Budget** (`max_usage_delta_percentage_points`,
    je Rolle): wie viele Prozentpunkte das beobachtete, kontoweite
    Kontingent seit der Basislinie dieser Rolle im aktuellen
    Fünfstundenfenster gewachsen ist. Ein konservatives Pausesignal,
    keine exakte Zurechnung -- paralleler Verbrauch derselben Rolle
    *und* anderer Sitzungen desselben Kontos zählt mit (das
    Kontingent ist kontoweit, siehe unten).
-2. **Zentrale Schutzreserve** (`safety_limits.min_remaining_percent`):
+2. **Zentrale Schutzreserve** (`min_remaining_percent` unter `[limits]`):
    hält an, sobald für diese Rolle kaum noch Kontingent übrig ist,
    unabhängig vom Aufgabenbudget.
 
@@ -308,7 +301,7 @@ akzeptiert werden.
 
 Die Basislinie für das Delta-Budget ist rollengebunden, liegt unter
 `<run>/quota/<rolle>.json` und überlebt Resume unverändert
-(`runner.safety.QuotaBaseline`). Wie sie auf ein verändertes `resets_at`
+(`runner.quota_baseline.QuotaBaseline`). Wie sie auf ein verändertes `resets_at`
 reagiert:
 
 | `resets_at` gegenüber der Basislinie | Folge |
@@ -332,12 +325,12 @@ wird gesperrt gegen gleichzeitige Reservierungen; ein Neustart setzt
 keinen Zähler zurück. Die Bilanz zählt Cache-Lesetokens mit und
 vermeidet bei Codex deren Doppelzählung als ungecachten Input.
 
-Ein Agentenfehler, verweigerte Berechtigung, Kontingentabbruch, fehlender
-Verbrauchsnachweis oder eine erreichte Grenze führt zu einer
-Maschineneskalation `execution_guard` und zum Halt `paused_interactive`
-(Lauf; der Ablauf bleibt stehen) mit Übergabe. Es folgt kein automatischer Agenten-Retry.
-Das gilt auch für unbekannte CLI-Fehler; sie gelten nicht ohne Nachweis
-als vorübergehend. Fachliche Review-Nachrichten bleiben davon getrennt.
+Eine erreichte Grenze führt zum Schutzhalt `stopped`; `status` und
+`history` nennen den Grund (etwa „Aufrufgrenze erreicht: 1“). Ein
+Agentenfehler (`agent_failed`) hält den Lauf in `paused_interactive`.
+In beiden Fällen folgt kein automatischer Agenten-Retry. Das gilt auch
+für unbekannte CLI-Fehler; sie gelten nicht ohne Nachweis als
+vorübergehend. Fachliche Review-Nachrichten bleiben davon getrennt.
 
 Bei `agent_failed` bleibt die begonnene Operation für einen erneuten
 Aufruf vorbereitet und der Lauf hält in `paused_interactive`. Der

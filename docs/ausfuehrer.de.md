@@ -14,7 +14,7 @@ Ein Halt beendet den Prozess, `resume` liest den Datensatz.
 - **Keine eigene Topologie:** Welche Operation in welchem Zustand läuft
   (`operation`), welche Korrekturrunde noch erlaubt ist und wohin ein
   Schutzhalt führt, steht im Ablauf. Die Kante wählt python-statemachine
-  aus `[statechart]` der Ablaufdatei.
+  aus den Zuständen und Übergängen der Ablaufdatei.
 - **Lauf als parallele Statechart** im Gerüst
   (`src/ki_dev/runner/run.toml`): Der Ablauf ist darin eine Region neben
   `operation` (offene Operation) und `halt` (fährt, pausiert, wartet,
@@ -120,10 +120,10 @@ gespeicherten Werte auch nach einer Änderung der Profildatei.
 zeigt die beim Start gesetzten Profilwerte unter `params` je Operation.
 [Beispiel für Paket und Profil](ablaufpakete.de.md#paket-mit-eigener-operation).
 
-Weist ki-dev eine Antwort als Vertragsfehler ab, wiederholt der Ablauf
+Weist ki-dev eine Antwort als Protokollfehler ab, wiederholt der Ablauf
 die Operation (`protocol_attempts`, laufweit); die Wiederholung nennt der
-Rolle den Fehler in der Zeile „Vertragsfehler deiner vorigen Antwort“,
-bei unlesbarem JSON mit Art und Stelle. Steht die Antwort in genau einem
+Rolle den Fehler in einer Zeile „Protokollfehler: …“ am Ende der
+Übergabe. Steht die Antwort in genau einem
 umschließenden Markdown-Codeblock (```` ```json ````), fällt nur diese
 Hülle weg; Text davor oder danach bleibt ein Vertragsfehler.
 
@@ -156,7 +156,7 @@ Felder einer Rolle folgen aus dem Transport ihres Executors (siehe
 [Executoren](#executoren)). Fehler nennen den Feldpfad, nie den Wert:
 
 ```
-Profil .ki-dev/profiles/default.toml: worker: fehlende Felder ['model']
+worker.model: required
 ```
 
 Der Ablauf definiert die Rechte unter `[roles.NAME]`: `beads` steuert den
@@ -238,7 +238,7 @@ Die übrigen Live-Tests verwenden weiterhin das pytest-Tempverzeichnis.
 
 | `executor` | Felder | Halt |
 | --- | --- | --- |
-| `claude`, `codex` | `session_id`, `model`, `effort`, optional `timeout_s`, `budget` | Schutzhalt (`execution_stopped`) bei Kontext-/Kontingentgrenze |
+| `claude`, `codex` | `model`, `effort`; optional `session_id`, `executable`, `timeout_s`, `max_turns`, `max_budget_usd`, `max_context_tokens`, `max_usage_delta_percentage_points` | Schutzhalt (`stopped`) bei erreichter Grenze ([Verbrauchsschutz](ausfuehrer-schutz.de.md#verbrauchsschutz)) |
 | `openai-http` | `base_url`, `model`, optional `timeout_s`, `max_tokens`, `temperature` | Fehlerergebnis, wenn der Modellserver nicht antwortet ([lokales Modell](ausfuehrer-schutz.de.md#lokales-modell-openai-http)) |
 | `manual` | – | Eingabe auf stdout, formale Antwort von stdin (Ende mit Strg-D); leere Antwort → `awaiting_input`, danach `ki-dev -f implement resume RUN_ID` |
 | `inbox` | – | Eingabe in `<runs>/<RUN_ID>/inbox/*.input.md` → `awaiting_input`; Antwort als `*.answer.md` daneben legen, dann `resume` |
@@ -261,37 +261,31 @@ Der Mensch als Bote ist damit für diesen Ablauf nur ein Adapter.
 
 `awaiting_input` ist ein Halt des Ausführers, kein Zustand des Ablaufs
 (`AnswerPending` im Adaptervertrag, für jeden Transport gleich):
-Der Lauf bleibt im aktuellen Zustand (`worker_step` bzw.
-`controller_step`), die Operation bleibt offen und läuft nach der Antwort
+Der Lauf bleibt im aktuellen Zustand (etwa `implement` oder
+`implement.review`), die Operation bleibt offen und läuft nach der Antwort
 erneut. `manual` und `inbox` deklarieren keine Messung; ki-dev bucht
 für den Boten nichts.
 
-Eine Entscheidung (`waiting_decision`, Zustand des Ablaufs) und eine Pause
-(`paused_interactive`, Halt des Laufs nach einer Eskalation) setzt dagegen
-erst eine Entscheidung des Menschen fort:
+Zwei Halte setzt erst eine Entscheidung des Menschen fort:
 
-- **Entscheidung:** über die Kante `resume_requested` zum Controller.
-- **Pause:** im Ablaufzustand, in dem eskaliert wurde (der Ablauf hat sich
-  nicht bewegt).
-
-Danach nimmt der Ablauf `decision_taken` (`reset_corrections`): Die
-Korrekturrunden (`changes_rounds`,
-`safety_limits.max_failed_corrections`) beginnen neu, auch wenn leere
-Versuche des Umsetzers sie vor dem Halt verbraucht haben. Laufweite
-Grenzen (Versuche, Aufrufe, Tokens) zählen weiter.
+- **Entscheidung:** Der Ablauf steht in `implement.decision` (Befund
+  `decision` des Reviews) oder `implement.blocked` (Frage des Umsetzers).
+- **Pause** (`paused_interactive`): Halt des Laufs nach einer Eskalation,
+  etwa einer verbrauchten Rundengrenze. Der Ablauf steht im Zustand, in
+  dem eskaliert wurde.
 
 So entscheidet der Mensch:
 
-- **Auftrag:** im Bead (`bd update BEAD --acceptance …`);
-  `ki-dev -f implement resume RUN_ID` liest ihn neu, der geänderte
-  Auftrag ersetzt die Kopie im Lauf.
-- **Umgebung, Vorgehen:** Was nicht in den Bead gehört, gibt
-  `--answer "…"` mit; beides geht zusammen.
-- **Nachweis:** Jede Entscheidung bleibt in den Laufdaten (`decisions`)
-  und steht bis zum Ende des Laufs im Prompt von Review und Umsetzer, mit
-  alter und neuer Fassung geänderter Kriterien.
-- **Ohne Änderung und ohne Antwort** weist `resume` ab, denn dieselbe
-  Frage stünde erneut an.
+- **Auftrag:** im Bead (`bd update BEAD --acceptance …`). `resume` liest
+  ihn neu und verlangt die Bestätigung des geänderten Beads-Stands
+  (`--accept-beads STAND`, siehe unten).
+- **Antwort:** `--answer` nimmt ein JSON-Objekt mit dem Ereignis, etwa
+  `--answer '{"event":"correct"}'`. Welche Ereignisse der Halt zulässt,
+  steht in [Antworten im Review-Muster](antworten.de.md#antworten-im-review-muster);
+  eine ungültige Antwort weist `resume` ab und nennt die zulässigen.
+- **Zähler:** `correct` zählt eine Runde und einen Schreibversuch und
+  setzt nur den Zähler der erfolglosen Korrekturen zurück. Laufweite
+  Grenzen (Versuche, Aufrufe, Tokens) zählen weiter.
 
 Beads-Änderungen sind kein Ergebnis des Laufs, und niemand übernimmt sie
 ungesehen. Weicht der Beads-Stand von der Laufbasis ab, startet `resume`
@@ -306,8 +300,8 @@ Vollständig offline vorführen: `scripts/demo-mock-lauf.sh`.
 ## Worker-Umgebung
 
 - **`workdir`** bindet nicht nur den Prompt, sondern das tatsächliche
-  Arbeitsverzeichnis des Agentenprozesses (`cwd`) und, über `_run_check`,
-  auch jeden konfigurierten Prüfauftrag. Eine reine Pfadangabe im Prompt
+  Arbeitsverzeichnis des Agentenprozesses (`cwd`) und jedes
+  konfigurierten Prüfauftrags. Eine reine Pfadangabe im Prompt
   wäre keine technische Bindung.
 - **`env`** (optional, Standard leer) überschreibt gezielt einzelne
   geerbte Umgebungsvariablen für Agententurn und Prüfaufträge, ohne die
@@ -344,7 +338,7 @@ Der Lauf liegt unter
 - **Projektion:** Die an den Reviewer übergebene Projektion bleibt auch
   nach einem Neustart byte-, zeilen- und gesamtbegrenzt.
 
-Im neuen Review-Muster meldet der Schreibagent eine fehlende Voraussetzung
+Im Review-Muster meldet der Schreibagent eine fehlende Voraussetzung
 oder einen Widerspruch zwischen Auftrag und Code mit
 `{"event": "blocked", "feedback": "…"}`. Schreiben und Korrektur halten
 sofort in `P.blocked` (`awaiting_input`), auch nach Dateiänderungen.
@@ -359,7 +353,7 @@ Fortsetzen nach einem Halt:
 
 ```bash
 bd update BEAD --acceptance "…"   # Entscheidung am Auftrag
-ki-dev -f implement resume run-42 # oder mit --answer "…"
+ki-dev -f implement resume run-42 --answer '{"event":"correct"}'
 ```
 
 Weicht der Beads-Stand beim Freeze von der Laufbasis oder vom
@@ -381,14 +375,6 @@ erlauben keinen PASS; der Bericht nennt Ergänzungen und Auslassungen.
 Ein im Review angezeigter `control`-Vorschlag wird durch diese Optionen
 vom Menschen übernommen.
 
-Wohin `resume` nach einer Eskalation führt:
-
-- **Eskalation des Reviewers:** wieder zum Reviewer und niemals direkt zu
-  `PASS`.
-- **Eskalation des Workers** (`worker_escalate`): wieder zum Worker. Er
-  erhält die Entscheidung im Auftrag. Danach folgen Prüfungen und Review
-  wie nach jedem Bau-Turn.
-
 Wenn ein externer Aufruf nachweislich begonnen wurde, aber kein
 Ergebnisartefakt existiert, meldet der Lauf `uncertain`. Er wiederholt den
 Aufruf nicht automatisch. Damit verspricht der Ausführer keine unbelegbare
@@ -402,17 +388,6 @@ ki-dev -f implement resume run-42 --reconcile-result abgeglichen.json
 ```
 
 Ohne diesen expliziten Abgleich bleibt der Lauf angehalten.
-
-Für eine Bauoperation (`work`) nennt das Ergebnis neben `summary` auch
-`event`: `worker_completed`, `worker_needs_decision` oder
-`worker_escalate`. Ein Ergebnis ohne `event` wird abgewiesen und nicht als
-erledigt übernommen. Das gilt auch für ein Ergebnis, das vor Einführung des
-Worker-Halts gespeichert wurde.
-
-```json
-{"summary":"Funktion ergänzt, Tests grün","event":"worker_completed"}
-```
-
 
 ## Weitere Kapitel
 

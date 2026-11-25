@@ -5,15 +5,15 @@
 ## Kompakte Sitzungsübergabe statt unbegrenztem Resume
 
 Je Rolle gibt es eine Sitzung: genannt im Profil oder beim ersten Aufruf
-von ki-dev angelegt (siehe Profil oben). ki-dev rotiert sie nicht
+von ki-dev angelegt ([Profil und Start](ausfuehrer.de.md#profil-und-start)). ki-dev rotiert sie nicht
 selbst; das wäre ein eigenständiger Mechanismus, den dieses Design
 nicht vorsieht.
 
-Stattdessen schreibt jede Pause (`paused_interactive`) und jeder Halt in
-`waiting_decision` unter `<run>/handoff/` eine kompakte, auftragsgebundene
-Übergabe. Anlässe sind Verbrauchsgrenze, Kontextvorprüfung, Stillstand,
+Stattdessen schreibt jede Pause (`paused_interactive`) und jeder
+Entscheidungshalt unter `<run>/handoffs/` eine kompakte,
+auftragsgebundene Übergabe. Anlässe sind Verbrauchsgrenze, Kontextvorprüfung, Stillstand,
 Agentenfehler, erschöpfte Protokoll-/Prozessversuche und das
-Reviewer-Urteil `ESCALATE`/`NEEDS_DECISION`. Die Übergabe enthält:
+Befund `decision` des Reviews. Die Übergabe enthält:
 
 - Auftrag und Abnahmekriterien,
 - maßgebliche Quellen,
@@ -91,7 +91,7 @@ Agentenaufrufe und wird an CLI-Schrittgrenzen geprüft.
    unverändert ist, der Zielbranch noch auf der Laufbasis steht und beide
    Baum-IDs identisch sind.
 4. Erst die erneute Prüfung des integrierten Commit und Baums ergibt
-   `passed` / `PASSED`.
+   den Status `finished`.
 
 Alle vier Abschlussoperationen besitzen unveränderliche Artefakte. Nach einem
 Prozessabbruch genügt daher:
@@ -121,21 +121,6 @@ Die Meldung nennt die Abhilfe (`git config user.name "Vorname Name"`,
 eingefrorene Identität erneut geprüft; ein Altlauf mit eingefrorenem `=`
 hält dort an, ohne Commit und ohne Änderung des Ziel-Refs. Ki-dev
 schreibt keine Git-Konfiguration und codiert keine Identität.
-
-Befund zur Ursache von `= <=>` (ki-dev-ablauf-uqib): `git config user.name
-= "Vorname Name"` setzt `user.name` auf `=`; der eigentliche Wert wird als
-value-pattern gelesen und bleibt wirkungslos (belegt in einem Wegwerf-Repo,
-Exitcode 0). Ebenso `git config user.email = ADRESSE`. Im Repo gibt es
-keinen Aufruf, der so schreibt: `git config`-Aufrufe in `src/`, `scripts/`,
-`readme-scripts/`, `Makefile`, `docker/` setzen nur `ki-dev.beadsJournal`
-und im Journal-Repo die gelesene Identität
-(`beads_journal/journal.py`); `docker/agent/entrypoint.sh` setzt nur Dolt-
-Werte. Die Herkunft des fehlerhaften Aufrufs ist deshalb ein manueller
-oder externer Aufruf, nicht belegt. `ki-dev@example.invalid` stammt aus
-`GIT_AUTHOR_EMAIL`/`GIT_COMMITTER_EMAIL` in `finalize_history` (Commit
-a67cb6e), entfernt in b981025 zugunsten der Zielidentität;
-`agent@ki-dev-ablauf.invalid` ist der Dolt-Standard in `compose.yaml` und
-`docker/agent/entrypoint.sh`.
 
 ## Git- und Beads-/Dolt-Grenze
 

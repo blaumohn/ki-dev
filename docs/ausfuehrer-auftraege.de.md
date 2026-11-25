@@ -11,7 +11,7 @@ als `AC1`, `AC2`, ... und muss ein `fix` (Urteil `CHANGES`) an genau eine
 davon binden.
 
 `event` ist ein Review-Ereignis von `implement.toml`: `PASS`
-oder eine Befundklasse (`fix`, `decision`, `escalate`); das Urteil folgt
+oder eine Befundklasse (`fix`, `source`, `decision`); das Urteil folgt
 aus `finding_class`:
 
 ```json
@@ -28,7 +28,7 @@ aus `finding_class`:
 - **Was geprüft wird:** nur die technische Referenz, nicht die inhaltliche
   Berechtigung der Beanstandung. Ein Quelltext-Diff allein ist dabei kein
   Ablehnungsgrund.
-- **Andere Ereignisse** (`PASS`, `decision`, `escalate`): dürfen kein
+- **Andere Ereignisse** (`PASS`, `source`, `decision`): dürfen kein
   `requirement_ref` setzen.
 - **Auftragserweiterung:** Eine freigegebene echte Erweiterung braucht
   einen neuen, gesondert gestarteten Lauf mit erweiterten
@@ -106,8 +106,6 @@ schreiben.
 - **Fehler:** Fehlt der Lauf oder verletzt sein Datensatz das Schema,
   meldet das Kommando das eindeutig (mit Feldpfad) statt eines erfundenen
   Platzhalterstatus.
-- **Altläufe:** Läufe aus der Zeit mit LangGraph-Checkpoint sind nicht
-  fortsetzbar; das Kommando sagt das ausdrücklich.
 
 ```bash
 ki-dev -f implement history run-42
@@ -126,8 +124,8 @@ Ablaufs) oder eine Region des Laufs (`operation`, `halt`,
 `runner/run.toml`):
 
 ```json
-{"line": 12, "region": "ablauf", "seq": 7, "ts": "…", "flow": "implement", "run": "run-42", "state": "controller_step", "event": "fix", "target": "worker_step_prepare", "cond": ["checked_result"], "actions": ["begin_correction", "drop_result"], "escalation": null, "actor": "Controller (Review-Sitzung)", "adapter": "codex-cli"}
-{"line": 13, "region": "operation", "seq": 7, "ts": "…", "flow": "run", "run": "run-42", "state": "idle", "event": "hold", "target": "prepared", "cond": ["is_running"], "actions": ["hold_operation"], "escalation": null, "actor": null, "adapter": "ki-dev"}
+{"line": 15, "region": "ablauf", "seq": 4, "ts": "…", "flow": "schichten", "run": "schichten-2", "state": "implement.review", "event": "fix", "target": "implement.correction", "cond": ["rounds_left", "attempts_left"], "actions": ["note_verdict", "count_round", "count_attempt"], "escalation": null, "actor": "Review-Agent (nach deterministischem Vorlauf)", "adapter": "claude"}
+{"line": 16, "region": "operation", "seq": 4, "ts": "…", "flow": "run", "run": "schichten-2", "state": "idle", "event": "hold", "target": "prepared", "cond": ["is_running"], "actions": ["hold_operation"], "escalation": null, "actor": null, "adapter": "ki-dev"}
 ```
 
 Die Felder:
