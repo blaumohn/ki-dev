@@ -109,14 +109,36 @@ He stayed with ki-dev and took the layers from the comparison:
 
 ## Who did what
 
-As of 24.11.2026, from `git log HEAD`:
+As of 25.11.2026 (`070b847`). The commit counts start on 27.08.2026 (UTC).
 
-| What | Number |
-|---|---|
-| Commits since 27.08.2026 | 611 |
-| of these with a Claude model as co-author | 313 |
-| of these from runs of ki-dev (`Generated-by: ki-dev`) | 176 |
-| Lines of Python in `src/` and in `tests/` | 27,938 and 49,780 |
+| What | Number | Counting command |
+|---|---|---|
+| Commits | 655 | `git rev-list --count --since=2026-08-27T00:00:00Z 070b847` |
+| of these with a Claude model as co-author | 322 | `git rev-list --count --since=2026-08-27T00:00:00Z --grep='^Co-Authored-By: Claude' 070b847` |
+
+Of these, 210 commits came from ki-dev runs.
+
+```bash
+git log 070b847 --since=2026-08-27T00:00:00Z --format=%cs --extended-regexp \
+  '--grep=^Generated-by: ki-dev( |$)' | wc -l
+```
+
+With `--since=2026-11-12T00:00:00Z`, the same command counts 207 commits.
+The [README table](../README.en.md#ki-dev-on-itself) uses this shorter period.
+
+The tracked Python files contain 30,993 lines in `src/` and 55,607 lines
+in `tests/`. The command prints the totals in that order.
+
+```bash
+for dir in src tests; do
+  git ls-tree -r --name-only -z 070b847 -- "$dir" |
+    while IFS= read -r -d '' path; do
+      case "$path" in
+        *.py) git show "070b847:$path" ;;
+      esac
+    done | wc -l
+done
+```
 
 - **Human:** the observations on the runs and the decisions on this
   page: states, layers, role permissions, limits; also the requirements

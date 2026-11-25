@@ -113,14 +113,37 @@ Er blieb bei ki-dev und nahm aus dem Vergleich die Schichten mit:
 
 ## Wer was gemacht hat
 
-Stand 24.11.2026, aus `git log HEAD`:
+Stand 25.11.2026 (`070b847`). Die Commit-Zählungen beginnen am 27.08.2026 (UTC).
 
-| Was | Zahl |
-|---|---|
-| Commits seit dem 27.08.2026 | 611 |
-| davon mit einem Claude-Modell als Mitautor | 313 |
-| davon aus Läufen von ki-dev (`Generated-by: ki-dev`) | 176 |
-| Zeilen Python in `src/` und in `tests/` | 27 938 und 49 780 |
+| Was | Zahl | Zählbefehl |
+|---|---|---|
+| Commits | 655 | `git rev-list --count --since=2026-08-27T00:00:00Z 070b847` |
+| davon mit einem Claude-Modell als Mitautor | 322 | `git rev-list --count --since=2026-08-27T00:00:00Z --grep='^Co-Authored-By: Claude' 070b847` |
+
+Davon stammen 210 Commits aus Läufen von ki-dev.
+
+```bash
+git log 070b847 --since=2026-08-27T00:00:00Z --format=%cs --extended-regexp \
+  '--grep=^Generated-by: ki-dev( |$)' | wc -l
+```
+
+Mit `--since=2026-11-12T00:00:00Z` im selben Befehl ergeben sich 207
+Commits. Diesen kürzeren Zeitraum verwendet die
+[README-Tabelle](../README.md#ki-dev-an-sich-selbst).
+
+Die versionierten Python-Dateien umfassen 30 993 Zeilen in `src/` und
+55 607 Zeilen in `tests/`. Der Befehl gibt die Summen in dieser Reihenfolge aus.
+
+```bash
+for dir in src tests; do
+  git ls-tree -r --name-only -z 070b847 -- "$dir" |
+    while IFS= read -r -d '' path; do
+      case "$path" in
+        *.py) git show "070b847:$path" ;;
+      esac
+    done | wc -l
+done
+```
 
 - **Mensch:** die Beobachtungen am Lauf und die Entscheidungen dieser
   Seite: Zustände, Schichten, Rollenrechte, Grenzen; dazu Vorgaben für
