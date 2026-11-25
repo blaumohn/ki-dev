@@ -1,6 +1,7 @@
 """Menschliche Fortsetzungen und Schreibhindernisse im Verlauf."""
 
 import json
+import sys
 from types import SimpleNamespace
 
 import pytest
@@ -95,6 +96,38 @@ def test_review_decision_bead_change_and_following_verdicts(
     data = store(tmp_path).load_record()["data"]
     assert data["resumptions"][0]["beads"] == "x-1"
     assert store(tmp_path).load_messages()[0]["beads"] == "x-1"
+
+
+@pytest.mark.parametrize(("exit_code", "outcome"), [
+    (0, "bestanden"), (1, "fehlgeschlagen"),
+])
+def test_history_shows_each_check_after_resume(
+    tmp_path, project, exit_code, outcome,
+):
+    path = profile(tmp_path, project)
+    path.write_text(path.read_text().replace(
+        'executor = "mock"', 'executor = "inbox"', 1,
+    ).replace("answers = ['{}', '{}']\n", "") + (
+        '\n[[tests]]\nname = "regression"\n'
+        f'argv = [{json.dumps(sys.executable)}, '
+        f'"-c", "raise SystemExit({exit_code})"]\n'
+    ))
+    assert start(tmp_path, path)["status"] == "awaiting_input"
+    assert _continue(
+        tmp_path, "--answer",
+        '{"event":"blocked","feedback":"Kriterium widersprüchlich"}',
+    )["state"] == "implement.blocked"
+    resumed = _continue(tmp_path, "--answer", '{"event":"correct"}')
+    assert resumed["state"] == "implement"
+    (project / "result.txt").write_text("Ergebnis\n")
+    result = _continue(tmp_path, "--answer", "{}")
+    expected_state = "implement.correction" if exit_code else "finished"
+    assert result["state"] == expected_state
+    lines = _shown(tmp_path)
+    assert [line.strip() for line in lines if "Tests" in line] == [
+        "Runde 2  Tests     profile-unit bestanden",
+        f"Runde 2  Tests     regression {outcome}",
+    ]
 
 
 @pytest.mark.parametrize("long", [False, True])

@@ -80,7 +80,7 @@ def run_history(store: RunStore) -> list[str]:
     lines = []
     round_id = 1
     operation = None
-    prepared = None
+    flow_hold_line = None
     resumed_event = None
     data = store.load_record()["data"]
     for kind, row in _timeline(store.load_events(), data):
@@ -91,13 +91,15 @@ def run_history(store: RunStore) -> list[str]:
                 lines.append(_line(label, "Mensch", text))
             continue
         if row["region"] == ABLAUF and row["event"] == "hold":
-            # Die Lauf-Maschine kann beim Vorbereiten erst eine
-            # Ablaufkante protokollieren; dort beginnt die Operation.
-            prepared = f"op-{row['line']:08d}"
+            flow_hold_line = row["line"]
             continue
         if row["region"] == "operation" and row["event"] == "hold":
-            operation = prepared or f"op-{row['line']:08d}"
-            prepared = None
+            line = row["line"]
+            # Die ID bezieht sich auf die erste Kante desselben hold.
+            if flow_hold_line == line - 1:
+                line = flow_hold_line
+            operation = f"op-{line:08d}"
+            flow_hold_line = None
         if row["region"] != ABLAUF:
             if (
                 row["region"] == "operation"
