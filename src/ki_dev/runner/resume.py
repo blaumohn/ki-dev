@@ -25,6 +25,7 @@ from ki_dev.deltas import (
     capture_beads_ref,
 )
 from ki_dev.flow.binding import BindingError, validate
+from ki_dev.flow.contract import State
 from ki_dev.run_store import RunStore, RunStoreError
 from ki_dev.runner.adapter_option import apply
 from ki_dev.runner.adapter_option import resolve as resolve_adapter
@@ -298,10 +299,9 @@ def resume_run(
             ):
                 schema = runner.turns.output_schemas.get(current.state)
                 if schema is not None:
-                    _validate_answer(answer, schema, current.state)
-                    _check_guards(
-                        flow, current.model, current.state, answer
-                    )
+                    state = flow.state(current.state)
+                    _validate_answer(answer, schema, state)
+                    _check_guards(flow, current.model, state.id, answer)
             # Unter derselben Schreibsperre wie die Fortsetzung.
             beads = None
             if current.status not in {"finished", "uncertain"}:
@@ -362,20 +362,20 @@ def resume_run(
     return status_document(store)
 
 
-def _validate_answer(raw: str, schema: dict, state: str) -> None:
+def _validate_answer(raw: str, schema: dict, state: State) -> None:
     """Antwort vor schreibenden Wirkungen am Paketvertrag prüfen."""
     examples = answer_examples(schema)
     hint = ""
     if examples:
-        hint = "\nErlaubte Antworten: " + ", ".join(examples)
+        hint = f"\nErlaubte Antworten: {', '.join(examples)}"
+    where = f"Antwort in {state.id}"
     try:
         value = json.loads(raw, parse_constant=_invalid_constant)
     except ValueError as exc:
-        raise ValueError(
-            f"Antwort in {state}.$: ungültiges JSON{hint}"
-        ) from exc
+        raise ValueError(f"{where}.$: ungültiges JSON{hint}") from exc
+    property_paths = state.answer_schema is not None
     try:
-        validate(value, schema, f"Antwort in {state}")
+        validate(value, schema, where, property_paths=property_paths)
     except BindingError as exc:
         raise BindingError(f"{exc}{hint}") from exc
 

@@ -2,12 +2,16 @@
 
 from collections.abc import Iterable
 
+from jsonschema import Draft202012Validator
+from jsonschema.exceptions import SchemaError
+
 from ki_dev.flow.contract import (
     FINAL_KIND,
     HISTORY,
     WAIT_KIND,
     Flow,
     FlowError,
+    State,
     Transition,
 )
 from ki_dev.flow.templates import text
@@ -97,6 +101,7 @@ def _require_template(flow: Flow, name: str, label: str) -> None:
 def _check_operations(flow: Flow, where: str) -> None:
     vocabulary = flow.vocabulary
     for state in flow.states.values():
+        _check_answer_schema(flow, state, where)
         for index, op in enumerate(state.operations):
             label = f"{where}: state {state.id}: operation.{index}"
             if op.do not in vocabulary.operations:
@@ -138,6 +143,25 @@ def _check_operations(flow: Flow, where: str) -> None:
                 raise FlowError(
                     f"{label}: ohne cond nur als letzte Operation"
                 )
+
+
+def _check_answer_schema(flow: Flow, state: State, where: str) -> None:
+    schema = state.answer_schema
+    if schema is None:
+        return
+    label = f"{where}: state.{state.id}.answer_schema"
+    if not any(
+        op.turn is not None and op.do not in flow.bindings
+        for op in state.operations
+    ):
+        raise FlowError(f"{label}: nur für Turn-Zustände zulässig")
+    try:
+        Draft202012Validator.check_schema(schema)
+    except SchemaError as exc:
+        path = ".".join(map(str, exc.absolute_path)) or "$"
+        raise FlowError(
+            f"{label}.{path}: ungültiges JSON Schema"
+        ) from exc
 
 
 def _check_transitions(flow: Flow, where: str) -> None:

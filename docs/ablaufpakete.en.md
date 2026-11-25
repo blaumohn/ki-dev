@@ -65,6 +65,55 @@ the flow's `[vocabulary]` adds its own names to the pattern's
 vocabulary (for example the state kind `machine` for an own state). A
 name the pattern already defines is a load error.
 
+### Turn response fields as run data
+
+Under the default package contract, a turn without `answer_schema`
+accepts only `event`. Set `answer_schema` on the turn state in the
+flow TOML to declare more fields using JSON Schema (Draft 2020-12).
+The outgoing transitions determine the allowed values of the required
+`event` field. The schema must allow each additional field.
+
+```toml
+[op.save]
+do = "save"
+input = ["summary", "count"]
+output = "saved"
+success = "done"
+params = { prefix = "Result" }
+
+[[state]]
+id = "read"
+kind = "work"
+operation = [{ do = "turn", template = "read", role = "reader" }]
+
+[state.answer_schema]
+required = ["summary", "count"]
+
+[state.answer_schema.properties]
+summary = { type = "string", minLength = 1 }
+count = { type = "integer", minimum = 0 }
+```
+
+In a flow with `[statechart]`, use `[state.read.answer_schema]` for
+the same declaration. If the `answered` transition leads to the state
+with the `save` operation, the response
+`{"event":"answered","summary":"Three findings","count":3}` supplies
+`summary` and `count` as run data. The binding passes them through
+`ctx.inputs`. The effective binding parameters are in `ctx.params`.
+
+```python
+def save(ctx):
+    return {
+        "summary": ctx.inputs["summary"],
+        "count": ctx.inputs["count"],
+        "prefix": ctx.params["prefix"],
+    }
+```
+
+If a required field is missing or has the wrong type, the next
+invocation includes a protocol error naming the field path. After
+`protocol_attempts` failed attempts, the run stops in the turn state.
+
 ## First run of your own
 
 The package [`workflows/kurz`](../workflows/kurz/)
@@ -252,8 +301,9 @@ A package adds its own fields and blocks with `PLUG` in its ops module:
 module, the framework's plug applies. Loading fails with the flow and
 block name if a declared block is in neither. Fields and blocks receive
 `turn` ([`TurnInput`](../src/ki_dev/ops/context/turn_input.py)); `turn.data`
-holds the run data at the handoff, such as the fields a package op
-returned next to `event`. Here `collect_quotes` returns the quotes
+holds the run data at the handoff, such as validated fields from an
+earlier turn response or fields a package op stores via its `output`
+binding. Here `collect_quotes` returns the quotes
 (`output = { quotes = ["quotes"] }`), and the next state declares
 `context = [{ use = "quotes" }]` and uses `${count}` in its template:
 

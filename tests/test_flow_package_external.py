@@ -7,12 +7,16 @@ import pytest
 from plumbum import local
 
 from ki_dev.cli import main
+from ki_dev.flow.model import FlowError, load_flow_file
 from ki_dev.flow.templates import text
 from ki_dev.handoff import projection
+from ki_dev.handoff.package import load_package_ops
 from ki_dev.ops.context.bead_input import BeadInput
 from ki_dev.ops.git.finalizer import StaticFinalizer
 from ki_dev.run_store import RunStore
 from ki_dev.runner import cli
+from ki_dev.runner.events import ABLAUF
+from ki_dev.runner.limits import RUN_DEFAULTS
 from tests.turn_helpers import project_turn
 
 FLOW = '''\
@@ -98,16 +102,7 @@ def test_projection_uses_external_template_and_answer_format(
 def test_mock_run_finishes_with_the_external_package(
     external_package, tmp_path, monkeypatch, capsys,
 ):
-    work = tmp_path / "work"
-    work.mkdir()
-    with local.cwd(work):
-        for args in (
-            ("init", "-q"),
-            ("config", "user.name", "test"),
-            ("config", "user.email", "test@example.invalid"),
-            ("commit", "--allow-empty", "-qm", "Basis"),
-        ):
-            local["git"][args].run(retcode=0, timeout=10)
+    work = init_workdir(tmp_path)
     monkeypatch.setattr(cli, "_finalizer", lambda _: StaticFinalizer())
     profile = tmp_path / "mock.toml"
     profile.write_text(
@@ -169,3 +164,227 @@ def test_documented_package_matches_the_fixture():
     for name, content in TEMPLATES.items():
         assert f"`templates/external/{name}.txt`" in doc
         assert f"```text\n{content}```" in doc
+
+
+PAYLOAD_FLOW = '''\
+name = "payload"
+ops = "./payload"
+start = "read"
+final = ["finished"]
+
+[roles.reader]
+beads = "none"
+worktree = "read"
+
+[vocabulary]
+kinds = ["work", "machine", "final"]
+events = ["answered", "saved"]
+operations = ["turn", "save"]
+
+[op.save]
+do = "save"
+input = ["summary", "count"]
+output = "saved"
+success = "saved"
+params = { prefix = "Ergebnis" }
+
+[[state]]
+id = "read"
+kind = "work"
+operation = [{ do = "turn", template = "read", role = "reader" }]
+
+[state.answer_schema]
+required = ["summary", "count"]
+
+[state.answer_schema.properties]
+summary = { type = "string", minLength = 1 }
+count = { type = "integer", minimum = 0 }
+
+[[state]]
+id = "save"
+kind = "machine"
+operation = [{ do = "save" }]
+
+[[state]]
+id = "finished"
+kind = "final"
+
+[[transition]]
+source = "read"
+event = "answered"
+target = "save"
+
+[[transition]]
+source = "save"
+event = "saved"
+target = "finished"
+'''
+
+
+@pytest.fixture
+def payload_package(external_package):
+    root = external_package
+    templates = root / "templates" / "payload"
+    templates.mkdir()
+    (templates / "read.txt").write_text("Lies: ${bead}\n", "utf-8")
+    (root / "payload.py").write_text(
+        "def save(ctx):\n"
+        "    return {\"inputs\": ctx.inputs, \"params\": ctx.params}\n",
+        "utf-8",
+    )
+    path = root / "payload.toml"
+    path.write_text(PAYLOAD_FLOW, "utf-8")
+    return path
+
+
+def init_workdir(tmp_path):
+    work = tmp_path / "work"
+    work.mkdir()
+    with local.cwd(work):
+        for args in (
+            ("init", "-q", "-b", "main"),
+            ("config", "user.name", "test"),
+            ("config", "user.email", "test@example.invalid"),
+            ("commit", "--allow-empty", "-qm", "Basis"),
+        ):
+            local["git"][args].run(retcode=0, timeout=10)
+    return work
+
+
+def run_payload(tmp_path, capsys, answers, *, pattern=False):
+    work = init_workdir(tmp_path)
+    profile = tmp_path / "mock.toml"
+    review_profile = (
+        '[worker]\nexecutor = "mock"\nanswers = [\'{}\']\n'
+        '[review]\nexecutor = "mock"\n'
+        'answers = [\'{"event":"PASS","detail":"",'
+        '"requirement_ref":null}\']\n'
+    ) if pattern else ""
+    reader_profile = (
+        '[reader]\nexecutor = "mock"\n'
+        f'answers = {json.dumps(answers)}\n'
+    ) if answers is not None else ""
+    access = "write" if pattern else "read"
+    profile.write_text(
+        f'workdir = {json.dumps(str(work))}\n'
+        f'access_profile = "{access}"\n'
+        f'{reader_profile}{review_profile}'
+        '[params.save]\nprefix = "Probe"\n'
+        '[finalization]\n'
+        f'target_workdir = {json.dumps(str(work))}\n'
+        'target_ref = "refs/heads/main"\ncommit_message = "Ergebnis"\n',
+        "utf-8",
+    )
+    runs = tmp_path / "runs"
+    out, _ = invoke(
+        capsys, "-f", "payload", "start", "x-1", "--profile",
+        str(profile), "--run-id", "payload", "--runs-dir", str(runs),
+    )
+    return json.loads(out), RunStore(runs, "payload")
+
+
+VALID_ANSWER = '{"event":"answered","summary":"Drei Funde","count":3}'
+
+
+@pytest.mark.parametrize(
+    "pattern", [False, True], ids=["own", "pattern"],
+)
+def test_turn_fields_reach_a_package_function(
+    payload_package, tmp_path, capsys, monkeypatch, pattern,
+):
+    if pattern:
+        use_review_pattern(payload_package)
+        monkeypatch.setattr(
+            cli, "_finalizer", lambda _: StaticFinalizer(),
+        )
+    ops = load_package_ops(load_flow_file(payload_package))
+    assert set(ops.output_schemas["read"]["required"]) == {
+        "event", "summary", "count",
+    }
+    result, store = run_payload(
+        tmp_path, capsys, [VALID_ANSWER], pattern=pattern,
+    )
+    assert result["status"] == "finished"
+    data = store.load_record()["data"]
+    assert data["saved"] == {
+        "inputs": {"summary": "Drei Funde", "count": 3},
+        "params": {"prefix": "Probe"},
+    }
+    assert "event" not in data
+
+
+def use_review_pattern(path):
+    review = (
+        FLOW.replace('name = "implement"', 'name = "payload"')
+        .replace('ops = "ki_dev.runner.cli"', 'ops = "./payload"')
+        .replace('next = "finished"', 'next = "read"')
+    )
+    own_states = PAYLOAD_FLOW[PAYLOAD_FLOW.index("[roles.reader]"):]
+    own_states = (
+        own_states.replace('"machine", "final"', '"machine"')
+        .replace('"turn", "save"', '"save"')
+        .replace('[[state]]\nid = "finished"\nkind = "final"\n\n', '')
+    )
+    path.write_text(review + "\n" + own_states, "utf-8")
+    (path.parent / "templates" / "external" / "read.txt").write_text(
+        "Lies: ${bead}\n", "utf-8",
+    )
+
+
+@pytest.mark.parametrize(("answer", "field"), [
+    ('{"event":"answered","summary":"Drei Funde"}', "count"),
+    ('{"event":"answered","summary":true,"count":3}', "summary"),
+    (VALID_ANSWER.replace("answered", "vertraulich"), "event"),
+    (VALID_ANSWER[:-1] + ',"extra":"vertraulich"}', "extra"),
+])
+def test_bad_turn_fields_are_reported_to_the_next_attempt(
+    payload_package, tmp_path, capsys, answer, field,
+):
+    limit = RUN_DEFAULTS["protocol_attempts"]
+    result, store = run_payload(
+        tmp_path, capsys, [answer] * limit + [VALID_ANSWER],
+    )
+    assert result["status"] == "stopped"
+    assert result["state"] == "read"
+    assert f"Protokollfehler ({limit}/{limit})" in result["reason"]
+    assert f"Antwort in read.{field}:" in result["reason"]
+    assert "vertraulich" not in result["reason"]
+    data = store.load_record()["data"]
+    assert not {"summary", "count", "saved"} & data.keys()
+    events = store.load_events()
+    assert sum(
+        row["event"] == "protocol_error"
+        and row["region"] == "operation"
+        for row in events
+    ) == limit
+    assert not any(row["region"] == ABLAUF for row in events)
+    turns = store.run_dir / "handoffs" / "turns"
+    (first,) = turns.glob("*-reader.md")
+    (retry,) = turns.glob("*-reader-2.md")
+    assert "Protokollfehler" not in first.read_text("utf-8")
+    prompt = retry.read_text("utf-8")
+    assert f"Antwort in read.{field}:" in prompt
+    assert "vertraulich" not in prompt
+
+
+def test_invalid_turn_schema_is_a_load_error(payload_package):
+    payload_package.write_text(PAYLOAD_FLOW.replace(
+        'type = "integer"', 'type = "vertraulich"'
+    ), "utf-8")
+    with pytest.raises(FlowError) as raised:
+        load_flow_file(payload_package)
+    assert "state.read.answer_schema.properties.count.type" in str(
+        raised.value
+    )
+    assert "vertraulich" not in str(raised.value)
+
+
+def test_answer_schema_outside_a_turn_is_a_load_error(payload_package):
+    payload_package.write_text(PAYLOAD_FLOW.replace(
+        'operation = [{ do = "save" }]\n',
+        'operation = [{ do = "save" }]\nanswer_schema = {}\n',
+    ), "utf-8")
+    with pytest.raises(FlowError, match=(
+        r"state\.save\.answer_schema: nur für Turn-Zustände"
+    )):
+        load_flow_file(payload_package)

@@ -280,6 +280,55 @@ ergänzt `[vocabulary]` des Ablaufs das Vokabular des Musters um eigene
 Namen (etwa die Zustandsart `machine` für einen eigenen Zustand). Ein
 Name, den das Muster schon führt, ist ein Ladefehler.
 
+#### Antwortfelder eines Turns als Laufdaten
+
+Im Standard-Paketvertrag akzeptiert ein Turn ohne `answer_schema` nur
+`event`. Mit `answer_schema` am Turn-Zustand deklariert das Ablauf-TOML
+weitere Felder als JSON Schema (Draft 2020-12). `event` ist immer
+Pflicht und ergibt sich aus den ausgehenden Kanten. Zusätzliche Felder
+müssen vom Schema zugelassen sein.
+
+```toml
+[op.save]
+do = "save"
+input = ["summary", "count"]
+output = "saved"
+success = "done"
+params = { prefix = "Ergebnis" }
+
+[[state]]
+id = "read"
+kind = "work"
+operation = [{ do = "turn", template = "read", role = "reader" }]
+
+[state.answer_schema]
+required = ["summary", "count"]
+
+[state.answer_schema.properties]
+summary = { type = "string", minLength = 1 }
+count = { type = "integer", minimum = 0 }
+```
+
+Bei einem Ablauf mit `[statechart]` steht dieselbe Deklaration unter
+`[state.read.answer_schema]`. Führt die Kante für `answered` zum
+Zustand mit der Operation `save`, liefert die Antwort
+`{"event":"answered","summary":"Drei Funde","count":3}` die Laufdaten
+`summary` und `count`. Die Bindung reicht sie an `ctx.inputs` weiter.
+`ctx.params` enthält die wirksamen Parameter der Bindung.
+
+```python
+def save(ctx):
+    return {
+        "summary": ctx.inputs["summary"],
+        "count": ctx.inputs["count"],
+        "prefix": ctx.params["prefix"],
+    }
+```
+
+Bei einem fehlenden Pflichtfeld oder einem falschen Typ nennt der
+Protokollfehler den Feldpfad im nächsten Aufruf. Sind
+`protocol_attempts` ausgeschöpft, hält der Lauf im Turn-Zustand.
+
 #### Erster eigener Lauf
 
 Das Paket [`workflows/kurz`](../workflows/kurz/) zählt
@@ -579,9 +628,10 @@ Bausteinnamen.
 
 Felder und Bausteine erhalten die Eingabe `turn`
 ([`TurnInput`](../src/ki_dev/ops/context/turn_input.py)). `turn.data`
-enthält die Laufdaten bei der Übergabe, etwa die Felder, die eine
-Paket-Op neben `event` zurückgab und die ihre Bindung unter `output`
-ablegt. Im folgenden Beispiel gibt `collect_quotes` die Zitate zurück
+enthält die Laufdaten bei der Übergabe, etwa geprüfte Felder einer
+früheren Turn-Antwort oder Felder, die eine Paket-Op über ihre Bindung
+unter `output` ablegt. Im folgenden Beispiel gibt `collect_quotes` die
+Zitate zurück
 (`output = { quotes = ["quotes"] }`). Der Zustand danach deklariert
 `context = [{ use = "quotes" }]` und `input = { quotes = "collect" }`.
 Seine Vorlage nutzt den Platzhalter `${count}`:

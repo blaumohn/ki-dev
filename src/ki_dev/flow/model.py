@@ -248,9 +248,7 @@ def _parse_statechart(raw: dict, root: Traversable) -> Flow:
     except StatechartError as exc:
         raise FlowError(f"{where}: statechart: {exc}") from exc
     return _flow(
-        table,
-        where,
-        root,
+        table, where, root,
         (raw["statechart"], edges_of(raw["statechart"], HISTORY)),
     )
 
@@ -340,6 +338,7 @@ def _states(
             kind=item["kind"],
             purpose=item.get("purpose"),
             actor=item.get("actor"),
+            answer_schema=item.get("answer_schema"),
             operations=tuple(
                 _operation(op, roles, f"{where}: Phase {item['id']}")
                 for op in item.get("operation", ())

@@ -98,6 +98,8 @@ class State:
     actor: str | None = None
     operations: tuple[Operation, ...] = ()
     purpose: str | None = None
+    answer_schema: dict | None = None
+    """JSON Schema der zusätzlichen Felder einer Turn-Antwort."""
 
 
 @dataclass(frozen=True)

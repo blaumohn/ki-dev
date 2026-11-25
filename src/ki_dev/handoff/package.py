@@ -20,7 +20,14 @@ from typing import Protocol
 from jsonschema import Draft202012Validator
 from jsonschema.exceptions import SchemaError
 
-from ki_dev.flow.binding import OperationSpec, ParamValue
+from ki_dev.flow.binding import (
+    EVENT,
+    BindingError,
+    OperationSpec,
+    ParamValue,
+    validate,
+)
+from ki_dev.flow.contract import State
 from ki_dev.flow.model import Flow, FlowError, Transition
 from ki_dev.flow.package import import_ops
 from ki_dev.handoff.options import (
@@ -28,7 +35,6 @@ from ki_dev.handoff.options import (
     PreflightRequest,
 )
 from ki_dev.handoff.package_functions import (
-    EVENT,
     PackageFunction,
     module_location,
     package_functions,
@@ -124,6 +130,14 @@ def load_package_ops(flow: Flow) -> PackageOps:
                 f"{flow.name}.toml: op.{name}.params: "
                 "nur für Bindungen von Paketfunktionen zulässig"
             )
+    if not isinstance(ops, FunctionOps):
+        for state in flow.states.values():
+            if state.answer_schema is not None:
+                raise FlowError(
+                    f"{flow.name}.toml: state.{state.id}.answer_schema:"
+                    " nur mit Standard-Paketvertrag zulässig"
+                )
+    _check_output_schemas(flow, ops)
     return ops
 
 
@@ -132,10 +146,8 @@ def _load_package_ops(flow: Flow) -> PackageOps:
         raise FlowError(f"{flow.name}.toml: kein ops-Modul deklariert")
     module = import_ops(flow)
     if not hasattr(module, "package_ops"):
-        ops = _default_ops(flow, module)
-    elif callable(module.package_ops):
-        ops = module.package_ops(flow)
-    else:
+        return _default_ops(flow, module)
+    if not callable(module.package_ops):
         # Auch ``package_ops = None`` ist ein vorhandener, ungültiger
         # Wert, kein fehlendes package_ops.
         raise FlowError(
@@ -143,6 +155,10 @@ def _load_package_ops(flow: Flow) -> PackageOps:
             f"({module_location(module)}): package_ops ist nicht "
             "aufrufbar"
         )
+    return module.package_ops(flow)
+
+
+def _check_output_schemas(flow: Flow, ops: PackageOps) -> None:
     try:
         schemas = getattr(ops, "output_schemas", {})
     except ValueError as exc:
@@ -169,19 +185,57 @@ def _load_package_ops(flow: Flow) -> PackageOps:
                 f"{flow.name}.toml: {state.id}: "
                 "Antwortschema ungültig"
             ) from exc
-    return ops
 
 
 def _default_ops(flow: Flow, module: ModuleType) -> PackageOps:
     """Standard-Paketvertrag für ein Modul nur mit Funktionen."""
-    base: PackageOps = EventOps(flow)
-    if flow.pattern_ops is not None:
-        pattern = replace(flow, ops=flow.pattern_ops, pattern_ops=None)
-        base = _load_package_ops(pattern)
     functions = package_functions(
         flow, module, pattern=flow.pattern_ops is not None
     )
-    return FunctionOps(base, functions)
+    if flow.pattern_ops is None:
+        return FunctionOps(EventOps(flow), functions)
+    pattern = replace(flow, ops=flow.pattern_ops, pattern_ops=None)
+    return FunctionOps(_load_package_ops(pattern), functions, {
+        state.id: _event_schema(flow, state)
+        for state in flow.states.values()
+        if state.answer_schema is not None
+    })
+
+
+def _event_schema(flow: Flow, state: State) -> dict:
+    fields = state.answer_schema or {}
+    required = dict.fromkeys([EVENT, *fields.get("required", [])])
+    return {
+        **fields,
+        "type": "object",
+        "required": list(required),
+        "additionalProperties": False,
+        "properties": {
+            EVENT: {"enum": sorted({
+                edge.event for edge in flow.outgoing(state.id)
+            })},
+            **fields.get("properties", {}),
+        },
+    }
+
+
+def _read_event(
+    raw: str, state: str, schema: dict, *, detailed: bool = False,
+) -> tuple[dict, str]:
+    where = f"Antwort in {state}"
+    try:
+        answer = json.loads(raw)
+    except ValueError as exc:
+        raise AnswerError(f"{where}: kein JSON") from exc
+    if detailed:
+        try:
+            validate(answer, schema, where, property_paths=True)
+        except BindingError as exc:
+            raise AnswerError(str(exc)) from exc
+    elif not Draft202012Validator(schema).is_valid(answer):
+        raise AnswerError(f"{where}: verletzt das Antwortschema")
+    event = answer.pop(EVENT)
+    return answer, event
 
 
 @dataclass(frozen=True)
@@ -198,16 +252,9 @@ class EventOps:
     )
 
     @property
-    def output_schemas(self) -> Mapping[str, Mapping[str, object]]:
+    def output_schemas(self) -> Mapping[str, dict]:
         return {
-            state.id: {
-                "type": "object",
-                "required": [EVENT],
-                "additionalProperties": False,
-                "properties": {EVENT: {"enum": sorted({
-                    t.event for t in self.flow.outgoing(state.id)
-                })}},
-            }
+            state.id: _event_schema(self.flow, state)
             for state in self.flow.states.values()
             if any(op.turn is not None for op in state.operations)
         }
@@ -218,19 +265,11 @@ class EventOps:
     def read(
         self, _call: Call, handoff: Handoff, raw: str
     ) -> tuple[dict, str]:
-        try:
-            answer = json.loads(raw)
-        except ValueError as exc:
-            raise AnswerError(
-                f"Antwort in {handoff.state}: kein JSON"
-            ) from exc
-        schema = self.output_schemas[handoff.state]
-        if not Draft202012Validator(schema).is_valid(answer):
-            raise AnswerError(
-                f"Antwort in {handoff.state}: verletzt das "
-                "Antwortschema"
-            )
-        return {}, answer[EVENT]
+        state = self.flow.state(handoff.state)
+        return _read_event(
+            raw, state.id, _event_schema(self.flow, state),
+            detailed=state.answer_schema is not None,
+        )
 
     def subject(
         self,
@@ -250,6 +289,7 @@ class FunctionOps:
 
     base: PackageOps
     functions: Mapping[str, PackageFunction]
+    answer_schemas: Mapping[str, dict] = field(default_factory=dict)
 
     @property
     def model(self) -> type[RunModel]:
@@ -265,7 +305,9 @@ class FunctionOps:
 
     @property
     def output_schemas(self) -> Mapping[str, Mapping[str, object]]:
-        return self.base.output_schemas
+        if not self.answer_schemas:
+            return self.base.output_schemas
+        return {**self.base.output_schemas, **self.answer_schemas}
 
     def catalog(self, call: Call) -> Mapping[str, OperationSpec]:
         return self.base.catalog(call)
@@ -282,6 +324,11 @@ class FunctionOps:
     def read(
         self, call: Call, handoff: Handoff, raw: str
     ) -> tuple[dict, str]:
+        if handoff.state in self.answer_schemas:
+            return _read_event(
+                raw, handoff.state, self.answer_schemas[handoff.state],
+                detailed=True,
+            )
         return self.base.read(call, handoff, raw)
 
     def subject(

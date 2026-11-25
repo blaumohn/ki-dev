@@ -141,7 +141,7 @@ class Dispatch:
         try:
             if handoff.operation is None:
                 raise RunStoreError("Übergabe ohne Operationskennung")
-            prompt = self.render(handoff)
+            prompt = self._prompt(handoff)
             self.store.write_turn_handoff(
                 handoff.operation,
                 role_of(self.flow, handoff.state), prompt,
@@ -193,6 +193,24 @@ class Dispatch:
             "update": update,
             "adapter": executor.spec.name,
         }
+
+    def _prompt(self, handoff: Handoff) -> str:
+        prompt = self.render(handoff)
+        if self.flow.state(handoff.state).answer_schema is None:
+            return prompt
+        # Jede offene Operation beginnt mit "hold"; frühere Turns
+        # dürfen ihre Fehlermeldung nicht an diesen Turn weitergeben.
+        for row in reversed(self.store.load_events()):
+            if row["region"] != "operation":
+                continue
+            if row["event"] == "hold":
+                break
+            if row["event"] == "protocol_error":
+                return (
+                    f"{prompt.rstrip()}\n\n"
+                    f"Protokollfehler: {row['reason']}\n"
+                )
+        return prompt
 
     def _process(self, handoff: Handoff) -> ContainerProcess | None:
         if self.process is None:

@@ -173,11 +173,15 @@ def test_short_package_finishes_with_mock(root, tmp_path, capsys):
     assert "notiz.txt hat 3 Zeilen." in handoff.read_text("utf-8")
 
 
-def test_answer_without_event_is_a_protocol_error(
-    root, tmp_path, capsys,
+@pytest.mark.parametrize("answer", [
+    '{"wert": 1}',
+    '{"event": "done", "wert": 1}',
+])
+def test_default_answer_only_accepts_event(
+    root, tmp_path, capsys, answer,
 ):
     result, store = start(
-        capsys, tmp_path, "kurz", {"reader": ['{"wert": 1}'] * 2},
+        capsys, tmp_path, "kurz", {"reader": [answer] * 2},
         "falsch",
     )
     assert result["status"] != "finished"

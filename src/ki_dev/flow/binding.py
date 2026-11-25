@@ -5,12 +5,14 @@ liefert. Reine Daten und JSON Schema; ausgeführt wird im Ausführer
 
 from __future__ import annotations
 
+import re
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 
 from jsonschema import Draft202012Validator
 
 NAME = {"type": "string", "pattern": r"^[A-Za-z_][A-Za-z_0-9]*$"}
+EVENT = "event"
 QUALIFIED = {
     "type": "string",
     "pattern": r"^[a-z_][a-z_0-9]*(\.[a-z_][a-z_0-9]*)*$",
@@ -71,15 +73,35 @@ class OperationFailure(RuntimeError):
     """Vom Dienst gemeldetes technisches Scheitern einer Operation."""
 
 
-def validate(value: object, schema: dict, where: str) -> None:
+def validate(
+    value: object, schema: dict, where: str,
+    *, property_paths: bool = False,
+) -> None:
     errors = sorted(
         Draft202012Validator(schema).iter_errors(value),
         key=lambda e: list(map(str, e.absolute_path)),
     )
     if errors:
         error = errors[0]
-        path = ".".join(map(str, error.absolute_path)) or "$"
-        raise BindingError(f"{where}.{path}: {error.validator}")
+        path = list(map(str, error.absolute_path))
+        rule = error.validator
+        if property_paths and rule == "required":
+            path.append(next(
+                name for name in error.validator_value
+                if name not in error.instance
+            ))
+        elif property_paths and rule == "additionalProperties":
+            known = error.schema.get("properties", {})
+            patterns = error.schema.get("patternProperties", {})
+            path.append(min(
+                str(name) for name in error.instance
+                if name not in known
+                and not any(
+                    re.search(regex, name) for regex in patterns
+                )
+            ))
+        field = ".".join(path) or "$"
+        raise BindingError(f"{where}.{field}: {rule}")
 
 
 @dataclass(frozen=True)

@@ -15,10 +15,13 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from types import ModuleType
 
-from ki_dev.flow.binding import Binding, OperationSpec, ParamValue
+from ki_dev.flow.binding import (
+    EVENT,
+    Binding,
+    OperationSpec,
+    ParamValue,
+)
 from ki_dev.flow.model import Flow, FlowError
-
-EVENT = "event"
 
 
 @dataclass(frozen=True)

@@ -323,6 +323,24 @@ def test_custom_catalog_cannot_silently_accept_params(
     assert "zaehlen.toml: op.advance.params:" in err
 
 
+def test_custom_package_ops_reject_declarative_answer_schema(
+    package, tmp_path, capsys,
+):
+    path = package / "zaehlen.toml"
+    path.write_text(FLOW.replace(
+        'id = "read"\nkind = "work"\n',
+        'id = "read"\nkind = "work"\nanswer_schema = {}\n',
+    ), "utf-8")
+    profile = write_profile(tmp_path, [])
+    _, err = invoke(
+        capsys, "-f", "zaehlen", "start", "x-1",
+        "--profile", str(profile), code=2,
+    )
+    assert (
+        "state.read.answer_schema: nur mit Standard-Paketvertrag" in err
+    )
+
+
 def test_resume_uses_start_params_after_profile_file_changes(
     package, tmp_path, capsys,
 ):

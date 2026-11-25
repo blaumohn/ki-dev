@@ -15,6 +15,10 @@ def flow_digest(flow: Flow) -> str:
     document.pop("edges")
     # Der Ort des Pakets gehört nicht zum Ablauf (verschiebbar).
     document.pop("root")
+    # Zustände ohne Antwortschema behalten ihren Fingerabdruck.
+    for state in document["states"].values():
+        if state["answer_schema"] is None:
+            state.pop("answer_schema")
     # Bindungen ohne Parameter behalten ihren Fingerabdruck.
     for binding in document["bindings"].values():
         if not binding["params"]:

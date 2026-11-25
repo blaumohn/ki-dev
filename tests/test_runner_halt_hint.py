@@ -9,6 +9,12 @@ from typer.main import get_command
 from ki_dev.flow.model import load_flow
 from ki_dev.runner import cli
 from ki_dev.runner.session_handoff import build_handoff
+from tests.test_flow_package_external import (  # noqa: F401
+    external_package,
+    payload_package,
+    run_payload,
+)
+from tests.test_flow_package_external import invoke as invoke_package
 from tests.test_runner_cli_package import (
     invoke,
     profile,
@@ -176,6 +182,34 @@ def test_invalid_decision_leaves_run_unchanged(
     assert before == {
         p: p.read_bytes() for p in root.rglob("*") if p.is_file()
     }
+
+
+@pytest.mark.parametrize(("payload", "path", "rule"), [
+    ({"summary": "Probe"}, "count", "required"),
+    ({"count": 3, "summary": False}, "summary", "type"),
+    ({"count": 3, "summary": "Probe", "extra": True},
+     "extra", "additionalProperties"),
+])
+def test_invalid_manual_turn_answer_leaves_run_unchanged(
+    payload_package, tmp_path, capsys, payload, path, rule,  # noqa: F811
+):
+    flow = payload_package.read_text("utf-8")
+    payload_package.write_text(
+        flow.replace(', role = "reader"', ""), "utf-8",
+    )
+    result, run = run_payload(tmp_path, capsys, None)
+    assert result["status"] == "awaiting_input"
+    assert result["state"] == "read"
+    before = run.record_path.read_bytes(), run.load_events()
+
+    answer = json.dumps({"event": "answered", **payload})
+    _, err = invoke_package(
+        capsys, "-f", "payload", "resume", "payload",
+        "--runs-dir", str(run.root), "--answer", answer, code=2,
+    )
+    assert f"Antwort in read.{path}: {rule}" in err
+    assert "Probe" not in err
+    assert (run.record_path.read_bytes(), run.load_events()) == before
 
 
 @pytest.mark.parametrize(
