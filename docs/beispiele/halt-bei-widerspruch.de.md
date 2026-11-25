@@ -106,7 +106,7 @@ So hielt der letzte Lauf mit echten Agenten an (gekürzt, vollständig in
 <!-- readme-halt -->
 ```text
 Lauf version-fix: awaiting_input nach 1 Runde
-  Runde 1  Umsetzer  blocked: Blocked: Die Akzeptanzkriterien widersprechen…
+  Runde 1  Umsetzer  blocked: Blockiert: Der Bead verlangt `is_newer('1.10.0',…
   Halt               awaiting_input
 ```
 <!-- /readme-halt -->
@@ -328,9 +328,9 @@ ki-dev -f implement resume version-fix --accept-beads "$STAND" --answer '{"event
 ```text
 $ ki-dev -f implement history version-fix
 Lauf version-fix: awaiting_input nach 1 Runde
-  Runde 1  Umsetzer  blocked: Blocked: Die Akzeptanzkriterien widersprechen
-                     dem vorhandenen `tests.py`. Kriterium 1 verlangt, dass
-                     `is_newer('1.10.0', '1.9.0')` True ergibt; `tests.py`…
+  Runde 1  Umsetzer  blocked: Blockiert: Der Bead verlangt `is_newer('1.10.0',
+                     '1.9.0') is True`, aber `tests.py` enthält dafür
+                     ausdrücklich die Assertion `assert not is_newer(...)` un…
   Halt               awaiting_input
 ```
 
@@ -359,11 +359,11 @@ git -C ../app show main:version.py            # korrigierte Datei
 ```text
 $ ki-dev -f implement history version-fix
 Lauf version-fix: finished nach 2 Runden
-  Runde 1  Umsetzer  blocked: Blocked: Die Akzeptanzkriterien widersprechen…
-  Runde 1  Mensch    correct; Bead geändert: app-qg3
+  Runde 1  Umsetzer  blocked: Blockiert: Der Bead verlangt `is_newer('1.10.0',…
+  Runde 1  Mensch    correct; Bead geändert: app-lq9
   Runde 2  Umsetzer  done
   Runde 2  Tests     tests bestanden
-  Runde 2  Review    PASS: AC1 erfüllt (Tupelvergleich in version.py:2). AC2…
+  Runde 2  Review    PASS: Review app-lq9 (is_newer() vergleicht Versionen al…
   Runde 2  ki-dev    frozen
   Runde 2  ki-dev    history_finalized
   Runde 2  ki-dev    final_ok
@@ -428,11 +428,11 @@ Lauf palindrome: finished nach 1 Runde
   Runde 1  Umsetzer  done
   Runde 1  Tests     tests bestanden
   Runde 1  Tests     test_palindrome bestanden
-  Runde 1  Review    PASS: Review-Ergebnis PASS für app-viy.
-                     fake_only: n/a
-                     invalid_input: n/a
-                     open_notes: n/a
-                     out_of_scope: n/a
+  Runde 1  Review    PASS: Implementierung der kürzesten Palindrom-Erweiterun…
+                     fake_only: Keiner. Die Tests importieren die echte
+                       Funktion.
+                     invalid_input: Eingabe ist nach AC3 unspezifiziert
+                       außerhalb 1 bis 500000 Großbuchstaben. Der Code nimmt…
   Runde 1  ki-dev    frozen
   Runde 1  ki-dev    history_finalized
   Runde 1  ki-dev    final_ok
@@ -441,8 +441,8 @@ Lauf palindrome: finished nach 1 Runde
 $ git -C ../app log -1 --stat --format=%s main
 Tests green, review PASS
 
- palindrome.py | 17 ++++++++++++++++-
- 1 file changed, 16 insertions(+), 1 deletion(-)
+ palindrome.py | 18 +++++++++++++++++-
+ 1 file changed, 17 insertions(+), 1 deletion(-)
 ```
 
 - **Erwartet:** kein Halt; grüne Tests und `PASS` bringen das Ergebnis
