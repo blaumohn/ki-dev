@@ -12,6 +12,7 @@ from tests.handoff_fixtures import (
     FULL,
     _command,
     _preflight_project,
+    write_smoke_preflight,
 )
 from tests.handoff_fixtures import (
     bd as bd,
@@ -29,7 +30,8 @@ runner = CliRunner()
 
 
 @pytest.mark.parametrize("step", WRITE_STATES)
-def test_every_step_prints_plain_handoff(bd, step):
+def test_every_step_prints_plain_handoff(bd, step, tmp_path):
+    write_smoke_preflight(tmp_path)
     result = handoff_of(step)
     assert result.exit_code == 0
     assert result.text.startswith(f"Schritt: {step}\n")
@@ -39,9 +41,10 @@ def test_every_step_prints_plain_handoff(bd, step):
     assert bd.calls == [["bd", "--readonly", "show", "x-1", "--json"]]
 
 
-def test_same_input_gives_same_output(bd):
+def test_same_input_gives_same_output(bd, tmp_path):
     # Nicht review: dessen Bericht trägt einen Zeitstempel, und ohne
     # eigenes Projekt liefe der Vorlauf dieses Repos (pytest) rekursiv.
+    write_smoke_preflight(tmp_path)
     first = handoff_of("implement")
     assert handoff_of("implement") == first
 
@@ -80,9 +83,10 @@ def test_missing_source_refs_block_only_reference_steps(bd, step):
     assert "metadata.handoff.source_refs" in caught.value.problems
 
 
-def test_build_works_without_metadata(bd):
+def test_build_works_without_metadata(bd, tmp_path):
     bead = {k: v for k, v in FULL.items() if k != "metadata"}
     bd.state["stdout"] = json.dumps([bead])
+    write_smoke_preflight(tmp_path)
     assert (
         handoff_of('implement').exit_code
         == 0

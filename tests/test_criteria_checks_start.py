@@ -4,6 +4,7 @@ import json
 import shutil
 import sys
 
+import pytest
 from typer.testing import CliRunner
 
 from ki_dev.flow.model import load_flow
@@ -139,7 +140,7 @@ def _start_with(tmp_path, project, pyproject):
                   "--run-id", "r3")
 
 
-def test_missing_project_table_leaves_every_command_unchecked(
+def test_missing_project_table_stops_before_first_agent_call(
     tmp_path, project, monkeypatch
 ):
     calls = writing_mock(monkeypatch)
@@ -147,27 +148,30 @@ def test_missing_project_table_leaves_every_command_unchecked(
     result = _start_with(tmp_path, project, "")
     document = json.loads(result.stdout)
     assert document["status"] == "stopped", result.output
-    assert "sh -n x.sh" in document["reason"]
+    assert result.exit_code == 2
+    assert "tool.ki-dev.handoff.preflight fehlt" in document["reason"]
     assert not calls
 
 
+@pytest.mark.parametrize("checks", ["7", "[]"])
 def test_invalid_project_table_stays_an_error(
-    tmp_path, project, monkeypatch
+    tmp_path, project, monkeypatch, checks,
 ):
     calls = writing_mock(monkeypatch)
     _issue(monkeypatch, "`sh -n x.sh` ist grün", NO_ERROR)
     result = _start_with(
         tmp_path, project,
-        "[tool.ki-dev.handoff.preflight]\nchecks = 7\n",
+        f"[tool.ki-dev.handoff.preflight]\nchecks = {checks}\n",
     )
     document = json.loads(result.stdout)
     assert document["status"] == "stopped", result.output
+    assert result.exit_code == 2
     assert "preflight.checks" in document["reason"]
     assert "ohne [[tests]]-Eintrag" not in document["reason"]
-    assert calls
+    assert not calls
 
 
-def test_missing_pyproject_leaves_every_command_unchecked(
+def test_missing_pyproject_stops_before_first_agent_call(
     tmp_path, project, monkeypatch
 ):
     calls = writing_mock(monkeypatch)
@@ -178,7 +182,8 @@ def test_missing_pyproject_leaves_every_command_unchecked(
                     "--run-id", "r4")
     document = json.loads(result.stdout)
     assert document["status"] == "stopped", result.output
-    assert "Kriterium 1: `sh -n x.sh`" in document["reason"]
+    assert result.exit_code == 2
+    assert "pyproject.toml nicht lesbar" in document["reason"]
     assert not calls
 
 
@@ -193,8 +198,8 @@ def test_overflowing_timeout_stops_start(
         'name = "unit"\nargv = ["sh", "-n", "x.sh"]\n'
         f"timeout_s = 1{'0' * 309}\n",
     )
-    assert calls, result.output
-    assert result.exception is None
+    assert not calls, result.output
+    assert result.exit_code == 2
     document = json.loads(result.stdout)
     assert document["status"] == "stopped"
     assert "timeout_s" in document["reason"]

@@ -30,6 +30,7 @@ from ki_dev.ops.checks.preflight import (
     format_command_result,
 )
 from ki_dev.ops.context.bead_input import BeadInput, criterion_line
+from ki_dev.ops.context.checks import CheckList, check_lines
 from ki_dev.ops.context.contract import TEXTS, one_line
 from ki_dev.ops.context.guidelines import (
     GuidelineSection,
@@ -75,6 +76,7 @@ class TurnInput:
     preflight_args: Mapping[str, str] = field(default_factory=dict)
     preflight_skip: Mapping[str, str] = field(default_factory=dict)
     guards: frozenset[str] = frozenset()
+    checks: CheckList | None = None
 
 
 # --- Felder -----------------------------------------------------------
@@ -178,6 +180,12 @@ def _source_refs(turn: TurnInput) -> list[str]:
 
 def _criteria(turn: TurnInput) -> list[str]:
     return ["", criterion_line(turn.issue)]
+
+
+def _checks(turn: TurnInput) -> list[str]:
+    if turn.checks is None:
+        raise MissingTurnData("checks")
+    return check_lines(turn.checks)
 
 
 def _next_steps(turn: TurnInput) -> list[str]:
@@ -335,6 +343,7 @@ BLOCKS: dict[str, Callable[[TurnInput], Sequence[str]]] = {
     "epic_sections": _epic_sections,
     "source_refs": _source_refs,
     "criteria": _criteria,
+    "checks": _checks,
     "next_steps": _next_steps,
     "attempt": _attempt,
     "reading_hint": _reading_hint,

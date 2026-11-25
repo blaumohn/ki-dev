@@ -108,9 +108,9 @@ Push blockiert, den genauen Befehl und den Fehler melden.
 
 ## Python und Tests
 
-Im ki-dev-Lauf gelten die Prüfbefehle des Vorlaufs; im Container werden
-Tests mit `python -m pytest` ausgeführt. Ein fehlendes `./.venv` im
-Arbeitsbaum ist dort kein Blocker.
+Im ki-dev-Lauf gelten die Prüfbefehle, die die Übergabe nennt. Im
+Container werden Tests mit `python -m pytest` ausgeführt. Ein fehlendes
+`./.venv` im Arbeitsbaum ist dort kein Blocker.
 
 Außerhalb von ki-dev Python immer über das Projekt-venv starten, nie
 über `python`/`python3` im PATH (ein PreToolUse-Hook sperrt das nur in

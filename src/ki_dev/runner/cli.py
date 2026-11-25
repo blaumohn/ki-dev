@@ -30,7 +30,7 @@ from ki_dev.deltas.beads_changes import beads_store_exists
 from ki_dev.flow.binding import BindingError
 from ki_dev.flow.model import Flow, FlowError
 from ki_dev.flow_ops.review import package_ops as package_ops
-from ki_dev.handoff.boundary import guideline_choice
+from ki_dev.handoff.boundary import guideline_choice, handoff_checks
 from ki_dev.handoff.options import (
     PreflightRequest,
     PreflightValues,
@@ -47,19 +47,16 @@ from ki_dev.ops.checks.options import (
 )
 from ki_dev.ops.checks.preflight import (
     CommandSpec,
-    PreflightConfig,
     PreflightConfigError,
-    load_preflight_config,
 )
 from ki_dev.ops.checks.preflight_config import (
-    CONFIG_FILE,
-    CONFIG_TABLE,
     DEFAULT_STAGE,
     CommandResult,
-    read_toml,
+    PreflightConfigMissing,
 )
 from ki_dev.ops.checks.preflight_output import _exit_detail
 from ki_dev.ops.checks.recheck import RECHECK, Recheck
+from ki_dev.ops.checks.source import resolve_preflight
 from ki_dev.ops.context.bead_input import BeadInputInvalidError
 from ki_dev.ops.context.beads_reader import BeadsReadError, read_issue
 from ki_dev.ops.context.beads_scope import read_set
@@ -103,6 +100,7 @@ RUNS = Annotated[Path | None, typer.Option("--runs-dir")]
 _ERRORS = (ValueError, OSError, BeadsReadError, BeadInputInvalidError,
            FlowError, RunStoreError, BindingError, FinalizationFailure,
            DeltaCommandError)
+_REJECTED_INPUT = (BeadInputInvalidError, PreflightConfigError)
 
 
 def commands(flow: Flow, path: Path) -> typer.Typer:
@@ -283,26 +281,24 @@ def _runner(
             for item in profile.tests
         ) if profile.tests else None,
     )
+    resolve_checks = partial(resolve_preflight, Path.cwd(), call.checks)
     if preflight.extra or preflight.skip:
-        config = (
-            PreflightConfig((), call.checks)
-            if call.checks is not None
-            else load_preflight_config(Path.cwd())
+        apply_preflight_options(
+            resolve_checks().config, preflight.extra, preflight.skip,
         )
-        apply_preflight_options(config, preflight.extra, preflight.skip)
     call = replace(call, finalizer=_finalizer(profile.finalization))
     package = Package.create(flow, ops, call)
     rendering = Rendering(
         issue, flow, ops, guideline_choice(flow),
         load_base_max_chars(Path.cwd()),
-        checks=criteria_checks(
-            flow, call.checks, operation=PREFLIGHT,
-            config_file=CONFIG_FILE, config_table=CONFIG_TABLE,
-            load_config=load_preflight_config,
-            read_toml=read_toml, config_error=PreflightConfigError,
+        criteria_checks=criteria_checks(
+            flow, lambda: resolve_checks().config.checks,
+            operation=PREFLIGHT, missing=PreflightConfigMissing,
+            invalid=PreflightConfigError,
         ) if vet else None,
         missing_recheck=missing_recheck(flow, call.recheck, RECHECK)
         if vet else False,
+        checks=handoff_checks(flow, resolve_checks, preflight),
     )
     agents = executors(profile, store, process=None)
     agents[None] = manual.ManualRelay(
@@ -310,7 +306,7 @@ def _runner(
         "human", executor_specs()["inbox"],
     )
     beads = BeadsMount(Path.cwd(), store.run_dir)
-    rejected = rejected or InputRejections(BeadInputInvalidError)
+    rejected = rejected or InputRejections(_REJECTED_INPUT)
     dispatch = Dispatch(
         flow, agents,
         render=rejected.watch(lambda h: rendering.text(
@@ -365,7 +361,7 @@ def _finalizer(values: dict) -> RepositoryFinalizer:
 
 
 def _execute(action) -> None:
-    rejected = InputRejections(BeadInputInvalidError)
+    rejected = InputRejections(_REJECTED_INPUT)
     try:
         document = action(rejected)
     except SourceHaltError as exc:

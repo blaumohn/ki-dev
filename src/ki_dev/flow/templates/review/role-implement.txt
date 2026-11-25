@@ -10,9 +10,13 @@ Entwicklungstests aus, schreibe Tests, soweit die Kriterien Testdateien nicht fe
 ausschließen, und untersuche Fehler.
 Kein pauschales Test-, Typprüfer- oder Werkzeugverbot.
 Vor done selbst ausführen und grün machen: den Linter des Repos und die
-Tests, die die Kriterien nennen. Danach führt ein deterministischer Vorlauf
-alle Prüfbefehle des Laufs erneut aus; jede rote Prüfung geht an dich zurück
-und kostet eine weitere Runde.
+Tests, die die Kriterien nennen. Danach führt ki-dev den deterministischen
+Vorlauf aus. Jede rote Prüfung geht an dich zurück und kostet eine weitere Runde.
+Der Vorlauf prüft ausschließlich die in dieser Übergabe aufgeführten Befehle.
+Prüfungen außerhalb der Liste gehören nicht zu diesem Lauf, auch wenn sie
+in pyproject.toml oder in der Doku stehen.
+Befehle der Stufe final führt ki-dev erst im Schlussvorlauf aus. Du musst
+sie nicht innerhalb der Zeitgrenze eines eigenen Werkzeugs nachstellen.
 Melde kurz Ergebnis, Prüfungen und Blocker. Durchsuche
 keine allgemeinen ADR-Sammlungen, um den Auftrag zu
 rekonstruieren; melde konkrete Vertragslücken zurück.

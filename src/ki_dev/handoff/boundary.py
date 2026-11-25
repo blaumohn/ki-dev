@@ -14,6 +14,7 @@ from ki_dev.adapter.manual import Console
 from ki_dev.flow.model import Flow, FlowError, Turn
 from ki_dev.flow.review_flow import load_review_flow
 from ki_dev.handoff.exits import fail
+from ki_dev.handoff.options import PreflightRequest
 from ki_dev.handoff.package import PackageOps, load_package_ops
 from ki_dev.handoff.turn import bind_flow
 from ki_dev.handoff_limit_config import (
@@ -21,10 +22,10 @@ from ki_dev.handoff_limit_config import (
     LimitConfigReadError,
     load_base_max_chars,
 )
-from ki_dev.ops.checks.preflight import (
-    PreflightConfig,
-    load_preflight_config,
-)
+from ki_dev.ops.checks.options import apply_preflight_options
+from ki_dev.ops.checks.preflight_config import PreflightConfigError
+from ki_dev.ops.checks.source import ResolvedPreflight
+from ki_dev.ops.context.checks import CheckList
 from ki_dev.ops.context.feedback import load_feedback_max_chars
 from ki_dev.ops.context.guideline_config import (
     GuidelineConfigError,
@@ -121,9 +122,23 @@ def _contract_failure(exc: GuidelineContractError) -> NoReturn:
 def feedback_limit() -> int:
     return load_feedback_max_chars(Path.cwd())
 
-def project_preflight_config() -> PreflightConfig:
-    """Nur bei Steuerfeldern geladen; Fehler bleiben Exit 2."""
-    return load_preflight_config(Path.cwd())
+def handoff_checks(
+    flow: Flow, resolve: Callable[[], ResolvedPreflight],
+    request: PreflightRequest,
+) -> CheckList | PreflightConfigError | None:
+    """Prüfliste samt Optionen. Ein Fehler gilt für Übergaben, die
+    den Baustein nutzen, auch wenn der Aufruf eine andere erreicht."""
+    turns = declared_turns(flow)
+    if not any("checks" in turn.context for turn in turns):
+        return None
+    try:
+        resolved = resolve()
+    except PreflightConfigError as exc:
+        return exc
+    effective = apply_preflight_options(
+        resolved.config, request.extra, request.skip,
+    )
+    return CheckList(resolved.source, effective.checks)
 
 def stdin_binary() -> BinaryIO:
     return sys.stdin.buffer

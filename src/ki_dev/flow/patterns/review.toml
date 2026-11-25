@@ -62,7 +62,7 @@ context = [
   "finding_classes", "epic_sections", "source_refs", "criteria",
   "next_steps", "attempt", "reading_hint", "report", "report_followup",
   "guidelines", "feedback_review", "feedback_repair", "human_note",
-  "finding", "control", "decision_bead",
+  "finding", "control", "decision_bead", "checks",
 ]
 
 # Pflichtereignisse je Zustandsart: jeder Zustand dieser Art muss sie

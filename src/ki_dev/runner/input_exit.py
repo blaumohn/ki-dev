@@ -1,4 +1,4 @@
-"""Exit-Code eines Laufs, der an der Bead-Eingabe hält."""
+"""Exit-Code eines Laufs mit ungültiger Eingabe zur Übergabe."""
 
 from __future__ import annotations
 
@@ -10,14 +10,13 @@ from ki_dev.runner.handoff import Handoff
 
 
 class InputRejections:
-    """Abgelehnte Bead-Eingaben eines CLI-Aufrufs.
+    """Abgelehnte Eingaben eines CLI-Aufrufs.
 
     Der Ausführer hält den Lauf bei jedem Fehler mit ``stopped`` an;
     das Merken an der Übergabe unterscheidet die Ursache.
     """
 
-    def __init__(self, error: type[Exception]) -> None:
-        """``error``: Ablehnung der Bead-Eingabeprüfung."""
+    def __init__(self, error: tuple[type[Exception], ...]) -> None:
         self._error = error
         self._rejected = False
 
@@ -34,12 +33,6 @@ class InputRejections:
         return watched
 
     def choose_exit(self) -> None:
-        """Hält ``start`` oder ``resume`` vor dem ersten
-        Agentenaufruf, weil die Bead-Eingabe ungültig ist, endet der
-        Aufruf mit Exit 2.
-
-        Das gilt für jede Meldung der Bead-Eingabeprüfung. Andere
-        Ergebnisse behalten ihren Exit-Code.
-        """
+        """Ungültige Eingaben der Übergabe ergeben Exit 2."""
         if self._rejected:
             raise typer.Exit(code=2)

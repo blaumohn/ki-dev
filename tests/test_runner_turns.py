@@ -25,7 +25,7 @@ from ki_dev.runner.turns import Plug, bind_turns, render_turn
 from tests.executor_specs import LOCAL
 from tests.test_runner_dispatch import _answer
 from tests.test_runner_dispatch_budget import Booked, _booked_runner
-from tests.turn_helpers import render_handoff
+from tests.turn_helpers import TEST_CHECKS, render_handoff
 
 TURNS = Path(turns.__file__)
 FLOW = load_review_flow("implement")
@@ -251,6 +251,7 @@ def test_declared_edge_turn_wins_over_the_state_operation():
 def test_blocks_render_in_declared_order_and_parts_stay_apart():
     subject = TurnInput(
         _issue(), FLOW.flow, "implement",
+        checks=TEST_CHECKS,
         guidelines=(GuidelineSection("q.yaml", "regel", "Regel"),),
     )
     rendered = turns.render_turn(

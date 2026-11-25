@@ -23,8 +23,10 @@ from ki_dev.handoff.package import load_package_ops
 from ki_dev.handoff.projection import Output, Request, step_output
 from ki_dev.handoff.turn import hand_over, require_valid
 from ki_dev.ops.checks.preflight import PreflightReport
+from ki_dev.ops.checks.preflight_config import CommandSpec
 from ki_dev.ops.context.bead_input import BeadInput, validate_bead_input
 from ki_dev.ops.context.blocks import TurnInput, state_turn
+from ki_dev.ops.context.checks import CheckList
 from ki_dev.ops.context.guidelines import (
     GuidelineDocument,
     GuidelineSection,
@@ -46,6 +48,9 @@ WRITE_STATES = ("map", "graph", "materialize", "implement")
 REVIEW_STATES = tuple(f"{phase}.review" for phase in WRITE_STATES)
 
 HANDOFF_STATES = WRITE_STATES + REVIEW_STATES
+TEST_CHECKS = CheckList(
+    "Testprofil", (CommandSpec("smoke", ("true",), 10),),
+)
 
 
 def flow_name(state: str) -> str:
@@ -107,6 +112,7 @@ def render_handoff(
         guidelines=guidelines,
         reading_hint=reading_hint,
         report=report,
+        checks=TEST_CHECKS,
     )
     turn = state_turn(flow.flow, state)
     if not guidelines:

@@ -20,6 +20,7 @@ from ki_dev.ops.context.guidelines import (
 from ki_dev.ops.context.guidelines_source import load_guidelines
 from tests.fake_bd_command import BdScript
 from tests.guideline_fixtures import write_guidelines
+from tests.handoff_fixtures import write_smoke_preflight
 from tests.turn_helpers import handoff_of, select_for, write_done
 
 TITLE = "Titel GEHEIMER-TITELTEXT"
@@ -39,7 +40,7 @@ def _config(root: Path, text: str) -> None:
 
 
 def _limit(root: Path, value) -> None:
-    _config(root, f"{TABLE}base_max_chars = {value}\n")
+    write_smoke_preflight(root, f"{TABLE}base_max_chars = {value}\n")
 
 
 @pytest.fixture(autouse=True)
@@ -118,8 +119,8 @@ def test_guidelines_do_not_count_to_the_base(bd, project):
     assert len(text) > size
 
 
-def test_default_5000_applies_without_configuration(bd, project):
-    assert not (project / "pyproject.toml").exists()
+def test_default_5000_applies_without_configured_limit(bd, project):
+    write_smoke_preflight(project)
     assert _handoff("implement").exit_code == 0
     bd.state["stdout"] = json.dumps([FULL | {"title": "T" * 6000}])
     with pytest.raises(HandoffBaseTooLongError):

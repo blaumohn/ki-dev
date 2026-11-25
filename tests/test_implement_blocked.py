@@ -31,7 +31,7 @@ from tests.executor_specs import LOCAL
 from tests.finalize_helpers import finalization_catalog
 from tests.handoff_fixtures import bd as bd
 from tests.test_runner_dispatch import Inbox
-from tests.turn_helpers import project_turn
+from tests.turn_helpers import TEST_CHECKS, project_turn
 
 SRC = Path(__file__).resolve().parents[1] / "src/ki_dev"
 BLOCKED = {"event": "blocked", "feedback": "Voraussetzung fehlt"}
@@ -67,6 +67,7 @@ def make_run(tmp_path, answer, *, phase="implement", changed=False):
     rendering = Rendering(
         issue, flow, ops,
         lambda _turn: (GuidelineSection("test", "common", "Regel"),),
+        checks=TEST_CHECKS,
     )
     dispatch = Dispatch(
         flow,

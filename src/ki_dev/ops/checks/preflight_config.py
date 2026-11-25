@@ -36,6 +36,10 @@ class PreflightConfigError(ValueError):
     """Aufruf/Bead/Konfiguration ungültig; keine Schreibwirkung."""
 
 
+class PreflightConfigMissing(PreflightConfigError):
+    """Die Projektdatei oder die Vorlauftabelle fehlt."""
+
+
 class PreflightExecutionError(RuntimeError):
     """Vorlauf konnte nicht kontrolliert abgeschlossen werden.
 
@@ -225,9 +229,8 @@ _RULE_DIAGNOSES = {
 def load_preflight_config(project_root: Path) -> PreflightConfig:
     """Lies ``tool.ki-dev.handoff.preflight`` aus ``pyproject.toml``.
 
-    Keine Autodetektion und keine automatische Installation: Fehlt die
-    Tabelle oder ``checks``, ist das ein Konfigurationsfehler, kein
-    Anlass für einen automatischen Modellstart.
+    Die Tabelle muss mindestens einen Prüfbefehl unter ``checks``
+    enthalten.
     """
     raw = _read_preflight_table(project_root / CONFIG_FILE)
     table = _validate_structure(raw)
@@ -246,7 +249,7 @@ def _read_preflight_table(path: Path) -> object:
     table: object = read_toml(path)
     for key in _TABLE_KEYS:
         if not isinstance(table, dict) or key not in table:
-            raise PreflightConfigError(
+            raise PreflightConfigMissing(
                 f"{CONFIG_TABLE} fehlt in {path}"
             )
         table = table[key]
@@ -259,6 +262,10 @@ def read_toml(path: Path) -> object:
     Rückmeldung."""
     try:
         raw = path.read_text(encoding="utf-8")
+    except FileNotFoundError as exc:
+        raise PreflightConfigMissing(
+            f"{path} nicht lesbar: {exc}"
+        ) from exc
     except OSError as exc:
         raise PreflightConfigError(
             f"{path} nicht lesbar: {exc}"

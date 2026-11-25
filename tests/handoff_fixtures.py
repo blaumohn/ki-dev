@@ -20,6 +20,7 @@ FULL = {
     "comments": [{"text": "GEHEIMER KOMMENTAR"}],
     "metadata": {"handoff": {"source_refs": ["a.md#L1-L2", "bd:k"]}},
 }
+SMOKE_CHECKS = '[{name = "smoke", argv = ["true"], timeout_s = 10}]'
 
 
 @pytest.fixture(autouse=True)
@@ -39,6 +40,13 @@ def bd(monkeypatch, tmp_path_factory, tmp_path):
     write_guidelines(tmp_path)
     monkeypatch.chdir(tmp_path)
     return fake
+
+
+def write_smoke_preflight(root: Path, text: str = "") -> None:
+    (root / "pyproject.toml").write_text(
+        f"{text}[tool.ki-dev.handoff.preflight]\n"
+        f"checks = {SMOKE_CHECKS}\n"
+    )
 
 
 def _git(repo: Path, *args: str) -> None:

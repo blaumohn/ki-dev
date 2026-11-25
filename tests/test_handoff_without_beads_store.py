@@ -10,6 +10,7 @@ from ki_dev.deltas import beads_changes
 from ki_dev.deltas.command import CommandOutput
 from tests.handoff_fixtures import (
     FULL,
+    SMOKE_CHECKS,
     _preflight_project,
 )
 from tests.handoff_fixtures import (
@@ -22,7 +23,7 @@ REPO = Path(__file__).resolve().parents[1]
 
 @pytest.fixture
 def clone_project(bd, tmp_path, monkeypatch):
-    _preflight_project(tmp_path, checks="[]")
+    _preflight_project(tmp_path, checks=SMOKE_CHECKS)
     target = tmp_path / ".beads"
     target.mkdir(mode=0o700)
     for name in ("metadata.json", "config.yaml", ".gitignore"):

@@ -9,6 +9,7 @@ from __future__ import annotations
 import json
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
+from functools import partial
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from typing import NamedTuple, cast
@@ -18,6 +19,7 @@ from ki_dev.adapter.registry import executor_specs
 from ki_dev.flow.binding import BindingError
 from ki_dev.flow.model import Flow, Transition
 from ki_dev.fsm import TransitionNotAllowed
+from ki_dev.handoff.boundary import handoff_checks
 from ki_dev.handoff.options import (
     NO_PREFLIGHT_OPTIONS,
     PreflightRequest,
@@ -32,6 +34,7 @@ from ki_dev.handoff.turn import require_valid
 from ki_dev.handoff_limit_config import load_base_max_chars
 from ki_dev.ops.checks.options import PreflightOptionError
 from ki_dev.ops.checks.preflight import PreflightConfigError
+from ki_dev.ops.checks.source import resolve_preflight
 from ki_dev.ops.context.beads_reader import read_issue
 from ki_dev.run_store import RunStore
 from ki_dev.runner.bound import BoundOperations
@@ -112,7 +115,12 @@ def step_output(
         request.answer is not None,
     )
     package = Package.create(flow, ops, call)
-    rendering = Rendering(issue, flow, ops, guidelines, limit)
+    rendering = Rendering(
+        issue, flow, ops, guidelines, limit, checks=handoff_checks(
+            flow, partial(resolve_preflight, Path.cwd(), call.checks),
+            call.preflight,
+        ),
+    )
     messenger = Messenger(request.answer)
     result = package.run(request, rendering, messenger)
     return _output(rendering, messenger, result)

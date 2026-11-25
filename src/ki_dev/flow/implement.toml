@@ -106,7 +106,7 @@ again = "again-implement"
 
 [phase.context]
 write = [
-  { use = "epic_sections" }, { use = "next_steps" },
+  { use = "epic_sections" }, { use = "checks" }, { use = "next_steps" },
   { use = "guidelines" }, { use = "attempt" },
 ]
 review = [

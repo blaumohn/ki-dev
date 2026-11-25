@@ -464,7 +464,7 @@ operation = [{ do = "turn", template = "role-implement", context = [
 | Teil | Ort | Beispiel |
 |---|---|---|
 | Rendern | `runner/turns.py` (`render_turn`) | Vorlage füllen, Bausteine anhängen |
-| Gemeinsame Bausteine | `ops/context/blocks.py` (`BLOCKS`) | `epic_sections` (Eltern-Epics), `criteria`, `source_refs`, `guidelines`, `next_steps`, `attempt` |
+| Gemeinsame Bausteine | `ops/context/blocks.py` (`BLOCKS`) | `epic_sections` (Eltern-Epics), `criteria`, `source_refs`, `guidelines`, `checks` (Prüfbefehle des Laufs), `next_steps`, `attempt` |
 | Gemeinsame Texte | `flow/templates/turns/` | `epic-intro`, `attempt-line` |
 | Rollenvorlagen | `flow/templates/<satz>/` des Pakets | `review/role-implement.txt` |
 

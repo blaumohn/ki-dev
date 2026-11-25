@@ -183,6 +183,12 @@ Every call of this state then starts a new session of the role, and
 of the same call continue its session. Without the field, a role keeps
 one session per run. Any other value is a load error.
 
+## Handoff context blocks
+
+Shared context blocks in `ops/context/blocks.py` include `criteria`,
+`guidelines`, `next_steps`, and `checks`. The `checks` block lists the run's
+preflight checks with their source, command, stage, and time limit.
+
 ## Running a check with `checks.recheck`
 
 A package function never runs agent code inside the ki-dev process. To

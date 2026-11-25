@@ -15,6 +15,7 @@ from ki_dev.runner.history_format import WIDTH
 from tests.executor_specs import LOCAL
 from tests.test_package_runner import review_runner
 from tests.test_review_findings import IMPLEMENT, OPS, REVIEW, _core
+from tests.turn_helpers import TEST_CHECKS
 
 
 def _runner(tmp_path, answers):
@@ -33,7 +34,10 @@ def _runner(tmp_path, answers):
             name for name in turn.context if name != "guidelines"
         ))
         subject = OPS.subject(
-            TurnInput(call.issue, IMPLEMENT, handoff.state),
+            TurnInput(
+                call.issue, IMPLEMENT, handoff.state,
+                checks=TEST_CHECKS,
+            ),
             handoff.data, (),
         )
         return hand_over(IMPLEMENT, turn, subject)

@@ -10,7 +10,12 @@ from ki_dev.handoff.package import AnswerError
 from ki_dev.handoff.rendering import InputMissingError
 from tests.fake_bd_command import BdScript
 from tests.guideline_fixtures import write_guidelines
-from tests.handoff_fixtures import FULL, _command, _preflight_project
+from tests.handoff_fixtures import (
+    FULL,
+    _command,
+    _preflight_project,
+    write_smoke_preflight,
+)
 from tests.turn_helpers import project_turn
 
 REVIEW_FINDINGS = {
@@ -270,6 +275,7 @@ DONE_FORMAT = 'genau ein JSON-Objekt: {} oder {"feedback": "…"}'
 
 
 def test_write_handoff_names_the_done_format(project):
+    write_smoke_preflight(project)
     result = project_turn('implement', 'implement')
     assert result.exit_code == 0, result.text
     assert DONE_FORMAT in result.text

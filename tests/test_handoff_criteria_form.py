@@ -9,7 +9,7 @@ from ki_dev.ops.context.bead_input import (
     BeadInputInvalidError,
 )
 from ki_dev.runner import cli
-from tests.handoff_fixtures import FULL
+from tests.handoff_fixtures import FULL, write_smoke_preflight
 from tests.handoff_fixtures import bd as bd
 from tests.handoff_fixtures import (
     guideline_sources as guideline_sources,
@@ -47,7 +47,8 @@ def test_invalid_criteria_block_first_handoff(bd, criteria, message):
     assert message in str(caught.value)
 
 
-def test_valid_criteria_allow_first_handoff(bd):
+def test_valid_criteria_allow_first_handoff(bd, tmp_path):
+    write_smoke_preflight(tmp_path)
     result = handoff_of("implement")
     assert result.exit_code == 0, result.text
     assert result.text.startswith("Schritt: implement\n")

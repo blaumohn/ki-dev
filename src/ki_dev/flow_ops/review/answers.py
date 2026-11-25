@@ -39,10 +39,7 @@ from ki_dev.flow_ops.review.write_answer import (
     reject_null_characters,
     write_schema,
 )
-from ki_dev.handoff.boundary import (
-    progress,
-    project_preflight_config,
-)
+from ki_dev.handoff.boundary import progress
 from ki_dev.handoff.package import AnswerError, Call
 from ki_dev.ops.checks import FINAL, PREFLIGHT
 from ki_dev.ops.checks.options import (
@@ -60,6 +57,7 @@ from ki_dev.ops.checks.preflight import (
 )
 from ki_dev.ops.checks.recheck import RECHECK, recheck_spec
 from ki_dev.ops.checks.run import run_checks
+from ki_dev.ops.checks.source import resolve_preflight
 from ki_dev.ops.context.bead_input import criteria_with_refs
 from ki_dev.ops.context.blocks import TurnInput
 from ki_dev.ops.git import catalog as git_catalog
@@ -330,11 +328,7 @@ class ReviewOps:
 
 
 def _run_config(call: Call) -> PreflightConfig:
-    """Prüfungen des Vorlaufs: die des Profils, sonst die des
-    Projekts."""
-    if call.checks is not None:
-        return PreflightConfig((), call.checks)
-    return project_preflight_config()
+    return resolve_preflight(Path.cwd(), call.checks).config
 
 
 def _checks(
@@ -351,11 +345,7 @@ def _checks(
         run_base,
         command_runner=call.command_runner,
         all_stages=all_stages,
-        config=(
-            PreflightConfig((), call.checks)
-            if call.checks is not None
-            else None
-        ),
+        config=_run_config(call),
     )
     reviewed_refs = None
     if (

@@ -23,7 +23,12 @@ from ki_dev.ops.checks import preflight_output
 from tests.checks_empty_fixtures import commit_project
 from tests.fake_bd_command import BdScript
 from tests.guideline_fixtures import write_guidelines
-from tests.handoff_fixtures import FULL, _command, _preflight_project
+from tests.handoff_fixtures import (
+    FULL,
+    _command,
+    _preflight_project,
+    write_smoke_preflight,
+)
 from tests.turn_helpers import project_turn
 
 GOLDEN = Path(__file__).parent / "golden" / "handoff"
@@ -181,6 +186,8 @@ def test_projection_output_matches_golden(
         _preflight_project(
             tmp_path, checks=f"[{_command('tests', check)}]"
         )
+    elif name == "implement-write":
+        write_smoke_preflight(tmp_path)
     write_guidelines(tmp_path)
     if name == "implement-empty":
         commit_project(tmp_path)

@@ -90,6 +90,41 @@ def test_role_handoffs_match_goldens(
         assert actual == path.read_text(encoding="utf-8")
 
 
+def test_implement_handoff_lists_round_and_final_profile_checks(
+    tmp_path, project, monkeypatch, capsys,
+):
+    calls = writing_mock(monkeypatch)
+    path = profile(tmp_path, project)
+    with path.open("a", encoding="utf-8") as stream:
+        stream.write(
+            '\n[[tests]]\nname = "suite"\nargv = ["true"]\n'
+            'stage = "final"\ntimeout_s = 2400\n'
+        )
+
+    code, out, err = _start(tmp_path, path, capsys)
+
+    assert code == 0, out + err
+    assert json.loads(out)["status"] == "finished"
+    prompt = calls[0].prompt
+    assert "aus `[[tests]]` im Profil:" in prompt
+    assert "- profile-unit:" in prompt and "-c 'print(2)'" in prompt
+    assert "[round (je Runde), Zeitgrenze 360.0 s]" in prompt
+    assert (
+        "- suite: true [final (Schlussvorlauf), Zeitgrenze 2400 s]"
+        in prompt
+    )
+    assert "print(1)" not in prompt
+    assert (
+        "Prüfungen außerhalb der Liste gehören nicht zu diesem Lauf"
+        in prompt
+    )
+    assert (
+        "Befehle der Stufe final führt ki-dev erst im Schlussvorlauf "
+        "aus"
+        in prompt
+    )
+
+
 def test_repository_blocks_match_step_selection_within_limits(
     tmp_path, project, monkeypatch, capsys,
 ):

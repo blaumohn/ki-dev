@@ -8,9 +8,13 @@ from dataclasses import dataclass
 from ki_dev.flow.model import Flow, Operation, Transition, Turn
 from ki_dev.handoff.package import PackageOps
 from ki_dev.handoff.turn import hand_over, require_valid
-from ki_dev.ops.checks.preflight_config import CommandSpec
+from ki_dev.ops.checks.preflight_config import (
+    CommandSpec,
+    PreflightConfigError,
+)
 from ki_dev.ops.context.bead_input import BeadInput
 from ki_dev.ops.context.blocks import MissingTurnData, TurnInput
+from ki_dev.ops.context.checks import CheckList
 from ki_dev.ops.context.guidelines import GuidelineSection
 
 Guidelines = Callable[[Turn], Sequence[GuidelineSection]]
@@ -41,8 +45,9 @@ class Rendering:
     guidelines: Guidelines
     limit: int | None = None
     subject: TurnInput | None = None
-    checks: Sequence[CommandSpec] | None = None
+    criteria_checks: Sequence[CommandSpec] | None = None
     missing_recheck: bool = False
+    checks: CheckList | PreflightConfigError | None = None
 
     def text(
         self,
@@ -60,12 +65,15 @@ class Rendering:
             return None
         turn, inputs = declared
         missing_input(f"Übergabe in {state}", inputs, data)
+        checks = self.checks if "checks" in turn.context else None
+        if isinstance(checks, PreflightConfigError):
+            raise checks
         if handoff_operation(self.flow, state) is not None:
             require_valid(
-                self.issue, self.flow, state, self.checks,
+                self.issue, self.flow, state, self.criteria_checks,
                 self.missing_recheck,
             )
-            self.checks = None  # nur die erste Übergabe eines Laufs
+            self.criteria_checks = None  # nur die erste Übergabe
             self.missing_recheck = False
         base = TurnInput(
             self.issue,
@@ -77,6 +85,7 @@ class Rendering:
                 if "guidelines" in turn.context
                 else ()
             ),
+            checks=checks,
         )
         self.subject = self.ops.subject(
             base, data, path if answered_handoff else ()

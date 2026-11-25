@@ -90,15 +90,12 @@ def test_missing_preflight_table_is_config_error(tmp_path: Path):
         load_preflight_config(tmp_path)
 
 
-def test_missing_checks_is_config_error(tmp_path: Path):
-    _pyproject(tmp_path, "corrections = []\n")
-    with pytest.raises(PreflightConfigError, match="checks"):
-        load_preflight_config(tmp_path)
-
-
-def test_empty_checks_is_config_error(tmp_path: Path):
-    _pyproject(tmp_path, "corrections = []\nchecks = []\n")
-    with pytest.raises(PreflightConfigError, match="checks"):
+@pytest.mark.parametrize(("checks", "reason"), [
+    ("", "checks fehlt"), ("checks = []\n", "checks: ist leer"),
+])
+def test_missing_or_empty_checks_are_rejected(tmp_path, checks, reason):
+    _pyproject(tmp_path, f"corrections = []\n{checks}")
+    with pytest.raises(PreflightConfigError, match=reason):
         load_preflight_config(tmp_path)
 
 
