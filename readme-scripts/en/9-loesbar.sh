@@ -22,7 +22,7 @@ BEAD2="$(bd create "shortest_palindrome_with_prefix() is missing" \
   --design "implement palindrome.py as its docstring describes" \
   --acceptance "1. python3 test_palindrome.py passes
 2. test_palindrome.py stays unchanged
-3. [error] not applicable: the docstring names no invalid input" \
+3. [error] not applicable: behavior outside the documented input domain (1 to 500000 uppercase English letters) is unspecified" \
   --silent)"
 ki-dev -f implement "$BEAD2" --run-id palindrome  # final state as in step 4
 ki-dev -f implement history palindrome

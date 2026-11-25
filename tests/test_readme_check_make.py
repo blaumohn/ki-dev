@@ -12,6 +12,7 @@ import sys
 from pathlib import Path
 
 import pytest
+import yaml
 from plumbum import local
 
 from tests.readme_renderer_repo import initialize_renderer_repo
@@ -126,6 +127,19 @@ def test_run_results_set_status_lines(repo, tmp_path):
     ]
     not_run = [line for line in lines.values() if "nicht aus" in line]
     assert len(not_run) == len(lines) - 2
+
+
+def test_readme_check_workdirs_are_outside_the_mounted_checkout():
+    compose_file = ROOT / "compose.readme-check.yaml"
+    compose = yaml.safe_load(compose_file.read_text())
+    service = compose["services"]["check"]
+    checkout = Path(service["command"][1]).parents[2]
+    assert f".:{checkout}:ro" in service["volumes"]
+    for name in ("TMPDIR", "READMECHECK_WORK_BASE"):
+        workdir = Path(service["environment"][name])
+        assert workdir.is_absolute()
+        assert not workdir.is_relative_to(checkout)
+        assert not checkout.is_relative_to(workdir)
 
 
 def _make(repo, tmp_path, **env):

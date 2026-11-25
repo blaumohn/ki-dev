@@ -62,6 +62,7 @@ def test_live_result_is_recorded_and_rendered(
     repo = copy_renderer_repo(ROOT, tmp_path / "repo")
     for name in (
         "Makefile", "scripts/live-env.sh", "tests/readme/lib.sh",
+        "scripts/check-readme-live-tmpdir.py",
         "examples/rounding/recheck_cases.py",
     ):
         target = repo / name
@@ -87,6 +88,7 @@ def test_live_result_is_recorded_and_rendered(
             args=[
                 "-s", "-C", repo, "-o", ".venv/bin/ki-dev",
                 "-o", "setup-agents", "readme-live",
+                f"README_LIVE_TMPDIR={tmp_path / 'live-tmp'}",
             ],
             retcode=None, timeout=20,
         )

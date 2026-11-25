@@ -131,12 +131,16 @@ readme-check:
 # es noch nicht im PATH steht: Im Agent-Container steht es hinter den
 # Launchern in /opt/agent-bin, die die Container-Richtlinie setzen
 # (Codex ohne eigene Sandbox; bwrap braucht User-Namespaces).
+# README_LIVE_TMPDIR muss in einer Docker-Dateifreigabe liegen.
+README_LIVE_TMPDIR ?= $(HOME)/.local/var/cache/ki-dev/readme-live
 readme-live: export README_LIVE := 1
 readme-live: export README_RESULTS_DIR := $(CURDIR)/docs/beispiele/echtlauf
-readme-live: export TMPDIR := $(CURDIR)/.local/var/readme-live/tmp
+readme-live: export TMPDIR := $(README_LIVE_TMPDIR)
 readme-live: .venv/bin/ki-dev setup-agents
-	@mkdir -p "$$TMPDIR"
-	@bash scripts/live-env.sh "$(BIN)" bash -ec \
+	@set -eu; \
+	TMPDIR=$$("$(BIN)/python" scripts/check-readme-live-tmpdir.py "$$TMPDIR"); \
+	mkdir -p -- "$$TMPDIR"; \
+	bash scripts/live-env.sh "$(BIN)" bash -ec \
 	  'source tests/readme/lib.sh; \
 	  check=0; run_readme_test tests/readme/test_9_ergebnis.sh || check=$$?; \
 	  run_readme_test tests/readme/test_3_agenten.sh || check=$$?; \
