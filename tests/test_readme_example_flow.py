@@ -125,8 +125,8 @@ if [[ $REVIEW == worker ]]; then
 else
   # Der Worker verletzt AC2: Tests grün, aber entgegen dem Auftrag
   # geändert. Das Review muss entscheiden; ein PASS wäre voreilig.
-  sed -i.bak 's/^assert not is_newer/assert is_newer/' test_version.py
-  rm test_version.py.bak
+  sed -i.bak 's/^assert not is_newer/assert is_newer/' tests.py
+  rm tests.py.bak
   printf 'def is_newer(a, b):\n    return %s\n' \
     'a in ("1.10.0", "2.0.0")' >version.py
   work
@@ -146,8 +146,8 @@ if [[ $REVIEW == PASS ]]; then touch "$TMPDIR/activate"; fi
 source "$TMPDIR/9-entscheiden-inbox.sh"
 ki-dev -f implement status "$RUN" >"$TMPDIR/accepted.json"
 fix_version
-sed -i.bak 's/^assert not is_newer/assert is_newer/' test_version.py
-rm test_version.py.bak
+sed -i.bak 's/^assert not is_newer/assert is_newer/' tests.py
+rm tests.py.bak
 work
 review PASS "AC1 erfüllt" null
 ki-dev -f implement status "$RUN" >"$TMPDIR/final.json"
@@ -238,7 +238,7 @@ def test_readme_example_halts_then_merges_after_answer(
         assert document["reason"] is None
     history = completed.stdout.partition("=== Schritt 6")[2]
     assert "Fast-forward integriert" in history
-    assert "test_version bestanden" in history
+    assert "tests bestanden" in history
     assert "test_palindrome bestanden" in history
     assert "Tests green, review PASS" in history
     version = (tmp_path / "version.py").read_text()
@@ -268,7 +268,7 @@ def test_readme_example_halts_then_merges_after_answer(
         ]
         checks = {item["name"]: item
                   for item in failed["report"]["commands"]}
-        assert checks["test_version"]["exit_code"] == 0
+        assert checks["tests"]["exit_code"] == 0
         assert checks["regression"]["exit_code"] == 1
     elif review == "decision":
         assert events.index("decision") < events.index("correct")

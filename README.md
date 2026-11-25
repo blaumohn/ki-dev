@@ -356,12 +356,16 @@ Der zweite Lauf gibt die Lösung ab und endet mit
 
 ### 3. Beispiel mit Agenten
 
+<!-- readme-script: readme-scripts/3-agenten.sh -->
 Im selben Terminal, im ki-dev-Klon:
 
 ```bash
 eval "$(examples/anlegen.sh rounding clean)"
 ki-dev -f implement_recheck start "$BEAD"
 ```
+
+<p align="right"><sub>Im letzten Prüflauf nicht ausgeführt · <a href="tests/readme/test_3_agenten.sh">Test</a></sub></p>
+<!-- /readme-script -->
 
 `anlegen.sh` legt ein Wegwerf-Repo mit Arbeits-Worktree, Profil und Vorgang
 an und wechselt in den Arbeits-Worktree; `$BEAD` enthält die Vorgangs-ID.

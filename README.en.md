@@ -363,12 +363,16 @@ The second run hands in the solution and ends with
 
 ### 3. Example with agents
 
+<!-- readme-script: readme-scripts/en/3-agenten.sh -->
 In the same terminal, in the ki-dev clone:
 
 ```bash
 eval "$(examples/anlegen.sh rounding clean)"
 ki-dev -f implement_recheck start "$BEAD"
 ```
+
+<p align="right"><sub>Not run in the last check · <a href="tests/readme/test_3_agenten.sh">test</a></sub></p>
+<!-- /readme-script -->
 
 `anlegen.sh` creates a disposable repo with a working worktree, profile and
 task and changes into that worktree; `$BEAD` holds the task ID.

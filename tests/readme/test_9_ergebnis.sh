@@ -122,7 +122,7 @@ subject = subprocess.check_output(
 ).strip()
 if subject != "Tests green, review PASS":
     sys.exit(f"Abschluss-Commit {subject!r} auf main")
-subprocess.run(["python3", "test_version.py"], cwd=app, check=True)
+subprocess.run(["python3", "tests.py"], cwd=app, check=True)
 # Verdeckte Abnahme: Fälle, die weder Test noch Auftrag nennen.
 subprocess.run(
     ["python3", "-c",

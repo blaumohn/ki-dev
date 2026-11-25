@@ -30,8 +30,8 @@ model = "haiku"                 # günstigstes Modell der CLI
 effort = "low"
 
 [[tests]]                       # Tests des Repos; der Ablauf ruft sie
-name = "test_version"
-argv = ["python3", "test_version.py"]
+name = "tests"
+argv = ["python3", "tests.py"]
 
 [flow_limits]
 changes_rounds = 2              # höchstens zwei Korrekturrunden

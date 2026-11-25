@@ -44,6 +44,7 @@ main() {
   step "README-Abschnitte gegen readme-scripts prüfen"
   .venv/bin/python scripts/render-readme.py --check
   step "Übrige README-Skripte im Klon des Besuchers"
+  run_readme_test "$staging_dir/tests/readme/test_3_agenten.sh"
   run_readme_test "$staging_dir/tests/readme/test_3_auftrag.sh"
   run_readme_test "$staging_dir/tests/readme/test_4_rollen.sh"
   run_readme_test "$staging_dir/tests/readme/test_5_starten.sh"

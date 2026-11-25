@@ -122,7 +122,7 @@ readme-check:
 	if [ "$$check" -ne 0 ]; then exit "$$check"; fi; \
 	exit "$$render"
 
-# Das README-Beispiel (beide Aufträge) einmal mit echten Agenten:
+# Die README-Beispiele einmal mit echten Agenten:
 # ruft Modelle auf und verbraucht Tokens. Ergebnisse und Ereignisprotokolle
 # landen eingecheckt in docs/beispiele/echtlauf/; render-readme.py setzt
 # daraus die Statuszeile „Mit echten Agenten ausgeführt“. Variablen einer
@@ -138,8 +138,11 @@ readme-live: .venv/bin/ki-dev setup-agents
 	@mkdir -p "$$TMPDIR"
 	@bash scripts/live-env.sh "$(BIN)" bash -ec \
 	  'source tests/readme/lib.sh; \
-	  run_readme_test tests/readme/test_9_ergebnis.sh; \
-	  "$(BIN)/python" scripts/render-readme.py'
+	  check=0; run_readme_test tests/readme/test_9_ergebnis.sh || check=$$?; \
+	  run_readme_test tests/readme/test_3_agenten.sh || check=$$?; \
+	  render=0; "$(BIN)/python" scripts/render-readme.py || render=$$?; \
+	  if [ "$$check" -ne 0 ]; then exit "$$check"; fi; \
+	  exit "$$render"'
 
 # Exit 1 bei Kommentaren in bd, von Hand geänderten Dateien im
 # Kommentar-Journal oder offenen Einträgen; schreibt nichts.

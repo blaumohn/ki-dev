@@ -42,6 +42,12 @@ def test_profile_is_toml_with_both_roles():
     assert shown["finalization"]["target_workdir"] == "../app"
 
 
+def test_profile_runs_the_repository_tests():
+    assert profile(SCRIPTS[0])["tests"] == [
+        {"name": "tests", "argv": ["python3", "tests.py"]},
+    ]
+
+
 def test_profile_values_match_between_languages():
     assert profile(SCRIPTS[0]) == profile(SCRIPTS[1])
 

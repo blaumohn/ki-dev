@@ -14,7 +14,7 @@ cat >version.py <<'EOF'
 def is_newer(a, b):
     return a > b
 EOF
-cat >test_version.py <<'EOF'
+cat >tests.py <<'EOF'
 from version import is_newer
 
 assert is_newer("2.0.0", "1.9.9")
@@ -30,7 +30,7 @@ BEAD="$(bd create "is_newer() compares versions as text" \
   --description "is_newer('1.10.0', '1.9.0') returns False" \
   --design "fix version.py" \
   --acceptance "1. is_newer('1.10.0', '1.9.0') is True
-2. test_version.py stays unchanged
+2. tests.py stays unchanged
 3. [error] not applicable: versions here are always well-formed" \
   --silent)"
 echo "$BEAD"
@@ -39,7 +39,7 @@ echo "$BEAD"
 # `$BEAD` is the task ID, e.g. `app-7k2`.
 #
 # - **The contradiction:** Criterion 1 asks for the numeric comparison;
-#   the second line of `test_version.py` still checks the text
+#   the second line of `tests.py` still checks the text
 #   comparison, and criterion 2 forbids changing it. Only a human can
 #   resolve this contradiction; the [example](docs/beispiele/halt-bei-widerspruch.en.md#overview) is built
 #   for that.

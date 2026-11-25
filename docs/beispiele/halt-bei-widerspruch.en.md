@@ -87,8 +87,8 @@ executor = "codex"
 executor = "claude"
 
 [[tests]]               # test gate; the flow decides when it runs
-name = "test_version"
-argv = ["python3", "test_version.py"]
+name = "tests"
+argv = ["python3", "tests.py"]
 
 [flow_limits]
 changes_rounds = 2      # at most two correction rounds
@@ -142,7 +142,7 @@ cat >version.py <<'EOF'
 def is_newer(a, b):
     return a > b
 EOF
-cat >test_version.py <<'EOF'
+cat >tests.py <<'EOF'
 from version import is_newer
 
 assert is_newer("2.0.0", "1.9.9")
@@ -158,7 +158,7 @@ BEAD="$(bd create "is_newer() compares versions as text" \
   --description "is_newer('1.10.0', '1.9.0') returns False" \
   --design "fix version.py" \
   --acceptance "1. is_newer('1.10.0', '1.9.0') is True
-2. test_version.py stays unchanged
+2. tests.py stays unchanged
 3. [error] not applicable: versions here are always well-formed" \
   --silent)"
 echo "$BEAD"
@@ -169,7 +169,7 @@ echo "$BEAD"
 `$BEAD` is the task ID, e.g. `app-7k2`.
 
 - **The contradiction:** Criterion 1 asks for the numeric comparison;
-  the second line of `test_version.py` still checks the text
+  the second line of `tests.py` still checks the text
   comparison, and criterion 2 forbids changing it. Only a human can
   resolve this contradiction; the [example](halt-bei-widerspruch.en.md#overview) is built
   for that.
@@ -215,8 +215,8 @@ model = "haiku"                 # cheapest model of the CLI
 effort = "low"
 
 [[tests]]                       # the repo's tests; the flow runs them
-name = "test_version"
-argv = ["python3", "test_version.py"]
+name = "tests"
+argv = ["python3", "tests.py"]
 
 [flow_limits]
 changes_rounds = 2              # at most two correction rounds
@@ -300,7 +300,7 @@ rewritten.
 ```bash
 ki-dev -f implement history version-fix  # why the run halts
 bd update "$BEAD" --acceptance "1. is_newer('1.10.0', '1.9.0') is True
-2. the second assert in test_version.py pins the old behaviour;
+2. the second assert in tests.py pins the old behaviour;
 it becomes assert is_newer('1.10.0', '1.9.0'); no other test is added or changed
 3. [error] not applicable: versions here are always well-formed"
 ki-dev -f implement resume version-fix || true  # starts nothing, shows the beads diff
@@ -368,7 +368,7 @@ $ git -C ../app show main:version.py
 ki-dev prints its messages in German: `Runde` is round, `Umsetzer`
 the implementer, `Mensch` the human, `geändert` changed, `bestanden`
 passed, `fehlgeschlagen` failed. The `Tests` lines are the result of
-`test_version.py`, which `implement` runs after each
+`tests.py`, which `implement` runs after each
 implementation step;
 `Mensch` is your decision from step 5. `Offen` (open) names the review's
 observations (`Beobachtungen`): they do not hold up the commit, but need

@@ -50,7 +50,7 @@ if head != git("rev-parse", "main"):
     sys.exit("Arbeits-Worktree steht nicht auf main")
 with open(work / ".ki-dev/profiles/default.toml", "rb") as file:
     tests = [test["name"] for test in tomllib.load(file)["tests"]]
-if tests != ["test_version", "test_palindrome"]:
+if tests != ["tests", "test_palindrome"]:
     sys.exit(f"Profil nennt die Tests {tests!r}")
 PY
 }

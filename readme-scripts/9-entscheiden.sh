@@ -6,7 +6,7 @@
 # ```bash
 ki-dev -f implement history version-fix  # warum der Lauf hält
 bd update "$BEAD" --acceptance "1. is_newer('1.10.0', '1.9.0') is True
-2. the second assert in test_version.py pins the old behaviour;
+2. the second assert in tests.py pins the old behaviour;
 it becomes assert is_newer('1.10.0', '1.9.0'); no other test is added or changed
 3. [error] not applicable: versions here are always well-formed"
 ki-dev -f implement resume version-fix || true  # startet nichts, zeigt das Beads-Diff

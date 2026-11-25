@@ -87,8 +87,8 @@ executor = "codex"
 executor = "claude"
 
 [[tests]]               # Test-Tor; wann er läuft, legt der Ablauf fest
-name = "test_version"
-argv = ["python3", "test_version.py"]
+name = "tests"
+argv = ["python3", "tests.py"]
 
 [flow_limits]
 changes_rounds = 2      # höchstens zwei Korrekturrunden
@@ -142,7 +142,7 @@ cat >version.py <<'EOF'
 def is_newer(a, b):
     return a > b
 EOF
-cat >test_version.py <<'EOF'
+cat >tests.py <<'EOF'
 from version import is_newer
 
 assert is_newer("2.0.0", "1.9.9")
@@ -158,7 +158,7 @@ BEAD="$(bd create "is_newer() compares versions as text" \
   --description "is_newer('1.10.0', '1.9.0') returns False" \
   --design "fix version.py" \
   --acceptance "1. is_newer('1.10.0', '1.9.0') is True
-2. test_version.py stays unchanged
+2. tests.py stays unchanged
 3. [error] not applicable: versions here are always well-formed" \
   --silent)"
 echo "$BEAD"
@@ -169,7 +169,7 @@ echo "$BEAD"
 `$BEAD` ist die ID des Auftrags, etwa `app-7k2`.
 
 - **Der Widerspruch:** Kriterium 1 verlangt den Zahlenvergleich; die
-  zweite Zeile von `test_version.py` prüft noch den Textvergleich, und
+  zweite Zeile von `tests.py` prüft noch den Textvergleich, und
   Kriterium 2 verbietet, sie zu ändern. Diesen Widerspruch löst nur
   ein Mensch; darauf ist das [Beispiel](halt-bei-widerspruch.de.md#überblick) angelegt.
 - **Form der Kriterien:** Sie sind nummeriert, und eines nennt mit
@@ -214,8 +214,8 @@ model = "haiku"                 # günstigstes Modell der CLI
 effort = "low"
 
 [[tests]]                       # Tests des Repos; der Ablauf ruft sie
-name = "test_version"
-argv = ["python3", "test_version.py"]
+name = "tests"
+argv = ["python3", "tests.py"]
 
 [flow_limits]
 changes_rounds = 2              # höchstens zwei Korrekturrunden
@@ -298,7 +298,7 @@ also wird Kriterium 2 neu gefasst.
 ```bash
 ki-dev -f implement history version-fix  # warum der Lauf hält
 bd update "$BEAD" --acceptance "1. is_newer('1.10.0', '1.9.0') is True
-2. the second assert in test_version.py pins the old behaviour;
+2. the second assert in tests.py pins the old behaviour;
 it becomes assert is_newer('1.10.0', '1.9.0'); no other test is added or changed
 3. [error] not applicable: versions here are always well-formed"
 ki-dev -f implement resume version-fix || true  # startet nichts, zeigt das Beads-Diff
@@ -362,7 +362,7 @@ $ git -C ../app show main:version.py
 …
 ```
 
-Die `Tests`-Zeilen sind das Ergebnis von `test_version.py`, das `implement`
+Die `Tests`-Zeilen sind das Ergebnis von `tests.py`, das `implement`
 nach jeder Umsetzung ausführt; `Mensch` ist deine Entscheidung aus
 Schritt 5. `Offen` nennt Beobachtungen des Reviews: Sie halten den Abschluss
 nicht auf, brauchen aber vor `bd close` deine Entscheidung. Der Auszug ist
