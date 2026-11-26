@@ -325,6 +325,9 @@ class TurnResult:
     traegt bei jedem Nicht-Erfolg eine erklaerende Meldung.
     Bei budgetierten Aufrufen enthaelt ``stdout`` die extrahierte
     Agentenantwort; ``usage`` enthaelt den gemeldeten Verbrauch.
+    ``denied_tools`` nennt Werkzeuge, deren Aufruf die CLI verweigert
+    hat (Namen, ohne Dubletten). Es ist ein Hinweis, kein Fehler, und
+    aendert ``status`` nicht; ohne Angabe der CLI bleibt es ``()``.
     """
 
     status: TurnStatus
@@ -344,6 +347,7 @@ class TurnResult:
     # Sitzung dieses Turns; bei einer neu angelegten Sitzung deren ID,
     # sobald die CLI sie genannt hat (sonst ``None``).
     session_id: str | None = None
+    denied_tools: tuple[str, ...] = ()
 
     @property
     def ok(self) -> bool:

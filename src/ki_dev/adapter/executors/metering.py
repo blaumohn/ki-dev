@@ -12,6 +12,7 @@ from ki_dev.usage import (
     normalize_codex_turn_usage,
 )
 
+from .claude_denials import denied_tools
 from .claude_sessions import find_claude_sessions
 from .contract import TurnResult, TurnStatus
 
@@ -22,7 +23,10 @@ def claude_result(
     session_id: str | None = None,
     cli_version: str | None = None,
 ) -> TurnResult:
-    """Budget- und Berechtigungsabbrueche trotz Exitcode 0 erkennen."""
+    """Budgetabbrueche trotz Exitcode 0 erkennen. Verweigerte
+    Werkzeuge entwerten keine gueltige Antwort; sie stehen als Hinweis
+    in ``denied_tools``. Ein ungueltiges ``permission_denials`` ist ein
+    Abbruch, nie ein fehlender Verbrauchsnachweis."""
     if not result.stdout.strip():
         return missing_result(result)
     try:
@@ -32,18 +36,22 @@ def claude_result(
         text = value.get("result", "")
         if not isinstance(text, str):
             raise ValueError("Claude-result ist kein Text")
+        try:
+            denied, invalid = denied_tools(value), None
+        except ValueError as exc:
+            denied, invalid = (), str(exc)
         failed = (
             not result.ok
             or value.get("is_error") is not False
             or value.get("subtype") != "success"
-            or bool(value.get("permission_denials"))
+            or invalid is not None
         )
         if failed:
             try:
                 usage = _claude_usage(value)
             except (ValueError, TypeError):
                 usage = None
-            detail = _claude_failure(value, text)
+            detail = _claude_failure(value, text, denied, invalid)
             return replace(
                 result,
                 status=TurnStatus.NONZERO_EXIT,
@@ -53,6 +61,7 @@ def claude_result(
                     usage, session_id, cli_version
                 ),
                 error=detail[:2000],
+                denied_tools=denied,
             )
         usage = _claude_usage(value)
         return replace(
@@ -62,12 +71,15 @@ def claude_result(
             usage_event=_claude_usage_event(
                 usage, session_id, cli_version
             ),
+            denied_tools=denied,
         )
     except (ValueError, TypeError) as exc:
         return missing_result(result, str(exc))
 
 
-def _claude_failure(value: dict, text: str) -> str:
+def _claude_failure(
+    value: dict, text: str, denied: tuple[str, ...], invalid: str | None
+) -> str:
     """Grund eines Abbruchs zum Lesen: die Meldung der CLI zuerst, sie
     steht auch im gekürzten Verlauf."""
     parts = [text] if text else []
@@ -76,8 +88,10 @@ def _claude_failure(value: dict, text: str) -> str:
     if value.get("errors"):
         errors = json.dumps(value["errors"], ensure_ascii=False)
         parts.append(f"errors={errors}")
-    if value.get("permission_denials"):
-        parts.append("Berechtigung verweigert")
+    if invalid:
+        parts.append(invalid)
+    elif denied:
+        parts.append("Berechtigung verweigert: " + ", ".join(denied))
     return "; ".join(parts) or "Claude meldet Fehler ohne Text"
 
 

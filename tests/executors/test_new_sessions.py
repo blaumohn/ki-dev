@@ -1,12 +1,14 @@
 """Neue Sitzungen und Dateizugriff je Turn (ohne Anbieterzugang).
 
 Ohne ``session_id`` legt die CLI eine Sitzung an und nennt ihre ID in
-der Ausgabe; ``access`` wird zu den Rechten der CLI.
+der Ausgabe; ``access`` wird zu den Rechten der CLI. Verweigerte
+Werkzeuge sind ein Hinweis im Ergebnis und im Laufprotokoll.
 """
 
 from __future__ import annotations
 
 import json
+import logging
 from dataclasses import replace
 from pathlib import Path
 from uuid import UUID
@@ -22,7 +24,11 @@ from ki_dev.adapter.executors import (
     TurnResult,
     TurnStatus,
 )
+from ki_dev.adapter.executors.claude_denials import denied_tools
 from ki_dev.adapter.executors.contract import QuotaStatus, TurnBudget
+from ki_dev.adapter.executors.metering import claude_result
+from ki_dev.run_store import RunStore
+from ki_dev.runner.call_ledger import CallLedger
 
 from .conftest import FakeRunner
 
@@ -212,3 +218,147 @@ def test_failed_new_session_reports_only_the_failure(adapter_type):
     assert "CLI nicht auffindbar" in result.error
     assert "Sitzungs-ID" not in result.error
     assert result.session_id is None
+
+
+# --- Verweigerte Werkzeuge: Hinweis, kein Abbruch --------------------
+
+
+def _denials(*names: str) -> list[dict[str, object]]:
+    return [
+        {"tool_name": name, "tool_input": {"command": "GEHEIM-123"}}
+        for name in names
+    ]
+
+
+@pytest.mark.parametrize(
+    ("over", "answer"),
+    [
+        ({}, "fertig"),
+        ({"structured_output": {"event": "done"}}, '{"event": "done"}'),
+    ],
+)
+def test_valid_answer_with_denied_tools_is_ok(over, answer):
+    raw = _claude_result(permission_denials=_denials("Bash"), **over)
+    result = claude_result(_ok(raw))
+    assert result.status is TurnStatus.OK
+    assert result.stdout == answer
+    assert result.denied_tools == ("Bash",)
+    assert result.error is None
+
+
+@pytest.mark.parametrize(
+    ("denials", "names"),
+    [
+        (_denials("Read", "Bash", "Read"), ("Read", "Bash")),
+        ([], ()),
+        (None, ()),
+    ],
+)
+def test_denied_tools_are_unique_in_first_order(denials, names):
+    value = json.loads(_claude_result(permission_denials=denials))
+    if denials is None:
+        del value["permission_denials"]
+    assert denied_tools(value) == names
+    assert claude_result(_ok(json.dumps(value))).denied_tools == names
+
+
+@pytest.mark.parametrize("denials", [_denials("Read", "Bash"), []])
+@pytest.mark.parametrize(
+    "over",
+    [{"is_error": True}, {"subtype": "error_max_turns"}],
+)
+def test_failed_turn_names_denied_tools(over, denials):
+    raw = _claude_result(
+        result="Abbruch", permission_denials=denials, **over
+    )
+    result = claude_result(_ok(raw))
+    assert result.status is TurnStatus.NONZERO_EXIT
+    names = tuple(entry["tool_name"] for entry in denials)
+    assert result.denied_tools == names
+    suffix = "Berechtigung verweigert: Read, Bash"
+    assert result.error.endswith(suffix) == bool(denials)
+    assert ("Berechtigung verweigert" in result.error) == bool(denials)
+
+
+@pytest.mark.parametrize(
+    ("denials", "path"),
+    [
+        ({"tool_input": "GEHEIM-123"}, "permission_denials"),
+        (["GEHEIM-123"], "permission_denials/0"),
+        (
+            [*_denials("Bash"), {"tool_input": "GEHEIM-123"}],
+            "permission_denials/1/tool_name",
+        ),
+        (
+            [{"tool_name": " ", "tool_input": "GEHEIM-123"}],
+            "permission_denials/0/tool_name",
+        ),
+        (
+            [{"tool_name": "", "tool_input": "GEHEIM-123"}],
+            "permission_denials/0/tool_name",
+        ),
+    ],
+)
+@pytest.mark.parametrize(
+    ("status", "exit_code", "is_error"),
+    [
+        (TurnStatus.OK, 0, False),
+        (TurnStatus.OK, 0, True),
+        (TurnStatus.NONZERO_EXIT, 1, False),
+    ],
+)
+def test_invalid_denials_stop_without_raw_values(
+    denials, path, status, exit_code, is_error
+):
+    raw = _claude_result(permission_denials=denials, is_error=is_error)
+    result = claude_result(
+        replace(_ok(raw), status=status, exit_code=exit_code)
+    )
+    assert result.status is TurnStatus.NONZERO_EXIT
+    assert f"permission_denials ungültig: {path}" in result.error
+    assert "Verbrauchsnachweis" not in result.error
+    assert "GEHEIM-123" not in result.error
+    assert result.denied_tools == ()
+
+
+def _finish(tmp_path: Path, result: TurnResult, provider: str) -> dict:
+    ledger = CallLedger(RunStore(tmp_path, "b"))
+    ledger.reserve("c-1", "worker", True, provider)
+    ledger.finish("c-1", result, None)
+    path = tmp_path / "b" / "calls" / "c-1-result.json"
+    return json.loads(path.read_text())
+
+
+def test_denied_tools_reach_result_file_and_log(tmp_path, caplog):
+    stream = "\n".join([
+        json.dumps({"type": "system", "subtype": "init"}),
+        _claude_result(permission_denials=_denials("Bash")),
+    ])
+    adapter = ClaudeCliAdapter(runner=FakeRunner(_ok(stream)))
+    result = adapter.send_turn(_request())
+    assert result.ok
+    assert result.denied_tools == ("Bash",)
+    with caplog.at_level(logging.INFO, logger="ki_dev.run"):
+        written = _finish(tmp_path, result, "claude-cli")
+    assert written["status"] == "ok"
+    assert written["denied_tools"] == ["Bash"]
+    assert "verweigerte Werkzeuge: Bash" in caplog.text
+
+
+@pytest.mark.parametrize(
+    ("adapter_type", "stdout", "provider"),
+    [
+        (ClaudeCliAdapter, _claude_result(), "claude-cli"),
+        (CodexCliAdapter, _codex_events(), "codex-cli"),
+    ],
+)
+def test_without_denials_result_file_has_no_field(
+    tmp_path, caplog, adapter_type, stdout, provider
+):
+    adapter = adapter_type(runner=FakeRunner(_ok(stdout)))
+    result = adapter.send_turn(_request())
+    assert result.ok
+    with caplog.at_level(logging.INFO, logger="ki_dev.run"):
+        written = _finish(tmp_path, result, provider)
+    assert "denied_tools" not in written
+    assert "verweigerte Werkzeuge" not in caplog.text

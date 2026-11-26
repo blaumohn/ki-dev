@@ -184,8 +184,9 @@ class CallLedger:
             # Ein ungültiger Beleg wird unverändert gespeichert:
             # ``totals()`` macht daraus eine Lücke und hält an.
             usage = result.usage or {}
+            denied = ", ".join(result.denied_tools)
             _log.info(
-                "Aufruf %s: %s, %.0f s, Runden %s, %s USD%s",
+                "Aufruf %s: %s, %.0f s, Runden %s, %s USD%s%s",
                 call_id.split("-")[1],
                 result.status.value,
                 result.duration_s,
@@ -194,6 +195,7 @@ class CallLedger:
                 f", {(error or result.error)[:200]}"
                 if error or result.error
                 else "",
+                f", verweigerte Werkzeuge: {denied}" if denied else "",
             )
         with self.store.usage_lock():
             self._write(call_id, "result", {
@@ -213,6 +215,10 @@ class CallLedger:
                     and self._is_claude(call_id) else {}
                 ),
                 "error": error or (result.error if result else None),
+                **(
+                    {"denied_tools": list(result.denied_tools)}
+                    if result and result.denied_tools else {}
+                ),
             })
 
     def record_usage(

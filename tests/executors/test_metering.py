@@ -82,7 +82,6 @@ def test_claude_usage_and_answer_are_separate():
         {"subtype": "error_max_turns", "is_error": True},
         {"subtype": "error_max_budget_usd", "is_error": True},
         {"result": "You've hit your session limit", "is_error": True},
-        {"permission_denials": [{"tool_name": "Read"}]},
     ],
 )
 def test_zero_exit_is_not_success_on_provider_blocker(changes):
@@ -115,7 +114,7 @@ def test_failure_detail_names_subtype_errors_and_denials():
     )
     assert result.error == (
         'subtype=error_max_turns; errors=["zu viele Schritte"]; '
-        "Berechtigung verweigert"
+        "Berechtigung verweigert: Read"
     )
 
 
