@@ -1393,10 +1393,10 @@ def read_codex_rollout_usage(
             #   inhaltsgleiches Pending ist dieselbe Lesung und
             #   entfaellt; ein abweichendes bleibt davon unerklaert und
             #   wird als unbestaetigt ausgegeben.
-            # - zum offenen Pending: Wiederholung einer noch nicht
-            #   ausgegebenen Lesung. Sie wird zusammengefuehrt, das
-            #   Pending bleibt aber offen -- mindestens eine
-            #   unbestaetigte Beobachtung muss erhalten bleiben.
+            # - zum offenen Pending: noch nicht ausgegebene Lesung; sie
+            #   wird zusammengefuehrt, das Pending bleibt offen (eine
+            #   unbestaetigte Beobachtung bleibt erhalten) und verankert
+            #   (Vertrag beim Abschnittswechsel oben).
             # - zu keinem von beiden: eine neue, unbelegte Beobachtung;
             #   ein abweichendes Pending wird als unbestaetigt
             #   abgeschlossen, die neue wird vorgemerkt.
@@ -1421,7 +1421,7 @@ def read_codex_rollout_usage(
                 and last_usage is not None
                 and pending["content"] == last_content
             ):
-                pass
+                pending["anchored"] = True
             else:
                 if pending is not None:
                     events.append(

@@ -15,7 +15,7 @@ import tempfile
 from pathlib import Path
 
 import pytest
-from hypothesis import given, settings
+from hypothesis import example, given, settings
 from hypothesis import strategies as st
 
 from ki_dev.adapter.executors.claude_cli import (
@@ -2348,6 +2348,15 @@ def _rollout_oracle(steps):
 
 @settings(max_examples=500, deadline=None)
 @given(steps=_rollout_steps)
+@example(
+    steps=[
+        (None, 5, True),
+        (("ok", 5), None, True),
+        (("ok", 5), 5, True),
+        (("ok", 0), None, True),
+        (("ok", 0), 5, True),
+    ]
+)
 def test_codex_rollout_request_invariants(steps):
     """Invarianten statt Einzelbeispielen (die Nachreview-Runden zu
     wu0.2 haben gezeigt, dass Einzelfall-Korrekturen neue
