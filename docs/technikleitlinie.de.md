@@ -112,12 +112,13 @@ Plumbum mit getrennten Argumenten, angegebenem Arbeitsverzeichnis und
   enthalten Namen und Struktur, keine Ausdrücke in Strings
   (`"new@first"`, `"a|b"`); dafür gibt es Tabellen und Namen. Ein
   neuer Schalter in einem Muster wird ein neues Muster (z. B.
-  `write_review_preflight extends write_review`), kein
+  `write_review_preflight` in `review_preflight.toml` mit
+  `extends = "review_core"`), kein
   Bedingungsfeld.
 
-**Beispiel:** „Nach fünf CHANGES hält der Lauf an“ ist der Wächter
-`!changes_rounds_left` an der Kante `controller_step --fix-->` in
-`implement.toml`, nicht ein `if` in der Laufzeit.
+**Beispiel:** Im Muster `review_core` (`review.toml`) löst der Wächter
+`!rounds_left` beim Ereignis `fix` im Zustand `review` die Eskalation
+`changes_rounds_exhausted` aus.
 
 ## Ausnahmen
 
