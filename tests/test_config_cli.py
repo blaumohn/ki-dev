@@ -86,6 +86,12 @@ def test_config_names_per_call_source_and_package_file(
     )
 
 
+def test_config_labels_run_settings(tmp_path, monkeypatch):
+    lines = _lines(tmp_path, monkeypatch)
+    assert "Lauf (Basisgrenze)" in lines
+    assert "Lauf (Agenten-CLI-Versionen)" in lines
+
+
 def test_config_writes_nothing(tmp_path, monkeypatch):
     _lines(tmp_path, monkeypatch)
     assert list(tmp_path.iterdir()) == []

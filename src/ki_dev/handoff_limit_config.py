@@ -26,7 +26,7 @@ from ki_dev.handoff_limit import (
 
 CONFIG_FILE = Path("pyproject.toml")
 CONFIG_SOURCE = ConfigSource(
-    "handoff (Basisgrenze)", str(CONFIG_FILE), CONFIG_TABLE, CONFIG_FILE
+    "Lauf (Basisgrenze)", str(CONFIG_FILE), CONFIG_TABLE, CONFIG_FILE
 )
 
 _KEY_PATH = (*CONFIG_TABLE.split("."), CONFIG_KEY)
