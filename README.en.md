@@ -73,7 +73,12 @@ make setup
 export PATH="$PWD/.venv/bin:$PATH"
 ```
 
-<p align="right"><sub>Not run in the last check · <a href="tests/readme/test_1_setup.sh">test</a></sub></p>
+<p align="right"><sub>✓ Run in an empty container · <a href="tests/readme/test_1_setup.sh">test</a></sub></p>
+
+```text
+Usage: ki-dev [OPTIONS] COMMAND [ARGS]...
+bd version 1.3.0
+```
 <!-- /readme-script -->
 
 ### 2. Run the demo
@@ -88,7 +93,30 @@ second round. ki-dev runs the tests and integrates the result into
 make demo
 ```
 
-<p align="right"><sub>Not run in the last check · <a href="tests/readme/test_8_demo.sh">test</a></sub></p>
+<p align="right"><sub>✓ Run in an empty container · <a href="tests/readme/test_8_demo.sh">test</a></sub></p>
+
+```text
+Demo-Verlauf (Platzhalter-Agenten mit vorgegebenen Antworten):
+Lauf demo: finished nach 2 Runden
+  Runde 1  Umsetzer  done
+  Runde 1  Tests     mock-datei bestanden
+  Runde 1  Review    fix (AC1): vorgegebene Antwort
+                     fake_only: nichts gefunden
+                     invalid_input: nichts gefunden
+                     open_notes: nichts gefunden
+                     out_of_scope: nichts gefunden
+  Runde 2  Umsetzer  done
+  Runde 2  Tests     mock-datei bestanden
+  Runde 2  Review    PASS…
+  Runde 2  ki-dev    frozen
+  Runde 2  ki-dev    history_finalized
+  Runde 2  ki-dev    final_ok
+  Runde 2  ki-dev    integrated
+  Abschluss          Fast-forward integriert
+Datei auf main: ziel/MOCK.md
+  Runde demo:1
+  Runde demo:3
+```
 
 The result file `ziel/MOCK.md` is on `main` in the demo directory.
 That directory is two levels above the printed run directory,
