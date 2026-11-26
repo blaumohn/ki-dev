@@ -1,13 +1,20 @@
 """Renderer-Eingaben in ein isoliertes Git-Repository kopieren."""
 
 import sys
+from collections.abc import Mapping
 from pathlib import Path
 from shutil import copy
 
 from plumbum import local
 
 
-def copy_renderer_repo(root: Path, destination: Path) -> Path:
+def script_block(path: str) -> str:
+    return f"<!-- readme-script: {path} -->\n<!-- /readme-script -->\n"
+
+
+def copy_renderer_repo(
+    root: Path, destination: Path, readmes: Mapping[str, str],
+) -> Path:
     scripts = (
         path.relative_to(root)
         for path in (root / "readme-scripts").rglob("*.sh")
@@ -18,18 +25,12 @@ def copy_renderer_repo(root: Path, destination: Path) -> Path:
     )
     for name in (
         "scripts/render-readme.py", "scripts/readme_results.py",
-        "scripts/readme_zitate.py", "scripts/readme_selbst.py",
-        "docs/beispiele/rounding/laeufe/rounding-1/history.txt",
-        "docs/beispiele/rounding/laeufe/rounding-2/history.txt",
-        "docs/beispiele/rounding/laeufe/rounding-1/handoff-worker.md",
-        "docs/beispiele/rounding/laeufe/rounding-2/lauf.txt",
-        "docs/beispiele/rounding/laeufe/rounding-1/handoff-review.md",
-        "docs/beispiele/rounding/laeufe/rounding-2/handoff-worker-after-decision.md",
-        "docs/beispiele/rounding/laeufe/rounding-3/history.txt",
-        *scripts, *tests, "README.md", "README.en.md",
+        "scripts/readme_zitate.py", *scripts, *tests,
     ):
         (destination / name).parent.mkdir(parents=True, exist_ok=True)
         copy(root / name, destination / name)
+    for name, text in readmes.items():
+        (destination / name).write_text(text)
     initialize_renderer_repo(destination)
     code, _, err = local[sys.executable].run(
         args=[destination / "scripts/render-readme.py"],

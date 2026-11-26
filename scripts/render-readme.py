@@ -47,11 +47,6 @@ letzten, steht ein rechtsbündiger Rücksprung „↑ Zum Inhalt“ zur
 Überschrift über dem Block. Beides wird nicht von Hand gepflegt; ein
 Dokument ohne Inhaltsblock bleibt unberührt.
 
-Der Block ``<!-- readme-selbst -->`` zählt beim Schreiben die Commits
-mit ``Generated-by: ki-dev`` seit 2026-11-12 aus git log HEAD.
---check prüft nur Block, Tabellenkopf und Befehl; weitere Commits machen
-bereits geschriebene Zahlen nicht ungültig.
-
 Repo-Zitate (<!-- zitat: DATEI, Zeilen A-B --> … <!-- /zitat -->)
 bleiben wörtlich; --check prüft auch die Quelle gegen den letzten
 Commit des Zitatblocks. --refresh-quotes setzt sie bewusst neu ein.
@@ -87,7 +82,6 @@ from readme_results import (
     status_text,
     test_link,
 )
-from readme_selbst import sync_self_commits
 from readme_zitate import sync_quotes
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -184,13 +178,7 @@ def sync_readme(
     refresh_quotes: bool = False,
 ) -> list[str]:
     text = (ROOT / readme).read_text()
-    self_rendered, problems = sync_self_commits(
-        ROOT, readme, text, check
-    )
-    quoted, quote_problems = sync_quotes(
-        ROOT, readme, self_rendered, refresh_quotes
-    )
-    problems += quote_problems
+    quoted, problems = sync_quotes(ROOT, readme, text, refresh_quotes)
     problems += missing_scripts(readme, text)
     problems += toc_problems(readme, text)
     if problems:

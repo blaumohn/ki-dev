@@ -1,11 +1,12 @@
-# Im ki-dev-Klon nach der [Einrichtung](README.md#1-einrichten). Die Demo
-# führt einen eigenen Auftrag mit vorgegebenen Antworten aus, ohne
-# Modellzugang: Ein Platzhalter ergänzt `MOCK.md`, das Review verlangt
-# eine Korrektur und akzeptiert Runde 2.
+# Bleib im Klon. Die Demo startet den Ablauf `implement` mit
+# vorgegebenen Antworten. Das Review fordert eine Korrektur an und
+# akzeptiert die zweite Runde. ki-dev führt die Tests aus und übernimmt
+# das Ergebnis nach `main`.
 #
 # ```bash
 make demo
 # ```
 #
-# Der Verlauf kommt von `ki-dev -f implement history`. Im ausgegebenen
-# Laufverzeichnis liegen Protokoll und Zwischenstände.
+# Auf `main` liegt die Ergebnisdatei `ziel/MOCK.md` im Demo-Verzeichnis.
+# Das Demo-Verzeichnis liegt zwei Ebenen über dem ausgegebenen
+# Laufverzeichnis `runs/demo`.

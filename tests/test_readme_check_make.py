@@ -15,24 +15,12 @@ import pytest
 import yaml
 from plumbum import local
 
-from tests.readme_renderer_repo import initialize_renderer_repo
+from tests.readme_renderer_repo import copy_renderer_repo, script_block
 
 ROOT = Path(__file__).resolve().parents[1]
 COPY = (
     "Makefile",
-    "README.md",
-    "README.en.md",
     "src/ki_dev/tool-versions.json",
-    "scripts/render-readme.py",
-    "scripts/readme_results.py", "scripts/readme_zitate.py",
-    "scripts/readme_selbst.py",
-    "docs/beispiele/rounding/laeufe/rounding-1/history.txt",
-    "docs/beispiele/rounding/laeufe/rounding-2/history.txt",
-    "docs/beispiele/rounding/laeufe/rounding-1/handoff-worker.md",
-    "docs/beispiele/rounding/laeufe/rounding-2/lauf.txt",
-    "docs/beispiele/rounding/laeufe/rounding-1/handoff-review.md",
-    "docs/beispiele/rounding/laeufe/rounding-2/handoff-worker-after-decision.md",
-    "docs/beispiele/rounding/laeufe/rounding-3/history.txt",
     "docs/beispiele/echtlauf/3-agenten.json",
 )
 # Anfang einer Statuszeile (scripts/readme_results.py).
@@ -52,12 +40,17 @@ esac
 
 @pytest.fixture
 def repo(tmp_path):
-    repo = tmp_path / "repo"
+    readmes = {
+        name: "\n".join(
+            script_block(f"readme-scripts/{prefix}{script}.sh")
+            for script in ("1-setup", "3-agenten", "8-demo")
+        )
+        for name, prefix in (("README.md", ""), ("README.en.md", "en/"))
+    }
+    repo = copy_renderer_repo(ROOT, tmp_path / "repo", readmes)
     for name in COPY:
         (repo / name).parent.mkdir(parents=True, exist_ok=True)
         shutil.copy(ROOT / name, repo / name)
-    shutil.copytree(ROOT / "readme-scripts", repo / "readme-scripts")
-    initialize_renderer_repo(repo)
     # Das venv dieses Testlaufs: Ein Git-Worktree hat kein eigenes .venv
     # (ki-dev-ablauf-55cu), ein toter Link ließe make ein neues anlegen.
     (repo / ".venv").symlink_to(sys.prefix)
@@ -82,9 +75,9 @@ def test_failed_build_preserves_live_and_sets_other_blocks_not_run(
     ):
         statuses = _status_lines(repo / name)
         assert statuses.pop(live_script).startswith(f"{STATUS}{label}")
-        lines = statuses.values()
-        assert lines
-        assert all(line.startswith(not_run) for line in lines)
+        assert len(statuses) == 2
+        for line in statuses.values():
+            assert line.startswith(not_run)
 
 
 def test_run_results_set_status_lines(repo, tmp_path):

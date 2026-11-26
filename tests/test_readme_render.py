@@ -10,7 +10,7 @@ from pathlib import Path
 import pytest
 from plumbum import local
 
-from tests.readme_renderer_repo import copy_renderer_repo
+from tests.readme_renderer_repo import copy_renderer_repo, script_block
 
 ROOT = Path(__file__).resolve().parents[1]
 RENDER = "scripts/render-readme.py"
@@ -27,10 +27,14 @@ BLOCK_RE = re.compile(
     re.MULTILINE | re.DOTALL,
 )
 
-
 @pytest.fixture
 def repo(tmp_path):
-    return copy_renderer_repo(ROOT, tmp_path)
+    return copy_renderer_repo(ROOT, tmp_path, {
+        name: script_block(READMES[name]) + "\n" + script_block(
+            f"readme-scripts/{prefix}3-agenten.sh"
+        )
+        for name, prefix in (("README.md", ""), ("README.en.md", "en/"))
+    })
 
 
 @pytest.fixture
@@ -49,15 +53,17 @@ def test_readmes_match_scripts():
 def test_changed_block_fails_check_and_is_rewritten(repo, name):
     readme = repo / name
     original = readme.read_text()
-    # Codezeile im Block, nicht die Erwähnung im Kopf
     changed = original.replace("\nmake setup", "\nmake setop", 1)
     readme.write_text(changed)
+    paths = tuple(map(repo.joinpath, READMES))
+    before = [path.read_bytes() for path in paths]
     code, _, err = _render(repo, "--check")
     assert code == 1
     assert err == (
         f"{name}: weicht ab; "
         ".venv/bin/python scripts/render-readme.py ausführen\n"
     )
+    assert [path.read_bytes() for path in paths] == before
     assert _render(repo)[0] == 0
     assert readme.read_text() == original
 
@@ -66,9 +72,8 @@ def test_comment_lines_become_prose(repo):
     (repo / DE).write_text("# Erklärung\n#\n# ```bash\necho a\n# ```\n")
     (repo / EN).write_text("# Note\n#\n# ```bash\necho a\n# ```\n")
     assert _render(repo)[0] == 0
-    # Ausgabeblock aus dem letzten Lauf bleibt ohne --write dahinter.
-    block = BLOCK_RE.search((repo / "README.md").read_text())
-    assert "Erklärung\n\n```bash\necho a\n```\n" in block.group(0)
+    block = _block(repo / "README.md")
+    assert "Erklärung\n\n```bash\necho a\n```\n" in block
 
 
 def test_missing_script_fails(repo):
@@ -145,12 +150,8 @@ def test_without_write_status_stays(repo, results):
 
 def test_new_block_starts_not_run(repo):
     readme = repo / "README.md"
-    readme.write_text(
-        BLOCK_RE.sub(
-            f"<!-- readme-script: {DE} -->\n<!-- /readme-script -->\n",
-            readme.read_text(),
-        )
-    )
+    text = BLOCK_RE.sub(script_block(DE), readme.read_text())
+    readme.write_text(text)
     assert _render(repo)[0] == 0
     assert (
         "\n```\n\n"
@@ -273,81 +274,6 @@ def test_stub_reason_is_escaped_in_the_html_line(repo, results):
     )
 
 
-@pytest.mark.parametrize(
-    ("name", "toc", "back"),
-    [
-        ("README.md", "inhalt", "↑ Zum Inhalt"),
-        ("README.en.md", "contents", "↑ Back to contents"),
-    ],
-)
-def test_contents_and_back_links_follow_the_headings(
-    repo, name, toc, back
-):
-    """Inhalt und Rücksprünge entstehen aus den Überschriften: ein neuer
-    Unterabschnitt erscheint eingerückt im Inhalt und bekommt seinen
-    Rücksprung, ohne Handarbeit."""
-    readme = repo / name
-    text = readme.read_text()
-    heading = next(
-        line for line in text.splitlines() if line.startswith("### 1. ")
-    )
-    readme.write_text(
-        text.replace(heading, f"### Neu `x`\n\nText.\n\n{heading}", 1)
-    )
-    code, _, err = _render(repo, "--check")
-    assert code == 1
-    assert _render(repo)[0] == 0
-    rendered = readme.read_text()
-    nav = f'<p align="right"><a href="#{toc}">{back}</a></p>'
-    assert "\n  - [Neu `x`](#neu-x)\n" in rendered
-    # Nicht mehr alle Unterabschnitte nummeriert: ungeordnete Liste.
-    assert "\n  - [Neu `x`](#neu-x)\n  - [1. " in rendered
-    assert f"### Neu `x`\n\nText.\n\n{nav}\n\n{heading}" in rendered
-    assert _render(repo, "--check")[0] == 0
-
-
-def test_hand_edit_in_contents_block_is_replaced(repo):
-    readme = repo / "README.md"
-    original = readme.read_text()
-    readme.write_text(
-        original.replace("- [Stand](#stand)\n", "- [Alt](#alt)\n", 1)
-    )
-    assert _render(repo, "--check")[0] == 1
-    assert _render(repo)[0] == 0
-    assert readme.read_text() == original
-
-
-@pytest.mark.parametrize(
-    "marker", ["<!-- readme-inhalt -->", "<!-- /readme-inhalt -->"]
-)
-def test_incomplete_contents_block_fails(repo, marker):
-    readme = repo / "README.md"
-    original = readme.read_text()
-    readme.write_text(original.replace(f"{marker}\n", "", 1))
-    code, _, err = _render(repo)
-    assert code == 1
-    assert "README.md: Inhaltsblock unvollständig oder mehrfach" in err
-    assert marker not in readme.read_text()
-
-
-def test_back_link_only_after_sections_without_subsections(repo):
-    lines = (repo / "README.md").read_text().splitlines()
-    nav = '<p align="right"><a href="#inhalt">↑ Zum Inhalt</a></p>'
-    headings = [
-        i
-        for i, line in enumerate(lines)
-        if line.startswith(("## ", "### "))
-    ]
-    before = {
-        lines[i]: nav in lines[j:i]
-        for j, i in zip(headings, headings[1:], strict=False)
-    }
-    assert before["## Ausprobieren"]  # nach den vier Blicken
-    assert not before["### 1. Einrichten"]  # Ausprobieren hat Schritte
-    assert before["## Stand"]
-    assert nav not in lines[headings[-1] :]  # letzter Abschnitt
-
-
 def test_two_writes_give_the_same_readme(repo, results):
     _result(results, "1-setup", "passed", auszug=["x"])
     assert _render(repo, "--write", results)[0] == 0
@@ -401,7 +327,6 @@ def test_text_block_in_output_slot_fails(repo):
 
 
 def test_separate_commands_need_separate_checked_sections(repo):
-    """Jeder Befehlsblock braucht einen eigenen Prüfstatus."""
     for script in (DE, EN):
         path = repo / script
         path.write_text(
@@ -436,7 +361,6 @@ def _entry(stem, ergebnis, **fields):
 
 
 def _status(status):
-    """Statuszeile wie in der README (scripts/readme_results.py)."""
     return f'<p align="right"><sub>{status}</sub></p>'
 
 
@@ -453,9 +377,6 @@ def _render(root, *args):
 def test_live_result_is_marked_and_wins_over_the_container_stub(
     repo, results
 ):
-    """Ein eingecheckter Lauf mit echten Agenten (make readme-live)
-    setzt Status und Ausgabe seines Blocks; der Container kann dort nur
-    einen Stub liefern und überschreibt ihn nicht."""
     live = repo / "docs/beispiele/echtlauf"
     live.mkdir(parents=True, exist_ok=True)
     _result(

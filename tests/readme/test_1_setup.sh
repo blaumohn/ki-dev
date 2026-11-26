@@ -4,6 +4,10 @@
 source "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
 
 readme_run 1-setup.sh
-"$PWD/ki-dev/.venv/bin/ki-dev" --help >/dev/null
-"$PWD/ki-dev/.venv/bin/bd" --version >/dev/null
-readme_result passed
+excerpt="$README_LOG.auszug"
+NO_COLOR=1 COLUMNS=100 "$PWD/ki-dev/.venv/bin/ki-dev" --help \
+  | sed -n 's/^[[:space:]]*\(Usage: .*[^[:space:]]\)[[:space:]]*$/\1/p' \
+  >"$excerpt"
+test -s "$excerpt"
+"$PWD/ki-dev/.venv/bin/bd" --version | sed 's/ ([^()]*)$//' >>"$excerpt"
+readme_result passed "$excerpt"

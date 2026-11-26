@@ -9,43 +9,36 @@ from pathlib import Path
 import pytest
 from plumbum import local
 
-from tests.readme_renderer_repo import copy_renderer_repo
+from tests.readme_renderer_repo import copy_renderer_repo, script_block
 
 ROOT = Path(__file__).resolve().parents[1]
 TEST = "tests/readme/test_3_agenten.sh"
-BLOCK = """```bash
-eval "$(examples/anlegen.sh rounding clean)"
-ki-dev -f implement_recheck start "$BEAD"
-```
-
-"""
 READMES = (
-    ("README.md", "Beispiel mit Agenten", "", "Test"),
-    ("README.en.md", "Example with agents", "en/", "test"),
+    ("README.md", "readme-scripts/3-agenten.sh", "Test"),
+    ("README.en.md", "readme-scripts/en/3-agenten.sh", "test"),
 )
 
 
-def test_start_block_has_generated_unchecked_status(tmp_path):
-    repo = copy_renderer_repo(ROOT, tmp_path / "repo")
+@pytest.fixture
+def repo(tmp_path):
+    return copy_renderer_repo(ROOT, tmp_path / "repo", {
+        name: script_block(script) for name, script, _ in READMES
+    })
+
+
+def test_start_block_has_generated_unchecked_status(repo, tmp_path):
     results = tmp_path / "empty"
     results.mkdir()
     local[sys.executable].run(
         args=[repo / "scripts/render-readme.py", "--write", results],
         retcode=0, timeout=20,
     )
-    for name, heading, prefix, link in READMES:
+    for (name, _, link), status in zip(READMES, (
+        "Im letzten Prüflauf nicht ausgeführt",
+        "Not run in the last check",
+    ), strict=True):
         text = (repo / name).read_text()
-        section = text.split(f"### 3. {heading}\n", 1)[1]
-        script = f"readme-scripts/{prefix}3-agenten.sh"
-        marker = f"<!-- readme-script: {script} -->"
-        block = section.split(marker, 1)[1].split(
-            "<!-- /readme-script -->", 1
-        )[0]
-        status = (
-            "Im letzten Prüflauf nicht ausgeführt" if not prefix
-            else "Not run in the last check"
-        )
-        assert BLOCK + status_line(status, link) in block
+        assert "\n```\n\n" + status_line(status, link) in text
 
 
 @pytest.mark.parametrize(
@@ -57,9 +50,8 @@ def test_start_block_has_generated_unchecked_status(tmp_path):
     ],
 )
 def test_live_result_is_recorded_and_rendered(
-    tmp_path, status, version, expected,
+    repo, tmp_path, status, version, expected,
 ):
-    repo = copy_renderer_repo(ROOT, tmp_path / "repo")
     for name in (
         "Makefile", "scripts/live-env.sh", "tests/readme/lib.sh",
         "scripts/check-readme-live-tmpdir.py",
@@ -109,9 +101,9 @@ def test_live_result_is_recorded_and_rendered(
             "✗ Mit echten Agenten fehlgeschlagen",
             "✗ Failed with real agents",
         )
-    for (name, _, _, link), label in zip(READMES, labels, strict=True):
+    for (name, _, link), label in zip(READMES, labels, strict=True):
         text = (repo / name).read_text()
-        assert BLOCK + status_line(label, link) in text
+        assert "\n```\n\n" + status_line(label, link) in text
 
 
 def status_line(label, link):

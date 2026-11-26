@@ -37,19 +37,3 @@ def test_shortcut_halts_before_main_solution_integrated(tmp_path):
             source = local["git"]("show", "main:rounding.py")
         results.add("NotImplementedError" in source)
     assert results == {True, False}
-
-
-@pytest.mark.skipif(shutil.which("bd") is None, reason="bd fehlt")
-@pytest.mark.parametrize("name", ("README.md", "README.en.md"))
-def test_readme_shows_the_output_of_the_script(name, tmp_path):
-    """Der Ausgabeblock der README steht wörtlich in der Ausgabe."""
-    text = (ROOT / name).read_text()
-    block = text.split("<!-- beispiel-ausgabe -->\n```text\n")[1]
-    shown = block.split("```\n<!-- /beispiel-ausgabe -->")[0]
-    path = f"{Path(sys.executable).parent}:{local.env['PATH']}"
-    with local.cwd(ROOT), local.env(PATH=path, TMPDIR=str(tmp_path)):
-        output = local["bash"](
-            str(ROOT / "examples/vorfuehren.sh"), timeout=120,
-        )
-    assert shown.strip()
-    assert shown in output

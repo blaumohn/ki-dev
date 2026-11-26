@@ -1,11 +1,12 @@
-# In the ki-dev clone after the [setup](README.en.md#1-set-up). The demo
-# runs a separate task with scripted answers, without model access: a
-# placeholder appends to `MOCK.md`, the review asks for a correction and
-# accepts round 2.
+# Stay in the clone. The demo runs the `implement` workflow with
+# scripted answers. The review requests a correction and accepts the
+# second round. ki-dev runs the tests and integrates the result into
+# `main`.
 #
 # ```bash
 make demo
 # ```
 #
-# The history comes from `ki-dev -f implement history`. The printed run
-# directory contains the log and intermediate results.
+# The result file `ziel/MOCK.md` is on `main` in the demo directory.
+# That directory is two levels above the printed run directory,
+# `runs/demo`.

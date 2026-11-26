@@ -1,9 +1,10 @@
-# The first run needs network access and takes a few minutes to
-# build Beads.
+# Start in an empty directory. For `make setup` you need network access,
+# Git ≥ 2.32, Python ≥ 3.12 with `venv` and `pip`, Bash, and Make, plus
+# Go and a C compiler to build Beads.
 #
 # ```bash
 git clone https://github.com/blaumohn/ki-dev.git ki-dev
 cd ki-dev
-make setup                          # venv with ki-dev and bd
-export PATH="$PWD/.venv/bin:$PATH"  # ki-dev and bd for the steps below
+make setup
+export PATH="$PWD/.venv/bin:$PATH"
 # ```

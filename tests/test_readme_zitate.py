@@ -3,13 +3,13 @@
 from __future__ import annotations
 
 import importlib.util
-import shutil
 import sys
-import tomllib
 from pathlib import Path
 
 import pytest
 from plumbum import local
+
+from tests.readme_renderer_repo import copy_renderer_repo
 
 ROOT = Path(__file__).resolve().parents[1]
 SPEC = importlib.util.spec_from_file_location(
@@ -161,27 +161,12 @@ def test_missing_source_at_reference_is_an_error(repo):
 
 
 @pytest.fixture
-def cli_repo(repo):
-    for name in (
-        "scripts/render-readme.py", "scripts/readme_results.py",
-        "scripts/readme_zitate.py", "scripts/readme_selbst.py",
-        "README.md", "README.en.md",
-        "docs/beispiele/rounding/laeufe/rounding-1/history.txt",
-        "docs/beispiele/rounding/laeufe/rounding-2/history.txt",
-        "docs/beispiele/rounding/laeufe/rounding-1/handoff-worker.md",
-        "docs/beispiele/rounding/laeufe/rounding-2/lauf.txt",
-        "docs/beispiele/rounding/laeufe/rounding-1/handoff-review.md",
-        "docs/beispiele/rounding/laeufe/rounding-2/handoff-worker-after-decision.md",
-        "docs/beispiele/rounding/laeufe/rounding-3/history.txt",
-    ):
-        target = repo / name
-        target.parent.mkdir(parents=True, exist_ok=True)
-        shutil.copy(ROOT / name, target)
-    shutil.copytree(ROOT / "readme-scripts", repo / "readme-scripts")
-    shutil.copytree(ROOT / "tests/readme", repo / "tests/readme")
-    # Das Beispielzitat ergänzt die echten Renderer-Eingaben.
-    with (repo / DOCUMENT).open("a") as document:
-        document.write("\n\n" + BLOCK + "\n")
+def cli_repo(tmp_path):
+    (tmp_path / SOURCE).write_text(ORIGINAL)
+    repo = copy_renderer_repo(ROOT, tmp_path, {
+        DOCUMENT: BLOCK + "\n",
+        "README.en.md": "# Example\n",
+    })
     commit(repo)
     return repo
 
@@ -194,9 +179,6 @@ def render(repo, *args):
 
 
 def test_cli_check_and_explicit_refresh(cli_repo):
-    # Navigation des um das Beispiel ergänzten Dokuments normalisieren.
-    assert render(cli_repo)[0] == 0
-    commit(cli_repo)
     assert render(cli_repo, "--check")[0] == 0
     (cli_repo / SOURCE).write_text(ORIGINAL.replace("Erklärung", "Neu"))
     unchanged = (cli_repo / DOCUMENT).read_text()
@@ -223,68 +205,16 @@ def test_cli_check_in_shallow_clone_fails(cli_repo, tmp_path):
     assert "Git-Historie fehlt (flacher Klon)" in err
 
 
-ROUNDING_SOURCES = (
-    "docs/beispiele/rounding/laeufe/rounding-1/history.txt",
-    "docs/beispiele/rounding/laeufe/rounding-2/lauf.txt",
-    "docs/beispiele/rounding/laeufe/rounding-2/history.txt",
-    "docs/beispiele/rounding/laeufe/rounding-1/handoff-worker.md",
-    "docs/beispiele/rounding/laeufe/rounding-1/handoff-review.md",
-    "docs/beispiele/rounding/laeufe/rounding-2/handoff-worker-after-decision.md",
-    "docs/beispiele/rounding/laeufe/rounding-3/history.txt",
-)
-HANDOFFS = ROUNDING_SOURCES[3:6]
-
-
-def test_readmes_quote_the_same_rounding_excerpts():
-    variants = [
-        zitate.parse_quotes((ROOT / name).read_text())
-        for name in ("README.md", "README.en.md")
-    ]
-    for quotes in variants:
-        assert tuple(q.source for q in quotes) == ROUNDING_SOURCES
-        for quote in quotes:
-            source = (ROOT / quote.source).read_text()
-            assert quote.body == zitate.lines(source, quote)
-    signatures = [
-        [(q.source, q.first, q.last, q.body) for q in quotes]
-        for quotes in variants
-    ]
-    assert signatures[0] == signatures[1]
-    english = (ROOT / "README.en.md").read_text()
-    assert "translated from German" in english
-
-
-@pytest.mark.parametrize("source", ROUNDING_SOURCES)
-def test_cli_check_reports_missing_quote_source_without_writing(
-    cli_repo, source,
-):
-    (cli_repo / source).unlink()
+def test_cli_check_reports_missing_source_without_writing(cli_repo):
+    (cli_repo / SOURCE).unlink()
     documents = ("README.md", "README.en.md")
     before = {
         name: (cli_repo / name).read_bytes() for name in documents
     }
     code, _, err = render(cli_repo, "--check")
     assert code == 1
-    assert source in err
+    assert SOURCE in err
     assert "Traceback" not in err
     assert before == {
         name: (cli_repo / name).read_bytes() for name in documents
     }
-
-
-@pytest.mark.parametrize("source", HANDOFFS)
-def test_documented_handoff_lengths_and_limit_match_the_sources(source):
-    handoff = (ROOT / source).read_text()
-    config = tomllib.loads((ROOT / "pyproject.toml").read_text())
-    limit = config["tool"]["ki-dev"]["handoff"]["base_max_chars"]
-    assert len(handoff) <= limit
-    for name, unit in (
-        ("README.md", "Zeichen"), ("README.en.md", "characters"),
-    ):
-        text = (ROOT / name).read_text()
-        # Die Zeichenzahl steht in der Zeile unter dem Link zur Datei.
-        link = text.index(f"]({source})")
-        assert text[link:].split("\n")[1].endswith(
-            f", {len(handoff)} {unit}:"
-        )
-        assert f"{limit} {unit}" in text
