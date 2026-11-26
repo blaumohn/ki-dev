@@ -19,9 +19,8 @@ OWN = (
 
 def handoff_templates():
     """Vorlagen, mit denen die mitgelieferten Abläufe Übergaben
-    beginnen, unabhängig von der Auswahlregel des Moduls bestimmt;
-    dazu die generierten Aufträge älterer Läufe."""
-    found = {("implement", "work"), ("implement", "review")}
+    beginnen, unabhängig von der Auswahlregel des Moduls bestimmt."""
+    found = set()
     for resource in SHIPPED.iterdir():
         if not resource.name.endswith(".toml"):
             continue
@@ -49,6 +48,20 @@ class AnyValue(dict):
 @pytest.mark.parametrize("flow, name", handoff_templates())
 def test_every_handoff_template_is_a_machine_start(flow, name):
     handoff = Template(text(flow, name)).substitute(AnyValue())
+    assert is_machine(handoff)
+    assert is_machine("\n  " + handoff)
+
+
+@pytest.mark.parametrize(
+    "handoff",
+    [
+        "Bauauftrag fuer Lauf r1, Runde 1.\nArbeitsverzeichnis: /tmp",
+        "Unabhaengiger Review fuer Lauf r1, Runde 1.\n"
+        "Arbeitsverzeichnis: /tmp",
+    ],
+    ids=["work", "review"],
+)
+def test_handoff_from_older_runs_is_a_machine_start(handoff):
     assert is_machine(handoff)
     assert is_machine("\n  " + handoff)
 

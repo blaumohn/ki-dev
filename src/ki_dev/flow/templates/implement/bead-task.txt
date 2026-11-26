@@ -1,6 +1,0 @@
-${title} (${id})
-
-${description}
-
-Entwurf:
-${design}${notes}${epics}

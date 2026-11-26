@@ -149,7 +149,7 @@ class RunStore:
         *,
         directory: str = "handoff",
     ) -> None:
-        # Standard für den Altadapter; entfällt mit ige.6.4.14.
+        # Standardpfad für Belege zu Beads-Übernahmen.
         path = self.run_dir / directory / f"{handoff_id}.json"
         path.parent.mkdir(parents=True, exist_ok=True)
         self._write_once(path, value)
