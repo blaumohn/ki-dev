@@ -37,7 +37,7 @@ examines, `materialize` makes a task executable.
 [materialize.toml](src/ki_dev/flow/materialize.toml)
 
 **Handoff per call.** Each call gets only its excerpt of task, role,
-step, and run; a global prompt grows and hides what matters.
+step, and run.
 [Worker handoff](docs/beispiele/rounding/laeufe/rounding-1/handoff-worker.md)
 [K-03](tests/test_handoff_context.py#L70)
 
@@ -49,7 +49,7 @@ continues there.
 [Resuming](tests/test_runner_limits.py#L369)
 
 **Pause and independent review.** The worker reports an obstacle
-(`blocked`) instead of guessing, in the rounding run conflicting tests.
+(`blocked`) instead of guessing.
 The run pauses until answered, then continues. Only a pause needs an
 outside answer, from the human or an AI manager for them; acceptance
 and pushing stay human.
@@ -64,18 +64,21 @@ diff, and check report, not the worker's history.
 [K-04](tests/test_review_gate_cli.py#L208)
 
 **Own operation.** The manager, an AI agent, creates tasks, starts and
-resumes runs (`start`, `resume`), and answers pauses; ki-dev doesn't
-know this role
+resumes runs (`start`, `resume`), and answers pauses
 ([as of a60a7afb](https://github.com/blaumohn/ki-dev/blob/a60a7afbf9b6e2ec046e2bb30b623c9087d3d988/README.md#ki-dev-an-sich-selbst)).
-ki-dev thus mainly develops itself: 223 commits since
-02.11. carry `Generated-by: ki-dev` (as of 342177c:
-`git log --oneline --grep='^Generated-by: ki-dev' 342177c | wc -l`).
+Since 02.11., ki-dev made 314 runs on itself, of which 224
+`implement`, 25 `materialize`, and 20 `investigate` (as of 26.11.);
+223 commits carry `Generated-by: ki-dev` (as of 342177c).
 A case: a strong model (Claude Fable 5.2, co-author of
-[6fb726d](https://github.com/blaumohn/ki-dev/commit/6fb726d90a6ca67d81d97239d6ef8474da42760c))
-alone in one session deleted run-control checks that should have
-stayed. A ki-dev run restored four behavior checks
+[6fb726d](https://github.com/blaumohn/ki-dev/commit/6fb726d90a6ca67d81d97239d6ef8474da42760c)
+and [d05fe10](https://github.com/blaumohn/ki-dev/commit/d05fe108dd2a237f5b35d694d821ec13703b8dd2))
+alone in one session deleted the old executor and wording tests. An
+investigation (`investigate`) found four behavior checks lost there; an
+implementation run restored them
 ([d048a916](https://github.com/blaumohn/ki-dev/commit/d048a916e0f2dd7fac89a4d5eb59062e6924e82d)).
 Hence: workflows with independent review, not single sessions.
+
+<sub>Quellen-Bead 8zyr</sub>
 
 ## Outlook
 

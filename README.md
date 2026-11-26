@@ -38,8 +38,7 @@ untersucht, `materialize` macht einen Auftrag ausführungsreif.
 [materialize.toml](src/ki_dev/flow/materialize.toml)
 
 **Übergabe je Aufruf.** Aus Auftrag, Rolle, Ablaufschritt und Lauf
-erhält jeder Aufruf nur seinen Ausschnitt; ein globaler Prompt wächst
-und verdeckt das Wichtige.
+erhält jeder Aufruf nur seinen Ausschnitt.
 [Umsetzerübergabe](docs/beispiele/rounding/laeufe/rounding-1/handoff-worker.md)
 [K-03](tests/test_handoff_context.py#L70)
 
@@ -51,7 +50,7 @@ an; `resume` setzt dort fort.
 [Fortsetzung](tests/test_runner_limits.py#L369)
 
 **Halt und unabhängige Prüfung.** Der Umsetzer meldet ein Hindernis
-(`blocked`), statt zu raten, im Rundungslauf widersprüchliche Tests.
+(`blocked`), statt zu raten.
 Der Lauf hält bis zur Antwort und setzt dort fort. Nur am Halt braucht
 ki-dev eine Antwort von außen, vom Menschen oder einem KI-Verwalter in
 seinem Auftrag; Abnahme und Hochladen bleiben beim Menschen.
@@ -67,18 +66,21 @@ Umsetzers nicht, nur Auftrag, Diff und Prüfbericht.
 
 **Eigener Betrieb.** Der Verwalter, ein KI-Agent, legt Aufträge
 an, startet und setzt Läufe fort (`start`, `resume`) und beantwortet
-Halte; ki-dev kennt diese Rolle nicht
+Halte
 ([Stand a60a7afb](https://github.com/blaumohn/ki-dev/blob/a60a7afbf9b6e2ec046e2bb30b623c9087d3d988/README.md#ki-dev-an-sich-selbst)).
-ki-dev ist so Hauptwerkzeug seiner Entwicklung: 223 Commits seit
-02.11. tragen `Generated-by: ki-dev`
-(Stand 342177c:
-`git log --oneline --grep='^Generated-by: ki-dev' 342177c | wc -l`).
+An sich selbst fuhr ki-dev seit 02.11. 314 Läufe, davon 224
+`implement`, 25 `materialize` und 20 `investigate` (Stand 26.11.);
+223 Commits tragen `Generated-by: ki-dev` (Stand 342177c).
 Ein Fall: Ein starkes Modell (Claude Fable 5.2, Co-Autor in
-[6fb726d](https://github.com/blaumohn/ki-dev/commit/6fb726d90a6ca67d81d97239d6ef8474da42760c))
-löschte allein in einer Sitzung Prüfungen der Laufsteuerung, die
-bleiben sollten. Ein ki-dev-Lauf zog vier Verhaltensprüfungen nach
+[6fb726d](https://github.com/blaumohn/ki-dev/commit/6fb726d90a6ca67d81d97239d6ef8474da42760c)
+und [d05fe10](https://github.com/blaumohn/ki-dev/commit/d05fe108dd2a237f5b35d694d821ec13703b8dd2))
+löschte allein in einer Sitzung den alten Ausführer und
+Wortlaut-Tests. Eine Untersuchung (`investigate`) fand vier dabei
+verlorene Verhaltensprüfungen; ein Umsetzungslauf zog sie nach
 ([d048a916](https://github.com/blaumohn/ki-dev/commit/d048a916e0f2dd7fac89a4d5eb59062e6924e82d)).
 Daher: Ablauf mit unabhängiger Prüfung statt einzelner Sitzung.
+
+<sub>Quellen-Bead 8zyr</sub>
 
 ## Ausblick
 
