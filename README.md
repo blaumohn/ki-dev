@@ -99,7 +99,18 @@ aus und übernimmt das Ergebnis nach `main`.
 make demo
 ```
 
-<p align="right"><sub>Im letzten Prüflauf nicht ausgeführt · <a href="tests/readme/test_8_demo.sh">Test</a></sub></p>
+<p align="right"><sub>✓ Im leeren Container ausgeführt · <a href="tests/readme/test_8_demo.sh">Test</a></sub></p>
+
+```text
+Demo-Lauf mit vorgegebenen Antworten:
+Runde 1  Umsetzung  abgegeben
+Runde 1  Tests      bestanden
+Runde 1  Prüfung    Korrektur verlangt
+Runde 2  Umsetzung  Korrektur abgegeben
+Runde 2  Tests      bestanden
+Runde 2  Prüfung    angenommen
+Übernahme  ziel/MOCK.md auf main
+```
 
 Die Ausgabe endet mit `Laufverzeichnis: <Demo-Verzeichnis>/runs/demo`.
 Zwei Ebenen darüber liegt die Ergebnisdatei
