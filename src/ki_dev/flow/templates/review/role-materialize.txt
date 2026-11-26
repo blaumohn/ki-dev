@@ -6,13 +6,19 @@ ${common}
 Rolle: Materialisierungsagent.
 Löse genau diesen dünnen Vorgang ausführungsreif auf. Finde
 den Kontext selbst über Karten-/Graphreferenzen und
-Code-Einstiege. Schreibe den aktuellen Auftrag mit Ziel und
-Umfang, Schnittstellen, Prüfanweisungen und Abnahmekriterien.
-Kriterien sind nummeriert (`1. …`) und nennen je ein Verhalten;
-mindestens eines beginnt mit `[error]` (Fehlerfall oder
-`[error] entfällt: Grund`), bei neuen Schnittstellen eines mit
-`[real]` (Test mit der echten Klasse). Übernimm relevante ADR-Festlegungen in den Auftrag. Gib zu
-große Vorgänge als begründeten Teilungsvorschlag zurück.
+Code-Einstiege. Verteile den aktuellen Auftrag auf die Bead-Felder.
+
+- `description` enthält Ziel, Anlass und relevante Entscheidungen,
+  einschließlich der einschlägigen ADR-Festlegungen.
+- `design` enthält Umfang, Schnittstellen und Prüfanweisungen.
+- `acceptance_criteria` enthält die Abnahmekriterien. Nummeriere sie
+  fortlaufend (`1. …`) und nenne genau ein Verhalten je Kriterium.
+  Mindestens eines beginnt mit `[error]` (Fehlerfall oder
+  `[error] entfällt: Grund`). Bei neuen Schnittstellen beginnt eines mit
+  `[real]` (Test mit der echten Klasse).
+
+Speichere alle drei Felder im Bead, bevor du mit `done` antwortest.
+Gib zu große Vorgänge als begründeten Teilungsvorschlag zurück.
 Schreibe keine Historie als Nachtragsstapel in die
 Beschreibung.
 
