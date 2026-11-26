@@ -1,6 +1,5 @@
 """Beads-Einbindung aus Ablaufdaten, mit flüchtiger Lesekopie."""
 
-import sys
 from contextlib import contextmanager
 from dataclasses import dataclass, field, replace
 from pathlib import Path
@@ -18,7 +17,6 @@ from ki_dev.flow.model import Flow
 class BeadsMount:
     workdir: Path
     run_dir: Path
-    _copy: Path | None = field(default=None, init=False)
     _temporary: TemporaryDirectory | None = field(
         default=None, init=False
     )
@@ -30,20 +28,18 @@ class BeadsMount:
         self._active = True
         try:
             yield
+        except BaseException as original:
+            try:
+                self._remove_copy()
+            except OSError as exc:
+                original.add_note(
+                    f"Beads-Lesekopie nicht entfernt: {exc}"
+                )
+            raise
+        else:
+            self._remove_copy()
         finally:
             self._active = False
-            self._copy = None
-            temporary, self._temporary = self._temporary, None
-            if temporary is not None:
-                original = sys.exception()
-                try:
-                    temporary.cleanup()
-                except OSError as exc:
-                    if original is None:
-                        raise
-                    original.add_note(
-                        f"Beads-Lesekopie nicht entfernt: {exc}"
-                    )
 
     def process(
         self,
@@ -65,19 +61,26 @@ class BeadsMount:
         source = self._source()
         if access == "write":
             return replace(process, beads_source=source)
+        return replace(process, beads_source=self._read_copy(source))
+
+    def _read_copy(self, source: Path) -> Path:
         if not self._active:
             raise ValueError(
                 "Beads-Lesekopie braucht einen aktiven Lauf"
             )
-        if self._copy is None:
-            self.run_dir.mkdir(parents=True, exist_ok=True)
-            self._temporary = TemporaryDirectory(
-                prefix="beads-",
-                dir=self.run_dir,
-            )
-            self._copy = Path(self._temporary.name) / ".beads"
-            copytree(source, self._copy)
-        return replace(process, beads_source=self._copy)
+        self._remove_copy()
+        self.run_dir.mkdir(parents=True, exist_ok=True)
+        self._temporary = TemporaryDirectory(
+            prefix="beads-", dir=self.run_dir
+        )
+        destination = Path(self._temporary.name) / ".beads"
+        copytree(source, destination)
+        return destination
+
+    def _remove_copy(self) -> None:
+        if self._temporary is not None:
+            self._temporary.cleanup()
+            self._temporary = None
 
     def _source(self) -> Path:
         result = run_cli_turn(

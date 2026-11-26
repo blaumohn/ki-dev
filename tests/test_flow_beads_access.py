@@ -8,6 +8,7 @@ import pytest
 from ki_dev.adapter.executors.container import ContainerProcess
 from ki_dev.flow import templates
 from ki_dev.flow.model import FlowError, load_flow, parse_flow, read_raw
+from ki_dev.runner import beads as beads_module
 from ki_dev.runner.beads import BeadsMount
 from tests.test_agent_container import _worktree
 
@@ -74,16 +75,46 @@ def test_bead_authoring_roles_can_write(name, suffix):
     )
 
 
-def test_investigate_write_gets_disposable_copy(tmp_path):
+def test_materialize_review_sees_correction_in_same_scope(tmp_path):
+    main, worktree = _worktree(tmp_path)
+    flow = load_flow("materialize")
+    mounts = BeadsMount(worktree, tmp_path / "run")
+    process = ContainerProcess(tmp_path / "launcher")
+    with mounts.scope():
+        worker = mounts.process(
+            process, flow, "materialize"
+        ).beads_source
+        assert worker == main / ".beads"
+        (worker / "state").write_text("Entwurf")
+        first = mounts.process(
+            process, flow, "materialize.review"
+        ).beads_source
+        assert (first / "state").read_text() == "Entwurf"
+
+        correction = mounts.process(
+            process, flow, "materialize.correction"
+        ).beads_source
+        assert correction == worker
+        (correction / "state").write_text("Korrektur")
+        second = mounts.process(
+            process, flow, "materialize.review"
+        ).beads_source
+        assert (second / "state").read_text() == "Korrektur"
+        assert first != second
+        assert first.is_relative_to(mounts.run_dir)
+        assert second.is_relative_to(mounts.run_dir)
+    assert list(mounts.run_dir.iterdir()) == []
+
+
+def test_investigate_gets_fresh_isolated_copy(tmp_path):
     main, worktree = _worktree(tmp_path)
     original = main / ".beads/state"
     original.write_text("Original")
+    flow = load_flow("investigate")
     mounts = BeadsMount(worktree, tmp_path / "runs/r")
     process = ContainerProcess(tmp_path / "launcher")
     with mounts.scope():
-        selected = mounts.process(
-            process, load_flow("investigate"), "investigate"
-        )
+        selected = mounts.process(process, flow, "investigate")
         source = selected.beads_source
         assert source.is_relative_to(mounts.run_dir)
         assert (source / "state").read_text() == "Original"
@@ -93,10 +124,11 @@ def test_investigate_write_gets_disposable_copy(tmp_path):
         )
         assert args[args.index("--beads-source") + 1] == str(source)
         assert args[-4:] == ["run", "bd", "show", "x-1"]
-        again = mounts.process(
-            process, load_flow("investigate"), "investigate"
-        )
-        assert again.beads_source == source
+        fresh = mounts.process(
+            process, flow, "investigate"
+        ).beads_source
+        assert fresh != source
+        assert (fresh / "state").read_text() == "Original"
         assert original.read_text() == "Original"
     assert not source.exists()
     assert list(mounts.run_dir.iterdir()) == []
@@ -116,6 +148,61 @@ def test_read_copy_is_removed_on_error(tmp_path):
         source = process.beads_source
         raise RuntimeError("Abbruch")
     assert not source.exists()
+
+
+def test_partial_copy_removed_after_second_read_error(
+    tmp_path, monkeypatch
+):
+    _, worktree = _worktree(tmp_path)
+    flow = load_flow("materialize")
+    mounts = BeadsMount(worktree, tmp_path / "run")
+    process = ContainerProcess(tmp_path / "launcher")
+
+    def fail_copy(_source, destination):
+        (destination / "teilkopie").mkdir(parents=True)
+        raise OSError("Kopieren fehlgeschlagen")
+
+    with (
+        pytest.raises(OSError, match="Kopieren fehlgeschlagen"),
+        mounts.scope(),
+    ):
+        first = mounts.process(process, flow, "materialize.review")
+        assert first.beads_source.is_dir()
+        monkeypatch.setattr(beads_module, "copytree", fail_copy)
+        mounts.process(process, flow, "materialize.review")
+    assert list(mounts.run_dir.iterdir()) == []
+
+
+def test_cleanup_error_is_noted_on_copy_error(tmp_path, monkeypatch):
+    _, worktree = _worktree(tmp_path)
+    flow = load_flow("investigate")
+    mounts = BeadsMount(worktree, tmp_path / "run")
+    process = ContainerProcess(tmp_path / "launcher")
+    directories = []
+
+    def fail_copy(_source, destination):
+        destination.mkdir()
+        raise OSError("Kopieren fehlgeschlagen")
+
+    def fail_cleanup(directory):
+        directories.append(directory)
+        raise PermissionError("Zugriff verweigert")
+
+    with (
+        monkeypatch.context() as patch,
+        pytest.raises(OSError, match="Kopieren fehlgeschlagen") as exc,
+        mounts.scope(),
+    ):
+        patch.setattr(beads_module, "copytree", fail_copy)
+        patch.setattr(
+            beads_module.TemporaryDirectory, "cleanup", fail_cleanup
+        )
+        mounts.process(process, flow, "investigate")
+
+    assert exc.value.__notes__ == [
+        "Beads-Lesekopie nicht entfernt: Zugriff verweigert",
+    ]
+    directories[0].cleanup()
 
 
 def test_write_binds_original(tmp_path):
