@@ -37,9 +37,11 @@ class InputMissingError(ValueError):
 @dataclass
 class Rendering:
     """Übergaben dieses Aufrufs aus ihrer Deklaration; ``subject``
-    ist die Eingabe der zuletzt gerenderten."""
+    ist die Eingabe der zuletzt gerenderten. ``read_issue`` liest den
+    Vorgang je gerenderter Übergabe neu, damit sie den Stand nach
+    einem Schreibzug zeigt; ein Lesefehler bleibt sichtbar."""
 
-    issue: BeadInput
+    read_issue: Callable[[], BeadInput]
     flow: Flow
     ops: PackageOps
     guidelines: Guidelines
@@ -68,15 +70,16 @@ class Rendering:
         checks = self.checks if "checks" in turn.context else None
         if isinstance(checks, PreflightConfigError):
             raise checks
+        issue = self.read_issue()
         if handoff_operation(self.flow, state) is not None:
             require_valid(
-                self.issue, self.flow, state, self.criteria_checks,
+                issue, self.flow, state, self.criteria_checks,
                 self.missing_recheck,
             )
             self.criteria_checks = None  # nur die erste Übergabe
             self.missing_recheck = False
         base = TurnInput(
-            self.issue,
+            issue,
             self.flow,
             state,
             attempt=attempt,

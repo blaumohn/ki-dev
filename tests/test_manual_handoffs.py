@@ -38,7 +38,9 @@ def test_every_step_prints_plain_handoff(bd, step, tmp_path):
     assert "Bead: x-1 - Titel [red]rot[/red]\n" in result.text
     assert "\x1b" not in result.text
     assert "GEHEIME" not in result.text
-    assert bd.calls == [["bd", "--readonly", "show", "x-1", "--json"]]
+    # Einmal vor Call (require_valid), einmal je gerenderter Übergabe.
+    show = ["bd", "--readonly", "show", "x-1", "--json"]
+    assert bd.calls == [show, show]
 
 
 def test_same_input_gives_same_output(bd, tmp_path):

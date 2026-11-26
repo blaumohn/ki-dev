@@ -121,7 +121,8 @@ def test_step_stops_before_freeze_without_git_inputs(tmp_path):
     assert [edge.event for edge in result["path"]] == ["PASS"]
     issue = BeadInput(id="x-1", title="Titel", description="D")
     rendering = Rendering(
-        issue, run.flow, ReviewOps(ReviewFlow(run.flow)), lambda _: (),
+        lambda: issue, run.flow, ReviewOps(ReviewFlow(run.flow)),
+        lambda _: (),
     )
     output = _output(rendering, Messenger(), result)
     assert output.state == "implement.freeze"

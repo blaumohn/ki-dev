@@ -121,7 +121,8 @@ def step_output(
     )
     package = Package.create(flow, ops, call)
     rendering = Rendering(
-        issue, flow, ops, guidelines, limit, checks=handoff_checks(
+        partial(read_issue, request.bead_id, Path.cwd()), flow, ops,
+        guidelines, limit, checks=handoff_checks(
             flow, partial(resolve_preflight, Path.cwd(), call.checks),
             call.preflight,
         ),

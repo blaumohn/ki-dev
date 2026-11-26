@@ -1,6 +1,7 @@
 """map, graph und materialize laufen über start und resume."""
 
 import json
+from dataclasses import replace
 from pathlib import Path
 
 import pytest
@@ -11,6 +12,7 @@ from ki_dev.adapter.executors.container import ContainerProcess
 from ki_dev.flow.model import load_flow
 from ki_dev.flow_ops import load_ops
 from ki_dev.ops.context.bead_input import BeadInput
+from ki_dev.ops.context.beads_reader import BeadsReadError
 from ki_dev.ops.git.finalizer import StaticFinalizer
 from ki_dev.runner import cli
 from ki_dev.runner.beads import BeadsMount
@@ -112,3 +114,132 @@ def test_map_without_source_refs_stops_before_agent_call(
     assert document["status"] == "stopped"
     assert "metadata.handoff.source_refs" in document["reason"]
     assert document["usage"]["calls"] == 0
+
+
+FIX = {
+    "event": "fix", "detail": "Kriterium schärfen",
+    "requirement_ref": "AC1",
+}
+CORRECTED = "1. Karte mit Fundstelle und Zeile"
+CORRECTED_TITLE = "Planung nach Korrektur"
+
+
+def _materialize_profile(tmp_path, project, reviews) -> Path:
+    path = _profile(tmp_path, project)
+    source = path.read_text(encoding="utf-8")
+    answers = json.dumps([json.dumps(item) for item in reviews])
+    source = source.replace(
+        'answers = ["{}"]', 'answers = ["{}", "{}"]'
+    ).replace(
+        "answers = " + json.dumps([json.dumps(PASS)]),
+        f"answers = {answers}",
+    )
+    path.write_text(source, encoding="utf-8")
+    return path
+
+
+def _worker_turns(tmp_path) -> int:
+    turns = tmp_path / "runs" / "planung" / "handoffs" / "turns"
+    if not turns.is_dir():
+        return 0
+    return len(list(turns.glob("*-worker*.md")))
+
+
+def _review_handoffs(tmp_path) -> list[str]:
+    turns = tmp_path / "runs" / "planung" / "handoffs" / "turns"
+    return [
+        path.read_text(encoding="utf-8")
+        for path in sorted(turns.glob("*-review*.md"))
+    ]
+
+
+def _written(tmp_path, *, complete=True):
+    """Stand des Vorgangs je Lesezugriff: vor dem ersten Worker-Zug nur
+    source_refs, danach vom Worker vervollständigt, nach dem
+    Korrekturzug mit geändertem Kriterientext und Titel (die erneute
+    Review-Übergabe von materialize zeigt vom Vorgang nur den Titel)."""
+    def read(*_args):
+        turns = _worker_turns(tmp_path)
+        if turns == 0 or not complete:
+            return BeadInput(
+                id="x-1", title="Planung", description="Notizen",
+                source_refs=["notizen.md:1"],
+            )
+        if turns == 1:
+            return _issue(["notizen.md:1"])
+        return replace(
+            _issue(["notizen.md:1"]),
+            title=CORRECTED_TITLE, acceptance_criteria=CORRECTED,
+        )
+    return read
+
+
+def _start_materialize(tmp_path, project, reviews):
+    return CliRunner().invoke(
+        cli.commands(load_flow("materialize"), tmp_path / "flow.toml"),
+        [
+            "start", "x-1",
+            "--profile",
+            str(_materialize_profile(tmp_path, project, reviews)),
+            "--run-id", "planung",
+            "--runs-dir", str(tmp_path / "runs"),
+        ],
+    )
+
+
+def test_review_reads_issue_written_by_worker(
+    tmp_path, project, monkeypatch
+):
+    monkeypatch.setattr(cli, "read_issue", _written(tmp_path))
+    result = _start_materialize(tmp_path, project, [PASS])
+    if result.exception:
+        raise result.exception
+    assert result.exit_code == 0, result.output
+    assert json.loads(result.stdout)["status"] == "finished"
+    assert len(_review_handoffs(tmp_path)) == 1
+
+
+def test_second_review_shows_corrected_issue(
+    tmp_path, project, monkeypatch
+):
+    monkeypatch.setattr(cli, "read_issue", _written(tmp_path))
+    result = _start_materialize(tmp_path, project, [FIX, PASS])
+    if result.exception:
+        raise result.exception
+    assert json.loads(result.stdout)["status"] == "finished"
+    first, second = _review_handoffs(tmp_path)
+    assert CORRECTED_TITLE not in first
+    assert f"Bead: x-1 - {CORRECTED_TITLE}" in second
+
+
+def test_review_stops_when_worker_left_criteria_missing(
+    tmp_path, project, monkeypatch
+):
+    monkeypatch.setattr(
+        cli, "read_issue", _written(tmp_path, complete=False)
+    )
+    result = _start_materialize(tmp_path, project, [PASS])
+    document = json.loads(result.stdout)
+    assert result.exit_code == 2, result.output
+    assert document["status"] == "stopped"
+    assert "BeadInputInvalidError" in document["reason"]
+    assert "acceptance_criteria" in document["reason"]
+    assert _review_handoffs(tmp_path) == []
+
+
+def test_read_error_reaches_caller_without_review_handoff(
+    tmp_path, project, monkeypatch
+):
+    written = _written(tmp_path)
+
+    def read(*args):
+        if _worker_turns(tmp_path):
+            raise BeadsReadError("bd show x-1 gescheitert")
+        return written(*args)
+
+    monkeypatch.setattr(cli, "read_issue", read)
+    result = _start_materialize(tmp_path, project, [PASS])
+    assert result.exit_code == 2, result.output
+    assert "bd show x-1 gescheitert" in result.output
+    assert _worker_turns(tmp_path) == 1
+    assert _review_handoffs(tmp_path) == []

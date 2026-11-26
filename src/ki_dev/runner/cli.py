@@ -293,7 +293,8 @@ def _runner(
     call = replace(call, finalizer=_finalizer(profile.finalization))
     package = Package.create(flow, ops, call, params=profile.params)
     rendering = Rendering(
-        issue, flow, ops, guideline_choice(flow),
+        partial(read_issue, issue.id, Path.cwd()), flow, ops,
+        guideline_choice(flow),
         load_base_max_chars(Path.cwd()),
         criteria_checks=criteria_checks(
             flow, lambda: resolve_checks().config.checks,

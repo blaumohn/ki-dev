@@ -91,3 +91,45 @@ def test_implement_template_rejects_missing_check_data():
         MissingTurnData, match="Übergabe braucht checks",
     ):
         hand_over(flow, state_turn(flow, "implement"), subject)
+
+
+
+def _review_rendering(*issues, criteria_checks=None):
+    from ki_dev.handoff.package import load_package_ops
+    from ki_dev.handoff.rendering import Rendering
+
+    flow = load_flow("materialize")
+    reads = iter(issues)
+    section = GuidelineSection("q.yaml", "regel", "Regel")
+    return Rendering(
+        lambda: next(reads), flow, load_package_ops(flow),
+        lambda _: (section,), criteria_checks=criteria_checks,
+    )
+
+
+def _stand(title, criteria):
+    return BeadInput(
+        id="x-1", title=title, description="D", design="E",
+        acceptance_criteria=criteria, source_refs=["a.md#L1-L2"],
+    )
+
+
+UNCOVERED = "1. [error] `python -m pytest tests/x.py`"
+
+
+def test_rendering_rereads_issue_but_vets_criteria_once():
+    from ki_dev.ops.context.bead_input import BeadInputInvalidError
+
+    with pytest.raises(BeadInputInvalidError, match="ohne \\[\\[tests"):
+        _review_rendering(
+            _stand("Stand", UNCOVERED), criteria_checks=()
+        ).text("materialize.review", {}, [])
+
+    rendering = _review_rendering(
+        _stand("Erster Stand", "1. [error] Fehler gemeldet"),
+        _stand("Zweiter Stand", UNCOVERED),
+        criteria_checks=(),
+    )
+    review = "materialize.review"
+    assert "Erster Stand" in rendering.text(review, {}, [])
+    assert "Zweiter Stand" in rendering.text(review, {}, [])

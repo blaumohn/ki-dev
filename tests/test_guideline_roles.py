@@ -318,7 +318,8 @@ def test_edge_turn_selects_its_own_role(tmp_path, monkeypatch):
         source_refs=["a.md#L1-L2"],
     )
     rendering = Rendering(
-        issue, flow, load_package_ops(flow), guideline_choice(flow),
+        lambda: issue, flow, load_package_ops(flow),
+        guideline_choice(flow),
     )
     text = rendering.text(edge.target, {}, [edge])
     assert _ids(rendering.subject.guidelines) == ["graph-task"]
@@ -364,7 +365,8 @@ def test_again_keeps_former_review_block(monkeypatch, phase, sha256):
         source_refs=["a.md#L1-L2"],
     )
     rendering = Rendering(
-        issue, flow, load_package_ops(flow), guideline_choice(flow),
+        lambda: issue, flow, load_package_ops(flow),
+        guideline_choice(flow),
     )
     text = rendering.text(f"{phase}.review", {}, [edge])
     block = render_guideline_block(rendering.subject.guidelines)

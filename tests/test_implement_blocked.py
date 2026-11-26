@@ -65,7 +65,7 @@ def make_run(tmp_path, answer, *, phase="implement", changed=False):
         source_refs=["quelle.md#L1"],
     )
     rendering = Rendering(
-        issue, flow, ops,
+        lambda: issue, flow, ops,
         lambda _turn: (GuidelineSection("test", "common", "Regel"),),
         checks=TEST_CHECKS,
     )
