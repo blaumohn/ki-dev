@@ -3,7 +3,7 @@ layout: page
 title: Arbeitsregeln für Agentensitzungen
 permalink: /de/policies/arbeitsregeln/
 ---
-<!-- Generiert aus docs/policies/arbeitsregeln.de.yaml mit scripts/render-guidelines.py; Änderungen dort vornehmen. -->
+<!-- Generiert aus .ki-dev/leitlinien/arbeitsregeln.de.yaml mit scripts/render-guidelines.py; Änderungen dort vornehmen. -->
 
 ## Leitlinien und ihre Pflege
 
@@ -22,7 +22,7 @@ verlinkten Seiten und werden vor Arbeiten an diesen Bereichen dort gelesen. Die 
 von Epic-Zugehörigkeit und Handoff-Schritt; Epic-Hinweise ergänzen
 bereichsspezifische Anforderungen.
 
-Projektweite Regeln in `docs/policies/*.de.yaml` pflegen (die verlinkten
+Projektweite Regeln in `.ki-dev/leitlinien/*.de.yaml` pflegen (die verlinkten
 Seiten erzeugt `scripts/render-guidelines.py`), nicht in einzelnen
 Aufträgen oder in AGENTS.md/CLAUDE.md duplizieren. Planung und
 Materialisierung berücksichtigen insbesondere Zuständigkeiten,

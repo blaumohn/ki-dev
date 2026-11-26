@@ -32,47 +32,47 @@ Diese Regeltexte gelten für diesen Schritt. Wende sie direkt
 an; lies ihre Quelldokumente dafür nicht erneut vollständig.
 Jeder Abschnitt nennt YAML-Quelle und Abschnitts-ID.
 
---- docs/policies/programmierleitlinie.de.yaml#common ---
+--- .ki-dev/leitlinien/programmierleitlinie.de.yaml#common ---
 ## Q0 common
 
 - Q0:common
 
---- docs/policies/programmierleitlinie.de.yaml#shared ---
+--- .ki-dev/leitlinien/programmierleitlinie.de.yaml#shared ---
 ## Q0 shared
 
 - Q0:shared
 
---- docs/policies/programmierleitlinie.de.yaml#graph-task ---
+--- .ki-dev/leitlinien/programmierleitlinie.de.yaml#graph-task ---
 ## Q0 graph-task
 
 - Q0:graph-task
 
---- docs/policies/technikleitlinie.de.yaml#common ---
+--- .ki-dev/leitlinien/technikleitlinie.de.yaml#common ---
 ## Q1 common
 
 - Q1:common
 
---- docs/policies/technikleitlinie.de.yaml#shared ---
+--- .ki-dev/leitlinien/technikleitlinie.de.yaml#shared ---
 ## Q1 shared
 
 - Q1:shared
 
---- docs/policies/technikleitlinie.de.yaml#graph-task ---
+--- .ki-dev/leitlinien/technikleitlinie.de.yaml#graph-task ---
 ## Q1 graph-task
 
 - Q1:graph-task
 
---- docs/policies/arbeitsregeln.de.yaml#common ---
+--- .ki-dev/leitlinien/arbeitsregeln.de.yaml#common ---
 ## Q2 common
 
 - Q2:common
 
---- docs/policies/arbeitsregeln.de.yaml#shared ---
+--- .ki-dev/leitlinien/arbeitsregeln.de.yaml#shared ---
 ## Q2 shared
 
 - Q2:shared
 
---- docs/policies/arbeitsregeln.de.yaml#graph-task ---
+--- .ki-dev/leitlinien/arbeitsregeln.de.yaml#graph-task ---
 ## Q2 graph-task
 
 - Q2:graph-task

@@ -47,62 +47,62 @@ Diese Regeltexte gelten für diesen Schritt. Wende sie direkt
 an; lies ihre Quelldokumente dafür nicht erneut vollständig.
 Jeder Abschnitt nennt YAML-Quelle und Abschnitts-ID.
 
---- docs/policies/programmierleitlinie.de.yaml#common ---
+--- .ki-dev/leitlinien/programmierleitlinie.de.yaml#common ---
 ## Q0 common
 
 - Q0:common
 
---- docs/policies/programmierleitlinie.de.yaml#shared ---
+--- .ki-dev/leitlinien/programmierleitlinie.de.yaml#shared ---
 ## Q0 shared
 
 - Q0:shared
 
---- docs/policies/programmierleitlinie.de.yaml#implement-task ---
+--- .ki-dev/leitlinien/programmierleitlinie.de.yaml#implement-task ---
 ## Q0 implement-task
 
 - Q0:implement-task
 
---- docs/policies/programmierleitlinie.de.yaml#implement-review ---
+--- .ki-dev/leitlinien/programmierleitlinie.de.yaml#implement-review ---
 ## Q0 implement-review
 
 - Q0:implement-review
 
---- docs/policies/technikleitlinie.de.yaml#common ---
+--- .ki-dev/leitlinien/technikleitlinie.de.yaml#common ---
 ## Q1 common
 
 - Q1:common
 
---- docs/policies/technikleitlinie.de.yaml#shared ---
+--- .ki-dev/leitlinien/technikleitlinie.de.yaml#shared ---
 ## Q1 shared
 
 - Q1:shared
 
---- docs/policies/technikleitlinie.de.yaml#implement-task ---
+--- .ki-dev/leitlinien/technikleitlinie.de.yaml#implement-task ---
 ## Q1 implement-task
 
 - Q1:implement-task
 
---- docs/policies/technikleitlinie.de.yaml#implement-review ---
+--- .ki-dev/leitlinien/technikleitlinie.de.yaml#implement-review ---
 ## Q1 implement-review
 
 - Q1:implement-review
 
---- docs/policies/arbeitsregeln.de.yaml#common ---
+--- .ki-dev/leitlinien/arbeitsregeln.de.yaml#common ---
 ## Q2 common
 
 - Q2:common
 
---- docs/policies/arbeitsregeln.de.yaml#shared ---
+--- .ki-dev/leitlinien/arbeitsregeln.de.yaml#shared ---
 ## Q2 shared
 
 - Q2:shared
 
---- docs/policies/arbeitsregeln.de.yaml#implement-task ---
+--- .ki-dev/leitlinien/arbeitsregeln.de.yaml#implement-task ---
 ## Q2 implement-task
 
 - Q2:implement-task
 
---- docs/policies/arbeitsregeln.de.yaml#implement-review ---
+--- .ki-dev/leitlinien/arbeitsregeln.de.yaml#implement-review ---
 ## Q2 implement-review
 
 - Q2:implement-review

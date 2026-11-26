@@ -19,7 +19,7 @@ from ki_dev.ops.context.guidelines import (
 )
 from ki_dev.ops.context.guidelines_source import load_guidelines
 from tests.fake_bd_command import BdScript
-from tests.guideline_fixtures import write_guidelines
+from tests.guideline_fixtures import SOURCES, write_guidelines
 from tests.handoff_fixtures import write_smoke_preflight
 from tests.turn_helpers import handoff_of, select_for, write_done
 
@@ -238,7 +238,8 @@ def test_review_report_is_not_counted_and_guidelines_follow(
 
 
 def _enlarge_guidelines(project: Path, filler: str) -> None:
-    for path in (project / "docs" / "policies").glob("*.de.yaml"):
+    for source in SOURCES:
+        path = project / source.path
         data = json.loads(path.read_text(encoding="utf-8"))
         for section in data["sections"]:
             section["text"] += "\n" + filler

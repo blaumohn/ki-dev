@@ -51,9 +51,11 @@ def live_project(live_paths, live_env, live_cli, live_task, live_files):
     run("bd", "init", "--quiet", "--prefix", "live",
         "--skip-agents", "--skip-hooks", "--non-interactive")
     write_guideline_config(target)
-    shutil.copytree(ROOT / "docs/policies", target / "docs/policies")
     for source in SOURCES:
-        shutil.copy2(ROOT / source.document, target / source.document)
+        for path in (source.path, source.document):
+            destination = target / path
+            destination.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copy2(ROOT / path, destination)
     bead = run(
         "bd", "create", live_task["title"],
         "--description", live_task["description"],

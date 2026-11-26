@@ -1,4 +1,4 @@
-# Quelle für docs/arbeitsregeln.de.md und die handoff-Übergaben.
+# Quelle unter .ki-dev/leitlinien/ für docs/arbeitsregeln.de.md und die handoff-Übergaben.
 # Nach Änderungen: scripts/render-guidelines.py (erzeugt das Markdown).
 # Ersetzt den Einstiegstext von AGENTS.md/CLAUDE.md (ki-dev-ablauf-zip.4).
 title: Arbeitsregeln für Agentensitzungen
@@ -64,7 +64,7 @@ sections:
       von Epic-Zugehörigkeit und Handoff-Schritt; Epic-Hinweise ergänzen
       bereichsspezifische Anforderungen.
 
-      Projektweite Regeln in `docs/policies/*.de.yaml` pflegen (die verlinkten
+      Projektweite Regeln in `.ki-dev/leitlinien/*.de.yaml` pflegen (die verlinkten
       Seiten erzeugt `scripts/render-guidelines.py`), nicht in einzelnen
       Aufträgen oder in AGENTS.md/CLAUDE.md duplizieren. Planung und
       Materialisierung berücksichtigen insbesondere Zuständigkeiten,

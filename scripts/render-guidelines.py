@@ -1,4 +1,4 @@
-"""Leitlinien-Markdown aus docs/policies/*.de.yaml erzeugen.
+"""Leitlinien-Markdown aus .ki-dev/leitlinien/*.de.yaml erzeugen.
 
 Standard schreibt abweichende Seiten; --check meldet Abweichungen
 ohne zu schreiben (Exit 1). Quellenfehler: Exit 1 (fehlend/unlesbar)

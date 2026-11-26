@@ -12,7 +12,11 @@ from ki_dev.ops.context.bead_input import BeadInput
 from ki_dev.ops.git.finalizer import StaticFinalizer
 from ki_dev.runner import cli
 from tests import test_runner_cli_package as base
-from tests.guideline_fixtures import REPO, write_guideline_config
+from tests.guideline_fixtures import (
+    REPO,
+    SOURCES,
+    write_guideline_config,
+)
 from tests.handoff_fixtures import _preflight_project
 from tests.test_runner_cli_package import invoke, profile, writing_mock
 
@@ -37,7 +41,10 @@ def _issue(monkeypatch, *criteria, refs=None):
 def _real_guidelines(root):
     """Echte Leitlinien: die Testquellen kennen investigate nicht."""
     write_guideline_config(root)
-    shutil.copytree(REPO / "docs", root / "docs")
+    for source in SOURCES:
+        target = root / source.path
+        target.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy2(REPO / source.path, target)
 
 
 def _start(tmp_path, project):

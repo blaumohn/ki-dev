@@ -155,7 +155,7 @@ def test_productive_step_appends_selected_guidelines(
         assert f"{prefix}:materialize-review" not in block
         assert f"{prefix}:implement-task" not in block
     assert (
-        "--- docs/policies/technikleitlinie.de.yaml#common ---\n"
+        "--- .ki-dev/leitlinien/technikleitlinie.de.yaml#common ---\n"
         "## Q1 common\n\n- Q1:common\n"
     ) in block
 
@@ -188,7 +188,7 @@ def test_missing_guideline_source_blocks_preflight(
     bd, tmp_path, monkeypatch, capsys,
 ):
     _preflight_project(tmp_path, checks=_OK_CHECK)
-    (tmp_path / "docs/policies/technikleitlinie.de.yaml").unlink()
+    (tmp_path / ".ki-dev/leitlinien/technikleitlinie.de.yaml").unlink()
     monkeypatch.chdir(tmp_path)
     with pytest.raises(Exit) as caught:
         write_done("implement")
@@ -196,7 +196,7 @@ def test_missing_guideline_source_blocks_preflight(
     out, err = capsys.readouterr()
     assert out == ""
     assert err == (
-        "Leitlinienquelle nicht lesbar: docs/policies/"
+        "Leitlinienquelle nicht lesbar: .ki-dev/leitlinien/"
         "technikleitlinie.de.yaml: nicht lesbar (FileNotFoundError)\n"
     )
     assert not (tmp_path / ".local").exists()
@@ -213,7 +213,9 @@ def test_invalid_guideline_source_exits_2_without_raw_text(
     bd, tmp_path, monkeypatch, capsys, content, problem
 ):
     _preflight_project(tmp_path, checks=_OK_CHECK)
-    source = tmp_path / "docs/policies/programmierleitlinie.de.yaml"
+    source = (
+        tmp_path / ".ki-dev/leitlinien/programmierleitlinie.de.yaml"
+    )
     source.write_text(content)
     monkeypatch.chdir(tmp_path)
     with pytest.raises(Exit) as caught:
@@ -223,7 +225,7 @@ def test_invalid_guideline_source_exits_2_without_raw_text(
     assert out == ""
     assert err.startswith(
         "Leitlinienquelle ungültig: "
-        "docs/policies/programmierleitlinie.de.yaml\n"
+        ".ki-dev/leitlinien/programmierleitlinie.de.yaml\n"
     )
     assert problem in err
     assert "GEHEIM" not in err

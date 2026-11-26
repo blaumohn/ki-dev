@@ -1,4 +1,4 @@
-# Quelle für docs/programmierleitlinie.de.md und die handoff-Übergaben.
+# Quelle unter .ki-dev/leitlinien/ für docs/programmierleitlinie.de.md und die handoff-Übergaben.
 # Nach Änderungen: scripts/render-guidelines.py (erzeugt das Markdown).
 title: Architektur- und Programmierleitlinien
 permalink: /de/policies/programmierleitlinien/

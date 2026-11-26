@@ -128,7 +128,7 @@ def test_empty_sources_are_explicit_in_both_runner_roles(
     assert len(calls) == 2
     for request in calls:
         assert NOTICE in request.prompt
-        assert "docs/policies" not in request.prompt
+        assert ".ki-dev/leitlinien" not in request.prompt
 
 
 def test_without_guideline_block_does_not_read_config(

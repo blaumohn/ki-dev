@@ -119,8 +119,8 @@ IMPLEMENT_IDS = (
     ),
 )
 BLOCK_SHA256 = (
-    "77f5295486342cde0b4d535858bbace0"
-    "4c0a92c27538f115d32a8e35f847ecc9"
+    "68d173c11e6c5e09d177100a0d5cf86a"
+    "41a955fafa73921e35e36427b3d7a4e0"
 )
 
 
@@ -342,12 +342,12 @@ def _flow_with_edge_guidelines(name):
 @pytest.mark.parametrize(
     ("phase", "sha256"),
     [
-        ("map", "0a80e1a845885d45fd10ff248d0e9a15"
-         "6963af2e365d46f76b75bac249ef176f"),
-        ("graph", "f784f48b888c535962005f1e11ae8501"
-         "6c6331d267fd2c630d81c3bf3983e15c"),
-        ("materialize", "f784f48b888c535962005f1e11ae8501"
-         "6c6331d267fd2c630d81c3bf3983e15c"),
+        ("map", "457ce9631a0772f531be7b2dc78c0fcf"
+         "029f30d50ab06b6896528a7164dd20da"),
+        ("graph", "a0d5714831f0aa830289532d8ffd05d3"
+         "2bac892555ab632cac595eeb0f908d80"),
+        ("materialize", "a0d5714831f0aa830289532d8ffd05d3"
+         "2bac892555ab632cac595eeb0f908d80"),
         ("implement", BLOCK_SHA256),
     ],
 )

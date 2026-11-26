@@ -38,47 +38,47 @@ Diese Regeltexte gelten für diesen Schritt. Wende sie direkt
 an; lies ihre Quelldokumente dafür nicht erneut vollständig.
 Jeder Abschnitt nennt YAML-Quelle und Abschnitts-ID.
 
---- docs/policies/programmierleitlinie.de.yaml#common ---
+--- .ki-dev/leitlinien/programmierleitlinie.de.yaml#common ---
 ## Q0 common
 
 - Q0:common
 
---- docs/policies/programmierleitlinie.de.yaml#shared ---
+--- .ki-dev/leitlinien/programmierleitlinie.de.yaml#shared ---
 ## Q0 shared
 
 - Q0:shared
 
---- docs/policies/programmierleitlinie.de.yaml#map-task ---
+--- .ki-dev/leitlinien/programmierleitlinie.de.yaml#map-task ---
 ## Q0 map-task
 
 - Q0:map-task
 
---- docs/policies/technikleitlinie.de.yaml#common ---
+--- .ki-dev/leitlinien/technikleitlinie.de.yaml#common ---
 ## Q1 common
 
 - Q1:common
 
---- docs/policies/technikleitlinie.de.yaml#shared ---
+--- .ki-dev/leitlinien/technikleitlinie.de.yaml#shared ---
 ## Q1 shared
 
 - Q1:shared
 
---- docs/policies/technikleitlinie.de.yaml#map-task ---
+--- .ki-dev/leitlinien/technikleitlinie.de.yaml#map-task ---
 ## Q1 map-task
 
 - Q1:map-task
 
---- docs/policies/arbeitsregeln.de.yaml#common ---
+--- .ki-dev/leitlinien/arbeitsregeln.de.yaml#common ---
 ## Q2 common
 
 - Q2:common
 
---- docs/policies/arbeitsregeln.de.yaml#shared ---
+--- .ki-dev/leitlinien/arbeitsregeln.de.yaml#shared ---
 ## Q2 shared
 
 - Q2:shared
 
---- docs/policies/arbeitsregeln.de.yaml#map-task ---
+--- .ki-dev/leitlinien/arbeitsregeln.de.yaml#map-task ---
 ## Q2 map-task
 
 - Q2:map-task

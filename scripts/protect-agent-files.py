@@ -54,7 +54,7 @@ def _handle(path: Path, name: str, check: bool) -> list[str]:
     if info.st_size:
         return [
             f"{name}: nicht leer ({info.st_size} Bytes); Einstiegstext "
-            "gehört nach docs/policies/*.de.yaml. Mit "
+            "gehört nach .ki-dev/leitlinien/*.de.yaml. Mit "
             f"`git checkout -- {name}` zurücksetzen, nicht schützen."
         ]
     if not check:

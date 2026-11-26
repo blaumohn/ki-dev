@@ -76,13 +76,15 @@ def test_sources_keep_fixed_order_and_markdown():
     selected = select_for(_documents(), "implement")
     sources = [s.source for s in selected]
     assert sources == sorted(sources, key=sources.index)
-    assert sources[0] == "docs/policies/programmierleitlinie.de.yaml"
+    assert sources[0] == (
+        ".ki-dev/leitlinien/programmierleitlinie.de.yaml"
+    )
     assert [str(source.path) for source in SOURCES] == [
-        "docs/policies/programmierleitlinie.de.yaml",
-        "docs/policies/technikleitlinie.de.yaml",
-        "docs/policies/arbeitsregeln.de.yaml",
+        ".ki-dev/leitlinien/programmierleitlinie.de.yaml",
+        ".ki-dev/leitlinien/technikleitlinie.de.yaml",
+        ".ki-dev/leitlinien/arbeitsregeln.de.yaml",
     ]
-    assert sources[-1] == "docs/policies/arbeitsregeln.de.yaml"
+    assert sources[-1] == ".ki-dev/leitlinien/arbeitsregeln.de.yaml"
     assert selected[0].text == "## Q0 common\n\n- Q0:common"
 
 # Phasenschwerpunkte (Geltungsbereich): nur dort zugeordnet; alle
@@ -329,20 +331,30 @@ def test_rendered_document_keeps_front_matter_and_marks_generation():
     text = render_guideline_documents((document,))[SOURCE.document]
     assert text.startswith(
         "---\nlayout: page\ntitle: Titel Q0\npermalink: /de/Q0/\n---\n"
-        "<!-- Generiert aus docs/policies/programmierleitlinie.de.yaml"
+        "<!-- Generiert aus "
+        ".ki-dev/leitlinien/programmierleitlinie.de.yaml"
     )
     assert "## Q0 common\n\n- Q0:common\n\n## Q0 shared" in text
     assert text.endswith("- Q0:implement-review\n")
 
-def test_sync_writes_then_check_detects_drift_without_writing(tmp_path):
+@pytest.fixture
+def render_root(tmp_path):
     write_guidelines(tmp_path)
-    assert len(sync_guideline_documents(tmp_path, check=False)) == len(
-        SOURCES
-    )
-    assert sync_guideline_documents(tmp_path, check=True) == ()
-    target = tmp_path / SOURCE.document
+    for source in SOURCES:
+        (tmp_path / source.document).parent.mkdir(
+            parents=True, exist_ok=True
+        )
+    return tmp_path
+
+def test_sync_writes_then_check_detects_drift_without_writing(
+    render_root,
+):
+    written = sync_guideline_documents(render_root, check=False)
+    assert len(written) == len(SOURCES)
+    assert sync_guideline_documents(render_root, check=True) == ()
+    target = render_root / SOURCE.document
     target.write_text("von Hand geändert\n")
-    assert sync_guideline_documents(tmp_path, check=True) == (
+    assert sync_guideline_documents(render_root, check=True) == (
         SOURCE.document,
     )
     assert target.read_text() == "von Hand geändert\n"
@@ -359,14 +371,14 @@ def _script(*args):
         check=False,
     )
 
-def test_script_check_exits_1_on_drift_and_writes_nothing(tmp_path):
-    write_guidelines(tmp_path)
-    result = _script("--check", "--root", str(tmp_path))
+def test_script_check_exits_1_on_drift_and_writes_nothing(render_root):
+    root_args = ("--root", str(render_root))
+    result = _script("--check", *root_args)
     assert result.returncode == 1
     assert "docs/programmierleitlinie.de.md: weicht ab" in result.stdout
-    assert not (tmp_path / SOURCE.document).exists()
-    assert _script("--root", str(tmp_path)).returncode == 0
-    assert _script("--check", "--root", str(tmp_path)).returncode == 0
+    assert not (render_root / SOURCE.document).exists()
+    assert _script(*root_args).returncode == 0
+    assert _script("--check", *root_args).returncode == 0
 
 def test_script_reports_contract_error_with_exit_2(tmp_path):
     write_guidelines(tmp_path)

@@ -1,6 +1,6 @@
 [guidelines]
 sources = [
-  { yaml = "docs/policies/programmierleitlinie.de.yaml", document = "docs/programmierleitlinie.de.md" },
-  { yaml = "docs/policies/technikleitlinie.de.yaml", document = "docs/technikleitlinie.de.md" },
-  { yaml = "docs/policies/arbeitsregeln.de.yaml", document = "docs/arbeitsregeln.de.md" },
+  { yaml = ".ki-dev/leitlinien/programmierleitlinie.de.yaml", document = "docs/programmierleitlinie.de.md" },
+  { yaml = ".ki-dev/leitlinien/technikleitlinie.de.yaml", document = "docs/technikleitlinie.de.md" },
+  { yaml = ".ki-dev/leitlinien/arbeitsregeln.de.yaml", document = "docs/arbeitsregeln.de.md" },
 ]
