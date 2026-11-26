@@ -4,13 +4,17 @@ from __future__ import annotations
 
 import subprocess
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 
+from ki_dev.adapter.contract import AgentTurnError
 from ki_dev.adapter.executors import ClaudeCliAdapter, ContainerProcess
+from ki_dev.adapter.executors import base as base_module
 from ki_dev.adapter.executors import container as container_module
 from ki_dev.adapter.executors.contract import (
     Effort,
+    TurnBudget,
     TurnRequest,
     TurnResult,
     TurnStatus,
@@ -97,6 +101,125 @@ def test_adapter_call_and_version_probe_run_in_container(
     assert all(argv[0] == str(LAUNCHER) for argv, _ in calls)
     assert calls[1][0][-2:] == ["claude", "--version"]
     assert "--workdir" in calls[2][0]
+
+
+def _metered_request(workdir, process, timeout_s):
+    return TurnRequest(
+        session_id="s",
+        message="m",
+        model="sonnet",
+        effort=Effort.MEDIUM,
+        workdir=workdir,
+        budget=TurnBudget(timeout_s=timeout_s),
+        process=process,
+    )
+
+
+def _timed_launcher(monkeypatch, *steps):
+    elapsed = 0.0
+    clock = SimpleNamespace(monotonic=lambda: elapsed)
+    monkeypatch.setattr(base_module, "time", clock)
+    monkeypatch.setattr(container_module, "time", clock)
+    responses = iter(steps)
+    calls = []
+
+    def run(argv, *, timeout_s, **_kwargs):
+        nonlocal elapsed
+        calls.append((argv, timeout_s))
+        duration, result = next(responses)
+        elapsed += duration
+        return result
+
+    monkeypatch.setattr(container_module, "run_cli_turn", run)
+    return calls
+
+
+def _unexpected_process(*_args, **_kwargs):
+    pytest.fail("Der Adapter muss request.process verwenden")
+
+
+@pytest.mark.parametrize(
+    ("total", "visibility_s", "launcher_limits"),
+    [(90.0, 12.0, [60.0, 48.0, 70.0]), (15.0, 5.0, [15.0, 10.0, 2.0])],
+    ids=["container-limit", "total-limit"],
+)
+def test_metered_container_probe_shares_deadline_with_turn(
+    monkeypatch, tmp_path, total, visibility_s, launcher_limits,
+):
+    adapter = ClaudeCliAdapter(runner=_unexpected_process)
+    process = ContainerProcess(LAUNCHER)
+    request = _metered_request(tmp_path, process, total)
+    version_output = f"{adapter.cli_version_pin} (Claude Code)"
+    turn_result = _result(stdout="fertig")
+    calls = _timed_launcher(
+        monkeypatch,
+        (visibility_s, _result()),
+        (8.0, _result(stdout=version_output)),
+        (0.0, turn_result),
+    )
+
+    version, result, turn_ran = adapter.send_metered_turn(request)
+
+    assert version == adapter.cli_version_pin
+    assert result == turn_result
+    assert turn_ran
+    visibility, probe, turn = [argv for argv, _ in calls]
+    assert visibility[-3:-1] == ["test", "-f"]
+    assert probe[-2:] == ["claude", "--version"]
+    assert turn[turn.index("run") + 1] == "claude"
+    assert "--output-format" in turn
+    assert [timeout for _, timeout in calls] == launcher_limits
+
+
+def test_local_request_process_keeps_local_probe_limit(
+    monkeypatch, tmp_path,
+):
+    adapter = ClaudeCliAdapter(runner=ContainerProcess(LAUNCHER))
+    container_calls = _timed_launcher(monkeypatch)
+    local_calls = []
+    version_output = f"{adapter.cli_version_pin} (Claude Code)"
+
+    def local(argv, *, timeout_s, **_kwargs):
+        local_calls.append((argv, timeout_s))
+        return _result(stdout=version_output)
+
+    request = _metered_request(tmp_path, local, 90.0)
+    _, _, turn_ran = adapter.send_metered_turn(request)
+
+    assert turn_ran
+    assert len(local_calls) == 2
+    assert local_calls[0] == (["claude", "--version"], 10.0)
+    assert container_calls == []
+
+
+def test_metered_container_probe_timeout_reports_timeout_and_skips_turn(
+    monkeypatch, tmp_path,
+):
+    adapter = ClaudeCliAdapter(runner=_unexpected_process)
+    process = ContainerProcess(LAUNCHER)
+    request = _metered_request(tmp_path, process, 15.0)
+    timeout = TurnResult(
+        TurnStatus.TIMEOUT, None, "", "", (), 10.0,
+        error="Zeitüberschreitung nach 10s",
+    )
+    calls = _timed_launcher(
+        monkeypatch,
+        (5.0, _result()),
+        (10.0, timeout),
+        (0.0, _result()),
+    )
+
+    result = adapter.send_turn(request)
+
+    assert not result.ok
+    message = str(AgentTurnError(result))
+    assert "Versionsprobe fehlgeschlagen (timeout)" in message
+    visibility, probe, stop = [argv for argv, _ in calls]
+    assert visibility[-3:-1] == ["test", "-f"]
+    assert probe[-2:] == ["claude", "--version"]
+    name = probe[probe.index("--name") + 1]
+    assert stop == [str(LAUNCHER), "stop", name]
+    assert [timeout_s for _, timeout_s in calls] == [15.0, 10.0, 30.0]
 
 
 def test_missing_workdir_is_refused(calls):

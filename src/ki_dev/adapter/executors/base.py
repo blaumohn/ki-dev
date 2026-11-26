@@ -120,9 +120,13 @@ class CliAdapter(ABC):
         auf ``NONZERO_EXIT`` abbilden (siehe ``TurnStatus``-Docstring:
         die vier Status sind bewusst disjunkt)."""
         total = self._bound_timeout_s(request)
+        runner = request.process or self._runner
+        probe_timeout = getattr(
+            runner, "version_probe_timeout_s", VERSION_PROBE_TIMEOUT_S
+        )
         start = time.monotonic()
         cli_version = self.probe_executed_version(
-            request, min(VERSION_PROBE_TIMEOUT_S, total)
+            request, min(probe_timeout, total)
         )
         if isinstance(cli_version, TurnResult):
             return None, cli_version, False

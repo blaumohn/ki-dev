@@ -12,6 +12,7 @@ import sys
 import time
 from dataclasses import dataclass, field, replace
 from pathlib import Path
+from typing import ClassVar
 from uuid import uuid4
 
 from ki_dev.deltas import HOST_GIT, run_command
@@ -44,6 +45,8 @@ class ContainerProcess:
     nicht in den Container. Der Name je Aufruf erlaubt das Entfernen,
     wenn der Docker-Client stirbt, der Container aber weiterliefe.
     """
+
+    version_probe_timeout_s: ClassVar[float] = 60.0
 
     launcher: Path
     references: tuple[Path, ...] = ()
