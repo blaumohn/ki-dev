@@ -1,0 +1,6 @@
+Die Frage ${package} hat das Versuchslimit erreicht: Der Leser gab
+keine Antwort in der verlangten Form.
+Prüfmeldung: ${check_message}
+
+Antworte mit {"event":"skip"} zum Überspringen oder mit {"event":"retry"}
+für weitere Versuche dieser Frage.

@@ -32,7 +32,8 @@ from tests.series_fixtures import (
 )
 
 PACKAGES = (
-    "implement_recheck", "kurz", "reihe", "schichten", "umgebung",
+    "blindtest", "implement_recheck", "kurz", "reihe", "schichten",
+    "umgebung",
 )
 
 

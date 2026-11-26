@@ -1,0 +1,82 @@
+# Blindtest: Ein Leser ohne Werkzeuge beantwortet je Aufruf eine Frage
+# allein aus einem Text. ki-dev schreibt Text und Frage wörtlich in die
+# Nachricht (Muster reihe: assignment_text, package_text), deshalb
+# genügt ein Modellserver hinter dem Executor openai-http. Danach
+# vergleicht die Auswertung (Rolle review) alle Antworten mit den
+# Sollantworten; jede verfehlte Frage zeigt eine Stelle, die einem neuen
+# Leser nicht reicht.
+#
+# (a) Datenordner: ein eigenes Git-Repo mit mindestens einem Commit und
+#     einer Git-Identität (user.name, user.email) für die Finalisierung.
+#     Darin liegen:
+#     - der geprüfte Text (params.take.auftrag, Standard README.md),
+#     - fragen/NN.txt (fragen/01.txt, fragen/02.txt, …) mit je einer Frage,
+#     - soll.md mit je Frage einer Überschrift „## fragen/NN.txt“ und
+#       darunter der Sollantwort. soll.md liest nur die Auswertung, der
+#       Leser sieht sie nie.
+# (b) pyproject.toml im Datenordner mit
+#         [tool.ki-dev.handoff]
+#         base_max_chars = 12000
+#     Text und Frage überschreiten sonst die Standardgrenze von 5000
+#     Zeichen. inline_chars (params.take) begrenzt jede einzelne Datei,
+#     base_max_chars die ganze Übergabe. Ein Text unter inline_chars, aber
+#     über base_max_chars endet mit „Basisübergabe zu lang“.
+# (c) Profil: worker mit executor = "openai-http" und base_url, model,
+#     max_tokens des Modellservers; review ist ein Agent mit Lesezugriff.
+#     Verfehlt der Leser Fragen, hält der Lauf am Halt sample_decision an;
+#     der Normalfall ist dort resume RUN --answer '{"event":"accept"}'.
+# (d) Ergebnis: results/summary.json im Datenordner. results enthält die
+#     Antworten je Frage, accepted_sample_rejection die Befunde der
+#     Auswertung.
+name = "blindtest"
+ops = "./blindtest"
+start = "series"
+pattern_catalog = ["ki_dev:reihe"]
+
+[[phase]]
+id = "series"
+use = "reihe"
+next = "finished"
+template = { work = "work", decision = "decision", review = "review", sample_decision = "sample-decision" }
+
+[op.pruefen]
+do = "check_answer"
+input = ["package", "answer"]
+output = "check"
+events = ["passed", "rejected"]
+
+# auftrag ist der geprüfte Text, pakete sind die Fragen (je Datei eine).
+[op.take]
+do = "take"
+input = ["skipped"]
+output = { package = ["package"], assignment = ["assignment"], package_text = ["package_text"], assignment_text = ["assignment_text"], attempt_limit = ["attempt_limit"], usage_group = ["package"], packages = ["packages"] }
+events = ["selected", "exhausted"]
+params = { pakete = "fragen/*.txt", auftrag = "README.md", versuche = 2, inline_chars = 20000 }
+
+[op.publish]
+do = "series.publish"
+input = ["package", "answer"]
+output = {}
+success = "published"
+
+# Die Auswertung liest alle Antworten, nicht nur eine Stichprobe: Mit
+# n = 1000 erhält sie bei bis zu 1000 Fragen alle; für mehr Fragen setzt
+# das Profil [params.sample] n höher.
+[op.sample]
+do = "sample"
+input = ["packages", "skipped"]
+output = { sample = ["sample"] }
+events = ["drawn", "empty"]
+params = { n = 1000 }
+
+[op.discard]
+do = "series.discard"
+input = ["sample_rejection"]
+output = {}
+success = "discarded"
+
+[op.merge]
+do = "series.merge"
+input = ["packages", "skipped", "accepted_sample_rejection"]
+output = {}
+success = "merged"

@@ -1,0 +1,16 @@
+Werte einen Blindtest aus. Ein Leser ohne Werkzeuge und ohne Vorwissen
+hat je Frage nur den Text ${assignment} gesehen und allein daraus
+geantwortet. Unten stehen Paare aus Fragedatei und Antwortdatei; einen
+Diff gibt es nicht. Die Sollantworten stehen in soll.md, je Frage unter
+dem Namen ihrer Datei; der Leser kannte sie nicht.
+
+Lies den Text, jede Frage, ihre Antwort und ihre Sollantwort. Eine
+Antwort trifft, wenn sie der Sollantwort in der Sache entspricht und ihr
+Beleg im Text steht. Geprüft wird der Text, nicht der Leser: Jede
+verfehlte Frage zeigt eine Stelle, die einem neuen Leser nicht reicht.
+
+Antworte als JSON mit {"event":"PASS"}, wenn jede Antwort trifft. Sonst
+antworte mit event = "rejected" und im Feld findings je verfehlter Frage
+{"package": "PFAD DER FRAGEDATEI", "reason": "GRUND"}. Der Grund nennt,
+was der Leser antwortete, was richtig wäre und welche Stelle des Textes
+fehlt oder ihn fehlleitete.

@@ -1,0 +1,8 @@
+Der Leser hat diese Fragen nicht aus dem Text beantwortet:
+${sample_rejection}
+
+Antworte mit {"event":"accept"}, um die Befunde festzuhalten (Normalfall
+im Blindtest); sie stehen dann in results/summary.json unter
+accepted_sample_rejection. Antworte mit {"event":"correct"} nur, wenn
+eine Antwort technisch unbrauchbar ist: Dann verwirft ki-dev die
+genannten Antworten und fragt den Leser neu.

@@ -1,0 +1,14 @@
+Du liest einen Text zum ersten Mal und kennst sein Thema nicht.
+Beantworte die Frage allein aus dem Text. Nutze kein anderes Wissen und
+rate nicht. Beantwortet der Text die Frage nicht, lautet die Antwort
+genau: steht nicht im Text.
+
+TEXT (Anfang)
+${assignment_text}
+TEXT (Ende)
+
+FRAGE
+${package_text}
+
+Antworte mit genau einem JSON-Objekt und nichts sonst:
+{"event": "submitted", "answer": {"antwort": "deine Antwort in ein bis drei Sätzen", "beleg": "die Stelle des Textes, auf die du dich stützt, wörtlich abgeschrieben; leer, wenn die Antwort nicht im Text steht"}}
