@@ -18,6 +18,7 @@ BD_TIMEOUT_S = 10
 # Feste Fehlerangabe von ``bd show --json`` (bd 1.3) auf stdout, wenn
 # kein Bead zur ID existiert.
 _BD_NOT_FOUND = "no issues found matching the provided IDs"
+_BD_NO_DATABASE = b"Error: no beads database found"
 
 # Metadaten-Vertrag (Technikleitlinie): ``metadata`` und ``handoff``
 # dürfen fehlen, vorhanden müssen es Objekte sein. ``source_refs``
@@ -175,7 +176,7 @@ def _run_bd(args: list[str], workdir: Path, bead_id: str) -> str:
     except CommandNotFound:
         raise BeadsReadError("bd wurde nicht gefunden") from None
     try:
-        code, stdout = _run_bytes(command, workdir)
+        code, stdout, stderr = _run_bytes(command, workdir)
         text = stdout.decode("utf-8")
     except ProcessTimedOut:
         raise BeadsReadError(
@@ -188,23 +189,33 @@ def _run_bd(args: list[str], workdir: Path, bead_id: str) -> str:
             f"bd konnte nicht gelesen werden ({type(exc).__name__})"
         ) from None
     if code != 0:
-        raise BeadsReadError(_failure_message(code, text, bead_id))
+        raise BeadsReadError(
+            _failure_message(code, text, stderr, bead_id)
+        )
     return text
 
 
-def _run_bytes(command, workdir: Path) -> tuple[int, bytes]:
+def _run_bytes(command, workdir: Path) -> tuple[int, bytes, bytes]:
     """Plumbum ohne eigene Dekodierung: ``run`` würde nach der
     Locale-Kodierung mit errors="ignore" dekodieren und Zeichen still
     verlieren. Der Aufrufer dekodiert die Rohbytes strikt als UTF-8."""
     proc = command.popen(cwd=workdir)
     proc.custom_encoding = None
-    code, stdout, _stderr = run_proc(proc, None, BD_TIMEOUT_S)
-    return code, stdout
+    return run_proc(proc, None, BD_TIMEOUT_S)
 
 
-def _failure_message(code: int, stdout: str, bead_id: str) -> str:
-    # Feste Ursachen: bd-Ausgabe könnte Roh-JSON enthalten und wird nie
-    # übernommen, nur auf die bekannte Nicht-gefunden-Angabe geprüft.
+def _failure_message(
+    code: int, stdout: str, stderr: bytes, bead_id: str
+) -> str:
+    if (
+        code == 1
+        and not stdout
+        and _BD_NO_DATABASE in stderr.splitlines()
+    ):
+        return (
+            "bd findet für den Arbeitsordner keine Beads-Datenbank. "
+            "BEADS_DIR auf das .beads-Verzeichnis des Projekts setzen."
+        )
     if _is_not_found(stdout):
         return f"Bead {bead_id} nicht gefunden"
     return f"bd endete mit Exit-Code {code}"

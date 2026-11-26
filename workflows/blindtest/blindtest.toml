@@ -28,6 +28,11 @@
 # (d) Ergebnis: results/summary.json im Datenordner. results enthält die
 #     Antworten je Frage, accepted_sample_rejection die Befunde der
 #     Auswertung.
+#
+# Start aus dem Checkout für einen Datenordner ohne eigene Beads-Datenbank:
+# BEADS_DIR="${PROJEKT_ROOT}/.beads" ki-dev -f workflows/blindtest/blindtest.toml start BEAD_ID --profile PROFIL
+# PROJEKT_ROOT ist der absolute Pfad zum Projekt mit der Beads-Datenbank.
+# workdir im gewählten Profil muss auf den externen Git-Datenordner zeigen.
 name = "blindtest"
 ops = "./blindtest"
 start = "series"
