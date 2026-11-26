@@ -1,6 +1,7 @@
 import json
 import os
 import re
+import shutil
 import subprocess
 import sys
 import tomllib
@@ -14,8 +15,8 @@ from ki_dev.cli import main
 from ki_dev.runner import container
 from ki_dev.tool_versions import load_tool_versions
 from tests.bead_field_limits import (
-    assert_matching_lint_settings,
     check_field_limits,
+    path_without_pyyaml,
 )
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -56,6 +57,7 @@ def anlegen(tmp_path: Path, args: tuple[str, ...], *, relative=False):
             ),
             "HOME": str(tmp_path / "home"),
             "XDG_CONFIG_HOME": str(tmp_path / "home/.config"),
+            "PATH": path_without_pyyaml(tmp_path / "shim"),
         },
         capture_output=True,
         text=True,
@@ -69,21 +71,25 @@ def test_anlegen_installs_bead_field_limits(tmp_path):
     check_field_limits(Path(work), tmp_path / "home")
 
 
-@pytest.mark.parametrize(
-    ("target_limits", "reported_value"),
-    [({"design": 41}, "41"), ({}, "'<fehlt>'")],
-    ids=["abweichend", "fehlend"],
-)
-def test_lint_config_mismatch_reports_field_and_values(
-    target_limits, reported_value,
-):
-    source = {"max-chars": {"design": 40}, "max-chars-hint": {}}
-    target = {"max-chars": target_limits, "max-chars-hint": {}}
-    with pytest.raises(AssertionError) as error:
-        assert_matching_lint_settings(source, target)
-    assert str(error.value).splitlines()[0] == (
-        f"lint.max-chars.design: Ziel-Repo {reported_value}, ki-dev 40"
+def test_missing_lint_block_stops_before_bead(tmp_path):
+    clone = tmp_path / "klon"
+    shutil.copytree(ROOT / "examples", clone / "examples")
+    (clone / ".beads").mkdir()
+    (clone / ".beads/config.yaml").write_text("export.auto: false\n")
+    basis = tmp_path / "beispiele"
+    result = subprocess.run(
+        [str(clone / "examples/anlegen.sh"), "schichten"],
+        env={**os.environ, "KI_DEV_BEISPIELE": str(basis),
+             "HOME": str(tmp_path / "home")},
+        capture_output=True, text=True, check=False,
     )
+    assert result.returncode != 0
+    assert result.stdout == ""
+    assert result.stderr.splitlines()[-1] == (
+        f"Kein lint:-Block in {clone}/.beads/config.yaml."
+    )
+    assert list(basis.glob("*/app/.beads/config.yaml"))
+    assert not list(basis.glob("*/app/.beads/metadata.json"))
 
 
 @pytest.mark.parametrize("args", list(SOURCES), ids="-".join)

@@ -24,22 +24,12 @@ printf '%s\n' .ki-dev/ .beads.gate.lock __pycache__/ \
   >>.git/info/exclude  # profiles, Python cache
 git add . && git commit -q -m "is_newer()" &&
 mkdir -m 700 .beads &&
-printf '{}\n' >.beads/config.yaml &&  # bind bd init to the local configuration
+{ awk '/^lint:/{p=1;print;next} p&&/^[^[:space:]#]/{p=0} p' \
+    "$KI_DEV/.beads/config.yaml" >.beads/config.yaml &&  # local configuration for bd init: field limits only
+  test -s .beads/config.yaml ||
+  { echo "No lint: block in $KI_DEV/.beads/config.yaml." >&2; false; }; } &&
 BEADS_DIR="$PWD/.beads" BEADS_DB= BD_DB= \
   bd init --quiet --prefix app --stealth --non-interactive &&
-python3 - "$KI_DEV/.beads/config.yaml" <<'PY' &&
-import sys
-from pathlib import Path
-
-import yaml
-
-source = yaml.safe_load(Path(sys.argv[1]).read_text(encoding="utf-8"))
-target = Path(".beads/config.yaml")
-config = yaml.safe_load(target.read_text(encoding="utf-8"))
-for key in ("max-chars", "max-chars-hint"):
-    config.setdefault("lint", {})[key] = source["lint"][key]
-target.write_text(yaml.safe_dump(config, allow_unicode=True), encoding="utf-8")
-PY
 git worktree add -q -b work ../app-work &&  # the agents' worktree
 cd ../app-work &&
 BEAD="$(BEADS_DIR="$PWD/../app/.beads" BEADS_DB= BD_DB= \

@@ -23,7 +23,10 @@ from pathlib import Path
 import pytest
 from plumbum import local
 
-from tests.bead_field_limits import check_field_limits
+from tests.bead_field_limits import (
+    check_field_limits,
+    path_without_pyyaml,
+)
 
 ROOT = Path(__file__).resolve().parents[1]
 SCRIPTS = ROOT / "readme-scripts"
@@ -43,13 +46,53 @@ def test_readme_setup_installs_bead_field_limits(tmp_path, directory):
         TMPDIR=str(tmp_path), HOME=str(home),
         XDG_CONFIG_HOME=str(home / ".config"),
     ):
-        _, output, _ = local["bash"].run(
+        bash = local["bash"].with_env(
+            PATH=path_without_pyyaml(tmp_path / "shim"),
+        )
+        _, output, _ = bash.run(
             ["-euo", "pipefail", "-c", 'source "$1"; pwd',
              "bash", directory / "3-auftrag.sh"],
             cwd=ROOT, retcode=0, timeout=60,
         )
         assert config.read_bytes() == b"no-git-ops: false\n"
         check_field_limits(Path(output.splitlines()[-1]), home)
+
+
+@pytest.mark.parametrize(
+    "directory", [SCRIPTS, SCRIPTS / "en"], ids=["de", "en"],
+)
+@pytest.mark.parametrize(
+    "config", [b"export.auto: false\n", None],
+    ids=["ohne-lint", "fehlt"],
+)
+def test_readme_setup_stops_without_lint_block(
+    tmp_path, directory, config,
+):
+    # 3-auftrag.sh setzt KI_DEV="$PWD", die Quelle ist also das cwd.
+    source = tmp_path / "ki-dev"
+    (source / ".beads").mkdir(parents=True)
+    if config is not None:
+        (source / ".beads/config.yaml").write_bytes(config)
+    scratch = tmp_path / "tmp"
+    scratch.mkdir()
+    home = tmp_path / "home"
+    with local.env(
+        TMPDIR=str(scratch), HOME=str(home),
+        XDG_CONFIG_HOME=str(home / ".config"),
+    ):
+        _, output, errors = local["bash"].run(
+            ["-c", 'source "$1"; echo "status=$?"',
+             "bash", directory / "3-auftrag.sh"],
+            cwd=source, retcode=0, timeout=60,
+        )
+    status = output.splitlines()[-1]
+    assert status.startswith("status=") and status != "status=0"
+    # Befehle sind in de und en gleich (render-readme --check).
+    assert errors.splitlines()[-1] == (
+        f"No lint: block in {source}/.beads/config.yaml."
+    )
+    assert list(scratch.glob("*/app/.beads/config.yaml"))
+    assert not list(scratch.glob("*/app/.beads/metadata.json"))
 
 
 # Ein Besucher im selben Terminal; Rollen über inbox. Antworten an die
