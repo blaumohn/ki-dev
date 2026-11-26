@@ -3,10 +3,11 @@
 # ki-dev
 
 ki-dev baut und führt Abläufe für KI-Agenten aus: eine Ablauf-Fabrik,
-kein fester Dev-Review-Loop.
+kein fester Dev-Review-Loop. Gebaut für Einzelne und kleine Teams
+mit wenigen Abo-Konten.
 
-Beispiel des Pakets `implement`: Agenten melden Ereignisse, das Paket
-wählt die Kante.
+Beispiel `implement`: Agenten melden Ereignisse, das Paket
+bestimmt den nächsten Schritt.
 
 ```text
 Auftrag → Umsetzer ─done→ Tests → Prüfer ─PASS→ Ergebnis
@@ -17,60 +18,65 @@ Auftrag → Umsetzer ─done→ Tests → Prüfer ─PASS→ Ergebnis
 ## Warum
 
 - **Am Auftrag vorbei:** „Zum Kellner: Ich habe einen Fisch bestellt, und Sie bringen mir ein Kilo Erdnüsse!“ (19.11.)
-- **Unlösbares:** „Agenten hören in solchen Fällen nicht von selbst auf, sondern versuchen nur weitere Wege: hoher Token-Verbrauch.“ (19.09.)
+- **Unlösbares:** „Nicht lösbar heißt: Er kann es nicht lösen und soll das melden. Versucht er, die Datei zu ändern, ist das ein Misserfolg.“ (17.11.)
 - **Kontexte wachsen:** „Globale Prompts wie AGENTS.md heißen großer Overhead und Inkohärenz.“ (25.10.)
 - **Verbrauch:** „Der Token-Verbrauch ist der Herzschlag des Agenten.“ (19.09.)
 
-<sub>19.11. Quellen-Bead 9wr9 · 19.09. Quellen-Bead lfmz · 25.10. Quellen-Bead 1m7q · 19.09. Quellen-Bead lfmz</sub>
+<sub>19.11. Quellen-Bead 9wr9 · 17.11. Quellen-Bead t3oa · 25.10. Quellen-Bead 1m7q · 19.09. Quellen-Bead lfmz</sub>
 
 ## Was ki-dev tut
 
-**Ablauf-Fabrik.** Ein Paket aus Ablauf-TOML und eigenen Operationen
-legt Rollen und Kanten außerhalb des Gerüsts fest; das Gerüst führt
-den Ablauf als Zustandsmaschine aus. Das beim Start gewählte Profil
-besetzt die Rollen und setzt Prüfbefehle. Arbeitsarten:
-`implement` setzt um, `investigate` untersucht.
+**Ablauf-Fabrik.** Ein Ablauf ist ein Paket aus Ablauf-TOML und
+Operationen; es legt Rollen und Folgeschritte fest. Es wird beim Start
+gewählt (`-f NAME`) und kann außerhalb von ki-dev liegen; ki-dev selbst
+bleibt dafür unverändert. Das Profil besetzt Rollen und setzt
+Prüfbefehle. Arbeitsarten: `implement` setzt um, `investigate`
+untersucht, `materialize` macht einen Auftrag ausführungsreif.
 [K-01](tests/test_flow_package_external.py#L101)
 [K-02](tests/test_flow_package_own_ops.py#L228)
 [K-08](tests/test_investigate_flow.py#L72)
+[materialize.toml](src/ki_dev/flow/materialize.toml)
 
-**Übergabe je Aufruf.** Aus Auftrag, Rolle, Ablaufschritt und
-bisherigem Lauf erhält jeder Aufruf nur seinen Ausschnitt; ein globaler
-Prompt wächst und verdeckt das Wichtige.
+**Übergabe je Aufruf.** Aus Auftrag, Rolle, Ablaufschritt und Lauf
+erhält jeder Aufruf nur seinen Ausschnitt; ein globaler Prompt wächst
+und verdeckt das Wichtige.
 [Umsetzerübergabe](docs/beispiele/rounding/laeufe/rounding-1/handoff-worker.md)
 [K-03](tests/test_handoff_context.py#L70)
 
-**Verbrauch.** Für wenige Abo-Konten und kleines Budget begrenzt
-das Profil je Lauf Schritte, Agentenaufrufe, neue Tokens,
-Kosten und Restkontingent, je Sitzung die Kontextgröße. Eine erreichte
-Grenze oder ein fehlender Pflichtmesswert hält den Lauf an;
-`resume` setzt dort fort.
+**Verbrauch.** Das Profil begrenzt je Lauf Schritte, Agentenaufrufe,
+neue Tokens, Kosten und Restkontingent, je Sitzung die Kontextgröße.
+Eine erreichte Grenze oder ein fehlender Pflichtmesswert hält den Lauf
+an; `resume` setzt dort fort.
 [K-06](tests/test_runner_dispatch_budget.py#L274)
 [Fortsetzung](tests/test_runner_limits.py#L369)
 
-**Halt und unabhängige Prüfung.** Im Rundungslauf meldet der Umsetzer
-widersprüchliche Tests (`blocked`), statt zu raten; der Lauf hält bis
-zur Entscheidung des Menschen. Erst laufen die Tests ohne Modell, dann
-urteilt der Prüfer in getrennter Sitzung, nur lesend. Sonst braucht der Lauf keinen Menschen; Abnahme und
-Hochladen bleiben bei ihm.
+**Halt und unabhängige Prüfung.** Der Umsetzer meldet ein Hindernis
+(`blocked`), statt zu raten, im Rundungslauf widersprüchliche Tests.
+Der Lauf hält bis zur Antwort und setzt dort fort. Nur am Halt braucht
+ki-dev eine Antwort von außen, vom Menschen oder einem KI-Verwalter in
+seinem Auftrag; Abnahme und Hochladen bleiben beim Menschen.
 [Verlauf](docs/beispiele/rounding/laeufe/rounding-2/history.txt)
 [Entscheidung](docs/beispiele/rounding/laeufe/rounding-2/handoff-worker-after-decision.md)
-[Prüferübergabe](docs/beispiele/rounding/laeufe/rounding-1/handoff-review.md)
-[K-04](tests/test_review_gate_cli.py#L208)
 [K-05](tests/test_runner_cli_resume.py#L259)
 
-**Eigener Betrieb.** Ein schlanker KI-Verwalter startet und betreut
-Läufe mit den Befehlen eines Menschen (`start`, `resume`,
-`status`, `history`;
-[Stand a60a7afb](https://github.com/blaumohn/ki-dev/blob/a60a7afbf9b6e2ec046e2bb30b623c9087d3d988/README.md#ki-dev-an-sich-selbst)).
+Fehlgeschlagene Tests sperren Prüfung und Übernahme. Danach urteilt der
+Prüfer in eigener Sitzung: Er ändert nichts und sieht den Verlauf des
+Umsetzers nicht, nur Auftrag, Diff und Prüfbericht.
+[Prüferübergabe](docs/beispiele/rounding/laeufe/rounding-1/handoff-review.md)
+[K-04](tests/test_review_gate_cli.py#L208)
+
+**Eigener Betrieb.** Der Verwalter, ein KI-Agent, legt Aufträge
+an, startet und setzt Läufe fort (`start`, `resume`) und beantwortet
+Halte; ki-dev kennt diese Rolle nicht
+([Stand a60a7afb](https://github.com/blaumohn/ki-dev/blob/a60a7afbf9b6e2ec046e2bb30b623c9087d3d988/README.md#ki-dev-an-sich-selbst)).
 ki-dev ist so Hauptwerkzeug seiner Entwicklung: 223 Commits seit
 02.11. tragen `Generated-by: ki-dev`
-(Stand 342177c,
-`git log --oneline --grep='^Generated-by: ki-dev' | wc -l`). Eine
-einzelne Sitzung ohne ki-dev löschte Prüfungen
-([6fb726d](https://github.com/blaumohn/ki-dev/commit/6fb726d90a6ca67d81d97239d6ef8474da42760c),
-[d05fe10](https://github.com/blaumohn/ki-dev/commit/d05fe108dd2a237f5b35d694d821ec13703b8dd2));
-ein ki-dev-Lauf zog vier Verhaltensprüfungen nach
+(Stand 342177c:
+`git log --oneline --grep='^Generated-by: ki-dev' 342177c | wc -l`).
+Ein Fall: Ein starkes Modell (Claude Fable 5.2, Co-Autor in
+[6fb726d](https://github.com/blaumohn/ki-dev/commit/6fb726d90a6ca67d81d97239d6ef8474da42760c))
+löschte allein in einer Sitzung Prüfungen der Laufsteuerung, die
+bleiben sollten. Ein ki-dev-Lauf zog vier Verhaltensprüfungen nach
 ([d048a916](https://github.com/blaumohn/ki-dev/commit/d048a916e0f2dd7fac89a4d5eb59062e6924e82d)).
 Daher: Ablauf mit unabhängiger Prüfung statt einzelner Sitzung.
 
