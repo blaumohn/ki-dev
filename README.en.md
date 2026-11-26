@@ -2,63 +2,79 @@
 
 # ki-dev
 
-ki-dev runs repeatable workflows for AI agents in Git repositories.
+ki-dev builds and runs workflows for AI agents: a workflow factory,
+not a fixed dev-review loop.
+
+Example: the `implement` package; agents report events, the package
+picks transitions.
 
 ```text
-Task → [Work → Tests and review] ─┬→ Result
-                                  ├→ Rework → another round
-                                  └→ Pause → Human decides
+Task → Worker ─done→ Tests → Reviewer ─PASS→ Result
+          │                        └─fix→ another round
+          └─blocked→ Pause → Human decides → resume
 ```
 
-The **framework** runs workflows and provides shared building blocks
-such as handoffs to agents and run logs. A **workflow package** defines roles such
-as worker and reviewer, steps, and transitions in TOML and can provide
-its own Python operations. The **profile** selected at startup assigns
-roles, sets tests, and caps agent calls where ki-dev can count
-them. Packages and profiles live outside the framework. Bundled packages
-use the same framework: `implement` makes a change and checks it,
-`investigate` examines a question and has the finding reviewed,
-`materialize` makes a rough task ready to carry out.
+## Why
 
-## ki-dev develops ki-dev
+- **Missing the task:** “To the waiter: I ordered a fish, and you bring me a kilo of peanuts!” (19.11.)
+- **The unsolvable:** “Agents don't stop by themselves in such cases, but only try other ways: high token consumption.” (19.09.)
+- **Growing contexts:** “Global prompts like AGENTS.md mean large overhead and incoherence.” (25.10.)
+- **Consumption:** “Token consumption is the agent's heartbeat.” (19.09.)
 
-An investigation (`investigate`) found four behavior checks missing after
-two changes co-authored by the AI model Fable 5.2. An implementation
-(`implement`) restored them.
-[6fb726d: earlier workflow engine removed](https://github.com/blaumohn/ki-dev/commit/6fb726d90a6ca67d81d97239d6ef8474da42760c) ·
-[d05fe10: doc wording tests removed, among others](https://github.com/blaumohn/ki-dev/commit/d05fe108dd2a237f5b35d694d821ec13703b8dd2) ·
-[d048a916: checks restored](https://github.com/blaumohn/ki-dev/commit/d048a916e0f2dd7fac89a4d5eb59062e6924e82d)
+<sub>19.11. Quellen-Bead 9wr9 · 19.09. Quellen-Bead lfmz · 25.10. Quellen-Bead 1m7q · 19.09. Quellen-Bead lfmz</sub>
 
-## Where the workflows live
+## What ki-dev does
 
-[Bundled packages](src/ki_dev/flow/) · [additional workflows](workflows/)
+**Workflow factory.** A package of workflow TOML and own operations
+sets roles and transitions outside the framework, which runs it as a
+state machine. The profile chosen at startup assigns roles and sets
+checks. Kinds of work: `implement` changes, `investigate`
+examines.
+[K-01](tests/test_flow_package_external.py#L101)
+[K-02](tests/test_flow_package_own_ops.py#L228)
+[K-08](tests/test_investigate_flow.py#L72)
 
-The November 25, 2026 survey covered 265 runs on ki-dev and 20 on other
-repositories. Among them, demonstration runs covered `implement_recheck`
-(implementation with a second check) and `schichten` (implementation
-with a check per rule). Six more workflows are backed only by
-scripted answers or test fixtures.
+**Handoff per call.** Each call gets only its excerpt of task, role,
+workflow step, and run so far; a global prompt grows and hides what
+matters.
+[Worker handoff](docs/beispiele/rounding/laeufe/rounding-1/handoff-worker.md)
+[K-03](tests/test_handoff_context.py#L70)
 
-## What you can verify
+**Consumption.** For few subscriptions and small budgets,
+the profile caps steps, agent calls, fresh tokens, cost, and remaining
+quota per run, context size per session. A reached limit or
+missing required measurement pauses the run; `resume` continues there.
+[K-06](tests/test_runner_dispatch_budget.py#L274)
+[Resuming](tests/test_runner_limits.py#L369)
 
-- ki-dev starts external packages. [Test K-01](tests/test_flow_package_external.py#L101)
-- Packages can run their own operations. [Test K-02](tests/test_flow_package_own_ops.py#L228)
-- The workflow orders the sections of a handoff. [Test K-03](tests/test_handoff_context.py#L70)
-- Failing tests block integration. [Test K-04](tests/test_review_gate_cli.py#L208)
-- An answer resumes a paused run. [Test K-05](tests/test_runner_cli_resume.py#L259)
-- ki-dev caps agent calls where it can count them. [Test K-06](tests/test_runner_dispatch_budget.py#L274)
-- `workdir init` creates a repository with an open task and input file copies. [Test K-07](tests/test_workdir_init.py#L98)
-- `investigate` sends its finding for review. [Test K-08](tests/test_investigate_flow.py#L72)
+**Pause and independent review.** In the rounding run, the worker
+reports conflicting tests (`blocked`) instead of guessing; the run
+pauses until the human decides. Tests run first, without a model;
+then a read-only reviewer judges in a separate session. Otherwise the
+run needs no human; acceptance and pushing stay human.
+[History](docs/beispiele/rounding/laeufe/rounding-2/history.txt)
+[Decision](docs/beispiele/rounding/laeufe/rounding-2/handoff-worker-after-decision.md)
+[Reviewer handoff](docs/beispiele/rounding/laeufe/rounding-1/handoff-review.md)
+[K-04](tests/test_review_gate_cli.py#L208)
+[K-05](tests/test_runner_cli_resume.py#L259)
 
-## Rounding cents
+**Own operation.** A lean AI manager starts and tends runs with a
+human's commands (`start`, `resume`, `status`, `history`;
+[as of a60a7afb](https://github.com/blaumohn/ki-dev/blob/a60a7afbf9b6e2ec046e2bb30b623c9087d3d988/README.md#ki-dev-an-sich-selbst)).
+ki-dev is thus the main tool of its development: 223 commits since
+02.11. carry `Generated-by: ki-dev` (as of 342177c,
+`git log --oneline --grep='^Generated-by: ki-dev' | wc -l`). A single
+session without ki-dev deleted checks
+([6fb726d](https://github.com/blaumohn/ki-dev/commit/6fb726d90a6ca67d81d97239d6ef8474da42760c),
+[d05fe10](https://github.com/blaumohn/ki-dev/commit/d05fe108dd2a237f5b35d694d821ec13703b8dd2));
+a ki-dev run restored four behavior checks
+([d048a916](https://github.com/blaumohn/ki-dev/commit/d048a916e0f2dd7fac89a4d5eb59062e6924e82d)).
+Hence: workflows with independent review, not single sessions.
 
-Conflicting tests for halfway values pause the run. A person chooses to
-round halfway values up and corrects the task. The run resumes, checks
-the solution, and integrates it.
-[Run history](docs/beispiele/rounding/laeufe/rounding-2/history.txt) ·
-[Worker handoff](docs/beispiele/rounding/laeufe/rounding-1/handoff-worker.md) ·
-[Reviewer handoff](docs/beispiele/rounding/laeufe/rounding-1/handoff-review.md) ·
-[Handoff after the decision](docs/beispiele/rounding/laeufe/rounding-2/handoff-worker-after-decision.md)
+## Outlook
+
+Planned: the manager picks workflows and profiles itself, planning
+sessions get condensed, consumption becomes an operating signal.
 
 ## Try it
 
@@ -120,5 +136,10 @@ Code.
 <!-- /readme-script -->
 
 ## Project
+
+Workflows live in [src/ki_dev/flow/](src/ki_dev/flow/) and
+[workflows/](workflows/). `workdir init` creates a repository with an
+open task and input file copies
+([Test K-07](tests/test_workdir_init.py#L98)).
 
 [Project working rules (German)](docs/arbeitsregeln.de.md) · [MIT license](LICENSE)
