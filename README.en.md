@@ -26,15 +26,15 @@ Python function (op).
                           states, transitions, roles; own operations
                           e.g. implement_recheck: write → check → recompute
                                  │
- <a href="docs/beispiele/halt-bei-widerspruch.en.md#2-create-the-task">Task</a> ────────────▶ ┌────────────▼────────────┐ ─▶ <a href="docs/beispiele/halt-bei-widerspruch.en.md#6-check-the-result">result</a>
+ Task ────────────▶ ┌────────────▼────────────┐ ─▶ result
  input per run      │ ki-dev (framework)      │    rounding: tests green,
                     │ runs the flow, gives    │    PASS ─▶ main
                     │ each role its handoff,  │
-                    │ halts at gates and      │ ─▶ <a href="docs/beispiele/halt-bei-widerspruch.en.md#5-decide">halt</a>: you decide,
+                    │ halts at gates and      │ ─▶ halt: you decide,
                     │ limits                  │    resume continues
                     └────────────▲────────────┘
                                  │
-                 <a href="docs/beispiele/halt-bei-widerspruch.en.md#3-save-the-profile">Profile</a>  default.toml
+                 Profile  default.toml
                           who works, how strong, how much
 </pre>
 
@@ -44,7 +44,7 @@ Python function (op).
 |---|---|
 | [`implement`](src/ki_dev/flow/implement.toml) | code change: write, tests, review in a separate session, integration into `main` |
 | `investigate` | investigation: evidence is read-only, the result is in the answer |
-| [`map`, `graph`, `materialize`](docs/vertiefung.en.md#another-example-planning) | planning: source → topics → tasks → a task ready to implement |
+| `map`, `graph`, `materialize` | planning: source → topics → tasks → a task ready to implement |
 | [`implement_recheck`](workflows/implement_recheck/) | like `implement`; before `main`, ki-dev rechecks with cases the implementer does not see |
 | [`schichten`](workflows/schichten/) | like `implement`; the review judges every acceptance criterion separately (the package's own review question) |
 | [`reihe`](workflows/reihe/) | one assignment across many inputs: a fresh session per input, a sample is reviewed before merging |
@@ -63,14 +63,12 @@ with no change to the framework.
   the prompt.
 - **By whom:** a one-person project by
   [@blaumohn](https://github.com/blaumohn): design, flows and checks;
-  coding agents (Claude Code, Codex) implement and review
-  ([how it came about](#how-it-came-about)).
+  coding agents (Claude Code, Codex) implement and review.
 
 ## Contents
 
 <!-- readme-inhalt -->
 
-- [How it came about](#how-it-came-about)
 - [Problems and examples](#problems-and-examples)
   - [Check the implementation](#check-the-implementation)
   - [Halt on contradiction](#halt-on-contradiction)
@@ -88,22 +86,6 @@ with no change to the framework.
 - [License](#license)
 
 <!-- /readme-inhalt -->
-
-## How it came about
-
-ki-dev started on 28.08.2026 as a flow run by hand: blaumohn carried
-the outputs back and forth between a control session and a writing
-session before any code existed. This became a state machine, flows as
-data (in TOML since 05.10.) and the separation of framework and flow
-package; since 12.11. ki-dev has been restructuring itself with its own
-runs.
-
-Which observation and which decision came from him is shown in
-[How ki-dev came about](docs/entstehung.en.md), with wording, date and
-commit: from the first run that used 80 % of the quota in half an hour
-to the question why not Gas City.
-
-<p align="right"><a href="#contents">↑ Back to contents</a></p>
 
 ## Problems and examples
 
@@ -429,9 +411,6 @@ there and cannot reach the task (`bd show`); the run then stops before
 `main` instead of reporting `finished`.
 <!-- bead: zx8w -->
 
-The detailed guide [Stop on contradiction](docs/beispiele/halt-bei-widerspruch.en.md)
-shows a contradiction with a decision and `resume`.
-
 <p align="right"><a href="#contents">↑ Back to contents</a></p>
 
 ## Status
@@ -441,8 +420,7 @@ shows a contradiction with a decision and `resume`.
 | What | Checked | Limit | Evidence |
 |---|---|---|---|
 | **Framework without flow knowledge** | Role, phase and flow names such as `worker` or `implement` do not appear in the code of `runner/`, `ops/` and `handoff/`; they come from the flow files. | The shared pattern `reihe` names its roles `worker` and `review` itself. | [test](tests/test_schichten.py) |
-| **With real agents** | The status lines of [steps 4 to 7](docs/beispiele/halt-bei-widerspruch.en.md) come from the last run (`make readme-live`). For both tasks the test also checks `main` with cases that neither the test nor the task names. | – | [test](tests/readme/test_9_ergebnis.sh) |
-| **With scripted answers** | The demo completes correction, review and integration into `main`. The [minimal example](docs/beispiele/halt-bei-widerspruch.en.md) runs through to integration for every halt (question from `worker`, `decision` from `review`, test gate), the solvable task without a halt. | – | [demo test](tests/readme/test_8_demo.sh), [test](tests/test_readme_example_flow.py) |
+| **With scripted answers** | The demo completes correction, review and integration into `main`. | – | [demo test](tests/readme/test_8_demo.sh), [test](tests/test_readme_example_flow.py) |
 | **Test gate** | Failing tests from the profile block integration: the check report goes back to the implementer, and the review is not asked after a red check run. Once the write attempts (`worker_attempts`, default 12) are used up, the run halts for a human. Entries with `stage = "final"` run only in the final check run after `PASS` and block there in the same way. | Without `[[tests]]` in the profile there is nothing to block. | [test](tests/test_review_gate_cli.py) |
 | **Planning flows** | `map`, `graph` and `materialize` run through `start` and `resume` like `implement`; with scripted answers they reach `finished`. | No recording of a run with agents in the repository. | [test](tests/test_flow_map_start.py) |
 | **Review questions** | The review answers every review question in [`implement.toml`](src/ki_dev/flow/implement.toml). If an answer is missing or empty, ki-dev rejects the response and has the review repeated; after three protocol attempts (`protocol_attempts`) the run halts. | An answer of "not checked" does not halt the run yet: a `PASS` with green tests still goes to `main`. | [test](tests/test_review_findings.py) |
@@ -476,13 +454,13 @@ Flattening is planned for planning sessions:
 ## Extend it
 
 Custom flows combine TOML for steps, transitions and roles with Python
-for domain operations ([architecture](docs/vertiefung.en.md#architecture)).
+for domain operations.
 
 | You want … | Place |
 |---|---|
 | a custom flow | package in the search path `KI_DEV_FLOW_PATH`; run on their own with `ki-dev -f FLOW start` |
-| to connect another agent CLI | framework: an executor ([executors](docs/ausfuehrer.de.md#adapter-je-rolle), German) |
-| to change roles, models or limits | profile ([step 3](docs/beispiele/halt-bei-widerspruch.en.md#3-save-the-profile)) |
+| to connect another agent CLI | framework: an executor |
+| to change roles, models or limits | profile |
 
 <p align="right"><a href="#contents">↑ Back to contents</a></p>
 
@@ -498,7 +476,7 @@ In the folder `ki-dev` from the [setup](#1-set-up):
 ```bash
 make test          # pytest and ruff
 make spec-test     # requirement tests, red results are allowed
-make readme-check  # Docker check; updates README and deep dive
+make readme-check  # Docker check; updates README
 ```
 
 <p align="right"><sub>○ Not checked: developer commands; make readme-check is this run itself · <a href="tests/readme/test_7_entwickeln.sh">test</a></sub></p>
@@ -515,13 +493,9 @@ needs authenticated agent CLIs and uses tokens.
 **Edit documentation:** Commands and explanations live in
 [`readme-scripts/`](readme-scripts), translations in
 [`readme-scripts/en/`](readme-scripts/en).
-`.venv/bin/python scripts/render-readme.py` updates README and deep dive.
-`make readme-check` sets status and output from the Docker run;
-`make readme-live` sets them for
-[steps 4 to 7](docs/beispiele/halt-bei-widerspruch.en.md) with real agents.
+`.venv/bin/python scripts/render-readme.py` updates README.
+`make readme-check` sets status and output from the Docker run.
 
-For your own development runs:
-[install ki-dev separately from the source tree being edited](docs/vertiefung.en.md#runtime-installation-for-development-runs).
 `AGENTS.md` and `CLAUDE.md` are empty on purpose; ki-dev supplies the
 agents' starting context ([working rules](docs/arbeitsregeln.de.md),
 German).

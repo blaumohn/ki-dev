@@ -3,7 +3,7 @@
 # ```bash
 make test          # pytest and ruff
 make spec-test     # requirement tests, red results are allowed
-make readme-check  # Docker check; updates README and deep dive
+make readme-check  # Docker check; updates README
 # ```
 #
 # `make readme-live` does not start a container itself. To run it in the

@@ -3,7 +3,7 @@
 # an.
 #
 # Agenten und Tests laufen im Container; ki-dev, Git und Beads bleiben
-# auf dem Host ([Details](docs/ausfuehrer.de.md#agenten-im-container)).
+# auf dem Host.
 #
 # Weiter in `app-work`:
 #
@@ -51,8 +51,7 @@ EOF
 # ```
 #
 # - `executor` lässt sich je Rolle austauschen; vorhanden sind `claude`,
-#   `codex`, `openai-http`, `manual`, `inbox` und `mock`
-#   ([Executoren](docs/ausfuehrer.de.md#adapter-je-rolle)).
+#   `codex`, `openai-http`, `manual`, `inbox` und `mock`.
 # - `max_agent_calls` begrenzt die Agentenaufrufe des ganzen Laufs,
 #   Wiederholungen nach leeren oder ungültigen Antworten eingeschlossen
 #   (Standard 6). Grenzen je Aufruf (Zeit, Kosten, Kontingent) haben

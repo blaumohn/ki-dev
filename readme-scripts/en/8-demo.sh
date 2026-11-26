@@ -7,8 +7,5 @@
 make demo
 # ```
 #
-# The history comes from `ki-dev -f implement history`, as in
-# [step 6](docs/beispiele/halt-bei-widerspruch.en.md#6-check-the-result) of the minimal example. The
-# printed run directory contains the log and intermediate results. The
-# demo shows the control flow with scripted answers; what an agent
-# achieves is shown by the run in the minimal example.
+# The history comes from `ki-dev -f implement history`. The printed run
+# directory contains the log and intermediate results.

@@ -12,7 +12,7 @@ ki-dev -f implement "$BEAD" --run-id version-fix  # Profil default
 # | Antwort | Übergang in `implement` |
 # |---|---|
 # | `worker` fertig | Tests aus dem Profil ausführen; grün: `review` fragen; rot: Prüfbericht zurück an `worker`. |
-# | `worker` mit offener Frage (`blocked`) | Halt für dich ([Entscheiden](#5-entscheiden)), auch wenn schon Dateien geändert sind; Tests und `review` laufen dann nicht. |
+# | `worker` mit offener Frage (`blocked`) | Halt für dich, auch wenn schon Dateien geändert sind; Tests und `review` laufen dann nicht. |
 # | `review`: `fix` | Befund an `worker`; nach den zwei Korrekturrunden aus dem Profil Halt für dich. |
 # | `review`: `PASS` | Abschluss-Commit per Fast-Forward nach `main`. |
 # | `review`: `decision` | Für deine Entscheidung anhalten. |
@@ -21,5 +21,5 @@ ki-dev -f implement "$BEAD" --run-id version-fix  # Profil default
 # wer ihn auslöst, hängt von den Antworten ab: `"awaiting_input"`
 # nach einer Frage des `worker` oder `decision` des `review`,
 # `"paused_interactive"`, wenn Test-Tor oder Rundengrenze halten. Den
-# Grund zeigt `history` in [Schritt 5](#5-entscheiden); `main` bleibt
-# unverändert ([Halt und Fortsetzen](docs/ausfuehrer.de.md)).
+# Grund zeigt `history` in `9-entscheiden.sh`; `main` bleibt
+# unverändert.

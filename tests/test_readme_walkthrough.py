@@ -84,20 +84,15 @@ def test_prepare_repository_from_another_directory(tmp_path):
         assert ("deinem Team beitragen" in handoff) == (
             persona == "techlead"
         )
-    for relative in (
-        "docs/beispiele/halt-bei-widerspruch.de.md",
-        "docs/vertiefung.de.md",
-        "docs/ausfuehrer.de.md",
-        "tests/test_review_gate_cli.py",
-    ):
-        flat = relative.replace("/", "__")
-        assert (target / "pruefer" / flat).read_bytes() == (
-            REPO / relative
-        ).read_bytes()
-        assert (
-            f"{flat}  {relative}\n"
-            in (target / "pruefer/dateien.txt").read_text()
-        )
+    relative = "tests/test_review_gate_cli.py"
+    flat = relative.replace("/", "__")
+    assert (target / "pruefer" / flat).read_bytes() == (
+        REPO / relative
+    ).read_bytes()
+    assert (
+        f"{flat}  {relative}\n"
+        in (target / "pruefer/dateien.txt").read_text()
+    )
     assert (
         "Begründe mit Testcode."
         in (target / "pruefer/uebergabe.txt").read_text()

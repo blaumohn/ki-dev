@@ -20,7 +20,6 @@ import pytest
 ROOT = Path(__file__).resolve().parents[1]
 PAIRS = (
     ("README.md", "README.en.md"),
-    ("docs/vertiefung.de.md", "docs/vertiefung.en.md"),
 )
 EXPORT = ROOT / ".beads/issues.jsonl"
 PREFIX = "ki-dev-ablauf-"

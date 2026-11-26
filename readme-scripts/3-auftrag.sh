@@ -58,9 +58,8 @@ echo "$BEAD"
 # - **Der Widerspruch:** Kriterium 1 verlangt den Zahlenvergleich; die
 #   zweite Zeile von `tests.py` prüft noch den Textvergleich, und
 #   Kriterium 2 verbietet, sie zu ändern. Diesen Widerspruch löst nur
-#   ein Mensch; darauf ist das [Beispiel](docs/beispiele/halt-bei-widerspruch.de.md#überblick) angelegt.
+#   ein Mensch.
 # - **Form der Kriterien:** Sie sind nummeriert, und eines nennt mit
 #   `[error]` den Fehlerfall oder wie hier, warum keiner anfällt; sonst
 #   startet der Lauf nicht.
-# - **Zweiter Auftrag:** Den lösbaren
-#   legt [Schritt 7](#7-zweiter-auftrag-lösbar) an.
+# - **Zweiter Auftrag:** Den lösbaren legt `9-loesbar.sh` an.

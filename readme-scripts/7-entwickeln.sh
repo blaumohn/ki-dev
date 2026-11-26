@@ -3,7 +3,7 @@
 # ```bash
 make test          # pytest und ruff
 make spec-test     # Anforderungstests, rote Ergebnisse sind zulässig
-make readme-check  # Docker-Prüfung; aktualisiert README und Vertiefung
+make readme-check  # Docker-Prüfung; aktualisiert README
 # ```
 #
 # `make readme-live` startet selbst keinen Container. Für einen Echtlauf

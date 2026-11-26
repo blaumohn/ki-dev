@@ -16,8 +16,7 @@ ROOT = Path(__file__).resolve().parents[1]
 RENDER = "scripts/render-readme.py"
 DE = "readme-scripts/1-setup.sh"
 EN = "readme-scripts/en/1-setup.sh"
-READMES = ("README.md", "README.en.md")
-GUIDES = ("docs/vertiefung.de.md", "docs/vertiefung.en.md")
+READMES = {"README.md": DE, "README.en.md": EN}
 LATER = "2026-10-21T09:30:00Z"
 TEST = "tests/readme/test_1_setup.sh"
 DE_LINK = f'<a href="{TEST}">Test</a>'
@@ -81,14 +80,25 @@ def test_missing_script_fails(repo):
 
 
 @pytest.mark.parametrize("name", READMES)
-def test_script_without_block_fails(repo, name):
+def test_script_can_only_be_omitted_in_both_readmes(repo, name):
     readme = repo / name
-    script = DE if name == "README.md" else EN
-    marker = f"<!-- readme-script: {script} -->"
-    readme.write_text(readme.read_text().replace(marker, ""))
+    readme.write_text(BLOCK_RE.sub("", readme.read_text()))
     code, _, err = _render(repo, "--check")
     assert code == 1
-    assert f"{name}: kein Block für {script}" in err
+    assert f"{name}: kein Block für {READMES[name]}" in err
+    for path in map(repo.joinpath, READMES):
+        path.write_text(BLOCK_RE.sub("", path.read_text()))
+    assert _render(repo)[0] == 0
+
+
+def test_block_must_use_script_in_readme_language(repo):
+    readme = repo / "README.en.md"
+    readme.write_text(readme.read_text().replace(
+        f"<!-- readme-script: {EN} -->", f"<!-- readme-script: {DE} -->"
+    ))
+    code, _, err = _render(repo, "--check")
+    assert code == 1
+    assert f"README.en.md: {DE} gehört unter readme-scripts/en/" in err
 
 
 def test_line_comments_may_differ_between_languages(repo):
@@ -402,35 +412,13 @@ def test_separate_commands_need_separate_checked_sections(repo):
     assert "mehrere bash-Blöcke" in err
 
 
-def test_duplicate_source_across_documents_fails(repo):
-    guide = repo / GUIDES[0]
-    guide.write_text(guide.read_text() + _block(repo / READMES[0]))
+@pytest.mark.parametrize("name", READMES)
+def test_duplicate_source_in_readme_fails(repo, name):
+    readme = repo / name
+    readme.write_text(readme.read_text() + _block(readme))
     code, _, err = _render(repo, "--check")
     assert code == 1
-    assert f"{DE}: mehrfach eingebunden" in err
-
-
-def test_results_and_links_follow_a_section_into_the_guide(
-    repo, results
-):
-    _result(results, "8-demo", "passed")
-    assert _render(repo, "--write", results)[0] == 0
-    for name, status, setup in (
-        (
-            GUIDES[0],
-            "✓ Im leeren Container ausgeführt",
-            "1-einrichten",
-        ),
-        (GUIDES[1], "✓ Run in an empty container", "1-set-up"),
-    ):
-        text = (repo / name).read_text()
-        assert status in text
-        assert 'href="../tests/readme/test_8_demo.sh"' in text
-        readme = (
-            "README.en.md" if name.endswith(".en.md") else "README.md"
-        )
-        assert f"(../{readme}#{setup})" in text
-    assert _render(repo, "--check")[0] == 0
+    assert f"{name}: {READMES[name]}: mehrfach eingebunden" in err
 
 
 def _result(results, stem, ergebnis, **fields):
@@ -471,21 +459,21 @@ def test_live_result_is_marked_and_wins_over_the_container_stub(
     live = repo / "docs/beispiele/echtlauf"
     live.mkdir(parents=True, exist_ok=True)
     _result(
-        live, "9-ergebnis", "passed",
-        auszug=["Lauf version-fix: passed"],
+        live, "3-agenten", "passed",
+        auszug=['{"status": "finished"}'],
     )
     _result(
-        results, "9-ergebnis", "stub", grund_de="braucht Agenten",
+        results, "3-agenten", "stub", grund_de="braucht Agenten",
         grund_en="needs agents",
     )
     assert _render(repo, "--write", results)[0] == 0
     for name, status in (
-        ("docs/beispiele/halt-bei-widerspruch.de.md",
+        ("README.md",
          "<sub>✓ Mit echten Agenten ausgeführt · <a "),
-        ("docs/beispiele/halt-bei-widerspruch.en.md",
+        ("README.en.md",
          "<sub>✓ Run with real agents · <a href="),
     ):
         text = (repo / name).read_text()
         assert status in text
-        assert "Lauf version-fix: passed" in text
+        assert '{"status": "finished"}' in text
         assert "braucht Agenten" not in text

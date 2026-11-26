@@ -4,20 +4,14 @@ und gegen die Ausgabe geprüft."""
 from __future__ import annotations
 
 import copy
-from pathlib import Path
 
 from typer.testing import CliRunner
 
 from ki_dev.cli import app
-from ki_dev.flow.diagram import (
-    diagram_markers,
-    render_mermaid,
-    sync_diagrams,
-)
+from ki_dev.flow.diagram import render_mermaid
 from ki_dev.flow.model import HISTORY, load_flow, parse_flow
 from ki_dev.flow.validation import targets
 
-ROOT = Path(__file__).parent.parent
 IMPLEMENT = load_flow("implement")
 MAP = load_flow("map")
 
@@ -99,13 +93,6 @@ def test_output_is_deterministic():
     assert render_mermaid(MAP) == render_mermaid(
         load_flow("map")
     )
-
-
-def test_guide_diagrams_equal_generated_output():
-    for name in ("vertiefung.de.md", "vertiefung.en.md"):
-        text = (ROOT / "docs" / name).read_text(encoding="utf-8")
-        assert diagram_markers(text) == ["implement", "map"]
-        assert sync_diagrams(text, load_flow) == text
 
 
 def test_cli_prints_the_diagram():

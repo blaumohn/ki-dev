@@ -1,4 +1,4 @@
-"""Der Profilvertrag gilt auch für die dokumentierten Beispiele."""
+"""Der Profilvertrag gilt auch für die ausführbaren Beispiele."""
 
 import re
 from pathlib import Path
@@ -9,14 +9,8 @@ from ki_dev.runner.profile import ProfileError, load_profile
 
 ROOT = Path(__file__).resolve().parents[1]
 EXAMPLES = (
-    (
-        "docs/beispiele/halt-bei-widerspruch.de.md",
-        "readme-scripts/4-rollen.sh",
-    ),
-    (
-        "docs/beispiele/halt-bei-widerspruch.en.md",
-        "readme-scripts/en/4-rollen.sh",
-    ),
+    "readme-scripts/4-rollen.sh",
+    "readme-scripts/en/4-rollen.sh",
 )
 HEREDOC = re.compile(
     r"^cat >\.ki-dev/profiles/default\.toml <<'EOF'\n(.*?)^EOF$",
@@ -30,10 +24,9 @@ def _profile(path):
     return matches[0]
 
 
-@pytest.mark.parametrize(("readme", "script"), EXAMPLES)
-def test_example_loads_and_matches_readme(readme, script, tmp_path):
+@pytest.mark.parametrize("script", EXAMPLES)
+def test_example_profile_loads(script, tmp_path):
     content = _profile(script)
-    assert _profile(readme) == content
     path = tmp_path / "profile.toml"
     path.write_text(content, encoding="utf-8")
     profile = load_profile(path)
@@ -42,7 +35,7 @@ def test_example_loads_and_matches_readme(readme, script, tmp_path):
 
 
 def test_old_limits_layout_is_rejected(tmp_path):
-    content = _profile(EXAMPLES[0][1]).replace(
+    content = _profile(EXAMPLES[0]).replace(
         "[flow_limits]\nchanges_rounds = 2",
         "[limits]\nchanges_rounds = 2",
     ).replace("[limits]\nmax_agent_calls", "max_agent_calls")

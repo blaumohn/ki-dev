@@ -58,10 +58,8 @@ echo "$BEAD"
 # - **The contradiction:** Criterion 1 asks for the numeric comparison;
 #   the second line of `tests.py` still checks the text
 #   comparison, and criterion 2 forbids changing it. Only a human can
-#   resolve this contradiction; the [example](docs/beispiele/halt-bei-widerspruch.en.md#overview) is built
-#   for that.
+#   resolve this contradiction.
 # - **Form of the criteria:** They are numbered, and one names the
 #   failure case with `[error]` or, as here, why none applies; otherwise
 #   the run does not start.
-# - **Second task:** The solvable one
-#   comes in [step 7](#7-second-task-solvable).
+# - **Second task:** `9-loesbar.sh` creates the solvable one.

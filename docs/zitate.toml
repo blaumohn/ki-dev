@@ -7,8 +7,7 @@
 # datum       Tag der Nachricht (UTC).
 # bestaetigt  true: Der Autor hat Auswahl, Wortlaut und Datum bestätigt.
 #
-# scripts/autorzitate.py prüft: Jedes Zitat in README und docs/entstehung
-# steht hier mit demselben Wortlaut und Datum.
+# scripts/autorzitate.py prüft Wortlaut und Datum der README-Zitatblöcke.
 
 [[zitat]]
 datum = "18.11.2026"
@@ -58,7 +57,7 @@ bestaetigt = true
 de = "Eine Planungssitzung hat nach der Kompaktion kein vollständiges Transkript: 80 % der Planung sind Müll."
 en = "A planning session has no complete transcript after compaction: 80 % of the planning is rubbish."
 
-# Ab hier: Zitate der Seite docs/entstehung, Bestätigung des Autors offen.
+# Ab hier: Bestätigung des Autors offen.
 
 [[zitat]]
 datum = "20.11.2026"

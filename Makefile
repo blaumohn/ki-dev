@@ -105,7 +105,7 @@ readme-check:
 	if [ "$$check" -ne 0 ]; then exit "$$check"; fi; \
 	exit "$$render"
 
-# Die README-Beispiele einmal mit echten Agenten:
+# Das README-Beispiel und die eigenständigen Beispiele mit echten Agenten:
 # ruft Modelle auf und verbraucht Tokens. Ergebnisse und Ereignisprotokolle
 # landen eingecheckt in docs/beispiele/echtlauf/; render-readme.py setzt
 # daraus die Statuszeile „Mit echten Agenten ausgeführt“. Variablen einer

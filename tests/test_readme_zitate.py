@@ -166,10 +166,6 @@ def cli_repo(repo):
         "scripts/render-readme.py", "scripts/readme_results.py",
         "scripts/readme_zitate.py", "scripts/readme_selbst.py",
         "README.md", "README.en.md",
-        "docs/vertiefung.de.md", "docs/vertiefung.en.md",
-        "docs/beispiele/halt-bei-widerspruch.de.md",
-        "docs/beispiele/halt-bei-widerspruch.en.md",
-        "src/ki_dev/flow/patterns/review.toml",
         "docs/beispiele/rounding/laeufe/rounding-1/history.txt",
         "docs/beispiele/rounding/laeufe/rounding-2/history.txt",
         "docs/beispiele/rounding/laeufe/rounding-1/handoff-worker.md",
@@ -177,7 +173,6 @@ def cli_repo(repo):
         "docs/beispiele/rounding/laeufe/rounding-1/handoff-review.md",
         "docs/beispiele/rounding/laeufe/rounding-2/handoff-worker-after-decision.md",
         "docs/beispiele/rounding/laeufe/rounding-3/history.txt",
-        "docs/beispiele/echtlauf/9-entscheiden.json",
     ):
         target = repo / name
         target.parent.mkdir(parents=True, exist_ok=True)
@@ -259,16 +254,12 @@ def test_readmes_quote_the_same_rounding_excerpts():
     assert "translated from German" in english
 
 
-@pytest.mark.parametrize("source", (*ROUNDING_SOURCES,
-    "src/ki_dev/flow/patterns/review.toml",
-))
+@pytest.mark.parametrize("source", ROUNDING_SOURCES)
 def test_cli_check_reports_missing_quote_source_without_writing(
     cli_repo, source,
 ):
     (cli_repo / source).unlink()
-    documents = ("README.md", "README.en.md",
-                 "docs/beispiele/halt-bei-widerspruch.de.md",
-                 "docs/beispiele/halt-bei-widerspruch.en.md")
+    documents = ("README.md", "README.en.md")
     before = {
         name: (cli_repo / name).read_bytes() for name in documents
     }

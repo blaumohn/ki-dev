@@ -25,8 +25,8 @@ BLOCK = (
 )
 
 
-def check(text: str, inline: bool = False) -> list[str]:
-    return zitate.document_problems(text, "de", KNOWN, inline)
+def check(text: str) -> list[str]:
+    return zitate.document_problems(text, "de", KNOWN)
 
 
 def test_documents_quote_the_data_file():
@@ -67,16 +67,6 @@ def test_quote_in_a_code_block_is_not_a_quote():
     assert check(f"```text\n{BLOCK}```\n") == []
 
 
-def test_table_quote_needs_entry_and_matching_date():
-    row = "| 07.10. | „Der Mensch ist genau ein Adapter.“ | Folge |"
-    assert check(row, inline=True) == []
-    wrong = check(row.replace("07.10.", "09.10."), inline=True)
-    assert "Datum 09.10. statt 07.10.2026" in wrong[0]
-    missing = check(row.replace("genau", "nur"), inline=True)
-    assert "Zitat fehlt" in missing[0]
-    # Ohne Tabellenprüfung (README) zählt nur der Block.
-    assert check(row.replace("genau", "nur")) == []
-
-
-def test_short_quoted_term_is_not_a_quote():
-    assert check("Der Begriff „Halt“ steht im Ablauf.", True) == []
+def test_readme_checks_blocks_only():
+    row = "| 07.10. | „Der Mensch ist nur ein Adapter.“ | Folge |"
+    assert check(row) == []

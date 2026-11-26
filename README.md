@@ -26,15 +26,15 @@ Python-Funktion (Op).
                          Zustände, Übergänge, Rollen; eigene Operationen
                          z. B. implement_recheck: Schreiben → Prüfen → Nachrechnen
                                  │
- <a href="docs/beispiele/halt-bei-widerspruch.de.md#2-auftrag-anlegen">Auftrag</a> ─────────▶ ┌────────────▼────────────┐ ─▶ <a href="docs/beispiele/halt-bei-widerspruch.de.md#6-ergebnis-ansehen">Ergebnis</a>
+ Auftrag ─────────▶ ┌────────────▼────────────┐ ─▶ Ergebnis
  Eingabe je Lauf    │ ki-dev (Gerüst)         │    rounding: Tests grün,
                     │ führt den Ablauf aus,   │    PASS ─▶ main
                     │ gibt jeder Rolle ihre   │
-                    │ Übergabe, hält an Toren │ ─▶ <a href="docs/beispiele/halt-bei-widerspruch.de.md#5-entscheiden">Halt</a>: du entscheidest,
+                    │ Übergabe, hält an Toren │ ─▶ Halt: du entscheidest,
                     │ und Grenzen             │    resume setzt fort
                     └────────────▲────────────┘
                                  │
-                 <a href="docs/beispiele/halt-bei-widerspruch.de.md#3-profil-speichern">Profil</a>  default.toml
+                 Profil  default.toml
                          wer arbeitet, wie stark, wie viel
 </pre>
 
@@ -44,7 +44,7 @@ Python-Funktion (Op).
 |---|---|
 | [`implement`](src/ki_dev/flow/implement.toml) | Codeänderung: schreiben, Tests, Review in eigener Sitzung, Übernahme nach `main` |
 | `investigate` | Untersuchung: Belege schreibgeschützt, das Ergebnis steht in der Antwort |
-| [`map`, `graph`, `materialize`](docs/vertiefung.de.md#weiteres-beispiel-planung) | Planung: Quelle → Themen → Vorgänge → umsetzbarer Auftrag |
+| `map`, `graph`, `materialize` | Planung: Quelle → Themen → Vorgänge → umsetzbarer Auftrag |
 | [`implement_recheck`](workflows/implement_recheck/) | wie `implement`; vor `main` rechnet ki-dev mit Fällen nach, die der Umsetzer nicht sieht |
 | [`schichten`](workflows/schichten/) | wie `implement`; das Review urteilt über jedes Abnahmekriterium einzeln (eigene Prüffrage des Pakets) |
 | [`reihe`](workflows/reihe/) | ein Auftrag für viele Eingaben: je Eingabe eine frische Sitzung, Stichprobe vor dem Zusammenführen |
@@ -63,14 +63,12 @@ Ein eigener Ablauf ist ein Ordner im Suchpfad `KI_DEV_FLOW_PATH`, ohne
   Prompt.
 - **Von wem:** Eigenentwicklung von
   [@blaumohn](https://github.com/blaumohn): Entwurf, Abläufe und
-  Prüfungen; Coding-Agenten (Claude Code, Codex) setzen um und prüfen
-  ([Entstehung](#entstehung)).
+  Prüfungen; Coding-Agenten (Claude Code, Codex) setzen um und prüfen.
 
 ## Inhalt
 
 <!-- readme-inhalt -->
 
-- [Entstehung](#entstehung)
 - [Probleme und Beispiele](#probleme-und-beispiele)
   - [Umsetzung prüfen](#umsetzung-prüfen)
   - [Bei Widerspruch anhalten](#bei-widerspruch-anhalten)
@@ -88,21 +86,6 @@ Ein eigener Ablauf ist ein Ordner im Suchpfad `KI_DEV_FLOW_PATH`, ohne
 - [Lizenz](#lizenz)
 
 <!-- /readme-inhalt -->
-
-## Entstehung
-
-ki-dev begann am 28.08.2026 als Ablauf von Hand: blaumohn trug die
-Ausgaben zwischen einer Kontroll- und einer Schreibsitzung hin und her,
-bevor es Code gab. Daraus wurden eine Zustandsmaschine, Abläufe als
-Daten (seit dem 05.10. in TOML) und die Trennung von Gerüst und
-Ablaufpaket; seit dem 12.11. baut ki-dev sich mit eigenen Läufen um.
-
-Welche Beobachtung und welche Entscheidung dabei von ihm kam, zeigt die
-[Entstehung](docs/entstehung.de.md) mit Wortlaut, Datum und Commit: vom
-ersten Lauf, der in einer halben Stunde 80 % des Kontingents
-verbrauchte, bis zur Frage, warum nicht Gas City.
-
-<p align="right"><a href="#inhalt">↑ Zum Inhalt</a></p>
 
 ## Probleme und Beispiele
 
@@ -424,9 +407,6 @@ Lesewerkzeuge und erreicht den Vorgang (`bd show`) nicht; der Lauf hält
 dann vor `main`, statt `finished` zu melden.
 <!-- bead: zx8w -->
 
-Einen Widerspruch mit Entscheidung und `resume` zeigt die ausführliche
-Anleitung [Halt bei Widerspruch](docs/beispiele/halt-bei-widerspruch.de.md).
-
 <p align="right"><a href="#inhalt">↑ Zum Inhalt</a></p>
 
 ## Paketabläufe mit Datenordner
@@ -449,8 +429,7 @@ ki-dev workdir init datenlauf --bead-title "Datenlauf" --copy question.txt
 | Was | Geprüft | Grenze | Beleg |
 |---|---|---|---|
 | **Gerüst ohne Ablaufwissen** | Rollen-, Phasen- und Ablaufnamen wie `worker` oder `implement` stehen nicht im Code von `runner/`, `ops/` und `handoff/`; sie kommen aus den Ablaufdateien. | Das gemeinsame Muster `reihe` nennt seine Rollen `worker` und `review` selbst. | [Test](tests/test_schichten.py) |
-| **Mit echten Agenten** | Die Statuszeilen der [Schritte 4 bis 7](docs/beispiele/halt-bei-widerspruch.de.md) stammen aus dem letzten Lauf (`make readme-live`). Für beide Aufträge prüft der Test `main` zusätzlich mit Fällen, die weder Test noch Auftrag nennen. | – | [Test](tests/readme/test_9_ergebnis.sh) |
-| **Mit vorgegebenen Antworten** | Die Demo läuft durch Korrektur, Review und Übernahme nach `main`. Das [Minimalbeispiel](docs/beispiele/halt-bei-widerspruch.de.md) läuft für jeden Halt (Frage des `worker`, `decision` des `review`, Test-Tor) bis zur Übernahme, der lösbare Auftrag ohne Halt. | – | [Demo-Test](tests/readme/test_8_demo.sh), [Test](tests/test_readme_example_flow.py) |
+| **Mit vorgegebenen Antworten** | Die Demo läuft durch Korrektur, Review und Übernahme nach `main`. | – | [Demo-Test](tests/readme/test_8_demo.sh), [Test](tests/test_readme_example_flow.py) |
 | **Test-Tor** | Rote Tests aus dem Profil sperren die Übernahme: Der Prüfbericht geht an den Umsetzer zurück, das Review wird bei rotem Vorlauf nicht gefragt. Sind die Schreibversuche (`worker_attempts`, Standard 12) verbraucht, hält der Lauf für den Menschen an. Einträge mit `stage = "final"` laufen erst im Schlussvorlauf nach `PASS` und sperren dort genauso. | Ohne `[[tests]]` im Profil gibt es nichts zu sperren. | [Test](tests/test_review_gate_cli.py) |
 | **Planungsabläufe** | `map`, `graph` und `materialize` laufen über `start` und `resume` wie `implement`; mit vorgegebenen Antworten bis `finished`. | Keine Aufnahme eines Laufs mit Agenten im Repo. | [Test](tests/test_flow_map_start.py) |
 | **Prüffragen** | Das Review beantwortet jede Prüffrage aus [`implement.toml`](src/ki_dev/flow/implement.toml). Fehlt eine Antwort oder ist sie leer, weist ki-dev die Antwort ab und lässt das Review wiederholen; nach drei Protokollversuchen (`protocol_attempts`) hält der Lauf an. | Die Antwort „nicht geprüft“ hält den Lauf noch nicht an: Ein `PASS` bei grünen Tests geht trotzdem nach `main`. | [Test](tests/test_review_findings.py) |
@@ -484,14 +463,13 @@ Für die Planung steht die Abflachung an:
 ## Weiterbauen
 
 Eigene Abläufe verbinden TOML für Schritte, Übergänge und Rollen mit
-Python für fachliche Operationen
-([Architektur](docs/vertiefung.de.md#architektur)).
+Python für fachliche Operationen.
 
 | Du willst … | Ort |
 |---|---|
 | einen eigenen Ablauf | Paket im Suchpfad `KI_DEV_FLOW_PATH`; selbsttätig mit `ki-dev -f ABLAUF start` |
-| eine weitere Agenten-CLI anbinden | Gerüst: ein Executor ([Executoren](docs/ausfuehrer.de.md#adapter-je-rolle)) |
-| Rollen, Modelle oder Grenzen ändern | Profil ([Schritt 3](docs/beispiele/halt-bei-widerspruch.de.md#3-profil-speichern)) |
+| eine weitere Agenten-CLI anbinden | Gerüst: ein Executor |
+| Rollen, Modelle oder Grenzen ändern | Profil |
 
 <p align="right"><a href="#inhalt">↑ Zum Inhalt</a></p>
 
@@ -507,7 +485,7 @@ Im Ordner `ki-dev` aus der [Einrichtung](#1-einrichten):
 ```bash
 make test          # pytest und ruff
 make spec-test     # Anforderungstests, rote Ergebnisse sind zulässig
-make readme-check  # Docker-Prüfung; aktualisiert README und Vertiefung
+make readme-check  # Docker-Prüfung; aktualisiert README
 ```
 
 <p align="right"><sub>○ Ungeprüft: Entwicklerbefehle; make readme-check ist dieser Lauf selbst · <a href="tests/readme/test_7_entwickeln.sh">Test</a></sub></p>
@@ -525,14 +503,9 @@ verbraucht Tokens.
 **Dokumentation ändern:** Befehle und Erklärungen liegen in
 [`readme-scripts/`](readme-scripts), Übersetzungen in
 [`readme-scripts/en/`](readme-scripts/en).
-`.venv/bin/python scripts/render-readme.py` aktualisiert README und
-Vertiefung.
-`make readme-check` setzt Prüfstatus und Ausgaben aus dem Docker-Lauf;
-`make readme-live` setzt sie für die
-[Schritte 4 bis 7](docs/beispiele/halt-bei-widerspruch.de.md) mit echten Agenten.
+`.venv/bin/python scripts/render-readme.py` aktualisiert README.
+`make readme-check` setzt Prüfstatus und Ausgaben aus dem Docker-Lauf.
 
-Für eigene Entwicklungsläufe:
-[ki-dev getrennt vom bearbeiteten Quellbaum installieren](docs/vertiefung.de.md#betriebsinstallation-für-entwicklungsläufe).
 `AGENTS.md` und `CLAUDE.md` sind absichtlich leer; den Einstiegskontext
 der Agenten liefert ki-dev ([Arbeitsregeln](docs/arbeitsregeln.de.md)).
 

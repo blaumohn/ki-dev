@@ -73,6 +73,7 @@ def test_live_result_is_recorded_and_rendered(
     install_stubs(repo, tmp_path, work)
 
     live = repo / "docs/beispiele/echtlauf"
+    live.mkdir(parents=True)
     result_path = live / "3-agenten.json"
     result_path.write_text(json.dumps([{
         "skript": "3-agenten.sh", "parameter": {},

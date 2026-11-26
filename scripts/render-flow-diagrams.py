@@ -1,4 +1,4 @@
-"""Mermaid-Diagramme der Abläufe in README und Doku erzeugen.
+"""Mermaid-Diagramme der Abläufe in beiden READMEs erzeugen.
 
 Ersetzt jeden Block nach ``<!-- ki-dev flow show NAME [OPTION] -->``
 durch die Ausgabe von ``ki-dev flow show``. --check meldet Abweichungen
@@ -26,9 +26,6 @@ from ki_dev.flow.model import load_flow  # noqa: E402
 FILES = (
     "README.md",
     "README.en.md",
-    "docs/vertiefung.de.md",
-    "docs/vertiefung.en.md",
-    "docs/ausfuehrer.de.md",
 )
 
 
