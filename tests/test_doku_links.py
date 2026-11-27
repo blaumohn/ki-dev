@@ -2,10 +2,10 @@
 
 Der Test erfasst Markdown-Links samt Referenzdefinitionen und
 ``<a href>`` in ``<pre>``-Skizzen. Für ``README*.md``,
-``workflows/README*.md``, ``docs/*.md`` und ``docker/**/*.md`` prüft er
-Pfade und GitHub-Überschriftenanker. In den Unterordnern von ``docs/``
-prüft er alle Pfade und zusätzlich die Anker von Zielen unter
-``docker/``.
+``workflows/README*.md``, ``docs/*.md``, die Beispielseiten und
+``docker/**/*.md`` prüft er Pfade und GitHub-Überschriftenanker.
+In den übrigen Unterordnern von ``docs/`` prüft er alle Pfade und
+zusätzlich die Anker von Zielen unter ``docker/``.
 """
 
 from __future__ import annotations
@@ -21,11 +21,12 @@ DOCS = [
     *sorted(ROOT.glob("README*.md")),
     *sorted((ROOT / "workflows").glob("README*.md")),
     *sorted((ROOT / "docs").glob("*.md")),
+    *sorted((ROOT / "docs/beispiele").glob("README*.md")),
     *sorted(DOCKER.rglob("*.md")),
 ]
 NESTED_DOCS = sorted(
     path for path in (ROOT / "docs").rglob("*.md")
-    if path.parent != ROOT / "docs"
+    if path not in DOCS
 )
 LINK = re.compile(r"(?<!!)\[[^\]]*\]\(([^)\s]+)\)")
 REFERENCE = re.compile(

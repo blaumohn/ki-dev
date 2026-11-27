@@ -51,6 +51,7 @@ setup-agents: .venv/bin/ki-dev
 
 # Zwei Läufe mit vorgegebenen Antworten: Abkürzung hält vor main, Lösung
 # wird übernommen. Tests, Nachrechnen und Git laufen echt.
+# Weitere Beispiele und Aufnahmen: docs/beispiele/README.md.
 beispiel: setup
 	PATH="$(BIN):$$PATH" examples/vorfuehren.sh
 

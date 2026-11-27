@@ -43,7 +43,7 @@ BEAD="$(BEADS_DIR="$PWD/../app/.beads" BEADS_DB= BD_DB= \
 echo "$BEAD"
 # ```
 #
-# `$BEAD` is the task ID, e.g. `app-7k2`.
+# `$BEAD` holds the task ID for step 4.
 #
 # - **The contradiction:** Criterion 1 asks for the numeric comparison;
 #   the second line of `tests.py` still checks the text
@@ -52,4 +52,4 @@ echo "$BEAD"
 # - **Form of the criteria:** They are numbered, and one names the
 #   failure case with `[error]` or, as here, why none applies; otherwise
 #   the run does not start.
-# - **Second task:** `9-loesbar.sh` creates the solvable one.
+# - **Second task:** In step 7 you create the solvable one.

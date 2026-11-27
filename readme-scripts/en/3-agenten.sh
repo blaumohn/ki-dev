@@ -1,4 +1,4 @@
-# In the same terminal, in the ki-dev clone:
+# Start in the ki-dev clone for rounding:
 #
 # ```bash
 eval "$(examples/anlegen.sh rounding clean)"

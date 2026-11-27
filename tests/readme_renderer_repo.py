@@ -25,12 +25,20 @@ def copy_renderer_repo(
     )
     for name in (
         "scripts/render-readme.py", "scripts/readme_results.py",
-        "scripts/readme_zitate.py", *scripts, *tests,
+        "scripts/readme_docs.py", "scripts/readme_zitate.py",
+        *scripts, *tests,
     ):
         (destination / name).parent.mkdir(parents=True, exist_ok=True)
         copy(root / name, destination / name)
-    for name, text in readmes.items():
-        (destination / name).write_text(text)
+    documents = {
+        "docs/beispiele/README.md": "",
+        "docs/beispiele/README.en.md": "",
+        **readmes,
+    }
+    for name, text in documents.items():
+        path = destination / name
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(text)
     initialize_renderer_repo(destination)
     code, _, err = local[sys.executable].run(
         args=[destination / "scripts/render-readme.py"],

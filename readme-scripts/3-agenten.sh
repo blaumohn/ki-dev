@@ -1,4 +1,4 @@
-# Im selben Terminal, im ki-dev-Klon:
+# Beginne für rounding im ki-dev-Klon:
 #
 # ```bash
 eval "$(examples/anlegen.sh rounding clean)"

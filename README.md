@@ -52,8 +52,8 @@ an; `resume` setzt dort fort.
 Der Lauf hält bis zur Antwort und setzt dort fort. Nur am Halt braucht
 ki-dev eine Antwort von außen, vom Menschen oder einem KI-Verwalter in
 seinem Auftrag; Abnahme und Hochladen bleiben beim Menschen.
-[Verlauf](docs/beispiele/rounding/laeufe/rounding-2/history.txt)
-[Entscheidung](docs/beispiele/rounding/laeufe/rounding-2/handoff-worker-after-decision.md)
+[Halt und Fortsetzung](docs/beispiele/README.md#rounding)
+[Entscheidung in Übergabe](docs/beispiele/rounding/laeufe/rounding-2/handoff-worker-after-decision.md)
 [Antwort setzt fort](tests/test_runner_cli_resume.py#L259)
 
 Fehlgeschlagene Tests sperren Prüfung und Übernahme. Danach urteilt der
@@ -143,6 +143,9 @@ eine installierte, angemeldete Agenten-CLI, also das
 Kommandozeilenprogramm eines Agenten wie Codex oder Claude Code;
 `make setup-agents` installiert Codex und Claude Code.
 <!-- /readme-script -->
+
+Die [Beispielseite](docs/beispiele/README.md) zeigt eine Vorführung ohne
+Konten, einen Durchgang mit echten Agenten und sechs aufgenommene Läufe.
 
 ## Projekt
 

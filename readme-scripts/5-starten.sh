@@ -17,9 +17,9 @@ ki-dev -f implement "$BEAD" --run-id version-fix  # Profil default
 # | `review`: `PASS` | Abschluss-Commit per Fast-Forward nach `main`. |
 # | `review`: `decision` | Für deine Entscheidung anhalten. |
 #
-# Am Ende steht der Endzustand als JSON. Erwartet ist ein Halt für dich;
-# wer ihn auslöst, hängt von den Antworten ab: `"awaiting_input"`
-# nach einer Frage des `worker` oder `decision` des `review`,
-# `"paused_interactive"`, wenn Test-Tor oder Rundengrenze halten. Den
-# Grund zeigt `history` in `9-entscheiden.sh`; `main` bleibt
-# unverändert.
+# Die JSON-Ausgabe nennt den Zustand des Laufs. In der Aufnahme meldet
+# der Umsetzer `blocked` und der Lauf wartet auf deine Entscheidung
+# (`"awaiting_input"`). Sind nach einem `fix` des Prüfers die
+# Korrekturrunden ausgeschöpft, eskaliert der Lauf
+# (`"paused_interactive"`, Grund `escalation.changes_rounds_exhausted`).
+# Schritt 5 zeigt, wie du den Haltgrund liest und in beiden Fällen fortsetzt.

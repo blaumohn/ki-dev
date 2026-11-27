@@ -16,8 +16,8 @@
 # 2. Lösung: versions/half_up.py rundet kaufmännisch; der Lauf endet mit
 #    der Übernahme nach main.
 #
-# Was ein Agent leistet, zeigt das nicht; dafür stehen die Aufnahmen
-# echter Läufe unter docs/beispiele/rounding/laeufe/.
+# Aufnahmen echter Läufe und Befehle zum Ausprobieren stehen in
+# docs/beispiele/README.md.
 set -euo pipefail
 
 klon="$(cd "$(dirname "$0")/.." && pwd)"
@@ -91,3 +91,4 @@ lauf loesung half_up finished
 echo "  main:             $(git -C ../app log -1 --format=%s main)"
 echo
 echo "Wegwerf-Repos und Laufdaten: $KI_DEV_BEISPIELE"
+echo "Weitere Beispiele und Aufnahmen: docs/beispiele/README.md"

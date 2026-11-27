@@ -29,6 +29,7 @@ def test_shortcut_halts_before_main_solution_integrated(tmp_path):
     assert "350 → 300, erwartet 400" in shortcut
     assert "main:             unverändert" in shortcut
     assert "Abschluss          Fast-forward integriert" in solution
+    assert output.splitlines()[-1].endswith("docs/beispiele/README.md")
     apps = sorted(tmp_path.glob("*/ki-dev.*/app"))
     assert len(apps) == 2
     results = set()

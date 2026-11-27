@@ -35,4 +35,5 @@ git -C ../app log -1 --stat --format=%s main
 # - **Fehlalarm des `worker`:** Meldet er einen Widerspruch, den es
 #   nicht gibt, hält der Lauf trotzdem an; du setzt ihn mit `correct`
 #   fort.
-# - **Hält der Lauf an,** entscheidest du wie in Schritt 5.
+# - **Hält der Lauf an,** prüfe den Haltgrund wie in Schritt 5,
+#   mit `palindrome` als Laufname.

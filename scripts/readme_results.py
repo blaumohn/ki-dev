@@ -2,10 +2,9 @@
 
 tests/readme/lib.sh schreibt je README-Skript DIR/<Name ohne .sh>.json:
 eine JSON-Liste mit einem Eintrag je Parameter (RESULT_SCHEMA). Daraus
-entstehen Statuszeile und Ausgabeblock eines README-Blocks, DE und EN.
-Die Statuszeile sagt, was geprüft wurde, und verlinkt den Test des
-Skripts. Kein Datum in der README: zwei Läufe ergäben sonst ohne Grund
-einen Diff; die Frische sichert der pre-push-Hook
+entstehen Statustext und Ausgabeblock eines Dokuments, DE und EN.
+Der Renderer ergänzt den Testlink. Ein automatisch gesetztes Datum
+ergäbe bei jedem Lauf einen Diff; die Frische sichert der pre-push-Hook
 (.beads/hooks/pre-push).
 
 Ergebnisse eines Laufs mit echten Agenten (make readme-live) liegen
@@ -23,8 +22,11 @@ from pathlib import Path
 from jsonschema import Draft202012Validator
 
 LIVE_DIR = Path("docs/beispiele/echtlauf")
+FENCE_MARKER = "```"
+BASH_FENCE = "```bash"
+TEXT_FENCE = "```text"
 TEXT = {
-    "README.md": {
+    "de": {
         "passed": "Im leeren Container ausgeführt",
         "failed": "Im leeren Container fehlgeschlagen",
         "skipped": "Im leeren Container übersprungen",
@@ -33,10 +35,9 @@ TEXT = {
         "live_passed": "Mit echten Agenten ausgeführt",
         "live_failed": "Mit echten Agenten fehlgeschlagen",
         "container": "Im leeren Container",
-        "test": "Test",
         "reason": "grund_de",
     },
-    "README.en.md": {
+    "en": {
         "passed": "Run in an empty container",
         "failed": "Failed in an empty container",
         "skipped": "Skipped in an empty container",
@@ -45,7 +46,6 @@ TEXT = {
         "live_passed": "Run with real agents",
         "live_failed": "Failed with real agents",
         "container": "In an empty container",
-        "test": "test",
         "reason": "grund_en",
     },
 }
@@ -115,6 +115,10 @@ RESULT_SCHEMA = Draft202012Validator(
 )
 
 
+class UnclosedFenceError(ValueError):
+    """Ein Codeblock hat seinen schließenden Zaun verloren."""
+
+
 def load_results(
     directory: Path, scripts: set[str]
 ) -> tuple[dict[str, list[dict]], list[str]]:
@@ -170,37 +174,22 @@ def entry_problems(
     return problems
 
 
-def status_line(
-    readme: str,
+def result_status(
+    language: str,
     entries: list[dict] | None,
-    test: str | None = None,
     *,
     live: bool = False,
 ) -> str:
-    """``<p align="right"><sub>✓ Im leeren Container ausgeführt ·
-    <a href="tests/…">Test</a></sub></p>``; ``live``: ``…✓ Mit echten
-    Agenten ausgeführt · …``."""
-    text = TEXT[readme]
+    text = TEXT[language]
     result = entries[0]["ergebnis"] if entries else None
     if live and result in ("passed", "failed"):
-        status = f"{SYMBOL[result]} {text['live_' + result]}"
-    elif entries is None:
-        status = text["not_run"]
-    elif len(entries) == 1 and not entries[0]["parameter"]:
-        status = single_status(text, entries[0])
-    else:
-        parts = [parameter_status(text, entry) for entry in entries]
-        status = f"{text['container']}: " + " · ".join(parts)
-    return framed(status + test_link(readme, test))
-
-
-def test_link(readme: str, test: str | None) -> str:
-    """`` · <a href="tests/…">Test</a>`` als Ende der Statuszeile, sonst
-    leer."""
-    if not test:
-        return ""
-    label = TEXT[readme]["test"]
-    return f' · <a href="{html.escape(test)}">{label}</a>'
+        return f"{SYMBOL[result]} {text['live_' + result]}"
+    if entries is None:
+        return text["not_run"]
+    if len(entries) == 1 and not entries[0]["parameter"]:
+        return single_status(text, entries[0])
+    parts = [parameter_status(text, entry) for entry in entries]
+    return f"{text['container']}: " + " · ".join(parts)
 
 
 def status_text(line: str) -> str | None:
@@ -244,3 +233,61 @@ def excerpt(entries: list[dict] | None) -> list[str] | None:
         return None
     passed = (e for e in entries if e["ergebnis"] == "passed")
     return next((e["auszug"] for e in passed if e.get("auszug")), None)
+
+
+def rendered_status(block: str) -> tuple[str | None, list[str] | None]:
+    """Text der Statuszeile und Ausgabe direkt nach dem letzten
+    bash-Block."""
+    lines = block.splitlines()
+    close = bash_close_index(lines)
+    if close is None:
+        return None, None
+    after = lines[close + 1 : close + 3]
+    text = status_text(after[1]) if len(after) == 2 else None
+    if after[:1] == [""] and text is not None:
+        return text, text_block_at(lines, close + 3)
+    return None, text_block_at(lines, close + 1)
+
+
+def with_status(body: str, line: str, output: list[str] | None) -> str:
+    lines = body.split("\n")
+    close = bash_close_index(lines)
+    block = ["", line]
+    if output:
+        block += ["", TEXT_FENCE, *output, FENCE_MARKER]
+    return "\n".join(lines[: close + 1] + block + lines[close + 1 :])
+
+
+def text_block_after_bash(text: str) -> list[str] | None:
+    lines = text.splitlines()
+    close = bash_close_index(lines)
+    return None if close is None else text_block_at(lines, close + 1)
+
+
+def text_block_at(lines: list[str], index: int) -> list[str] | None:
+    """Zeilen eines text-Blocks nach einer Leerzeile bei index."""
+    if lines[index : index + 2] != ["", TEXT_FENCE]:
+        return None
+    opening = index + 1
+    return lines[opening + 1 : closing_fence(lines, opening)]
+
+
+def bash_close_index(lines: list[str]) -> int | None:
+    """Index des schließenden Zauns des letzten bash-Blocks."""
+    opening = [i for i, line in enumerate(lines) if line == BASH_FENCE]
+    if not opening:
+        return None
+    return closing_fence(lines, opening[-1])
+
+
+def closing_fence(lines: list[str], opening: int) -> int:
+    bash = lines[opening] == BASH_FENCE
+    for index in range(opening + 1, len(lines)):
+        if lines[index] == FENCE_MARKER:
+            return index
+        if bash and lines[index] == TEXT_FENCE:
+            break
+    language = lines[opening].removeprefix(FENCE_MARKER)
+    raise UnclosedFenceError(
+        f"{language}-Codeblock ohne schließenden Zaun"
+    )

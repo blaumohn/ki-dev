@@ -1,7 +1,15 @@
-# Weiter in `app-work`. `history` zeigt, wer den Lauf angehalten hat
-# und warum: `worker`, `review` oder Test-Tor. Du entscheidest, indem
-# du den Bead änderst; hier soll der Test das neue Verhalten prüfen,
-# also wird Kriterium 2 neu gefasst.
+# Weiter in `app-work`. Lies mit `ki-dev -f implement history version-fix`
+# den Haltgrund. Bei `blocked` kannst du direkt entscheiden. Hat ein
+# `fix` des Prüfers nach ausgeschöpften Korrekturrunden zur Eskalation
+# geführt, gib den Halt zuerst frei mit
+# `ki-dev -f implement resume version-fix --answer '{"event":"answer"}'`.
+# Danach wartet der Lauf auf deine Entscheidung. Bei einem anderen
+# Halt zeigt `ki-dev -f implement status version-fix` die Fortsetzung.
+#
+# Der Block unten setzt die Entscheidung aus der Aufnahme um: Der
+# Test soll das neue Verhalten prüfen, also wird Kriterium 2 neu
+# gefasst und der Lauf mit `correct` fortgesetzt. Führe den Block aus,
+# wenn du diese Änderung erlaubst und der Lauf auf die Entscheidung wartet.
 #
 # ```bash
 ki-dev -f implement history version-fix  # warum der Lauf hält

@@ -33,4 +33,5 @@ git -C ../app log -1 --stat --format=%s main
 #   not contradict the task.
 # - **False alarm by the `worker`:** if it reports a contradiction that
 #   does not exist, the run still halts; you continue it with `correct`.
-# - **If the run halts,** you decide as in step 5.
+# - **If the run halts,** check the reason as in step 5,
+#   using `palindrome` as the run name.

@@ -17,8 +17,9 @@ ki-dev -f implement "$BEAD" --run-id version-fix  # profile default
 # | `review`: `PASS` | Fast-forward the final commit into `main`. |
 # | `review`: `decision` | Halt for your decision. |
 #
-# The end state follows as JSON. A halt for you is expected; which
-# part triggers it depends on the answers: `"awaiting_input"` after a
-# `worker` question or a `review` `decision`, `"paused_interactive"`
-# when the test gate or the round limit halts. `history` in
-# `9-entscheiden.sh` shows the reason; `main` stays unchanged.
+# The JSON output shows the run state. In the recording, the worker
+# reports `blocked` and the run waits for your decision
+# (`"awaiting_input"`). If a reviewer asks for a `fix` after the
+# correction rounds are used up, the run escalates
+# (`"paused_interactive"`, reason `escalation.changes_rounds_exhausted`).
+# Step 5 shows how to read the halt reason and resume in both cases.

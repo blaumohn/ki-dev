@@ -1,15 +1,16 @@
-"""Blöcke in beiden READMEs aus readme-scripts/*.sh erzeugen (Vorbild:
-lebenslauf-web-vorlage: scripts/gen-readme.py,
+"""Blöcke in den DE/EN-Paaren von README und Beispielseite erzeugen.
+
+Vorbild: lebenslauf-web-vorlage (scripts/gen-readme.py,
 scripts/check-readme-en-sync.py).
 
 Ein Skript ist ausführbar und zugleich Markdown: Zeilen, die mit ``#``
 beginnen, werden Prosa (auch in einem HERE-Doc), die übrigen Zeilen
 Code zwischen ``# ```bash`` und ``# ````. Codezeilen dürfen einen
 Halbsatz als Zeilenend-Kommentar tragen (``  # …``); der
-Befehlsvergleich DE/EN lässt ihn weg. README.md verwendet
-readme-scripts/*.sh, README.en.md verwendet readme-scripts/en/*.sh.
-Skripte dürfen ohne Block bleiben. Bei Einbindung steht das Skript
-genau einmal je Sprache:
+Befehlsvergleich DE/EN lässt ihn weg. Die deutschen Dokumente verwenden
+readme-scripts/*.sh, die englischen readme-scripts/en/*.sh.
+Skripte dürfen ohne Block bleiben. Bei Einbindung steht das Skript im
+selben Dokumentpaar und genau einmal je Sprache:
 
     <!-- readme-script: readme-scripts/1-setup.sh -->
     …Prosa und bash-Block aus dem Skript…
@@ -27,10 +28,11 @@ Ein Skript enthält genau einen bash-Block. Statuszeile und Ausgabe
 folgen direkt diesem Block und kommen aus make readme-check (Format:
 scripts/readme_results.py), für Skripte mit eingechecktem Ergebnis
 eines echten Laufs (make readme-live, docs/beispiele/echtlauf/) aus
-diesem; die Statuszeile verlinkt den Test des
-Skripts (tests/readme/test_<Name>.sh oder .py). Nur --write DIR setzt
-sie aus DIR; ohne --write bleiben sie, wie sie im Dokument stehen, ein
-neuer Block beginnt mit „nicht ausgeführt“. Direkt nach dem bash-Block
+diesem; die Statuszeile verlinkt den Test des Skripts relativ zum
+Dokumentort (tests/readme/test_<Name>.sh oder .py ab Repo-Wurzel).
+Für die übrigen Skripte setzt --write DIR Status und Ausgabe aus DIR.
+Ohne --write bleiben sie, wie sie im Dokument stehen. Ein neuer Block
+beginnt mit „nicht ausgeführt“. Direkt nach dem bash-Block
 darf das Skript selbst keinen text-Block haben.
 
 Die Navigation erzeugt der Renderer aus den ##- und ###-Überschriften
@@ -52,12 +54,11 @@ bleiben wörtlich; --check prüft auch die Quelle gegen den letzten
 Commit des Zitatblocks. --refresh-quotes setzt sie bewusst neu ein.
 
 Standard schreibt abweichende Dokumente; --check meldet sie ohne
-zu schreiben. --staged prüft zusätzlich, dass eine gestagte deutsche
-Datei ihre englische Entsprechung mitbringt (pre-commit). Exit 1 bei
-Abweichung, fehlendem Skript, Skript ohne Block, unvollständigem
-Inhaltsblock, fehlender Übersetzung,
-abweichenden Befehlen zwischen Deutsch und Englisch oder ungültigen
-Ergebnissen.
+zu schreiben. --staged prüft zusätzlich, dass ein gestagtes deutsches
+Skript seine englische Entsprechung mitbringt (pre-commit). Exit 1 bei
+Abweichung, fehlendem Skript, unvollständigem Inhaltsblock, fehlender
+Übersetzung, Mehrfacheinbindung, abweichenden Befehlen zwischen
+Deutsch und Englisch oder ungültigen Ergebnissen.
 
     .venv/bin/python scripts/render-readme.py [--check] [--staged]
         [--write DIR] [--refresh-quotes]
@@ -69,46 +70,47 @@ import argparse
 import itertools
 import re
 import sys
-from collections import Counter
 from pathlib import Path
 
 from plumbum import local
+from readme_docs import (
+    BLOCK,
+    DOCUMENTS,
+    SCRIPT_DIRS,
+    inclusion_problems,
+    test_link,
+    test_path,
+)
 from readme_results import (
+    BASH_FENCE,
+    FENCE_MARKER,
     LIVE_DIR,
+    UnclosedFenceError,
+    bash_close_index,
     excerpt,
     framed,
     load_results,
-    status_line,
-    status_text,
-    test_link,
+    rendered_status,
+    result_status,
+    text_block_after_bash,
+    with_status,
 )
 from readme_zitate import sync_quotes
 
 ROOT = Path(__file__).resolve().parents[1]
-DE_DIR = Path("readme-scripts")
-EN_DIR = DE_DIR / "en"
-READMES = {"README.md": DE_DIR, "README.en.md": EN_DIR}
+DE_DIR, EN_DIR = SCRIPT_DIRS["de"], SCRIPT_DIRS["en"]
 STRIP_PREFIX = re.compile(r"^# ?")
-FENCE_MARKER = "```"
-BASH_FENCE = "```bash"
-TEXT_FENCE = "```text"
-TESTS_DIR = Path("tests/readme")
-TEST_SUFFIXES = (".sh", ".py")
 LINE_COMMENT = re.compile(r"\s+# .*$")
 TEST_LINK = re.compile(
     r' · (?:\[[Tt]est\]\([^)]*\)|<a href="[^"]*">[Tt]est</a>)$'
-)
-BLOCK = re.compile(
-    r"^<!-- readme-script: (\S+) -->\n.*?^<!-- /readme-script -->$",
-    re.MULTILINE | re.DOTALL,
 )
 HEADING = re.compile(r"^(#{1,6}) +(.+?) *$")
 NAV_LEVELS = (2, 3)
 NUMBERED = re.compile(r"^(\d+)\. +(.+)$")
 TOC_START, TOC_END = "<!-- readme-inhalt -->", "<!-- /readme-inhalt -->"
 NAV = {
-    "README.md": "↑ Zum Inhalt",
-    "README.en.md": "↑ Back to contents",
+    "de": "↑ Zum Inhalt",
+    "en": "↑ Back to contents",
 }
 # Rücksprung in der aktuellen und der früheren, handgeschriebenen Form.
 NAV_LINE = re.compile(
@@ -127,14 +129,15 @@ def main(argv: list[str]) -> int:
         if problems:
             return report(problems)
     live, problems = live_results()
-    problems += inclusion_problems()
-    for scripts_dir in (DE_DIR, EN_DIR):
+    problems += inclusion_problems(ROOT)
+    for scripts_dir in SCRIPT_DIRS.values():
         problems += output_slot_problems(scripts_dir)
     if problems:
         return report(problems)
-    for readme in READMES:
+    for document, language in DOCUMENTS.items():
         problems += sync_readme(
-            readme, args.check, results, live, args.refresh_quotes
+            document, language, args.check, results, live,
+            args.refresh_quotes,
         )
     problems += filename_parity_problems() + command_parity_problems()
     if args.staged:
@@ -171,66 +174,42 @@ def report(problems: list[str]) -> int:
 
 
 def sync_readme(
-    readme: str,
+    document: str,
+    language: str,
     check: bool,
     results: dict[str, list[dict]] | None,
     live: dict[str, list[dict]],
     refresh_quotes: bool = False,
 ) -> list[str]:
-    text = (ROOT / readme).read_text()
-    quoted, problems = sync_quotes(ROOT, readme, text, refresh_quotes)
-    problems += missing_scripts(readme, text)
-    problems += toc_problems(readme, text)
+    text = (ROOT / document).read_text()
+    quoted, problems = sync_quotes(ROOT, document, text, refresh_quotes)
+    problems += missing_scripts(document, text)
+    problems += toc_problems(document, text)
     if problems:
         return problems
 
     def render(match: re.Match[str]) -> str:
-        return render_block(match, readme, results, live, problems)
+        try:
+            return render_block(
+                match, language, document, results, live, problems
+            )
+        except UnclosedFenceError as error:
+            problems.append(f"{document}: {match.group(1)}: {error}")
+            return match.group(0)
 
     rendered = BLOCK.sub(render, quoted)
-    rendered = with_navigation(rendered, readme)
-    if problems or rendered == text:
+    if problems:
         return problems
+    rendered = with_navigation(rendered, language)
+    if rendered == text:
+        return []
     if check:
         return [
-            f"{readme}: weicht ab; "
+            f"{document}: weicht ab; "
             ".venv/bin/python scripts/render-readme.py ausführen"
         ]
-    (ROOT / readme).write_text(rendered)
+    (ROOT / document).write_text(rendered)
     return []
-
-
-def inclusion_problems() -> list[str]:
-    included = {}
-    problems = []
-    for readme, directory in READMES.items():
-        path = ROOT / readme
-        if not path.is_file():
-            problems.append(f"{readme}: Dokument fehlt")
-            continue
-        counts = Counter(map(Path, BLOCK.findall(path.read_text())))
-        included[readme] = {
-            script.name for script in counts
-            if script.parent == directory
-        }
-        problems += [
-            f"{readme}: {script} gehört unter {directory}/"
-            for script in counts
-            if script.parent != directory
-        ]
-        problems += [
-            f"{readme}: {script}: mehrfach eingebunden"
-            for script, count in counts.items()
-            if count > 1
-        ]
-    if len(included) == len(READMES):
-        names = set().union(*included.values())
-        problems += [
-            f"{readme}: kein Block für {READMES[readme] / name}"
-            for readme, scripts in included.items()
-            for name in sorted(names - scripts)
-        ]
-    return problems
 
 
 def toc_problems(readme: str, text: str) -> list[str]:
@@ -269,7 +248,12 @@ def output_slot_problems(scripts_dir: Path) -> list[str]:
                 f"{script}: mehrere bash-Blöcke; "
                 "je Prüfabschnitt ein eigenes Skript verwenden"
             )
-        if text_block_after_bash(body) is not None:
+        try:
+            text_block = text_block_after_bash(body)
+        except UnclosedFenceError as error:
+            problems.append(f"{script}: {error}")
+            continue
+        if text_block is not None:
             problems.append(
                 f"{script}: text-Block direkt nach dem letzten "
                 "bash-Block ist der Ausgabe aus make readme-check "
@@ -280,22 +264,25 @@ def output_slot_problems(scripts_dir: Path) -> list[str]:
 
 def render_block(
     match: re.Match[str],
-    readme: str,
+    language: str,
+    document: str,
     results: dict[str, list[dict]] | None,
     live: dict[str, list[dict]],
     problems: list[str],
 ) -> str:
     script = match.group(1)
-    test = test_path(script)
+    test = test_path(ROOT, script)
     if Path(script).name in live:
         entries = live[Path(script).name]
-        line = status_line(readme, entries, test, live=True)
+        line = status_line(language, document, entries, test, live=True)
         output = excerpt(entries)
     elif results is None:
-        line, output = kept_status(match.group(0), readme, test)
+        line, output = kept_status(
+            match.group(0), language, document, test
+        )
     else:
         entries = results.get(Path(script).name)
-        line = status_line(readme, entries, test)
+        line = status_line(language, document, entries, test)
         output = excerpt(entries)
     body = render_body((ROOT / script).read_text())
     if bash_close_index(body.split("\n")) is None:
@@ -308,7 +295,7 @@ def render_block(
     )
 
 
-def with_navigation(text: str, texts: str) -> str:
+def with_navigation(text: str, language: str) -> str:
     """Inhaltsblock und Rücksprünge aus den Überschriften erzeugen;
     Form vorher von toc_problems geprüft."""
     lines = text.split("\n")
@@ -332,7 +319,8 @@ def with_navigation(text: str, texts: str) -> str:
     if not sections:
         return text
     entries = toc_entries(sections)
-    nav = f'<p align="right"><a href="#{target}">{NAV[texts]}</a></p>'
+    label = NAV[language]
+    nav = f'<p align="right"><a href="#{target}">{label}</a></p>'
     result = lines[: start + 1] + ["", *entries, "", TOC_END]
     result += lines[end + 1 : sections[0][0]]
     for position, (index, level, _, _) in enumerate(sections):
@@ -413,72 +401,23 @@ def without_nav(lines: list[str]) -> list[str]:
     return kept
 
 
-def test_path(script: str) -> str | None:
-    """Test des Skripts über den Dateinamen, wie tests/readme/lib.sh."""
-    stem = Path(script).stem.replace("-", "_")
-    for suffix in TEST_SUFFIXES:
-        test = TESTS_DIR / f"test_{stem}{suffix}"
-        if (ROOT / test).is_file():
-            return test.as_posix()
-    return None
+def status_line(
+    language: str, document: str, entries: list[dict] | None,
+    test: Path | None, *, live: bool = False,
+) -> str:
+    status = result_status(language, entries, live=live)
+    return framed(status + test_link(language, document, test))
 
 
 def kept_status(
-    block: str, readme: str, test: str | None
+    block: str, language: str, document: str, test: Path | None,
 ) -> tuple[str, list[str] | None]:
-    """Statuszeile und Ausgabeblock, wie sie in der README stehen, in
-    der aktuellen Form; der Testlink folgt dem aktuellen Dateinamen."""
+    """Status und Ausgabe erhalten, den Testlink aktualisieren."""
     text, output = rendered_status(block)
     if text is None:
-        return status_line(readme, None, test), output
-    status = TEST_LINK.sub("", text) + test_link(readme, test)
-    return framed(status), output
-
-
-def rendered_status(block: str) -> tuple[str | None, list[str] | None]:
-    """Text der Statuszeile und Ausgabe direkt nach dem letzten
-    bash-Block."""
-    lines = block.splitlines()
-    close = bash_close_index(lines)
-    if close is None:
-        return None, None
-    after = lines[close + 1 : close + 3]
-    text = status_text(after[1]) if len(after) == 2 else None
-    if after[:1] == [""] and text is not None:
-        return text, text_block_at(lines, close + 3)
-    return None, text_block_at(lines, close + 1)
-
-
-def with_status(body: str, line: str, output: list[str] | None) -> str:
-    lines = body.split("\n")
-    close = bash_close_index(lines)
-    block = ["", line]
-    if output:
-        block += ["", TEXT_FENCE, *output, FENCE_MARKER]
-    return "\n".join(lines[: close + 1] + block + lines[close + 1 :])
-
-
-def text_block_after_bash(text: str) -> list[str] | None:
-    lines = text.splitlines()
-    close = bash_close_index(lines)
-    return None if close is None else text_block_at(lines, close + 1)
-
-
-def text_block_at(lines: list[str], index: int) -> list[str] | None:
-    """Zeilen eines text-Blocks nach einer Leerzeile bei index."""
-    if lines[index : index + 2] != ["", TEXT_FENCE]:
-        return None
-    start = index + 2
-    end = lines.index(FENCE_MARKER, start)
-    return lines[start:end]
-
-
-def bash_close_index(lines: list[str]) -> int | None:
-    """Index des schließenden Zauns des letzten bash-Blocks."""
-    opening = [i for i, line in enumerate(lines) if line == BASH_FENCE]
-    if not opening:
-        return None
-    return lines.index(FENCE_MARKER, opening[-1] + 1)
+        return status_line(language, document, None, test), output
+    status = TEST_LINK.sub("", text)
+    return framed(status + test_link(language, document, test)), output
 
 
 def render_body(text: str) -> str:

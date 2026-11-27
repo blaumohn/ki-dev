@@ -51,8 +51,8 @@ continues there.
 The run pauses until answered, then continues. Only a pause needs an
 outside answer, from the human or an AI manager for them; acceptance
 and pushing stay human.
-[History](docs/beispiele/rounding/laeufe/rounding-2/history.txt)
-[Decision](docs/beispiele/rounding/laeufe/rounding-2/handoff-worker-after-decision.md)
+[Pause and resume](docs/beispiele/README.en.md#rounding)
+[Decision in handoff](docs/beispiele/rounding/laeufe/rounding-2/handoff-worker-after-decision.md)
 [Answer resumes run](tests/test_runner_cli_resume.py#L259)
 
 Failing tests block review and integration. Then the reviewer judges
@@ -139,6 +139,9 @@ signed-in agent CLI, the command-line program of an agent such as
 Codex or Claude Code; `make setup-agents` installs Codex and Claude
 Code.
 <!-- /readme-script -->
+
+The [examples page](docs/beispiele/README.en.md) has an account-free
+demonstration, a walkthrough with real agents, and six recorded runs.
 
 ## Project
 

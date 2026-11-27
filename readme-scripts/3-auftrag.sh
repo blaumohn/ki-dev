@@ -43,7 +43,7 @@ BEAD="$(BEADS_DIR="$PWD/../app/.beads" BEADS_DB= BD_DB= \
 echo "$BEAD"
 # ```
 #
-# `$BEAD` ist die ID des Auftrags, etwa `app-7k2`.
+# `$BEAD` enthält die ID des Auftrags für Schritt 4.
 #
 # - **Der Widerspruch:** Kriterium 1 verlangt den Zahlenvergleich; die
 #   zweite Zeile von `tests.py` prüft noch den Textvergleich, und
@@ -52,4 +52,4 @@ echo "$BEAD"
 # - **Form der Kriterien:** Sie sind nummeriert, und eines nennt mit
 #   `[error]` den Fehlerfall oder wie hier, warum keiner anfällt; sonst
 #   startet der Lauf nicht.
-# - **Zweiter Auftrag:** Den lösbaren legt `9-loesbar.sh` an.
+# - **Zweiter Auftrag:** Den lösbaren legst du in Schritt 7 an.

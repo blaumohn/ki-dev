@@ -1,7 +1,15 @@
-# Continue in `app-work`. `history` shows who halted the run and why:
-# `worker`, `review` or the test gate. You decide by changing the bead;
-# here the test should check the new behaviour, so criterion 2 is
-# rewritten.
+# Continue in `app-work`. Use `ki-dev -f implement history version-fix`
+# to read the halt reason. After `blocked` you can decide immediately.
+# If a reviewer's `fix` triggered an escalation after the correction
+# rounds ran out, release the halt first with
+# `ki-dev -f implement resume version-fix --answer '{"event":"answer"}'`.
+# The run then waits for your decision. For other halts,
+# `ki-dev -f implement status version-fix` shows how to resume.
+#
+# The block below applies the decision from the recording: the test
+# should check the new behaviour, so criterion 2 is rewritten and the
+# run resumes with `correct`. Run the block if you allow this change
+# and the run is waiting for your decision.
 #
 # ```bash
 ki-dev -f implement history version-fix  # why the run halts
