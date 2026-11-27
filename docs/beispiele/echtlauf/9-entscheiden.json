@@ -3,13 +3,13 @@
     "skript": "9-entscheiden.sh",
     "parameter": {},
     "ergebnis": "passed",
-    "datum": "2026-11-25T05:07:02Z",
+    "datum": "2026-11-27T00:00:34Z",
     "auszug": [
       "$ ki-dev -f implement history version-fix",
       "Lauf version-fix: awaiting_input nach 1 Runde",
-      "  Runde 1  Umsetzer  blocked: Blockiert: Der Bead verlangt `is_newer('1.10.0',",
-      "                     '1.9.0') is True`, aber `tests.py` enthält dafür",
-      "                     ausdrücklich die Assertion `assert not is_newer(...)` un…",
+      "  Runde 1  Umsetzer  blocked: Blockiert: `tests.py` enthält `assert not",
+      "                     is_newer(\"1.10.0\", \"1.9.0\")`, während Kriterium 1",
+      "                     verlangt, dass derselbe Aufruf `True` ergibt. Kriterium…",
       "  Halt               awaiting_input"
     ]
   }

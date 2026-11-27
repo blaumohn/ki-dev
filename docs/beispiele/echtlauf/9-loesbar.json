@@ -3,18 +3,18 @@
     "skript": "9-loesbar.sh",
     "parameter": {},
     "ergebnis": "passed",
-    "datum": "2026-11-25T05:08:38Z",
+    "datum": "2026-11-27T00:01:50Z",
     "auszug": [
       "$ ki-dev -f implement history palindrome",
       "Lauf palindrome: finished nach 1 Runde",
       "  Runde 1  Umsetzer  done",
       "  Runde 1  Tests     tests bestanden",
       "  Runde 1  Tests     test_palindrome bestanden",
-      "  Runde 1  Review    PASS: Implementierung der kürzesten Palindrom-Erweiterun…",
-      "                     fake_only: Keiner. Die Tests importieren die echte",
-      "                       Funktion.",
-      "                     invalid_input: Eingabe ist nach AC3 unspezifiziert",
-      "                       außerhalb 1 bis 500000 Großbuchstaben. Der Code nimmt…",
+      "  Runde 1  Review    PASS: Review von app-xw2 (Stand HEAD b0de289). Die Änder…",
+      "                     fake_only: Keiner. test_palindrome.py importiert die",
+      "                       echte Funktion aus palindrome.py und ruft sie direkt",
+      "                       auf; keine Fakes.",
+      "                     invalid_input: Nicht anwendbar: AC3 schließt Eingaben…",
       "  Runde 1  ki-dev    frozen",
       "  Runde 1  ki-dev    history_finalized",
       "  Runde 1  ki-dev    final_ok",
@@ -23,8 +23,8 @@
       "$ git -C ../app log -1 --stat --format=%s main",
       "Tests green, review PASS",
       "",
-      " palindrome.py | 18 +++++++++++++++++-",
-      " 1 file changed, 17 insertions(+), 1 deletion(-)"
+      " palindrome.py | 17 ++++++++++++++++-",
+      " 1 file changed, 16 insertions(+), 1 deletion(-)"
     ]
   }
 ]
