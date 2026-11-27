@@ -9,6 +9,44 @@ python=${KI_DEV_SETUP_PYTHON:-python3}
 
 fail() { printf '%s\n' "$*" >&2; exit 1; }
 
+# Ein Neubau tauscht venv und Launcher unter laufenden Prozessen aus.
+# ki-dev läuft als python -m ki_dev.cli, über den Einstieg aus dieser
+# Installation oder über das Konsolenskript .venv/bin/ki-dev aus make setup.
+# PIDs von pgrep, Befehlszeilen von ps: pgrep -l und -a unterscheiden sich
+# zwischen procps-ng und BSD/macOS.
+running_pattern='ki_dev[.]cli|bin/ki-dev( |$)'
+
+refuse_while_running() {
+  if [[ "${KI_DEV_SETUP_FORCE:-}" == 1 ]]; then
+    printf '%s\n' 'setup-runtime: KI_DEV_SETUP_FORCE=1, Prüfung auf laufende ki-dev-Prozesse übersprungen.' >&2
+    return
+  fi
+  local pids status=0
+  pids=$(pgrep -f -- "$running_pattern") || status=$?
+  case $status in
+    0) ;;
+    1) return ;;
+    *) fail "setup-runtime: pgrep nicht aufrufbar (Exit $status); ohne Prüfung nur mit KI_DEV_SETUP_FORCE=1." ;;
+  esac
+  report_running "${pids//$'\n'/,}"
+}
+
+# Meldet die laufenden Prozesse mit gekürzter Befehlszeile und bricht ab.
+report_running() {
+  local listing line
+  listing=$(ps -o pid=,args= -p "$1") ||
+    fail "setup-runtime: ki-dev läuft noch (PID $1), ps nicht aufrufbar; ohne Prüfung nur mit KI_DEV_SETUP_FORCE=1."
+  {
+    printf '%s\n' 'setup-runtime: ki-dev läuft noch:'
+    while IFS= read -r line; do
+      line=${line#"${line%%[! ]*}"}
+      printf '  %s\n' "${line:0:200}"
+    done <<<"$listing"
+    printf '%s\n' 'Erst nach Ende der Läufe neu bauen oder bewusst mit KI_DEV_SETUP_FORCE=1.'
+  } >&2
+  exit 1
+}
+
 # Eigene Kopie: Arbeitsbaum und Merges ändern den Launcher laufender Läufe
 # nicht. Der Austausch per Umbenennen trifft kein gerade laufendes Skript.
 install_launcher() {
@@ -25,6 +63,7 @@ install_launcher() {
   mv -- "$staging" "$target"
 }
 
+refuse_while_running
 [[ "$runtime" == /* ]] || fail 'XDG_DATA_HOME muss ein absoluter Pfad sein.'
 if [[ -e "$link" || -L "$link" ]]; then
   [[ -L "$link" && $(readlink "$link") == "$runtime/bin/ki-dev" ]] ||

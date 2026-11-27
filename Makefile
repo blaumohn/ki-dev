@@ -30,7 +30,9 @@ help:
 
 setup: .venv/bin/ki-dev setup-bd
 
-# Explizites Update nur ohne aktive oder pausierte ki-dev-Läufe.
+# Explizites Update nur ohne aktive oder pausierte ki-dev-Läufe. Solange ein
+# ki-dev-Prozess läuft (pgrep), bricht es ab; KI_DEV_SETUP_FORCE=1 übergeht
+# die Sperre. Pausierte Läufe ohne Prozess erkennt sie nicht.
 setup-runtime:
 	bash scripts/setup-runtime.sh
 
