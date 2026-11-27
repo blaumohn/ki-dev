@@ -1,6 +1,5 @@
 """Rollenvertrag, feste Auswahl und Ablaufbindung der Leitlinien."""
 
-import hashlib
 import json
 from dataclasses import replace
 from pathlib import Path
@@ -9,8 +8,10 @@ import pytest
 from typer import Exit
 
 from ki_dev.flow.model import load_flow, parse_flow, read_raw
+from ki_dev.flow.templates import lines as lines_of
 from ki_dev.handoff.boundary import guideline_choice
 from ki_dev.ops.context.blocks import state_turn
+from ki_dev.ops.context.contract import TEXTS
 from ki_dev.ops.context.guidelines import (
     GuidelineContractError,
     parse_guideline_document,
@@ -23,7 +24,6 @@ from ki_dev.runner.turns import declared_turns
 from tests.guideline_fixtures import (
     SOURCES,
     guideline_data,
-    write_guideline_config,
     write_guidelines,
 )
 from tests.turn_helpers import WRITE_STATES, select_for
@@ -97,7 +97,7 @@ def test_role_common_with_unknown_id_is_reference_problem():
         "roles.map.write.common[0]: unbekannte Abschnitts-ID",
     )
 
-# Festgeschriebene IDs und SHA256 des UTF-8-Blocks.
+# Festgeschriebene Abschnitts-IDs je Quelle für die implement-Rollen.
 IMPLEMENT_IDS = (
     (
         "einleitung", "geltungsbereich", "programmierung-umsetzung",
@@ -118,10 +118,6 @@ IMPLEMENT_IDS = (
         "verbrauchsmessung",
     ),
 )
-BLOCK_SHA256 = (
-    "bf723c83b6d7e7f7f025042dc5c3b8f7"
-    "0d81bf8e4c07b96a82ce036575cfef9e"
-)
 
 
 @pytest.mark.parametrize(
@@ -131,7 +127,7 @@ BLOCK_SHA256 = (
         ("implement.review", "implement.review"),
     ],
 )
-def test_implement_roles_preserve_former_block(
+def test_implement_roles_select_fixed_ids(
     monkeypatch, state, role
 ):
     monkeypatch.chdir(REPO)
@@ -141,8 +137,42 @@ def test_implement_roles_preserve_former_block(
     assert tuple(
         tuple(_ids(selected, source)) for source in SOURCES
     ) == IMPLEMENT_IDS
-    block = render_guideline_block(selected).encode("utf-8")
-    assert hashlib.sha256(block).hexdigest() == BLOCK_SHA256
+
+
+@pytest.mark.parametrize(
+    "roles",
+    [
+        ("graph.write", "materialize.write"),
+        ("implement.write", "implement.review"),
+    ],
+)
+def test_same_selection_renders_same_block(roles):
+    first, second = (
+        select_guidelines(load_guidelines(REPO), role) for role in roles
+    )
+    assert first
+    assert [(s.source, s.id) for s in first] == [
+        (s.source, s.id) for s in second
+    ]
+    assert (
+        render_guideline_block(first)
+        == render_guideline_block(second)
+    )
+
+
+def test_block_format_on_fixture_guidelines():
+    selected = select_guidelines(_documents(), "graph.write")
+    expected = ["", *lines_of(TEXTS, "guideline-intro")]
+    for index, source in enumerate(SOURCES):
+        for section_id in ("common", "shared", "graph-task"):
+            expected += [
+                "",
+                f"--- {source.path}#{section_id} ---",
+                f"## Q{index} {section_id}\n\n- Q{index}:{section_id}",
+            ]
+    block = render_guideline_block(selected)
+    assert block == "\n".join(expected) + "\n"
+    assert render_guideline_block(()) == ""
 
 
 def test_stages_is_unknown_field():
@@ -237,19 +267,11 @@ def test_roles_follow_each_phase_and_template_key(
 
 
 @pytest.mark.parametrize("review", [False, True])
-def test_projection_preserves_former_block(
-    tmp_path, monkeypatch, review
-):
-    from shutil import copyfile
-
+def test_handoff_ends_with_role_block(tmp_path, monkeypatch, review):
     from tests.fake_bd_command import BdScript
     from tests.turn_helpers import handoff_of, write_done
 
-    write_guideline_config(tmp_path)
-    for source in SOURCES:
-        target = tmp_path / source.path
-        target.parent.mkdir(parents=True, exist_ok=True)
-        copyfile(REPO / source.path, target)
+    write_guidelines(tmp_path)
     (tmp_path / "pyproject.toml").write_text(
         "[tool.ki-dev.handoff.preflight]\ncorrections = []\n"
         "[[tool.ki-dev.handoff.preflight.checks]]\n"
@@ -267,9 +289,12 @@ def test_projection_preserves_former_block(
         write_done("implement") if review else handoff_of("implement")
     )
     assert result.exit_code == 0, result.text
-    start = result.text.index("\nLEITLINIEN")
-    block = result.text[start:]
-    assert hashlib.sha256(block.encode()).hexdigest() == BLOCK_SHA256
+    role = "implement.review" if review else "implement.write"
+    block = render_guideline_block(
+        select_guidelines(load_guidelines(tmp_path), role)
+    )
+    assert result.text[result.text.index("\nLEITLINIEN"):] == block
+    assert ("Q0:implement-review" in block) is review
 
 
 def test_phase_without_turns_still_rejects_role():
@@ -340,23 +365,17 @@ def _flow_with_edge_guidelines(name):
 
 
 @pytest.mark.parametrize(
-    ("phase", "sha256"),
-    [
-        ("map", "a9eee87466eed145e4cf2c575794d53e"
-         "bc43354ffeb3747e32d495a5589675b4"),
-        ("graph", "1166009f1f85179194c917af002dbaa1"
-         "cca2cc9178e2a06f83ec39b22b72b5f8"),
-        ("materialize", "1166009f1f85179194c917af002dbaa1"
-         "cca2cc9178e2a06f83ec39b22b72b5f8"),
-        ("implement", BLOCK_SHA256),
-    ],
+    "phase", ["map", "graph", "materialize", "implement"]
 )
-def test_again_keeps_former_review_block(monkeypatch, phase, sha256):
+def test_again_handoff_ends_with_again_block(
+    tmp_path, monkeypatch, phase
+):
     from ki_dev.handoff.package import load_package_ops
     from ki_dev.handoff.rendering import Rendering
     from ki_dev.ops.context.bead_input import BeadInput
 
-    monkeypatch.chdir(REPO)
+    write_guidelines(tmp_path)
+    monkeypatch.chdir(tmp_path)
     flow = _flow_with_edge_guidelines(phase)
     edge = flow.candidates(f"{phase}.correction", "done")[0]
     issue = BeadInput(
@@ -369,6 +388,9 @@ def test_again_keeps_former_review_block(monkeypatch, phase, sha256):
         guideline_choice(flow),
     )
     text = rendering.text(f"{phase}.review", {}, [edge])
-    block = render_guideline_block(rendering.subject.guidelines)
-    assert hashlib.sha256(block.encode()).hexdigest() == sha256
-    assert text.endswith(block)
+    selected = select_guidelines(
+        load_guidelines(tmp_path), f"{phase}.again"
+    )
+    assert selected
+    assert rendering.subject.guidelines == selected
+    assert text.endswith(render_guideline_block(selected))
