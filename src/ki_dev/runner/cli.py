@@ -329,7 +329,9 @@ def _runner(
                 agents.get(role_of(flow, h.state)), manual.ManualRelay
             ),
         ) or ""),
-        read=lambda h, raw: ops.read(call, h, raw),
+        read=lambda h, raw: ops.read(
+            _rendered(call, rendering), h, raw
+        ),
         workdir=Path.cwd(), store=store, meter=Meter(store, agents),
         ledger=CallLedger(store),
         output_schemas=ops.output_schemas,
@@ -342,6 +344,14 @@ def _runner(
         flow_limits=ops.flow_limits,
         flow_limits_schema=ops.flow_limits_schema,
     )
+
+
+def _rendered(call: Call, rendering: Rendering) -> Call:
+    """Der Aufruf mit dem Vorgang, den die Übergabe gerendert hat; die
+    Antwortdeutung bindet ihre Bezüge daran, ohne erneut zu lesen."""
+    if rendering.subject is None:
+        raise RuntimeError("Antwort ohne gerenderte Übergabe")
+    return replace(call, issue=rendering.subject.issue)
 
 
 def _check(process, root: Path, spec: CommandSpec) -> CommandResult:

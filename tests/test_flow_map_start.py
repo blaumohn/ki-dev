@@ -244,3 +244,108 @@ def test_read_error_reaches_caller_without_review_handoff(
     assert "bd show x-1 gescheitert" in result.output
     assert _worker_turns(tmp_path) == 1
     assert _review_handoffs(tmp_path) == []
+
+
+THREE = "1. Karte\n2. Fundstelle\n3. Zeile"
+FOUR = THREE + "\n4. Spalte"
+
+
+def _fix(ref):
+    return {"event": "fix", "detail": "Kriterium schärfen",
+            "requirement_ref": ref}
+
+
+def _criteria_by_worker_turn(tmp_path, by_turn):
+    """Vor dem ersten Worker-Zug ohne Kriterien, danach die Kriterien
+    des letzten Worker-Zugs."""
+    def read(*_args):
+        turns = _worker_turns(tmp_path)
+        criteria = by_turn[min(turns, len(by_turn) - 1)]
+        return BeadInput(
+            id="x-1", title="Planung", description="Notizen",
+            design="Kartieren", acceptance_criteria=criteria,
+            source_refs=["notizen.md:1"],
+        )
+    return read
+
+
+def _run_materialize(tmp_path, project, reviews, workers):
+    path = _materialize_profile(tmp_path, project, reviews)
+    source = path.read_text(encoding="utf-8").replace(
+        'answers = ["{}", "{}"]',
+        "answers = " + json.dumps(["{}"] * workers),
+    )
+    path.write_text(source, encoding="utf-8")
+    result = CliRunner().invoke(
+        cli.commands(load_flow("materialize"), tmp_path / "flow.toml"),
+        [
+            "start", "x-1", "--profile", str(path),
+            "--run-id", "planung", "--runs-dir", str(tmp_path / "runs"),
+        ],
+    )
+    if not isinstance(result.exception, (SystemExit, type(None))):
+        raise result.exception
+    return json.loads(result.stdout)
+
+
+def test_fix_binds_to_criteria_written_by_worker(
+    tmp_path, project, monkeypatch
+):
+    monkeypatch.setattr(cli, "read_issue", _criteria_by_worker_turn(
+        tmp_path, [None, THREE],
+    ))
+    document = _run_materialize(
+        tmp_path, project, [_fix("AC2"), PASS], workers=2,
+    )
+    assert document["status"] == "finished"
+    assert _worker_turns(tmp_path) == 2
+    assert len(_review_handoffs(tmp_path)) == 2
+
+
+def test_fix_binds_to_criteria_added_in_correction(
+    tmp_path, project, monkeypatch
+):
+    monkeypatch.setattr(cli, "read_issue", _criteria_by_worker_turn(
+        tmp_path, [None, THREE, FOUR],
+    ))
+    document = _run_materialize(
+        tmp_path, project, [_fix("AC2"), _fix("AC4"), PASS], workers=3,
+    )
+    assert document["status"] == "finished"
+    assert _worker_turns(tmp_path) == 3
+    assert len(_review_handoffs(tmp_path)) == 3
+
+
+def test_fix_binds_to_rendered_issue_after_later_change(
+    tmp_path, project, monkeypatch
+):
+    """Nach dem Rendern der ersten Review-Übergabe fallen AC2 und AC3
+    weg; die Antwort mit Bezug AC2 gilt weiter dem gerenderten Stand."""
+    written = _criteria_by_worker_turn(tmp_path, [None, THREE])
+
+    def read(*args):
+        if _review_handoffs(tmp_path):
+            return replace(
+                written(*args), acceptance_criteria="1. Karte"
+            )
+        return written(*args)
+
+    monkeypatch.setattr(cli, "read_issue", read)
+    document = _run_materialize(
+        tmp_path, project, [_fix("AC2"), PASS], workers=2,
+    )
+    assert document["status"] == "finished"
+    assert _worker_turns(tmp_path) == 2
+
+
+def test_fix_on_missing_criterion_goes_to_decision(
+    tmp_path, project, monkeypatch
+):
+    monkeypatch.setattr(cli, "read_issue", _criteria_by_worker_turn(
+        tmp_path, [None, THREE],
+    ))
+    document = _run_materialize(
+        tmp_path, project, [_fix("AC9"), PASS], workers=2,
+    )
+    assert document["state"] == "materialize.decision"
+    assert _worker_turns(tmp_path) == 1
