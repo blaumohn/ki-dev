@@ -123,7 +123,7 @@ BEAD="$(BEADS_DIR="$PWD/../app/.beads" BEADS_DB= BD_DB= \
 echo "$BEAD"
 ```
 
-<p align="right"><sub>Not run in the last check · <a href="../../tests/readme/test_3_auftrag.sh">test</a></sub></p>
+<p align="right"><sub>✓ Run in an empty container · <a href="../../tests/readme/test_3_auftrag.sh">test</a></sub></p>
 
 `$BEAD` holds the task ID for step 4.
 
@@ -194,7 +194,7 @@ sources = []
 EOF
 ```
 
-<p align="right"><sub>Not run in the last check · <a href="../../tests/readme/test_4_rollen.sh">test</a></sub></p>
+<p align="right"><sub>✓ Run in an empty container · <a href="../../tests/readme/test_4_rollen.sh">test</a></sub></p>
 
 - `executor` can be swapped per role; available are `claude`,
   `codex`, `openai-http`, `manual`, `inbox` and `mock`.

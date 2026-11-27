@@ -126,7 +126,7 @@ BEAD="$(BEADS_DIR="$PWD/../app/.beads" BEADS_DB= BD_DB= \
 echo "$BEAD"
 ```
 
-<p align="right"><sub>Im letzten Prüflauf nicht ausgeführt · <a href="../../tests/readme/test_3_auftrag.sh">Test</a></sub></p>
+<p align="right"><sub>✓ Im leeren Container ausgeführt · <a href="../../tests/readme/test_3_auftrag.sh">Test</a></sub></p>
 
 `$BEAD` enthält die ID des Auftrags für Schritt 4.
 
@@ -197,7 +197,7 @@ sources = []
 EOF
 ```
 
-<p align="right"><sub>Im letzten Prüflauf nicht ausgeführt · <a href="../../tests/readme/test_4_rollen.sh">Test</a></sub></p>
+<p align="right"><sub>✓ Im leeren Container ausgeführt · <a href="../../tests/readme/test_4_rollen.sh">Test</a></sub></p>
 
 - `executor` lässt sich je Rolle austauschen; vorhanden sind `claude`,
   `codex`, `openai-http`, `manual`, `inbox` und `mock`.
