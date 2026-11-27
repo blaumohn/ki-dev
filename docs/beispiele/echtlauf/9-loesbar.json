@@ -25,6 +25,11 @@
       "",
       " palindrome.py | 17 ++++++++++++++++-",
       " 1 file changed, 16 insertions(+), 1 deletion(-)"
-    ]
+    ],
+    "stand": "4c16996+",
+    "agenten": {
+      "worker": "claude haiku",
+      "review": "claude haiku"
+    }
   }
 ]

@@ -25,6 +25,11 @@
       " 2 files changed, 2 insertions(+), 2 deletions(-)",
       "$ git -C ../app show main:version.py",
       "…"
-    ]
+    ],
+    "stand": "4c16996+",
+    "agenten": {
+      "worker": "claude haiku",
+      "review": "claude haiku"
+    }
   }
 ]

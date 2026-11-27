@@ -69,9 +69,9 @@ def test_failed_build_preserves_live_and_sets_other_blocks_not_run(
     en = f"{STATUS}Not run in the last check"
     for name, live_script, not_run, label in (
         ("README.md", "readme-scripts/3-agenten.sh", de,
-         "✓ Mit echten Agenten ausgeführt"),
+         "Ausgabe vom "),
         ("README.en.md", "readme-scripts/en/3-agenten.sh", en,
-         "✓ Run with real agents"),
+         "Output of "),
     ):
         statuses = _status_lines(repo / name)
         assert statuses.pop(live_script).startswith(f"{STATUS}{label}")
@@ -93,7 +93,7 @@ def test_run_results_set_status_lines(repo, tmp_path):
     assert lines["readme-scripts/1-setup.sh"].startswith(
         f"{STATUS}✓ Im leeren Container ausgeführt"
     )
-    assert "✓ Mit echten Agenten ausgeführt" in lines[
+    assert "Ausgabe vom " in lines[
         "readme-scripts/3-agenten.sh"
     ]
     not_run = [line for line in lines.values() if "nicht aus" in line]

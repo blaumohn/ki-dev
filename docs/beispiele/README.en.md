@@ -59,8 +59,7 @@ the result. The second task asks for a function that appends as few
 characters as possible to turn a word into a palindrome, which reads
 the same forward and backward. The solution reaches `main` in one round.
 
-The [recording](echtlauf/) was made on 25.11.2026 with ki-dev `d111c83`
-(recording commit `f98e5bb`).
+The output below the blocks comes from the [recording](echtlauf/).
 
 ### 1. Set up
 
@@ -218,7 +217,7 @@ same call.
 ki-dev -f implement "$BEAD" --run-id version-fix  # profile default
 ```
 
-<p align="right"><sub>✓ Run with real agents · <a href="../../tests/readme/test_5_starten.sh">test</a></sub></p>
+<p align="right"><sub>Output of 2026-11-27 · ki-dev 4c16996+ · worker: claude haiku · review: claude haiku · <a href="../../tests/readme/test_5_starten.sh">test</a></sub></p>
 
 ```text
 $ ki-dev -f implement "$BEAD" --run-id version-fix
@@ -278,7 +277,7 @@ STAND=$(bd vc status --json | sed -n 's/.*"commit": "\(.*\)".*/\1/p')
 ki-dev -f implement resume version-fix --accept-beads "$STAND" --answer '{"event":"correct"}'
 ```
 
-<p align="right"><sub>✓ Run with real agents · <a href="../../tests/readme/test_9_entscheiden.sh">test</a></sub></p>
+<p align="right"><sub>Output of 2026-11-27 · ki-dev 4c16996+ · worker: claude haiku · review: claude haiku · <a href="../../tests/readme/test_9_entscheiden.sh">test</a></sub></p>
 
 ```text
 $ ki-dev -f implement history version-fix
@@ -312,7 +311,7 @@ git -C ../app log -1 --stat --format=%s main  # final commit on main
 git -C ../app show main:version.py            # corrected file
 ```
 
-<p align="right"><sub>✓ Run with real agents · <a href="../../tests/readme/test_9_ergebnis.sh">test</a></sub></p>
+<p align="right"><sub>Output of 2026-11-27 · ki-dev 4c16996+ · worker: claude haiku · review: claude haiku · <a href="../../tests/readme/test_9_ergebnis.sh">test</a></sub></p>
 
 ```text
 $ ki-dev -f implement history version-fix
@@ -386,7 +385,7 @@ ki-dev -f implement history palindrome
 git -C ../app log -1 --stat --format=%s main
 ```
 
-<p align="right"><sub>✓ Run with real agents · <a href="../../tests/readme/test_9_loesbar.sh">test</a></sub></p>
+<p align="right"><sub>Output of 2026-11-27 · ki-dev 4c16996+ · worker: claude haiku · review: claude haiku · <a href="../../tests/readme/test_9_loesbar.sh">test</a></sub></p>
 
 ```text
 $ ki-dev -f implement history palindrome
@@ -440,7 +439,7 @@ eval "$(examples/anlegen.sh rounding clean)"
 ki-dev -f implement_recheck start "$BEAD"
 ```
 
-<p align="right"><sub>✓ Run with real agents · <a href="../../tests/readme/test_3_agenten.sh">test</a></sub></p>
+<p align="right"><sub>Output of 2026-11-27 · ki-dev 4c16996+ · worker: claude haiku · review: claude sonnet · <a href="../../tests/readme/test_3_agenten.sh">test</a></sub></p>
 
 ```text
 {

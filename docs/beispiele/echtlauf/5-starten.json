@@ -13,6 +13,11 @@
       "  \"reason\": \"\"",
       "  …",
       "}"
-    ]
+    ],
+    "stand": "4c16996+",
+    "agenten": {
+      "worker": "claude haiku",
+      "review": "claude haiku"
+    }
   }
 ]

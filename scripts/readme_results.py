@@ -8,9 +8,11 @@ ergäbe bei jedem Lauf einen Diff; die Frische sichert der pre-push-Hook
 (.beads/hooks/pre-push).
 
 Ergebnisse eines Laufs mit echten Agenten (make readme-live) liegen
-eingecheckt in LIVE_DIR und haben eine eigene Statuszeile („Mit echten
-Agenten ausgeführt“); sie gehen dem Containerergebnis desselben Skripts
-vor, das dort nur ein Stub sein kann.
+eingecheckt in LIVE_DIR und gehen dem Containerergebnis desselben
+Skripts vor, das dort nur ein Stub sein kann. Ihre Statuszeile ist kein
+Prüfergebnis, sondern die Herkunft der gezeigten Ausgabe: Datum, Stand
+von ki-dev und Agent je Rolle aus dem Profil des Laufs („Ausgabe vom
+27.11.2026 · ki-dev 4c16996+ · worker: claude haiku · …“).
 """
 
 from __future__ import annotations
@@ -32,7 +34,7 @@ TEXT = {
         "skipped": "Im leeren Container übersprungen",
         "stub": "Ungeprüft",
         "not_run": "Im letzten Prüflauf nicht ausgeführt",
-        "live_passed": "Mit echten Agenten ausgeführt",
+        "live_passed": "Ausgabe vom {datum}",
         "live_failed": "Mit echten Agenten fehlgeschlagen",
         "container": "Im leeren Container",
         "reason": "grund_de",
@@ -43,7 +45,7 @@ TEXT = {
         "skipped": "Skipped in an empty container",
         "stub": "Not checked",
         "not_run": "Not run in the last check",
-        "live_passed": "Run with real agents",
+        "live_passed": "Output of {datum}",
         "live_failed": "Failed with real agents",
         "container": "In an empty container",
         "reason": "grund_en",
@@ -86,6 +88,16 @@ RESULT_SCHEMA = Draft202012Validator(
                     "type": "array",
                     "maxItems": 20,
                     "items": {"type": "string"},
+                },
+                # Nur make readme-live: Commit von ki-dev, „+“ bei
+                # uncommitteten Änderungen; Agent je Rolle des Profils.
+                "stand": {
+                    "type": "string",
+                    "pattern": r"^[0-9a-f]{7,40}\+?$",
+                },
+                "agenten": {
+                    "type": "object",
+                    "additionalProperties": _TEXT_FIELD,
                 },
             },
             "allOf": [
@@ -182,14 +194,32 @@ def result_status(
 ) -> str:
     text = TEXT[language]
     result = entries[0]["ergebnis"] if entries else None
-    if live and result in ("passed", "failed"):
-        return f"{SYMBOL[result]} {text['live_' + result]}"
+    if live and result == "passed":
+        return live_origin(language, entries[0])
+    if live and result == "failed":
+        return f"{SYMBOL[result]} {text['live_failed']}"
     if entries is None:
         return text["not_run"]
     if len(entries) == 1 and not entries[0]["parameter"]:
         return single_status(text, entries[0])
     parts = [parameter_status(text, entry) for entry in entries]
     return f"{text['container']}: " + " · ".join(parts)
+
+
+def live_origin(language: str, entry: dict) -> str:
+    """Herkunft einer aufgenommenen Ausgabe: Datum, Stand, Agenten."""
+    day = entry["datum"][:10]
+    if language == "de":
+        year, month, date = day.split("-")
+        day = f"{date}.{month}.{year}"
+    parts = [TEXT[language]["live_passed"].format(datum=day)]
+    if "stand" in entry:
+        parts.append(f"ki-dev {entry['stand']}")
+    parts += [
+        f"{html.escape(role)}: {html.escape(agent)}"
+        for role, agent in entry.get("agenten", {}).items()
+    ]
+    return " · ".join(parts)
 
 
 def status_text(line: str) -> str | None:

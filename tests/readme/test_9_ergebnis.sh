@@ -26,6 +26,7 @@ main() {
   readme_run 3-auftrag.sh 4-rollen.sh 5-starten.sh 9-entscheiden.sh \
     9-ergebnis.sh
   work="$(set -e; readme_workdir)"
+  export README_LIVE_PROFILE="$work/.ki-dev/profiles/default.toml"
   start="$README_LOG.start"
   halt="$README_LOG.halt"
   excerpt="$README_LOG.auszug"

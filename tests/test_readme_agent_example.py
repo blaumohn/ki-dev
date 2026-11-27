@@ -92,8 +92,20 @@ def test_live_result_is_recorded_and_rendered(
     if expected == "passed":
         excerpt = json.loads("\n".join(entry["auszug"]))
         assert excerpt == {"status": status}
+        # Herkunft der Ausgabe: Stand des Klons und Agenten des Profils.
+        head = local["git"]("-C", repo, "rev-parse", "--short", "HEAD")
+        assert entry["stand"] == head.strip()
+        assert entry["agenten"] == {
+            "worker": "claude haiku", "review": "claude sonnet",
+        }
+        year, month, day = entry["datum"][:10].split("-")
+        origin = (
+            f" · ki-dev {entry['stand']}"
+            " · worker: claude haiku · review: claude sonnet"
+        )
         labels = (
-            "✓ Mit echten Agenten ausgeführt", "✓ Run with real agents",
+            f"Ausgabe vom {day}.{month}.{year}{origin}",
+            f"Output of {year}-{month}-{day}{origin}",
         )
     else:
         assert "auszug" not in entry
@@ -130,6 +142,12 @@ def prepare_worktree(tmp_path, version):
         git.run(args=args, retcode=0, timeout=10)
     # Auch bei falschem main steht die richtige Lösung im Arbeitsbaum.
     shutil.copy(versions / "half_up.py", work / "rounding.py")
+    profiles = work / ".ki-dev/profiles"
+    profiles.mkdir(parents=True)
+    (profiles / "default.toml").write_text(
+        '[worker]\nexecutor = "claude"\nmodel = "haiku"\n\n'
+        '[review]\nexecutor = "claude"\nmodel = "sonnet"\n'
+    )
     return work
 
 

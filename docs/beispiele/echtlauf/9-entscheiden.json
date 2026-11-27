@@ -11,6 +11,11 @@
       "                     is_newer('1.10.0', '1.9.0') == True, Kriterium 2",
       "                     verbietet Änderungen an tests.py, aber tests.py Zeile 4…",
       "  Halt               awaiting_input"
-    ]
+    ],
+    "stand": "4c16996+",
+    "agenten": {
+      "worker": "claude haiku",
+      "review": "claude haiku"
+    }
   }
 ]

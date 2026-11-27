@@ -171,9 +171,16 @@ def test_page_blocks_show_the_recorded_results(script):
     capture = ROOT / "docs/beispiele/echtlauf" / f"{script}.json"
     [result] = json.loads(capture.read_text())
     excerpt = "\n".join(result["auszug"])
+    year, month, day = result["datum"][:10].split("-")
+    agents = result["agenten"].items()
+    origin = " · ".join([
+        f"ki-dev {result['stand']}",
+        *(f"{role}: {agent}" for role, agent in agents),
+    ])
     for page, directory, status in zip(
         PAGES, PREFIXES,
-        ("Mit echten Agenten ausgeführt", "Run with real agents"),
+        (f"Ausgabe vom {day}.{month}.{year}",
+         f"Output of {year}-{month}-{day}"),
         strict=True,
     ):
         text = (ROOT / page).read_text()
@@ -181,5 +188,5 @@ def test_page_blocks_show_the_recorded_results(script):
         _, found, content = text.partition(marker)
         assert found, f"{page}: {marker} fehlt"
         block = content.split("<!-- /readme-script -->", 1)[0]
-        assert f"✓ {status} · " in block
+        assert f"<sub>{status} · {origin} · " in block
         assert f"\n```text\n{excerpt}\n```\n" in block

@@ -381,7 +381,8 @@ def test_live_result_is_marked_and_wins_over_the_container_stub(
     live.mkdir(parents=True, exist_ok=True)
     _result(
         live, "3-agenten", "passed",
-        auszug=['{"status": "finished"}'],
+        auszug=['{"status": "finished"}'], stand="4c16996+",
+        agenten={"worker": "claude haiku", "review": "claude sonnet"},
     )
     _result(
         results, "3-agenten", "stub", grund_de="braucht Agenten",
@@ -390,9 +391,11 @@ def test_live_result_is_marked_and_wins_over_the_container_stub(
     assert _render(repo, "--write", results)[0] == 0
     for name, status in (
         ("README.md",
-         "<sub>✓ Mit echten Agenten ausgeführt · <a "),
+         "<sub>Ausgabe vom 20.10.2026 · ki-dev 4c16996+ · "
+         "worker: claude haiku · review: claude sonnet · <a "),
         ("README.en.md",
-         "<sub>✓ Run with real agents · <a href="),
+         "<sub>Output of 2026-10-20 · ki-dev 4c16996+ · "
+         "worker: claude haiku · review: claude sonnet · <a href="),
     ):
         text = (repo / name).read_text()
         assert status in text

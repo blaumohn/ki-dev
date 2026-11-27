@@ -10,6 +10,7 @@ from __future__ import annotations
 import datetime
 import importlib.util
 import json
+import shutil
 import tomllib
 from pathlib import Path
 
@@ -303,6 +304,67 @@ def test_profile_container_only_removed_without_agents(
     assert ("container" in profile) is not without_agents
     assert profile["worker"]["executor"] == "claude"
     assert profile["review"]["executor"] == "claude"
+
+
+@pytest.mark.parametrize(
+    "changed, suffix",
+    [(None, ""), ("docs/seite.md", ""), ("README.md", ""),
+     ("src/code.py", "+")],
+)
+def test_live_entry_names_state_and_agents(
+    env, tmp_path, changed, suffix,
+):
+    """make readme-live: Commit des Klons, „+“ nur bei uncommitteten
+    Änderungen außerhalb von docs/ und den READMEs, Agenten je Rolle
+    aus dem Profil des Laufs."""
+    clone = tmp_path / "klon"
+    for name in ("tests/readme/lib.sh",):
+        (clone / name).parent.mkdir(parents=True)
+        shutil.copy(ROOT / name, clone / name)
+    for name in ("docs/seite.md", "README.md", "src/code.py"):
+        (clone / name).parent.mkdir(parents=True, exist_ok=True)
+        (clone / name).write_text("Stand\n")
+    git = local["git"]["-C", clone]
+    git("init", "-q")
+    git("add", "-A")
+    git("-c", "user.name=Test", "-c", "user.email=test@example.org",
+        "-c", "commit.gpgsign=false", "commit", "-qm", "Stand")
+    if changed:
+        (clone / changed).write_text("geändert\n")
+    profile = tmp_path / "default.toml"
+    profile.write_text(
+        'workdir = "."\n'
+        '[worker]\nexecutor = "claude"\nmodel = "haiku"\n'
+        '[review]\nexecutor = "mock"\n'
+    )
+    program = (
+        'source "$1"; readme_write_entry 1-ok.sh passed "" "" ""'
+    )
+    live = env | {
+        "README_LIVE": "1", "README_LIVE_PROFILE": str(profile),
+    }
+    with local.env(**live):
+        local["bash"].run(
+            ["-c", program, "_", clone / "tests/readme/lib.sh"],
+            retcode=0, timeout=30,
+        )
+    (entry,) = _entries(env, "1-ok")
+    head = git("rev-parse", "--short", "HEAD").strip()
+    assert entry["stand"] == head + suffix
+    assert entry["agenten"] == {
+        "worker": "claude haiku", "review": "mock",
+    }
+
+
+def test_container_entry_has_no_origin(env, tmp_path):
+    program = 'source "$1"; readme_write_entry 1-ok.sh passed "" "" ""'
+    with local.env(**env, README_LIVE_PROFILE=str(tmp_path / "x")):
+        local["bash"].run(
+            ["-c", program, "_", LIB], retcode=0, timeout=30,
+        )
+    (entry,) = _entries(env, "1-ok")
+    assert "stand" not in entry
+    assert "agenten" not in entry
 
 
 def _test(tmp_path, name, body):

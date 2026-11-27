@@ -163,11 +163,16 @@ readme_log_file() {
 
 # Schreibt die Ergebnisdatei eines Skripts (ein Eintrag, parameter {}).
 # Ohne passed entfällt das Ereignisprotokoll daneben (<skript>.events.jsonl):
-# Ergebnis und Beleg stammen immer aus demselben Lauf.
+# Ergebnis und Beleg stammen immer aus demselben Lauf. Mit README_LIVE=1
+# und passed kommt die Herkunft der Ausgabe dazu: „stand“ ist der Commit
+# des ki-dev-Klons, mit „+“, wenn Dateien außerhalb von docs/ und den
+# READMEs uncommittet geändert sind; „agenten“ nennt je Rolle Executor
+# und Modell aus README_LIVE_PROFILE, dem Profil des Laufs.
 readme_write_entry() {
   local script="$1" result="$2" excerpt="$3" reason_de="$4" reason_en="$5"
   mkdir -p "$README_RESULTS_DIR"
-  python3 - "$(set -e; readme_result_file "$script")" "$script" "$result" \
+  README_REPO_DIR="$README_REPO_DIR" \
+    python3 - "$(set -e; readme_result_file "$script")" "$script" "$result" \
     "$excerpt" "$reason_de" "$reason_en" <<'PY'
 import datetime
 import json
@@ -201,6 +206,35 @@ if excerpt:
                 "enthält einen lokalen Pfad"
             )
     entry["auszug"] = lines
+if os.environ.get("README_LIVE") == "1" and result == "passed":
+    import subprocess
+    import tomllib
+
+    def git(*args):
+        return subprocess.run(
+            ["git", "-C", os.environ["README_REPO_DIR"], *args],
+            capture_output=True, text=True,
+        )
+
+    head = git("rev-parse", "--short", "HEAD")
+    if head.returncode == 0:
+        changed = git(
+            "diff", "--quiet", "HEAD", "--", ".", ":(exclude)docs",
+            ":(exclude)README.md", ":(exclude)README.en.md",
+        ).returncode != 0
+        entry["stand"] = head.stdout.strip() + ("+" if changed else "")
+    profile = os.environ.get("README_LIVE_PROFILE")
+    if profile:
+        with open(profile, "rb") as file:
+            roles = tomllib.load(file)
+        entry["agenten"] = {
+            role: " ".join(
+                str(table[key]) for key in ("executor", "model")
+                if key in table
+            )
+            for role, table in roles.items()
+            if isinstance(table, dict) and "executor" in table
+        }
 with open(path, "w", encoding="utf-8") as file:
     json.dump([entry], file, ensure_ascii=False, indent=2)
     file.write("\n")

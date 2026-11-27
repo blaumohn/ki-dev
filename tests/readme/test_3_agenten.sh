@@ -15,6 +15,7 @@ main() {
   excerpt="$README_LOG.auszug"
   finished_excerpt "$README_LOG" >"$excerpt"
   work="$(set -e; readme_workdir)"
+  export README_LIVE_PROFILE="$work/.ki-dev/profiles/default.toml"
   check_main "$work/../app"
   readme_result passed "$excerpt"
 }
