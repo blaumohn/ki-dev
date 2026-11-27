@@ -183,7 +183,7 @@ make spec-test
 make readme-check
 ```
 
-<p align="right"><sub>Im letzten Prüflauf nicht ausgeführt · <a href="tests/readme/test_7_entwickeln.sh">Test</a></sub></p>
+<p align="right"><sub>○ Ungeprüft: make readme-check ist dieser Lauf · <a href="tests/readme/test_7_entwickeln.sh">Test</a></sub></p>
 <!-- /readme-script -->
 
 [Arbeitsregeln](docs/arbeitsregeln.de.md) · [MIT-Lizenz](LICENSE)

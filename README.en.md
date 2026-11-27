@@ -179,7 +179,7 @@ make spec-test
 make readme-check
 ```
 
-<p align="right"><sub>Not run in the last check · <a href="tests/readme/test_7_entwickeln.sh">test</a></sub></p>
+<p align="right"><sub>○ Not checked: make readme-check is this run · <a href="tests/readme/test_7_entwickeln.sh">test</a></sub></p>
 <!-- /readme-script -->
 
 [Project working rules (German)](docs/arbeitsregeln.de.md) · [MIT license](LICENSE)
