@@ -9,8 +9,6 @@ make demo
 #
 # Die Ausgabe endet mit `Laufverzeichnis: <Demo-Verzeichnis>/runs/demo`.
 # Zwei Ebenen darüber liegt die Ergebnisdatei
-# `<Demo-Verzeichnis>/ziel/MOCK.md` auf `main`.
-# Für Läufe mit echten Agenten brauchst du Zugang zu einem Modell und
-# eine installierte, angemeldete Agenten-CLI, also das
-# Kommandozeilenprogramm eines Agenten wie Codex oder Claude Code;
-# `make setup-agents` installiert Codex und Claude Code.
+# `<Demo-Verzeichnis>/ziel/MOCK.md` auf `main`. Mit echten Agenten geht
+# es im [Durchgang](docs/beispiele/README.md#durchgang-mit-echten-agenten)
+# weiter.

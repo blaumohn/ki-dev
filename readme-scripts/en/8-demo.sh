@@ -9,8 +9,5 @@ make demo
 #
 # The output ends with `Laufverzeichnis: <demo directory>/runs/demo`.
 # Two levels up, the result file `<demo directory>/ziel/MOCK.md` is on
-# `main`.
-# To run with real agents, you need access to a model and an installed,
-# signed-in agent CLI, the command-line program of an agent such as
-# Codex or Claude Code; `make setup-agents` installs Codex and Claude
-# Code.
+# `main`. To continue with real agents, follow the
+# [walkthrough](docs/beispiele/README.en.md#walkthrough-with-real-agents).

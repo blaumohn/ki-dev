@@ -98,11 +98,46 @@ def test_missing_quote_is_reported_when_other_quotes_are_present(repo):
     assert "README.en.md: Katalogzitate fehlen (1)" in stderr
 
 
-def test_readme_without_quote_list_points_is_reported(repo):
+def test_block_quotes_match_the_catalog(repo):
+    replace(
+        repo / GERMAN, FIRST_DE + SECOND_DE,
+        "> „Die Prüfung beginnt.“ (07.10.)\n\n"
+        "> „Der Lauf hält an.“ (29.02.)\n",
+    )
+    replace(
+        repo / ENGLISH, FIRST_EN + SECOND_EN,
+        "> “The check starts.” (07.10.)\n\n"
+        "> “The run pauses.” (29.02.)\n",
+    )
+    assert check(repo) == (0, "", "")
+
+
+def test_additional_block_quote_is_reported(repo):
+    replace(
+        repo / GERMAN, SECOND_DE,
+        SECOND_DE + "\n> „Fremdes Zitat.“ (07.10.)\n",
+    )
+    code, _, stderr = check(repo)
+    assert code == 1
+    assert "README.md: Zeile 6: Zitatwortlaut fehlt" in stderr
+
+
+def test_block_quote_without_date_and_commented_out_do_not_count(repo):
+    replace(
+        repo / GERMAN, SECOND_DE,
+        "\n> „Der Lauf hält an.“\n\n"
+        "> <!-- „Der Lauf hält an.“ (29.02.) -->\n",
+    )
+    assert check(repo) == (
+        1, "", "README.md: Katalogzitate fehlen (1)\n",
+    )
+
+
+def test_readme_without_quotes_is_reported(repo):
     replace(repo / GERMAN, FIRST_DE + SECOND_DE, FIRST_DE[2:])
     code, _, stderr = check(repo)
     assert code == 1
-    assert "README.md: Keine Zitatlistenpunkte gefunden" in stderr
+    assert "README.md: Keine Zitate gefunden" in stderr
 
 
 def test_commented_out_quotes_do_not_satisfy_catalog(repo):
@@ -117,7 +152,7 @@ def test_commented_out_quotes_do_not_satisfy_catalog(repo):
     assert check(repo) == (
         1, "",
         "README.md: Katalogzitate fehlen (1)\n"
-        "README.en.md: Keine Zitatlistenpunkte gefunden\n",
+        "README.en.md: Keine Zitate gefunden\n",
     )
 
 

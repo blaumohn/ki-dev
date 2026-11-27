@@ -7,7 +7,7 @@
 #
 # de und en enthalten den deutschen Wortlaut und die englische Übersetzung.
 # datum ist der Tag der Nachricht (UTC).
-# scripts/autorzitate.py prüft Wortlaut und Datum der README-Zitatlisten.
+# scripts/autorzitate.py prüft Wortlaut und Datum der README-Zitate.
 
 [[zitat]]
 datum = "19.11.2026"

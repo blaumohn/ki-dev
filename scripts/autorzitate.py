@@ -1,4 +1,8 @@
-"""Prüft die Zitatlisten beider READMEs gegen docs/zitate.toml."""
+"""Prüft die Autorzitate beider READMEs gegen docs/zitate.toml.
+
+Ein Zitat steht als Zitatblock (``> „…“ (TT.MM.)``) oder als
+Listenpunkt mit fetter Bezeichnung (``- **Thema:** „…“ (TT.MM.)``).
+"""
 
 from __future__ import annotations
 
@@ -20,11 +24,16 @@ DOCUMENTS = (
 )
 MARKS = {"de": ("„", "“"), "en": ("“", "”")}
 SHORT_DATE = r"[0-9]{2}\.[0-9]{2}\."
-QUOTE_TEXT = {
-    language: re.compile(
-        rf"[ \t]+{opening}(.+){closing}[ \t]+\(({SHORT_DATE})\)[ \t]*"
-    )
+QUOTE = {
+    language: rf"{opening}(.+){closing}[ \t]+\(({SHORT_DATE})\)[ \t]*"
     for language, (opening, closing) in MARKS.items()
+}
+BLOCK_QUOTE = {
+    language: re.compile(pattern) for language, pattern in QUOTE.items()
+}
+LIST_QUOTE = {
+    language: re.compile(r"[ \t]+" + pattern)
+    for language, pattern in QUOTE.items()
 }
 SOURCE_REFERENCE = re.compile(
     r"^bd:[a-z0-9]+(?:\.[0-9]+)*#L([1-9][0-9]*)-L([1-9][0-9]*)\Z"
@@ -131,7 +140,7 @@ def document_problems(
 ) -> list[str]:
     quotes = list(document_quotes(content, language))
     if not quotes:
-        return ["Keine Zitatlistenpunkte gefunden"]
+        return ["Keine Zitate gefunden"]
 
     seen = set()
     found = []
@@ -152,14 +161,20 @@ def document_quotes(
     content: str, language: str,
 ) -> Iterator[tuple[int, str, str]]:
     tree = SyntaxTreeNode(MarkdownIt("commonmark").parse(content))
-    for item in tree.walk():
-        if item.type != "list_item":
+    for node in tree.walk():
+        if node.type not in {"list_item", "blockquote"}:
             continue
-        for paragraph in item.children:
+        for paragraph in node.children:
             if paragraph.type != "paragraph":
                 continue
             inline = paragraph.children[0]
-            if match := inline_quote(inline, QUOTE_TEXT[language]):
+            if node.type == "list_item":
+                match = inline_quote(inline, LIST_QUOTE[language])
+            else:
+                match = BLOCK_QUOTE[language].fullmatch(
+                    inline_text(inline.children)
+                )
+            if match:
                 yield paragraph.map[0] + 1, match[1], match[2]
 
 

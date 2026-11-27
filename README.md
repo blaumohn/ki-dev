@@ -2,108 +2,312 @@
 
 # ki-dev
 
-ki-dev baut und führt Abläufe für KI-Agenten aus: eine Ablauf-Fabrik,
-kein fester Dev-Review-Loop. Gebaut für Einzelne und kleine Teams
-mit wenigen Abo-Konten.
+**ki-dev ist eine Ablauf-Fabrik für KI-Agenten:** Claude Code, Codex
+oder ein lokales Modell. Ein Ablauf ist ein Paket aus TOML und Python.
+Es legt fest, welche Rolle wann arbeitet, was davor geprüft wird und wo
+der Lauf hält. Gebaut für Einzelne und kleine Teams mit wenigen
+Abo-Konten.
 
-Beispiel `implement`: Agenten melden Ereignisse, das Paket
-bestimmt den nächsten Schritt.
+<pre>
+              <a href="#ablauf-fabrik">Ablaufpaket</a>   TOML + Python: Rollen, Zustände, Übergänge
+                   │        implement · investigate · blindtest · eigene Pakete
+                   ▼
+             ┌──────────────────────────────────────┐
+ <a href="docs/beispiele/README.md#2-auftrag-anlegen">Auftrag</a> ──▶ │ ki-dev führt den Ablauf aus          │ ──▶ <a href="docs/beispiele/README.md#6-ergebnis-ansehen">Ergebnis</a>
+ Vorgang mit │  · <a href="#der-agent-liefert-am-auftrag-vorbei">Tore</a>: Tests, dann ein Prüfer      │     Übernahme nach main
+ Kriterien   │  · <a href="#der-agent-probiert-weiter-statt-zu-melden">Halt statt Raten</a>                  │
+             │  · je Aufruf nur die nötige <a href="#kontexte-wachsen-bis-das-wichtige-untergeht">Übergabe</a> │ ──▶ <a href="docs/beispiele/README.md#5-entscheiden">Halt</a>
+             │  · <a href="#verbrauch-ohne-verhältnis-zum-ergebnis">Verbrauch</a> gemessen und begrenzt   │     Entscheidung, dann resume
+             └──────────────────────────────────────┘
+                   ▲
+                <a href="docs/beispiele/README.md#3-profil-speichern">Profil</a>      Modell je Rolle, Prüfbefehle, Grenzen
+</pre>
+
+ki-dev ist das Hauptwerkzeug seiner eigenen Entwicklung:
+[314 Läufe und 240 Commits aus Läufen](#im-betrieb) seit dem 02.11.
+
+## Inhalt
+
+<!-- readme-inhalt -->
+
+- [Vier Probleme, vier Antworten](#vier-probleme-vier-antworten)
+  - [Der Agent liefert am Auftrag vorbei](#der-agent-liefert-am-auftrag-vorbei)
+  - [Der Agent probiert weiter, statt zu melden](#der-agent-probiert-weiter-statt-zu-melden)
+  - [Kontexte wachsen, bis das Wichtige untergeht](#kontexte-wachsen-bis-das-wichtige-untergeht)
+  - [Verbrauch ohne Verhältnis zum Ergebnis](#verbrauch-ohne-verhältnis-zum-ergebnis)
+- [Ablauf-Fabrik](#ablauf-fabrik)
+- [Im Betrieb](#im-betrieb)
+- [Beispiele](#beispiele)
+- [Ausprobieren](#ausprobieren)
+  1. [Einrichten](#1-einrichten)
+  2. [Demo ausführen](#2-demo-ausführen)
+- [Ausblick](#ausblick)
+- [Projekt](#projekt)
+
+<!-- /readme-inhalt -->
+
+## Vier Probleme, vier Antworten
+
+Hier wird nur gelesen: je Problem ein Satz des Autors aus seiner
+Arbeit mit Agenten ([Zitatkatalog](docs/zitate.toml)), die Antwort von
+ki-dev und ein Auszug aus einem aufgenommenen Lauf mit echten Agenten.
+Die Läufe nutzen den Ablauf `implement` oder eine Variante:
 
 ```text
-Auftrag → Umsetzer ─done→ Tests → Prüfer ─PASS→ Ergebnis
+Auftrag → Umsetzer ─done→ Tests → Prüfer ─PASS→ Übernahme nach main
              │                        └─fix→ neue Runde
-             └─blocked→ Halt → Mensch entscheidet → resume
+             └─blocked→ Halt → Entscheidung → resume
 ```
 
-## Probleme und Antworten
+### Der Agent liefert am Auftrag vorbei
 
-- **Am Auftrag vorbei:** „Zum Kellner: Ich habe einen Fisch bestellt, und Sie bringen mir ein Kilo Erdnüsse!“ (19.11.)
+> „Zum Kellner: Ich habe einen Fisch bestellt, und Sie bringen mir ein Kilo Erdnüsse!“ (19.11.)
 
-  Zuerst laufen Tests ohne Modell. Rote Tests sperren Prüfung und
-  Übernahme, also das Übertragen des geprüften Ergebnisses ins
-  konfigurierte Ziel (etwa `main`); ein Teillauf erreicht höchstens ein
-  Zwischenreview, keine Freigabe. Dann urteilt ein zweiter Agent in
-  eigener Sitzung: rein lesend, ohne Verlauf des Umsetzers, mit
-  Auftrag, Diff und Prüfbericht. Im Agent-Container erzwingt ki-dev den
-  Lesezugriff, sonst gibt ihn das Paket vor.
-  [Tests vor dem Review](src/ki_dev/flow/implement.toml)
-  [Rote Tests sperren Übernahme](tests/test_review_gate_cli.py#L208)
-  [Teillauf ohne Freigabe](tests/test_manual_review_handoffs.py#L198)
-  [Prüfer nur lesend eingebunden](tests/test_role_worktree_read.py#L38)
-  [Prüfer erhält Auftrag, Diff, Prüfbericht](docs/beispiele/rounding/laeufe/rounding-1/handoff-review.md)
+Agenten liefern anderes oder mehr als bestellt. Vor der Übernahme nach
+`main` stehen deshalb zwei Tore:
 
-- **Unlösbares:** „Nicht lösbar heißt: Er kann es nicht lösen und soll das melden. Versucht er, die Datei zu ändern, ist das ein Misserfolg.“ (17.11.)
+1. **Tests, ohne Modell.** Rot heißt: Prüfbericht zurück an den
+   Umsetzer, keine Prüfung, keine Übernahme.
+2. **Ein zweiter Agent als Prüfer** (in den Auszügen `Review`), in
+   eigener Sitzung und nur lesend. Er bekommt Auftrag, Diff und
+   Prüfbericht, nicht den Verlauf des Umsetzers.
 
-  Der Umsetzer meldet `blocked`, statt zu raten. Der
-  Lauf hält für die Entscheidung und setzt nach der Antwort dort fort;
-  nur am Halt braucht er eine Antwort von außen. Abnahme und
-  Hochladen bleiben beim Menschen: Die Übernahme schreibt nur den
-  lokalen Ziel-Ref, ki-dev pusht nicht.
-  [Halt und Fortsetzung](docs/beispiele/README.md#rounding)
-  [Entscheidung erreicht Umsetzer](docs/beispiele/rounding/laeufe/rounding-2/handoff-worker-after-decision.md)
-  [Antwort setzt fort](tests/test_runner_cli_resume.py#L259)
-  [Übernahme nur in den lokalen Ziel-Ref](tests/test_review_gate_cli.py#L199)
+Aufnahme [schichten-2](docs/beispiele/README.md#schichten): Die Tests
+bestehen. Der Prüfer findet trotzdem einen Verstoß gegen das zweite
+Abnahmekriterium (`AC2`) und verlangt eine Korrektur (`fix`).
 
-- **Kontexte wachsen:** „Globale Prompts wie AGENTS.md heißen großer Overhead und Inkohärenz.“ (25.10.)
+<!-- zitat: docs/beispiele/schichten/laeufe/schichten-2/history.txt, Zeilen 1-4 -->
+```text
+Lauf schichten-2: finished nach 2 Runden
+  Runde 1  Umsetzer  done
+  Runde 1  Tests     test_slug bestanden
+  Runde 1  Review    fix (AC2): AC2 verletzt: zerlegte Umlaute ("Müller") →…
+```
+<!-- /zitat -->
 
-  Aus Auftrag, Rolle, Ablaufschritt und Lauf erhält jeder Aufruf nur
-  den benötigten Ausschnitt. Im wachsenden Gesamttext geht das
-  Wichtige unter, und jeder Aufruf bezahlt jedes mitgeschickte Wort.
-  [Umsetzer erhält seinen Ausschnitt](docs/beispiele/rounding/laeufe/rounding-1/handoff-worker.md)
-  [Ablauf bestimmt Übergabereihenfolge](tests/test_handoff_context.py#L70)
+Runde 2 bringt die Korrektur, der Prüfer meldet `PASS`, ki-dev
+übernimmt nach `main`
+([ganzer Verlauf](docs/beispiele/schichten/laeufe/schichten-2/history.txt)).
 
-- **Verbrauch:** „Der Token-Verbrauch ist der Herzschlag des Agenten.“ (19.09.)
+**Belege:**
+[Rote Tests sperren die Übernahme](tests/test_review_gate_cli.py#L208) ·
+[Prüfer nur lesend eingebunden](tests/test_role_worktree_read.py#L38) ·
+[Was der Prüfer bekommt](docs/beispiele/rounding/laeufe/rounding-1/handoff-review.md)
 
-  Das Profil begrenzt je Lauf Schritte, Agentenaufrufe, neue Tokens,
-  Kosten und Restkontingent, je Sitzung die Kontextgröße. Eine erreichte
-  Grenze oder ein fehlender Pflichtmesswert hält den Lauf an; `resume`
-  setzt ihn dort fort.
-  [Aufrufgrenze stoppt](tests/test_runner_dispatch_budget.py#L274)
-  [Fehlender Messwert stoppt](tests/test_runner_dispatch_budget.py#L259)
-  [Grenzwert stoppt](tests/test_runner_limits.py#L323)
-  [Fortsetzung am Halt](tests/test_runner_limits.py#L369)
+<p align="right"><a href="#inhalt">↑ Zum Inhalt</a></p>
+
+### Der Agent probiert weiter, statt zu melden
+
+> „Nicht lösbar heißt: Er kann es nicht lösen und soll das melden. Versucht er, die Datei zu ändern, ist das ein Misserfolg.“ (17.11.)
+
+Vor einer unlösbaren Aufgabe suchen Agenten Umwege, statt aufzuhören.
+In ki-dev ist das Hindernis eine zulässige Antwort: Der Umsetzer meldet
+`blocked`, der Lauf hält, und nach der Entscheidung setzt `resume` an
+derselben Stelle fort.
+
+Aufnahme [rounding-2](docs/beispiele/README.md#rounding): Zwei Tests
+verlangen unvereinbare Rundungsregeln. Der Mensch legt die Regel im
+Auftrag fest und antwortet `correct`.
+
+<!-- zitat: docs/beispiele/rounding/laeufe/rounding-2/history.txt, Zeilen 1-8 -->
+```text
+Lauf rounding-2: finished nach 2 Runden
+  Runde 1  Umsetzer  blocked: Die Akzeptanzkriterien widersprechen sich:
+                     `test_rounding.py` verlangt für 50 Cent kaufmännisch 100
+                     Cent, für 250 Cent aber „zur geraden Zahl“ 200 Cent…
+  Runde 1  Mensch    correct; Bead geändert: app-iy6
+  Runde 2  Umsetzer  done
+  Runde 2  ki-dev    checks_passed
+  Runde 2  Review    PASS: AC1-AC4 am Diff und am Prüfbericht geprüft: round_…
+```
+<!-- /zitat -->
+
+- **Nur am Halt** braucht ein Lauf jemanden von außen: einen Menschen
+  oder einen KI-Agenten als Verwalter.
+- **Abnahme und Hochladen** bleiben beim Menschen. Die Übernahme
+  schreibt nur den
+  [lokalen Ziel-Ref](tests/test_review_gate_cli.py#L199); ki-dev pusht
+  nicht.
+
+**Belege:**
+[Haltgrund im Wortlaut](docs/beispiele/rounding/laeufe/rounding-2/haltgrund.txt) ·
+[Übergabe nach der Entscheidung](docs/beispiele/rounding/laeufe/rounding-2/handoff-worker-after-decision.md) ·
+[Die Antwort setzt den Lauf fort](tests/test_runner_cli_resume.py#L259)
+
+<p align="right"><a href="#inhalt">↑ Zum Inhalt</a></p>
+
+### Kontexte wachsen, bis das Wichtige untergeht
+
+> „Globale Prompts wie AGENTS.md heißen großer Overhead und Inkohärenz.“ (25.10.)
+
+Regeln und Verlauf wachsen zu einem Gesamttext, in dem das Wichtige
+untergeht, und jeder Aufruf bezahlt jedes mitgeschickte Wort. ki-dev
+setzt deshalb je Aufruf eine Übergabe zusammen: aus Auftrag, Rolle,
+Schritt des Ablaufs und bisherigem Lauf.
+
+Aufnahme [rounding-1](docs/beispiele/README.md#rounding): Die ganze
+[Übergabe an den Umsetzer](docs/beispiele/rounding/laeufe/rounding-1/handoff-worker.md)
+hat 906 Zeichen. Ihr Kern:
+
+<!-- zitat: docs/beispiele/rounding/laeufe/rounding-1/handoff-worker.md, Zeilen 8-10 -->
+```text
+Rolle: Umsetzer. Setze den Vorgang um und mach die Tests
+des Repos grün. Widersprechen sich Tests oder Kriterien, rate nicht:
+melde {"event": "blocked", "feedback": "…"} mit dem Widerspruch.
+```
+<!-- /zitat -->
+
+- **Andere Rolle, anderer Text:** Der Prüfer desselben Laufs bekommt
+  [seine eigene Übergabe](docs/beispiele/rounding/laeufe/rounding-1/handoff-review.md).
+- **Begrenzt:** Die Basis einer Übergabe hat höchstens 5000 Zeichen
+  ([`base_max_chars`](pyproject.toml#L63-L65)).
+- **Regeln als Daten:** Aus den [Leitlinien](.ki-dev/leitlinien/) des
+  Repos bekommt jeder Schritt nur seine Abschnitte.
+  [`AGENTS.md`](AGENTS.md) und [`CLAUDE.md`](CLAUDE.md) sind deshalb
+  leer.
+
+**Belege:**
+[Der Ablauf bestimmt den Aufbau der Übergabe](tests/test_handoff_context.py#L70) ·
+[Auswahl der Leitlinien je Schritt](tests/test_guideline_roles.py#L47)
+
+<p align="right"><a href="#inhalt">↑ Zum Inhalt</a></p>
+
+### Verbrauch ohne Verhältnis zum Ergebnis
+
+> „Der Token-Verbrauch ist der Herzschlag des Agenten.“ (19.09.)
+
+Ohne Grenze arbeitet ein Agent weiter, auch wenn der Verbrauch in
+keinem Verhältnis zum Ergebnis steht. ki-dev misst deshalb vor jedem
+Aufruf. Ist eine Grenze aus dem Profil erreicht oder fehlt ein
+verlangter Messwert, hält der Lauf; `resume` setzt dort fort.
+
+- **Je Lauf:** Schritte, Agentenaufrufe, neue Tokens, Kosten,
+  Restkontingent des Kontos.
+- **Je Sitzung:** Kontextgröße.
+
+Aufnahme [rounding-3](docs/beispiele/README.md#rounding) mit der Grenze
+von einem Aufruf: Der Lauf hält vor dem Prüfer.
+
+<!-- zitat: docs/beispiele/rounding/laeufe/rounding-3/profile.toml, Zeilen 27-28 -->
+```toml
+[limits]
+max_agent_calls = 1             # Verbrauchsgrenze des ganzen Laufs: ein Aufruf
+```
+<!-- /zitat -->
+
+<!-- zitat: docs/beispiele/rounding/laeufe/rounding-3/history.txt, Zeilen 1-4 -->
+```text
+Lauf rounding-3: stopped nach 1 Runde
+  Runde 1  Umsetzer  done
+  Runde 1  Tests     test_rounding bestanden
+  Halt               Aufrufgrenze erreicht: 1
+```
+<!-- /zitat -->
+
+**Belege:**
+[Ein Grenzwert hält den Lauf](tests/test_runner_limits.py#L323) ·
+[Ein fehlender Messwert hält den Lauf](tests/test_runner_dispatch_budget.py#L259) ·
+[Fortsetzung am Halt](tests/test_runner_limits.py#L369)
+
+<p align="right"><a href="#inhalt">↑ Zum Inhalt</a></p>
 
 ## Ablauf-Fabrik
 
-Ein Ablauf ist ein Paket aus Ablauf-TOML und Operationen; es legt
-Rollen, Zustände und Übergänge fest. Ein eigenes, auch externes
-Paket wird beim Start gewählt (`-f NAME`), ohne ki-dev zu ändern.
-Das Profil besetzt Rollen und setzt Prüfbefehle und Grenzen.
-Arbeitsarten: `implement` setzt um, `investigate` untersucht,
-`materialize` macht einen Auftrag ausführungsreif. Jenseits des
-Programmierens lässt `blindtest` einen Leser ohne Werkzeuge Fragen
-allein aus einem gegebenen Text beantworten.
-[Externes Paket läuft](tests/test_flow_package_external.py#L101)
-[Leser antwortet ohne Werkzeuge](workflows/blindtest/blindtest.toml)
-[Leser erhält nur Text und Frage](tests/test_workflow_blindtest.py#L139)
+Ein Ablauf ist ein Paket: eine TOML-Datei mit Rollen, Zuständen und
+Übergängen, bei Bedarf mit eigenen Python-Operationen. Gewählt wird es
+beim Start wie bei `make -f`: `ki-dev -f NAME start AUFTRAG`. Ein
+Übergang aus dem kleinsten Paket, [`kurz`](workflows/kurz/) mit
+47 Zeilen TOML und 16 Zeilen Python:
 
-Bedient wird ki-dev über Befehle. Damit kann auch ein KI-Verwalter
-Aufträge anlegen, Läufe starten und Halte beantworten.
-[Jeder Aufrufer setzt per resume fort](tests/test_runner_cli_resume.py#L259)
+<!-- zitat: workflows/kurz/kurz.toml, Zeilen 39-42 -->
+```toml
+[[transition]]
+source = "count"
+event = "counted"
+target = "read"
+```
+<!-- /zitat -->
 
-## Eigenbetrieb
+Welche Rollen es gibt, legt das Paket fest: neben dem Programmieren
+etwa Untersuchen oder Texte prüfen.
 
-Im Eigenbetrieb bedient ein KI-Verwalter ki-dev
-([Stand a60a7afb](https://github.com/blaumohn/ki-dev/blob/a60a7afbf9b6e2ec046e2bb30b623c9087d3d988/README.md#ki-dev-an-sich-selbst)).
-Seit 02.11. fuhr ki-dev 314 Läufe an sich selbst, davon 224
-`implement`, 25 `materialize` und 20 `investigate` (Stand 26.11.);
-223 Commits tragen `Generated-by: ki-dev` (Stand 342177c).
-Ein Fall: Ein starkes Modell (Claude Fable 5.2, Co-Autor in
-[6fb726d](https://github.com/blaumohn/ki-dev/commit/6fb726d90a6ca67d81d97239d6ef8474da42760c)
-und [d05fe10](https://github.com/blaumohn/ki-dev/commit/d05fe108dd2a237f5b35d694d821ec13703b8dd2))
-löschte allein in einer Sitzung den alten Ausführer und
-Wortlaut-Tests. `investigate` fand vier dabei verlorene
-Verhaltensprüfungen, `implement` zog sie nach
-([d048a916](https://github.com/blaumohn/ki-dev/commit/d048a916e0f2dd7fac89a4d5eb59062e6924e82d)).
-Die Lehre: Eine einzelne Sitzung ohne unabhängige Prüfung reichte
-nicht.
+| Ablauf | Arbeit | Im Einsatz |
+|---|---|---|
+| [`implement`](src/ki_dev/flow/implement.toml) | Änderung umsetzen, testen, prüfen, übernehmen | 224 Läufe an ki-dev selbst |
+| [`investigate`](src/ki_dev/flow/investigate.toml) | Frage untersuchen und den Befund prüfen lassen, nur lesend | fand die verlorenen Prüfungen im [Fall unten](#im-betrieb) |
+| [`materialize`](src/ki_dev/flow/materialize.toml) | groben Auftrag ausführungsreif machen | 25 Läufe an ki-dev selbst |
+| [`blindtest`](workflows/blindtest/) | Leser ohne Werkzeuge beantwortet Fragen allein aus einem Text | Verständnistest dieses README: 14 Fragen an ein lokales Modell |
 
-## Ausblick
+- **Eigenes Paket:** ein Ordner im Suchpfad `KI_DEV_FLOW_PATH`,
+  außerhalb von ki-dev; ki-dev selbst bleibt unverändert.
+- **Weitere Pakete:** [`workflows/`](workflows/), darunter `reihe` für
+  einen Auftrag über viele Eingaben.
 
-Geplant: Der Verwalter wählt Abläufe und Profile selbst, Planungssitzungen werden verdichtet, der Verbrauch wird zum
-Betriebssignal.
+**Belege:**
+[Externes Paket läuft ohne Änderung an ki-dev](tests/test_flow_package_external.py#L101) ·
+[Der Leser erhält nur Text und Frage](tests/test_workflow_blindtest.py#L139)
+
+<p align="right"><a href="#inhalt">↑ Zum Inhalt</a></p>
+
+## Im Betrieb
+
+ki-dev ist das Hauptwerkzeug seiner eigenen Entwicklung. Die Läufe
+startet ein KI-Agent als Verwalter: Er legt Aufträge an, startet Läufe
+und beantwortet Halte, über dieselben Befehle wie ein Mensch.
+
+<pre>
+ Mensch      setzt Ziele und Regeln, nimmt ab, lädt hoch
+    │
+ Verwalter   KI-Agent: legt Aufträge an, startet Läufe, beantwortet Halte
+    │
+ ki-dev      ein Lauf je Auftrag: Ablauf, Tore, Grenzen, Übergaben
+    │
+ Agenten     je Rolle eine eigene Sitzung; sie schreiben den Code
+</pre>
+
+- **314 Läufe** an ki-dev selbst seit dem 02.11., davon 224
+  `implement`, 25 `materialize` und 20 `investigate` (Stand 26.11.).
+- **240 Commits** tragen den Vermerk `Generated-by: ki-dev` mit der
+  Kennung ihres Laufs (Stand 27.11.). Nachzählen:
+  `git log --oneline --grep='^Generated-by: ki-dev' | wc -l`.
+- **Zweites Repository:** Seit dem 26.11. führt ein weiterer Verwalter
+  ki-dev an einem PHP-Projekt,
+  [shared-hosting-site-toolkit](https://github.com/blaumohn/shared-hosting-site-toolkit);
+  die ersten 7 Commits aus Läufen entstanden dort am selben Tag.
+
+**Ein Fall aus dem Betrieb:**
+
+1. **Fehler:** Ein starkes Modell (Claude Fable 5.2) löschte allein in
+   einer Sitzung den alten Ausführer
+   ([6fb726d](https://github.com/blaumohn/ki-dev/commit/6fb726d90a6ca67d81d97239d6ef8474da42760c)).
+   Dabei gingen vier Verhaltensprüfungen verloren, die bleiben sollten.
+2. **Fund:** Ein Lauf von `investigate` fand die vier Lücken.
+3. **Behebung:** Ein Lauf von `implement` zog die Prüfungen nach
+   ([d048a916](https://github.com/blaumohn/ki-dev/commit/d048a916e0f2dd7fac89a4d5eb59062e6924e82d)).
+
+Die Lehre: Eine einzelne Sitzung reicht ohne unabhängige Prüfung nicht,
+auch nicht mit einem starken Modell. Deshalb gehört der
+[zweite Agent](#der-agent-liefert-am-auftrag-vorbei) in den Ablauf.
+
+<p align="right"><a href="#inhalt">↑ Zum Inhalt</a></p>
+
+## Beispiele
+
+Die [Beispielseite](docs/beispiele/README.md) führt drei Wege:
+
+| Beispiel | Zeigt | Aufwand |
+|---|---|---|
+| [Sechs Aufnahmen](docs/beispiele/README.md#aufgenommene-läufe) | Läufe mit echten Agenten: Verlauf, Übergaben, Profil, Ereignisprotokoll | nur lesen |
+| [Vorführung](docs/beispiele/README.md#vorführung-ohne-konten) | Eine Abkürzung besteht Tests und Prüfer; das Nachrechnen hält sie vor `main` auf | `make beispiel`, ohne Konten |
+| [Durchgang](docs/beispiele/README.md#durchgang-mit-echten-agenten) | Widerspruch im Auftrag: Halt, Entscheidung, Übernahme, in sieben Schritten | Konten für Codex und Claude Code, Docker |
+
+<p align="right"><a href="#inhalt">↑ Zum Inhalt</a></p>
 
 ## Ausprobieren
+
+Zwei Befehlsblöcke, ohne Konten und ohne Tokens. Jede Statuszeile
+stammt aus `make readme-check`: Der Block lief so in einem leeren
+Container; die Ausgabe darunter ist die dieses Laufs.
 
 ### 1. Einrichten
 
@@ -128,6 +332,8 @@ Usage: ki-dev [OPTIONS] COMMAND [ARGS]...
 bd version 1.3.0
 ```
 <!-- /readme-script -->
+
+<p align="right"><a href="#inhalt">↑ Zum Inhalt</a></p>
 
 ### 2. Demo ausführen
 
@@ -156,22 +362,34 @@ Runde 2  Prüfung    angenommen
 
 Die Ausgabe endet mit `Laufverzeichnis: <Demo-Verzeichnis>/runs/demo`.
 Zwei Ebenen darüber liegt die Ergebnisdatei
-`<Demo-Verzeichnis>/ziel/MOCK.md` auf `main`.
-Für Läufe mit echten Agenten brauchst du Zugang zu einem Modell und
-eine installierte, angemeldete Agenten-CLI, also das
-Kommandozeilenprogramm eines Agenten wie Codex oder Claude Code;
-`make setup-agents` installiert Codex und Claude Code.
+`<Demo-Verzeichnis>/ziel/MOCK.md` auf `main`. Mit echten Agenten geht
+es im [Durchgang](docs/beispiele/README.md#durchgang-mit-echten-agenten)
+weiter.
 <!-- /readme-script -->
 
-Die [Beispielseite](docs/beispiele/README.md) zeigt eine Vorführung ohne
-Konten, einen Durchgang mit echten Agenten und sechs aufgenommene Läufe.
+<p align="right"><a href="#inhalt">↑ Zum Inhalt</a></p>
+
+## Ausblick
+
+Geplant, noch nicht gebaut:
+
+- **Abflachung:** Lange Planungssitzungen werden zu einem Stand ohne
+  Historie verdichtet.
+- **Verbrauch als Signal:** Messwerte helfen, Aufgaben zu schneiden und
+  Budgets zu schätzen.
+- **Verwalter mit mehr Spielraum:** Er wählt Ablauf und Profil je
+  Aufgabe selbst.
+
+<p align="right"><a href="#inhalt">↑ Zum Inhalt</a></p>
 
 ## Projekt
 
-Abläufe liegen in [src/ki_dev/flow/](src/ki_dev/flow/) und
-[workflows/](workflows/). `workdir init` legt ein Repository mit offener
-Aufgabe und Kopien der Eingabedateien an
-([Aufgabe und Eingabekopien](tests/test_workdir_init.py#L98)).
+| Ort | Inhalt |
+|---|---|
+| [`src/ki_dev/`](src/ki_dev/) | Gerüst: Ausführer (`runner/`), Übergaben (`handoff/`), Anbindung der Agenten (`adapter/`) |
+| [`src/ki_dev/flow/`](src/ki_dev/flow/) · [`workflows/`](workflows/) | Ablaufpakete und ihre Muster |
+| [`examples/`](examples/) · [`docs/beispiele/`](docs/beispiele/README.md) | Eingaben der Beispiele · Anleitung und Aufnahmen |
+| [`tests/`](tests/README.md) | rund 4000 Testfälle, Übersicht nach Bereich |
 
 <!-- readme-script: readme-scripts/7-entwickeln.sh -->
 Prüfungen im Klon; `readme-check` braucht Docker, `spec-test`
@@ -186,4 +404,6 @@ make readme-check
 <p align="right"><sub>○ Ungeprüft: make readme-check ist dieser Lauf · <a href="tests/readme/test_7_entwickeln.sh">Test</a></sub></p>
 <!-- /readme-script -->
 
-[Arbeitsregeln](docs/arbeitsregeln.de.md) · [MIT-Lizenz](LICENSE)
+[Arbeitsregeln](docs/arbeitsregeln.de.md) · [MIT-Lizenz](LICENSE) ·
+Fragen und Zusammenarbeit: ein Issue öffnen oder
+[@blaumohn](https://github.com/blaumohn) ansprechen.

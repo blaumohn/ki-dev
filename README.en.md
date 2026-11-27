@@ -2,105 +2,311 @@
 
 # ki-dev
 
-ki-dev builds and runs workflows for AI agents: a workflow factory,
-not a fixed dev-review loop. For individuals and small teams with few
-subscriptions.
+**ki-dev is a workflow factory for AI agents:** Claude Code, Codex, or
+a local model. A workflow is a package of TOML and Python. It defines
+which role works when, what is checked first, and where the run
+pauses. Built for individuals and small teams with few subscriptions.
 
-Example `implement`: agents report events, the package decides the
-next step.
+<pre>
+          <a href="#workflow-factory">Workflow package</a>   TOML + Python: roles, states, transitions
+                  │          implement · investigate · blindtest · your own
+                  ▼
+            ┌─────────────────────────────────────┐
+ <a href="docs/beispiele/README.en.md#2-create-the-task">Task</a> ──▶   │ ki-dev runs the workflow            │ ──▶ <a href="docs/beispiele/README.en.md#6-inspect-the-result">Result</a>
+ issue with │  · <a href="#the-agent-misses-the-task">Gates</a>: tests, then a reviewer    │     integrated into main
+ criteria   │  · <a href="#the-agent-keeps-trying-instead-of-reporting">Pause instead of guessing</a>        │
+            │  · per call only the <a href="#contexts-grow-until-what-matters-drowns">handoff</a> needed │ ──▶ <a href="docs/beispiele/README.en.md#5-decide">Pause</a>
+            │  · <a href="#consumption-out-of-proportion-to-the-result">Consumption</a> measured and capped  │     decision, then resume
+            └─────────────────────────────────────┘
+                  ▲
+               <a href="docs/beispiele/README.en.md#3-save-the-profile">Profile</a>       model per role, check commands, limits
+</pre>
+
+ki-dev is the main tool of its own development:
+[314 runs and 240 commits from runs](#in-operation) since 02.11.
+
+## Contents
+
+<!-- readme-inhalt -->
+
+- [Four problems, four answers](#four-problems-four-answers)
+  - [The agent misses the task](#the-agent-misses-the-task)
+  - [The agent keeps trying instead of reporting](#the-agent-keeps-trying-instead-of-reporting)
+  - [Contexts grow until what matters drowns](#contexts-grow-until-what-matters-drowns)
+  - [Consumption out of proportion to the result](#consumption-out-of-proportion-to-the-result)
+- [Workflow factory](#workflow-factory)
+- [In operation](#in-operation)
+- [Examples](#examples)
+- [Try it](#try-it)
+  1. [Set up](#1-set-up)
+  2. [Run the demo](#2-run-the-demo)
+- [Outlook](#outlook)
+- [Project](#project)
+
+<!-- /readme-inhalt -->
+
+## Four problems, four answers
+
+Nothing to run here: for each problem a sentence by the author from
+his work with agents ([quote catalog](docs/zitate.toml)), ki-dev's
+answer, and an excerpt from a recorded run with real agents (output in
+German). The runs use the `implement` workflow or a variant:
 
 ```text
-Task → Worker ─done→ Tests → Reviewer ─PASS→ Result
+Task → Worker ─done→ Tests → Reviewer ─PASS→ Integration into main
           │                        └─fix→ another round
-          └─blocked→ Pause → Human decides → resume
+          └─blocked→ Pause → Decision → resume
 ```
 
-## Problems and answers
+### The agent misses the task
 
-- **Missing the task:** “To the waiter: I ordered a fish, and you bring me a kilo of peanuts!” (19.11.)
+> “To the waiter: I ordered a fish, and you bring me a kilo of peanuts!” (19.11.)
 
-  Model-free tests run first. Failing tests block review and
-  integration (transferring the checked result to the configured
-  target, e.g. `main`); a partial run reaches only an
-  interim review, never approval. Then a second agent judges in its own
-  session: read-only, with task, diff, and check report, not
-  the worker's history. ki-dev enforces read-only access in the agent
-  container; otherwise the package prescribes it.
-  [Tests before review](src/ki_dev/flow/implement.toml)
-  [Failing tests block integration](tests/test_review_gate_cli.py#L208)
-  [Partial run not approved](tests/test_manual_review_handoffs.py#L198)
-  [Reviewer mounted read-only](tests/test_role_worktree_read.py#L38)
-  [Reviewer gets task, diff, report](docs/beispiele/rounding/laeufe/rounding-1/handoff-review.md)
+Agents deliver something else, or more, than ordered. So two gates
+stand before integration into `main`:
 
-- **The unsolvable:** “Not solvable means: it cannot solve it and should report that. If it tries to change the file, that is a failure.” (17.11.)
+1. **Tests, without a model.** Red means: the check report goes back
+   to the worker, no review, no integration.
+2. **A second agent as reviewer** (`Review` in the excerpts), in its
+   own session and read-only. It gets task, diff, and check report,
+   not the worker's history.
 
-  The worker reports `blocked` instead of guessing. The run pauses for
-  a decision and continues there once answered; only a pause needs
-  outside input. Acceptance and pushing stay human: integration
-  writes only the local target ref, ki-dev never pushes.
-  [Pause and resume](docs/beispiele/README.en.md#rounding)
-  [Decision reaches worker](docs/beispiele/rounding/laeufe/rounding-2/handoff-worker-after-decision.md)
-  [Answer resumes run](tests/test_runner_cli_resume.py#L259)
-  [Integration only to local target ref](tests/test_review_gate_cli.py#L199)
+Recording [schichten-2](docs/beispiele/README.en.md#schichten): the
+tests pass. The reviewer still finds a violation of the second
+acceptance criterion (`AC2`) and demands a correction (`fix`).
 
-- **Growing contexts:** “Global prompts like AGENTS.md mean large overhead and incoherence.” (25.10.)
+<!-- zitat: docs/beispiele/schichten/laeufe/schichten-2/history.txt, Zeilen 1-4 -->
+```text
+Lauf schichten-2: finished nach 2 Runden
+  Runde 1  Umsetzer  done
+  Runde 1  Tests     test_slug bestanden
+  Runde 1  Review    fix (AC2): AC2 verletzt: zerlegte Umlaute ("Müller") →…
+```
+<!-- /zitat -->
 
-  From task, role, step, and run, each call gets only the excerpt it
-  needs. Important parts drown in growing text, and every call pays
-  for every word sent.
-  [Worker gets its excerpt](docs/beispiele/rounding/laeufe/rounding-1/handoff-worker.md)
-  [Workflow sets handoff order](tests/test_handoff_context.py#L70)
+Round 2 brings the correction, the reviewer reports `PASS`, ki-dev
+integrates into `main`
+([full history](docs/beispiele/schichten/laeufe/schichten-2/history.txt)).
 
-- **Consumption:** “Token consumption is the agent's heartbeat.” (19.09.)
+**Evidence:**
+[Red tests block integration](tests/test_review_gate_cli.py#L208) ·
+[Reviewer mounted read-only](tests/test_role_worktree_read.py#L38) ·
+[What the reviewer gets](docs/beispiele/rounding/laeufe/rounding-1/handoff-review.md)
 
-  The profile caps steps, agent calls, fresh tokens, cost, and remaining
-  quota per run, context size per session. A reached limit or missing
-  required measurement pauses the run; `resume` continues it there.
-  [Call limit stops run](tests/test_runner_dispatch_budget.py#L274)
-  [Missing measurement stops run](tests/test_runner_dispatch_budget.py#L259)
-  [Limit stops run](tests/test_runner_limits.py#L323)
-  [Resuming at the pause](tests/test_runner_limits.py#L369)
+<p align="right"><a href="#contents">↑ Back to contents</a></p>
+
+### The agent keeps trying instead of reporting
+
+> “Not solvable means: it cannot solve it and should report that. If it tries to change the file, that is a failure.” (17.11.)
+
+Facing an unsolvable task, agents look for detours instead of
+stopping. In ki-dev the obstacle is a valid answer: the worker reports
+`blocked`, the run pauses, and after the decision `resume` continues
+at the same place.
+
+Recording [rounding-2](docs/beispiele/README.en.md#rounding): two
+tests demand incompatible rounding rules. The human fixes the rule in
+the task and answers `correct`.
+
+<!-- zitat: docs/beispiele/rounding/laeufe/rounding-2/history.txt, Zeilen 1-8 -->
+```text
+Lauf rounding-2: finished nach 2 Runden
+  Runde 1  Umsetzer  blocked: Die Akzeptanzkriterien widersprechen sich:
+                     `test_rounding.py` verlangt für 50 Cent kaufmännisch 100
+                     Cent, für 250 Cent aber „zur geraden Zahl“ 200 Cent…
+  Runde 1  Mensch    correct; Bead geändert: app-iy6
+  Runde 2  Umsetzer  done
+  Runde 2  ki-dev    checks_passed
+  Runde 2  Review    PASS: AC1-AC4 am Diff und am Prüfbericht geprüft: round_…
+```
+<!-- /zitat -->
+
+- **Only at a pause** does a run need someone from outside: a human or
+  an AI agent acting as manager.
+- **Acceptance and pushing** stay with the human. Integration writes
+  only the [local target ref](tests/test_review_gate_cli.py#L199);
+  ki-dev never pushes.
+
+**Evidence:**
+[The pause reason verbatim](docs/beispiele/rounding/laeufe/rounding-2/haltgrund.txt) ·
+[Handoff after the decision](docs/beispiele/rounding/laeufe/rounding-2/handoff-worker-after-decision.md) ·
+[The answer resumes the run](tests/test_runner_cli_resume.py#L259)
+
+<p align="right"><a href="#contents">↑ Back to contents</a></p>
+
+### Contexts grow until what matters drowns
+
+> “Global prompts like AGENTS.md mean large overhead and incoherence.” (25.10.)
+
+Rules and history grow into one big text in which what matters
+drowns, and every call pays for every word sent along. So ki-dev
+assembles a handoff per call: from task, role, workflow step, and the
+run so far.
+
+Recording [rounding-1](docs/beispiele/README.en.md#rounding): the
+whole
+[handoff to the worker](docs/beispiele/rounding/laeufe/rounding-1/handoff-worker.md)
+has 906 characters. Its core:
+
+<!-- zitat: docs/beispiele/rounding/laeufe/rounding-1/handoff-worker.md, Zeilen 8-10 -->
+```text
+Rolle: Umsetzer. Setze den Vorgang um und mach die Tests
+des Repos grün. Widersprechen sich Tests oder Kriterien, rate nicht:
+melde {"event": "blocked", "feedback": "…"} mit dem Widerspruch.
+```
+<!-- /zitat -->
+
+- **Another role, another text:** the reviewer of the same run gets
+  [its own handoff](docs/beispiele/rounding/laeufe/rounding-1/handoff-review.md).
+- **Capped:** the base of a handoff has at most 5000 characters
+  ([`base_max_chars`](pyproject.toml#L63-L65)).
+- **Rules as data:** from the repository's
+  [guidelines](.ki-dev/leitlinien/), each step gets only its sections.
+  That is why [`AGENTS.md`](AGENTS.md) and [`CLAUDE.md`](CLAUDE.md)
+  are empty.
+
+**Evidence:**
+[The workflow defines the handoff's structure](tests/test_handoff_context.py#L70) ·
+[Guideline selection per step](tests/test_guideline_roles.py#L47)
+
+<p align="right"><a href="#contents">↑ Back to contents</a></p>
+
+### Consumption out of proportion to the result
+
+> “Token consumption is the agent's heartbeat.” (19.09.)
+
+Without a limit an agent keeps working even when consumption is out
+of proportion to the result. So ki-dev measures before every call. If
+a limit from the profile is reached or a required measurement is
+missing, the run pauses; `resume` continues there.
+
+- **Per run:** steps, agent calls, fresh tokens, cost, remaining
+  account quota.
+- **Per session:** context size.
+
+Recording [rounding-3](docs/beispiele/README.en.md#rounding) with a
+limit of one call: the run stops before the reviewer.
+
+<!-- zitat: docs/beispiele/rounding/laeufe/rounding-3/profile.toml, Zeilen 27-28 -->
+```toml
+[limits]
+max_agent_calls = 1             # Verbrauchsgrenze des ganzen Laufs: ein Aufruf
+```
+<!-- /zitat -->
+
+<!-- zitat: docs/beispiele/rounding/laeufe/rounding-3/history.txt, Zeilen 1-4 -->
+```text
+Lauf rounding-3: stopped nach 1 Runde
+  Runde 1  Umsetzer  done
+  Runde 1  Tests     test_rounding bestanden
+  Halt               Aufrufgrenze erreicht: 1
+```
+<!-- /zitat -->
+
+**Evidence:**
+[A limit stops the run](tests/test_runner_limits.py#L323) ·
+[A missing measurement stops the run](tests/test_runner_dispatch_budget.py#L259) ·
+[Resuming at the pause](tests/test_runner_limits.py#L369)
+
+<p align="right"><a href="#contents">↑ Back to contents</a></p>
 
 ## Workflow factory
 
-A workflow is a package (TOML and operations) setting roles, states,
-and transitions. Your own package, even external, is picked
-at startup (`-f NAME`) without changing ki-dev. The profile assigns
-roles, checks, and limits. Kinds of work: `implement` changes,
-`investigate` examines, `materialize` makes a task executable. Beyond
-programming, `blindtest` has a reader without tools answer questions
-solely from a given text.
-[External package runs](tests/test_flow_package_external.py#L101)
-[Reader answers without tools](workflows/blindtest/blindtest.toml)
-[Reader gets only text and question](tests/test_workflow_blindtest.py#L139)
+A workflow is a package: a TOML file with roles, states, and
+transitions, plus Python operations of its own where needed. It is
+picked at start like with `make -f`: `ki-dev -f NAME start TASK`. A
+transition from the smallest package, [`kurz`](workflows/kurz/) with
+47 lines of TOML and 16 lines of Python:
 
-Commands operate ki-dev, so an AI manager can also create tasks, start
-runs, and answer pauses.
-[Any caller can resume](tests/test_runner_cli_resume.py#L259)
+<!-- zitat: workflows/kurz/kurz.toml, Zeilen 39-42 -->
+```toml
+[[transition]]
+source = "count"
+event = "counted"
+target = "read"
+```
+<!-- /zitat -->
 
-## Own operation
+The package defines which roles exist: besides programming, for
+example investigating or checking texts.
 
-An AI manager runs ki-dev itself
-([as of a60a7afb](https://github.com/blaumohn/ki-dev/blob/a60a7afbf9b6e2ec046e2bb30b623c9087d3d988/README.md#ki-dev-an-sich-selbst)).
-Since 02.11., ki-dev made 314 runs on itself: 224 `implement`,
-25 `materialize`, 20 `investigate` (as of 26.11.);
-223 commits carry `Generated-by: ki-dev` (as of 342177c).
-A case: a strong model (Claude Fable 5.2, co-author of
-[6fb726d](https://github.com/blaumohn/ki-dev/commit/6fb726d90a6ca67d81d97239d6ef8474da42760c)
-and [d05fe10](https://github.com/blaumohn/ki-dev/commit/d05fe108dd2a237f5b35d694d821ec13703b8dd2))
-alone in one session deleted the old executor and wording tests.
-`investigate` found four behavior checks lost there, `implement`
-restored them
-([d048a916](https://github.com/blaumohn/ki-dev/commit/d048a916e0f2dd7fac89a4d5eb59062e6924e82d)).
-The lesson: a single session without independent review was not
-enough.
+| Workflow | Work | In use |
+|---|---|---|
+| [`implement`](src/ki_dev/flow/implement.toml) | implement a change, test, review, integrate | 224 runs on ki-dev itself |
+| [`investigate`](src/ki_dev/flow/investigate.toml) | examine a question and have the finding reviewed, read-only | found the lost checks in the [case below](#in-operation) |
+| [`materialize`](src/ki_dev/flow/materialize.toml) | make a rough task ready to execute | 25 runs on ki-dev itself |
+| [`blindtest`](workflows/blindtest/) | a reader without tools answers questions from a text alone | comprehension test of this README: 14 questions to a local model |
 
-## Outlook
+- **Your own package:** a folder on the search path
+  `KI_DEV_FLOW_PATH`, outside ki-dev; ki-dev itself stays unchanged.
+- **More packages:** [`workflows/`](workflows/), among them `reihe`
+  for one task over many inputs.
 
-Planned: the manager picks workflows and profiles itself, planning
-sessions get condensed, consumption becomes an operating signal.
+**Evidence:**
+[External package runs without changing ki-dev](tests/test_flow_package_external.py#L101) ·
+[The reader gets only text and question](tests/test_workflow_blindtest.py#L139)
+
+<p align="right"><a href="#contents">↑ Back to contents</a></p>
+
+## In operation
+
+ki-dev is the main tool of its own development. The runs are started
+by an AI agent acting as manager: it creates tasks, starts runs, and
+answers pauses, with the same commands a human uses.
+
+<pre>
+ Human      sets goals and rules, accepts, pushes
+    │
+ Manager    AI agent: creates tasks, starts runs, answers pauses
+    │
+ ki-dev     one run per task: workflow, gates, limits, handoffs
+    │
+ Agents     one session per role; they write the code
+</pre>
+
+- **314 runs** on ki-dev itself since 02.11., among them 224
+  `implement`, 25 `materialize`, and 20 `investigate` (as of 26.11.).
+- **240 commits** carry the trailer `Generated-by: ki-dev` with the ID
+  of their run (as of 27.11.). To recount:
+  `git log --oneline --grep='^Generated-by: ki-dev' | wc -l`.
+- **Second repository:** since 26.11. another manager runs ki-dev on a
+  PHP project,
+  [shared-hosting-site-toolkit](https://github.com/blaumohn/shared-hosting-site-toolkit);
+  the first 7 commits from runs were made there the same day.
+
+**A case from operation:**
+
+1. **Error:** a strong model (Claude Fable 5.2), alone in one session,
+   deleted the old executor
+   ([6fb726d](https://github.com/blaumohn/ki-dev/commit/6fb726d90a6ca67d81d97239d6ef8474da42760c)).
+   Four behavior checks that should have stayed were lost with it.
+2. **Finding:** an `investigate` run found the four gaps.
+3. **Fix:** an `implement` run restored the checks
+   ([d048a916](https://github.com/blaumohn/ki-dev/commit/d048a916e0f2dd7fac89a4d5eb59062e6924e82d)).
+
+The lesson: a single session is not enough without independent
+review, not even with a strong model. That is why the
+[second agent](#the-agent-misses-the-task) belongs in the workflow.
+
+<p align="right"><a href="#contents">↑ Back to contents</a></p>
+
+## Examples
+
+The [examples page](docs/beispiele/README.en.md) offers three ways in:
+
+| Example | Shows | Effort |
+|---|---|---|
+| [Six recordings](docs/beispiele/README.en.md#recorded-runs) | runs with real agents: history, handoffs, profile, event log | read only |
+| [Demonstration](docs/beispiele/README.en.md#demonstration-without-accounts) | a shortcut passes tests and reviewer; the recheck stops it before `main` | `make beispiel`, no accounts |
+| [Walkthrough](docs/beispiele/README.en.md#walkthrough-with-real-agents) | a contradiction in the task: pause, decision, integration, in seven steps | accounts for Codex and Claude Code, Docker |
+
+<p align="right"><a href="#contents">↑ Back to contents</a></p>
 
 ## Try it
+
+Two command blocks, no accounts and no tokens. Each status line comes
+from `make readme-check`: the block ran like this in an empty
+container; the output below it is from that run.
 
 ### 1. Set up
 
@@ -124,6 +330,8 @@ Usage: ki-dev [OPTIONS] COMMAND [ARGS]...
 bd version 1.3.0
 ```
 <!-- /readme-script -->
+
+<p align="right"><a href="#contents">↑ Back to contents</a></p>
 
 ### 2. Run the demo
 
@@ -152,22 +360,33 @@ Runde 2  Prüfung    angenommen
 
 The output ends with `Laufverzeichnis: <demo directory>/runs/demo`.
 Two levels up, the result file `<demo directory>/ziel/MOCK.md` is on
-`main`.
-To run with real agents, you need access to a model and an installed,
-signed-in agent CLI, the command-line program of an agent such as
-Codex or Claude Code; `make setup-agents` installs Codex and Claude
-Code.
+`main`. To continue with real agents, follow the
+[walkthrough](docs/beispiele/README.en.md#walkthrough-with-real-agents).
 <!-- /readme-script -->
 
-The [examples page](docs/beispiele/README.en.md) has an account-free
-demonstration, a walkthrough with real agents, and six recorded runs.
+<p align="right"><a href="#contents">↑ Back to contents</a></p>
+
+## Outlook
+
+Planned, not built yet:
+
+- **Flattening:** long planning sessions are condensed into a state
+  without history.
+- **Consumption as a signal:** measurements help to cut tasks and
+  estimate budgets.
+- **A manager with more latitude:** it picks workflow and profile per
+  task itself.
+
+<p align="right"><a href="#contents">↑ Back to contents</a></p>
 
 ## Project
 
-Workflows live in [src/ki_dev/flow/](src/ki_dev/flow/) and
-[workflows/](workflows/). `workdir init` creates a repository with an
-open task and input file copies
-([Task and input copies](tests/test_workdir_init.py#L98)).
+| Place | Content |
+|---|---|
+| [`src/ki_dev/`](src/ki_dev/) | framework: runner (`runner/`), handoffs (`handoff/`), agent adapters (`adapter/`) |
+| [`src/ki_dev/flow/`](src/ki_dev/flow/) · [`workflows/`](workflows/) | workflow packages and their patterns |
+| [`examples/`](examples/) · [`docs/beispiele/`](docs/beispiele/README.en.md) | example inputs · guide and recordings |
+| [`tests/`](tests/README.md) | about 4000 test cases, overview by area (German) |
 
 <!-- readme-script: readme-scripts/en/7-entwickeln.sh -->
 Checks in the clone; `readme-check` needs Docker, `spec-test`
@@ -182,4 +401,6 @@ make readme-check
 <p align="right"><sub>○ Not checked: make readme-check is this run · <a href="tests/readme/test_7_entwickeln.sh">test</a></sub></p>
 <!-- /readme-script -->
 
-[Project working rules (German)](docs/arbeitsregeln.de.md) · [MIT license](LICENSE)
+[Project working rules (German)](docs/arbeitsregeln.de.md) ·
+[MIT license](LICENSE) · Questions and collaboration: open an issue or
+contact [@blaumohn](https://github.com/blaumohn).
