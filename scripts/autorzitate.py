@@ -1,18 +1,17 @@
-"""Zitate des Autors stehen als Daten in docs/zitate.toml.
-
-In beiden READMEs hat ein Zitatblock drei Zeilen: Zitat, leere
-``>``-Zeile, Urheber mit Datum. Wortlaut und Datum stehen in
-docs/zitate.toml.
-
-Aufruf: ``python scripts/autorzitate.py`` (Exit 1 bei Abweichungen).
-"""
+"""Prüft die Zitatlisten beider READMEs gegen docs/zitate.toml."""
 
 from __future__ import annotations
 
 import re
 import sys
 import tomllib
+from collections.abc import Iterable, Iterator
+from datetime import datetime
 from pathlib import Path
+
+from jsonschema import Draft202012Validator, ValidationError
+from markdown_it import MarkdownIt
+from markdown_it.tree import SyntaxTreeNode
 
 DATA = "docs/zitate.toml"
 DOCUMENTS = (
@@ -20,81 +19,179 @@ DOCUMENTS = (
     ("README.en.md", "en"),
 )
 MARKS = {"de": ("„", "“"), "en": ("“", "”")}
-AUTHOR = {
-    "de": re.compile(r"^> — blaumohn, (\d\d\.\d\d\.\d{4})$"),
-    "en": re.compile(
-        r"^> — blaumohn, (\d\d\.\d\d\.\d{4}), translated from German$"
-    ),
+SHORT_DATE = r"[0-9]{2}\.[0-9]{2}\."
+QUOTE_TEXT = {
+    language: re.compile(
+        rf"[ \t]+{opening}(.+){closing}[ \t]+\(({SHORT_DATE})\)[ \t]*"
+    )
+    for language, (opening, closing) in MARKS.items()
 }
+SOURCE_REFERENCE = re.compile(
+    r"^bd:[a-z0-9]+(?:\.[0-9]+)*#L([1-9][0-9]*)-L([1-9][0-9]*)\Z"
+)
 
-
-def load(root: Path) -> list[dict]:
-    with (root / DATA).open("rb") as stream:
-        return tomllib.load(stream)["zitat"]
+_TEXT_FIELD = {"type": "string", "pattern": r"\S"}
+CATALOG_SCHEMA = Draft202012Validator(
+    {
+        "type": "object",
+        "required": ["zitat"],
+        "additionalProperties": False,
+        "properties": {
+            "zitat": {
+                "type": "array",
+                "minItems": 1,
+                "items": {
+                    "type": "object",
+                    "required": ["de", "en", "datum", "quelle"],
+                    "additionalProperties": False,
+                    "properties": {
+                        "de": _TEXT_FIELD,
+                        "en": _TEXT_FIELD,
+                        "datum": {
+                            "type": "string",
+                            "pattern": rf"^{SHORT_DATE}[0-9]{{4}}\Z",
+                        },
+                        "quelle": {
+                            "type": "string",
+                            "pattern": SOURCE_REFERENCE.pattern,
+                        },
+                    },
+                },
+            },
+        },
+    }
+)
 
 
 def problems(root: Path) -> list[str]:
-    quotes = load(root)
+    try:
+        with (root / DATA).open("rb") as stream:
+            catalog = tomllib.load(stream)
+    except OSError:
+        return [f"{DATA}: Katalog nicht lesbar"]
+    except (tomllib.TOMLDecodeError, UnicodeDecodeError):
+        return [f"{DATA}: ungültige TOML-Daten"]
+
+    if errors := catalog_problems(catalog):
+        return errors
+
     found = []
     for name, language in DOCUMENTS:
-        text = (root / name).read_text()
-        known = {quote[language]: quote["datum"] for quote in quotes}
-        found += [
+        try:
+            content = (root / name).read_text(encoding="utf-8")
+        except (OSError, UnicodeDecodeError):
+            found.append(f"{name}: README nicht als UTF-8 lesbar")
+            continue
+        known = {
+            (quote[language], quote["datum"][:6])
+            for quote in catalog["zitat"]
+        }
+        found.extend(
             f"{name}: {problem}"
-            for problem in document_problems(text, language, known)
-        ]
+            for problem in document_problems(content, language, known)
+        )
     return found
 
 
+def catalog_problems(catalog: dict) -> list[str]:
+    try:
+        CATALOG_SCHEMA.validate(catalog)
+    except ValidationError as error:
+        return [schema_problem(error)]
+
+    found = []
+    for index, quote in enumerate(catalog["zitat"]):
+        path = f"{DATA}: zitat[{index}]"
+        try:
+            datetime.strptime(quote["datum"], "%d.%m.%Y")
+        except ValueError:
+            found.append(f"{path}.datum: ungültiges Kalenderdatum")
+        source = SOURCE_REFERENCE.fullmatch(quote["quelle"])
+        assert source is not None  # Das Schema prüft dasselbe Muster.
+        first, last = source.groups()
+        if (len(first), first) > (len(last), last):
+            found.append(f"{path}.quelle: umgekehrter Zeilenbereich")
+    return found
+
+
+def schema_problem(error: ValidationError) -> str:
+    path = error.json_path.removeprefix("$.")
+    if error.validator == "required":
+        missing = next(
+            field for field in error.validator_value
+            if field not in error.instance
+        )
+        field_path = missing if path == "$" else f"{path}.{missing}"
+        return f"{DATA}: {field_path}: Pflichtfeld fehlt"
+    return f"{DATA}: {path}: ungültige Katalogangabe"
+
+
 def document_problems(
-    text: str, language: str, known: dict[str, str],
+    content: str, language: str, known: set[tuple[str, str]],
 ) -> list[str]:
-    return [
-        problem
-        for block in quote_blocks(text)
-        for problem in block_problems(block, language, known)
-    ]
+    quotes = list(document_quotes(content, language))
+    if not quotes:
+        return ["Keine Zitatlistenpunkte gefunden"]
+
+    seen = set()
+    found = []
+    known_wording = {wording for wording, _ in known}
+    for line, wording, date in quotes:
+        if (wording, date) in known:
+            seen.add((wording, date))
+        elif wording in known_wording:
+            found.append(f"Zeile {line}: Datum weicht vom Katalog ab")
+        else:
+            found.append(f"Zeile {line}: Zitatwortlaut fehlt in {DATA}")
+    if missing := known - seen:
+        found.append(f"Katalogzitate fehlen ({len(missing)})")
+    return found
 
 
-def quote_blocks(text: str) -> list[list[str]]:
-    """Zitatblöcke außerhalb von Code."""
-    blocks, current, fenced = [], [], False
-    for raw in text.splitlines():
-        line = raw.strip()
-        if line.startswith("```"):
-            fenced = not fenced
-        if not fenced and line.startswith(">"):
-            current.append(line)
+def document_quotes(
+    content: str, language: str,
+) -> Iterator[tuple[int, str, str]]:
+    tree = SyntaxTreeNode(MarkdownIt("commonmark").parse(content))
+    for item in tree.walk():
+        if item.type != "list_item":
             continue
-        if current:
-            blocks.append(current)
-            current = []
-    if current:
-        blocks.append(current)
-    return blocks
+        for paragraph in item.children:
+            if paragraph.type != "paragraph":
+                continue
+            inline = paragraph.children[0]
+            if match := inline_quote(inline, QUOTE_TEXT[language]):
+                yield paragraph.map[0] + 1, match[1], match[2]
 
 
-def block_problems(
-    block: list[str], language: str, known: dict[str, str],
-) -> list[str]:
-    opening, closing = MARKS[language]
-    first = block[0]
-    author = AUTHOR[language].match(block[-1])
-    formed = (
-        len(block) == 3 and block[1] == ">" and author
-        and first.startswith(f"> {opening}")
-        and first.endswith(closing)
+def inline_quote(
+    inline: SyntaxTreeNode, pattern: re.Pattern[str],
+) -> re.Match[str] | None:
+    parts = iter(inline.children)
+    label = next(
+        (
+            part for part in parts if part.type != "html_inline"
+            and (part.type != "text" or part.content.strip())
+        ),
+        None,
     )
-    if not formed:
-        return [f"Zitatblock ohne Form Zitat/Urheber/Datum: {first}"]
-    quote = first[len(f"> {opening}"):-len(closing)]
-    if quote not in known:
-        return [f"Zitat fehlt in {DATA}: {quote}"]
-    if known[quote] != author[1]:
-        return [
-            f"Datum {author[1]} statt {known[quote]}: {quote}"
-        ]
-    return []
+    if label is None or label.type != "strong":
+        return None
+    heading = inline_text(label.children)
+    if not heading.endswith(":") or not heading[:-1].strip():
+        return None
+    return pattern.fullmatch(inline_text(parts))
+
+
+def inline_text(parts: Iterable[SyntaxTreeNode]) -> str:
+    text = []
+    for part in parts:
+        if part.type in {"text", "code_inline"}:
+            text.append(part.content)
+        elif part.type in {"softbreak", "hardbreak"}:
+            text.append(" ")
+        elif part.type in {"em", "strong", "link"}:
+            text.append(inline_text(part.children))
+    return "".join(text)
 
 
 def main() -> int:

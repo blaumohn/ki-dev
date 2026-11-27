@@ -22,8 +22,6 @@ Auftrag → Umsetzer ─done→ Tests → Prüfer ─PASS→ Ergebnis
 - **Kontexte wachsen:** „Globale Prompts wie AGENTS.md heißen großer Overhead und Inkohärenz.“ (25.10.)
 - **Verbrauch:** „Der Token-Verbrauch ist der Herzschlag des Agenten.“ (19.09.)
 
-<sub>19.11. Quellen-Bead 9wr9 · 17.11. Quellen-Bead t3oa · 25.10. Quellen-Bead 1m7q · 19.09. Quellen-Bead lfmz</sub>
-
 ## Was ki-dev tut
 
 **Ablauf-Fabrik.** Ein Ablauf ist ein Paket aus Ablauf-TOML und
@@ -32,21 +30,21 @@ gewählt (`-f NAME`) und kann außerhalb von ki-dev liegen; ki-dev selbst
 bleibt dafür unverändert. Das Profil besetzt Rollen und setzt
 Prüfbefehle. Arbeitsarten: `implement` setzt um, `investigate`
 untersucht, `materialize` macht einen Auftrag ausführungsreif.
-[K-01](tests/test_flow_package_external.py#L101)
-[K-02](tests/test_flow_package_own_ops.py#L228)
-[K-08](tests/test_investigate_flow.py#L72)
+[Externes Paket läuft](tests/test_flow_package_external.py#L101)
+[Drei Antworten nacheinander](tests/test_flow_package_own_ops.py#L228)
+[Untersuchung mit Prüfung](tests/test_investigate_flow.py#L72)
 [materialize.toml](src/ki_dev/flow/materialize.toml)
 
 **Übergabe je Aufruf.** Aus Auftrag, Rolle, Ablaufschritt und Lauf
 erhält jeder Aufruf nur seinen Ausschnitt.
 [Umsetzerübergabe](docs/beispiele/rounding/laeufe/rounding-1/handoff-worker.md)
-[K-03](tests/test_handoff_context.py#L70)
+[Ablauf bestimmt Übergabereihenfolge](tests/test_handoff_context.py#L70)
 
 **Verbrauch.** Das Profil begrenzt je Lauf Schritte, Agentenaufrufe,
 neue Tokens, Kosten und Restkontingent, je Sitzung die Kontextgröße.
 Eine erreichte Grenze oder ein fehlender Pflichtmesswert hält den Lauf
 an; `resume` setzt dort fort.
-[K-06](tests/test_runner_dispatch_budget.py#L274)
+[Aufrufgrenze stoppt](tests/test_runner_dispatch_budget.py#L274)
 [Fortsetzung](tests/test_runner_limits.py#L369)
 
 **Halt und unabhängige Prüfung.** Der Umsetzer meldet ein Hindernis
@@ -56,13 +54,13 @@ ki-dev eine Antwort von außen, vom Menschen oder einem KI-Verwalter in
 seinem Auftrag; Abnahme und Hochladen bleiben beim Menschen.
 [Verlauf](docs/beispiele/rounding/laeufe/rounding-2/history.txt)
 [Entscheidung](docs/beispiele/rounding/laeufe/rounding-2/handoff-worker-after-decision.md)
-[K-05](tests/test_runner_cli_resume.py#L259)
+[Antwort setzt fort](tests/test_runner_cli_resume.py#L259)
 
 Fehlgeschlagene Tests sperren Prüfung und Übernahme. Danach urteilt der
 Prüfer in eigener Sitzung: Er ändert nichts und sieht den Verlauf des
 Umsetzers nicht, nur Auftrag, Diff und Prüfbericht.
 [Prüferübergabe](docs/beispiele/rounding/laeufe/rounding-1/handoff-review.md)
-[K-04](tests/test_review_gate_cli.py#L208)
+[Testfehler sperren Übernahme](tests/test_review_gate_cli.py#L208)
 
 **Eigener Betrieb.** Der Verwalter, ein KI-Agent, legt Aufträge
 an, startet und setzt Läufe fort (`start`, `resume`) und beantwortet
@@ -79,8 +77,6 @@ Wortlaut-Tests. Eine Untersuchung (`investigate`) fand vier dabei
 verlorene Verhaltensprüfungen; ein Umsetzungslauf zog sie nach
 ([d048a916](https://github.com/blaumohn/ki-dev/commit/d048a916e0f2dd7fac89a4d5eb59062e6924e82d)).
 Daher: Ablauf mit unabhängiger Prüfung statt einzelner Sitzung.
-
-<sub>Quellen-Bead 8zyr</sub>
 
 ## Ausblick
 
@@ -153,6 +149,6 @@ Kommandozeilenprogramm eines Agenten wie Codex oder Claude Code;
 Abläufe liegen in [src/ki_dev/flow/](src/ki_dev/flow/) und
 [workflows/](workflows/). `workdir init` legt ein Repository mit offener
 Aufgabe und Kopien der Eingabedateien an
-([Test K-07](tests/test_workdir_init.py#L98)).
+([Aufgabe und Eingabekopien](tests/test_workdir_init.py#L98)).
 
 [Arbeitsregeln](docs/arbeitsregeln.de.md) · [MIT-Lizenz](LICENSE)

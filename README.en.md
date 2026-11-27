@@ -22,8 +22,6 @@ Task → Worker ─done→ Tests → Reviewer ─PASS→ Result
 - **Growing contexts:** “Global prompts like AGENTS.md mean large overhead and incoherence.” (25.10.)
 - **Consumption:** “Token consumption is the agent's heartbeat.” (19.09.)
 
-<sub>19.11. Quellen-Bead 9wr9 · 17.11. Quellen-Bead t3oa · 25.10. Quellen-Bead 1m7q · 19.09. Quellen-Bead lfmz</sub>
-
 ## What ki-dev does
 
 **Workflow factory.** A workflow is a package (TOML and operations)
@@ -31,21 +29,21 @@ setting roles and next steps. Chosen at startup (`-f NAME`), it can live
 outside ki-dev; ki-dev itself stays unchanged. The profile assigns roles
 and sets checks. Kinds of work: `implement` changes, `investigate`
 examines, `materialize` makes a task executable.
-[K-01](tests/test_flow_package_external.py#L101)
-[K-02](tests/test_flow_package_own_ops.py#L228)
-[K-08](tests/test_investigate_flow.py#L72)
+[External package runs](tests/test_flow_package_external.py#L101)
+[Three ordered answers](tests/test_flow_package_own_ops.py#L228)
+[Investigation with review](tests/test_investigate_flow.py#L72)
 [materialize.toml](src/ki_dev/flow/materialize.toml)
 
 **Handoff per call.** Each call gets only its excerpt of task, role,
 step, and run.
 [Worker handoff](docs/beispiele/rounding/laeufe/rounding-1/handoff-worker.md)
-[K-03](tests/test_handoff_context.py#L70)
+[Workflow sets handoff order](tests/test_handoff_context.py#L70)
 
 **Consumption.** The profile caps steps, agent calls, fresh tokens,
 cost, and remaining quota per run, context size per session. A reached
 limit or missing required measurement pauses the run; `resume`
 continues there.
-[K-06](tests/test_runner_dispatch_budget.py#L274)
+[Call limit stops run](tests/test_runner_dispatch_budget.py#L274)
 [Resuming](tests/test_runner_limits.py#L369)
 
 **Pause and independent review.** The worker reports an obstacle
@@ -55,13 +53,13 @@ outside answer, from the human or an AI manager for them; acceptance
 and pushing stay human.
 [History](docs/beispiele/rounding/laeufe/rounding-2/history.txt)
 [Decision](docs/beispiele/rounding/laeufe/rounding-2/handoff-worker-after-decision.md)
-[K-05](tests/test_runner_cli_resume.py#L259)
+[Answer resumes run](tests/test_runner_cli_resume.py#L259)
 
 Failing tests block review and integration. Then the reviewer judges
 in a separate session: it changes nothing and sees only task,
 diff, and check report, not the worker's history.
 [Reviewer handoff](docs/beispiele/rounding/laeufe/rounding-1/handoff-review.md)
-[K-04](tests/test_review_gate_cli.py#L208)
+[Failing tests block integration](tests/test_review_gate_cli.py#L208)
 
 **Own operation.** The manager, an AI agent, creates tasks, starts and
 resumes runs (`start`, `resume`), and answers pauses
@@ -77,8 +75,6 @@ investigation (`investigate`) found four behavior checks lost there; an
 implementation run restored them
 ([d048a916](https://github.com/blaumohn/ki-dev/commit/d048a916e0f2dd7fac89a4d5eb59062e6924e82d)).
 Hence: workflows with independent review, not single sessions.
-
-<sub>Quellen-Bead 8zyr</sub>
 
 ## Outlook
 
@@ -149,6 +145,6 @@ Code.
 Workflows live in [src/ki_dev/flow/](src/ki_dev/flow/) and
 [workflows/](workflows/). `workdir init` creates a repository with an
 open task and input file copies
-([Test K-07](tests/test_workdir_init.py#L98)).
+([Task and input copies](tests/test_workdir_init.py#L98)).
 
 [Project working rules (German)](docs/arbeitsregeln.de.md) · [MIT license](LICENSE)

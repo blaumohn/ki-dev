@@ -24,6 +24,7 @@ classifiers = [
 dependencies = [
   "typer>=0.12",
   "rich>=13.7",
+  "markdown-it-py>=2.2.0",
   "plumbum>=1.8",
   "python-statemachine[validation]==3.2.1",
   "jsonschema>=4.21",
