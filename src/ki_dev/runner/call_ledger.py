@@ -63,10 +63,15 @@ class CallLedger:
         with self.store.usage_lock():
             if limits is not None:
                 self._admit(operation, limits)
+            # Reservierungsreihenfolge ausdrücklich festhalten: Die
+            # Aufruf-ID trägt ein zufälliges Suffix. Altdateien ohne
+            # ``seq`` zählen mit, neue Aufrufe liegen dahinter.
+            seq = len(list(directory.glob("*-start.json"))) + 1
             self._write(
                 call_id,
                 "start",
                 {
+                    "seq": seq,
                     "operation": operation,
                     "metered": metered,
                     "provider": provider,
