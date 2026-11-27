@@ -15,66 +15,85 @@ Task → Worker ─done→ Tests → Reviewer ─PASS→ Result
           └─blocked→ Pause → Human decides → resume
 ```
 
-## Why
+## Problems and answers
 
 - **Missing the task:** “To the waiter: I ordered a fish, and you bring me a kilo of peanuts!” (19.11.)
+
+  Model-free tests run first. Failing tests block review and
+  integration (transferring the checked result to the configured
+  target, e.g. `main`); a partial run reaches only an
+  interim review, never approval. Then a second agent judges in its own
+  session: read-only, with task, diff, and check report, not
+  the worker's history. ki-dev enforces read-only access in the agent
+  container; otherwise the package prescribes it.
+  [Tests before review](src/ki_dev/flow/implement.toml)
+  [Failing tests block integration](tests/test_review_gate_cli.py#L208)
+  [Partial run not approved](tests/test_manual_review_handoffs.py#L198)
+  [Reviewer mounted read-only](tests/test_role_worktree_read.py#L38)
+  [Reviewer gets task, diff, report](docs/beispiele/rounding/laeufe/rounding-1/handoff-review.md)
+
 - **The unsolvable:** “Not solvable means: it cannot solve it and should report that. If it tries to change the file, that is a failure.” (17.11.)
+
+  The worker reports `blocked` instead of guessing. The run pauses for
+  a decision and continues there once answered; only a pause needs
+  outside input. Acceptance and pushing stay human: integration
+  writes only the local target ref, ki-dev never pushes.
+  [Pause and resume](docs/beispiele/README.en.md#rounding)
+  [Decision reaches worker](docs/beispiele/rounding/laeufe/rounding-2/handoff-worker-after-decision.md)
+  [Answer resumes run](tests/test_runner_cli_resume.py#L259)
+  [Integration only to local target ref](tests/test_review_gate_cli.py#L199)
+
 - **Growing contexts:** “Global prompts like AGENTS.md mean large overhead and incoherence.” (25.10.)
+
+  From task, role, step, and run, each call gets only the excerpt it
+  needs. Important parts drown in growing text, and every call pays
+  for every word sent.
+  [Worker gets its excerpt](docs/beispiele/rounding/laeufe/rounding-1/handoff-worker.md)
+  [Workflow sets handoff order](tests/test_handoff_context.py#L70)
+
 - **Consumption:** “Token consumption is the agent's heartbeat.” (19.09.)
 
-## What ki-dev does
+  The profile caps steps, agent calls, fresh tokens, cost, and remaining
+  quota per run, context size per session. A reached limit or missing
+  required measurement pauses the run; `resume` continues it there.
+  [Call limit stops run](tests/test_runner_dispatch_budget.py#L274)
+  [Missing measurement stops run](tests/test_runner_dispatch_budget.py#L259)
+  [Limit stops run](tests/test_runner_limits.py#L323)
+  [Resuming at the pause](tests/test_runner_limits.py#L369)
 
-**Workflow factory.** A workflow is a package (TOML and operations)
-setting roles and next steps. Chosen at startup (`-f NAME`), it can live
-outside ki-dev; ki-dev itself stays unchanged. The profile assigns roles
-and sets checks. Kinds of work: `implement` changes, `investigate`
-examines, `materialize` makes a task executable.
+## Workflow factory
+
+A workflow is a package (TOML and operations) setting roles, states,
+and transitions. Your own package, even external, is picked
+at startup (`-f NAME`) without changing ki-dev. The profile assigns
+roles, checks, and limits. Kinds of work: `implement` changes,
+`investigate` examines, `materialize` makes a task executable. Beyond
+programming, `blindtest` has a reader without tools answer questions
+solely from a given text.
 [External package runs](tests/test_flow_package_external.py#L101)
-[Three ordered answers](tests/test_flow_package_own_ops.py#L228)
-[Investigation with review](tests/test_investigate_flow.py#L72)
-[materialize.toml](src/ki_dev/flow/materialize.toml)
+[Reader answers without tools](workflows/blindtest/blindtest.toml)
+[Reader gets only text and question](tests/test_workflow_blindtest.py#L139)
 
-**Handoff per call.** Each call gets only its excerpt of task, role,
-step, and run.
-[Worker handoff](docs/beispiele/rounding/laeufe/rounding-1/handoff-worker.md)
-[Workflow sets handoff order](tests/test_handoff_context.py#L70)
+Commands operate ki-dev, so an AI manager can also create tasks, start
+runs, and answer pauses.
+[Any caller can resume](tests/test_runner_cli_resume.py#L259)
 
-**Consumption.** The profile caps steps, agent calls, fresh tokens,
-cost, and remaining quota per run, context size per session. A reached
-limit or missing required measurement pauses the run; `resume`
-continues there.
-[Call limit stops run](tests/test_runner_dispatch_budget.py#L274)
-[Resuming](tests/test_runner_limits.py#L369)
+## Own operation
 
-**Pause and independent review.** The worker reports an obstacle
-(`blocked`) instead of guessing.
-The run pauses until answered, then continues. Only a pause needs an
-outside answer, from the human or an AI manager for them; acceptance
-and pushing stay human.
-[Pause and resume](docs/beispiele/README.en.md#rounding)
-[Decision in handoff](docs/beispiele/rounding/laeufe/rounding-2/handoff-worker-after-decision.md)
-[Answer resumes run](tests/test_runner_cli_resume.py#L259)
-
-Failing tests block review and integration. Then the reviewer judges
-in a separate session: it changes nothing and sees only task,
-diff, and check report, not the worker's history.
-[Reviewer handoff](docs/beispiele/rounding/laeufe/rounding-1/handoff-review.md)
-[Failing tests block integration](tests/test_review_gate_cli.py#L208)
-
-**Own operation.** The manager, an AI agent, creates tasks, starts and
-resumes runs (`start`, `resume`), and answers pauses
+An AI manager runs ki-dev itself
 ([as of a60a7afb](https://github.com/blaumohn/ki-dev/blob/a60a7afbf9b6e2ec046e2bb30b623c9087d3d988/README.md#ki-dev-an-sich-selbst)).
-Since 02.11., ki-dev made 314 runs on itself, of which 224
-`implement`, 25 `materialize`, and 20 `investigate` (as of 26.11.);
+Since 02.11., ki-dev made 314 runs on itself: 224 `implement`,
+25 `materialize`, 20 `investigate` (as of 26.11.);
 223 commits carry `Generated-by: ki-dev` (as of 342177c).
 A case: a strong model (Claude Fable 5.2, co-author of
 [6fb726d](https://github.com/blaumohn/ki-dev/commit/6fb726d90a6ca67d81d97239d6ef8474da42760c)
 and [d05fe10](https://github.com/blaumohn/ki-dev/commit/d05fe108dd2a237f5b35d694d821ec13703b8dd2))
-alone in one session deleted the old executor and wording tests. An
-investigation (`investigate`) found four behavior checks lost there; an
-implementation run restored them
+alone in one session deleted the old executor and wording tests.
+`investigate` found four behavior checks lost there, `implement`
+restored them
 ([d048a916](https://github.com/blaumohn/ki-dev/commit/d048a916e0f2dd7fac89a4d5eb59062e6924e82d)).
-Hence: workflows with independent review, not single sessions.
+The lesson: a single session without independent review was not
+enough.
 
 ## Outlook
 

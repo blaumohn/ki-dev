@@ -15,73 +15,92 @@ Auftrag → Umsetzer ─done→ Tests → Prüfer ─PASS→ Ergebnis
              └─blocked→ Halt → Mensch entscheidet → resume
 ```
 
-## Warum
+## Probleme und Antworten
 
 - **Am Auftrag vorbei:** „Zum Kellner: Ich habe einen Fisch bestellt, und Sie bringen mir ein Kilo Erdnüsse!“ (19.11.)
+
+  Zuerst laufen Tests ohne Modell. Rote Tests sperren Prüfung und
+  Übernahme, also das Übertragen des geprüften Ergebnisses ins
+  konfigurierte Ziel (etwa `main`); ein Teillauf erreicht höchstens ein
+  Zwischenreview, keine Freigabe. Dann urteilt ein zweiter Agent in
+  eigener Sitzung: rein lesend, ohne Verlauf des Umsetzers, mit
+  Auftrag, Diff und Prüfbericht. Im Agent-Container erzwingt ki-dev den
+  Lesezugriff, sonst gibt ihn das Paket vor.
+  [Tests vor dem Review](src/ki_dev/flow/implement.toml)
+  [Rote Tests sperren Übernahme](tests/test_review_gate_cli.py#L208)
+  [Teillauf ohne Freigabe](tests/test_manual_review_handoffs.py#L198)
+  [Prüfer nur lesend eingebunden](tests/test_role_worktree_read.py#L38)
+  [Prüfer erhält Auftrag, Diff, Prüfbericht](docs/beispiele/rounding/laeufe/rounding-1/handoff-review.md)
+
 - **Unlösbares:** „Nicht lösbar heißt: Er kann es nicht lösen und soll das melden. Versucht er, die Datei zu ändern, ist das ein Misserfolg.“ (17.11.)
+
+  Der Umsetzer meldet `blocked`, statt zu raten. Der
+  Lauf hält für die Entscheidung und setzt nach der Antwort dort fort;
+  nur am Halt braucht er eine Antwort von außen. Abnahme und
+  Hochladen bleiben beim Menschen: Die Übernahme schreibt nur den
+  lokalen Ziel-Ref, ki-dev pusht nicht.
+  [Halt und Fortsetzung](docs/beispiele/README.md#rounding)
+  [Entscheidung erreicht Umsetzer](docs/beispiele/rounding/laeufe/rounding-2/handoff-worker-after-decision.md)
+  [Antwort setzt fort](tests/test_runner_cli_resume.py#L259)
+  [Übernahme nur in den lokalen Ziel-Ref](tests/test_review_gate_cli.py#L199)
+
 - **Kontexte wachsen:** „Globale Prompts wie AGENTS.md heißen großer Overhead und Inkohärenz.“ (25.10.)
+
+  Aus Auftrag, Rolle, Ablaufschritt und Lauf erhält jeder Aufruf nur
+  den benötigten Ausschnitt. Im wachsenden Gesamttext geht das
+  Wichtige unter, und jeder Aufruf bezahlt jedes mitgeschickte Wort.
+  [Umsetzer erhält seinen Ausschnitt](docs/beispiele/rounding/laeufe/rounding-1/handoff-worker.md)
+  [Ablauf bestimmt Übergabereihenfolge](tests/test_handoff_context.py#L70)
+
 - **Verbrauch:** „Der Token-Verbrauch ist der Herzschlag des Agenten.“ (19.09.)
 
-## Was ki-dev tut
+  Das Profil begrenzt je Lauf Schritte, Agentenaufrufe, neue Tokens,
+  Kosten und Restkontingent, je Sitzung die Kontextgröße. Eine erreichte
+  Grenze oder ein fehlender Pflichtmesswert hält den Lauf an; `resume`
+  setzt ihn dort fort.
+  [Aufrufgrenze stoppt](tests/test_runner_dispatch_budget.py#L274)
+  [Fehlender Messwert stoppt](tests/test_runner_dispatch_budget.py#L259)
+  [Grenzwert stoppt](tests/test_runner_limits.py#L323)
+  [Fortsetzung am Halt](tests/test_runner_limits.py#L369)
 
-**Ablauf-Fabrik.** Ein Ablauf ist ein Paket aus Ablauf-TOML und
-Operationen; es legt Rollen und Folgeschritte fest. Es wird beim Start
-gewählt (`-f NAME`) und kann außerhalb von ki-dev liegen; ki-dev selbst
-bleibt dafür unverändert. Das Profil besetzt Rollen und setzt
-Prüfbefehle. Arbeitsarten: `implement` setzt um, `investigate`
-untersucht, `materialize` macht einen Auftrag ausführungsreif.
+## Ablauf-Fabrik
+
+Ein Ablauf ist ein Paket aus Ablauf-TOML und Operationen; es legt
+Rollen, Zustände und Übergänge fest. Ein eigenes, auch externes
+Paket wird beim Start gewählt (`-f NAME`), ohne ki-dev zu ändern.
+Das Profil besetzt Rollen und setzt Prüfbefehle und Grenzen.
+Arbeitsarten: `implement` setzt um, `investigate` untersucht,
+`materialize` macht einen Auftrag ausführungsreif. Jenseits des
+Programmierens lässt `blindtest` einen Leser ohne Werkzeuge Fragen
+allein aus einem gegebenen Text beantworten.
 [Externes Paket läuft](tests/test_flow_package_external.py#L101)
-[Drei Antworten nacheinander](tests/test_flow_package_own_ops.py#L228)
-[Untersuchung mit Prüfung](tests/test_investigate_flow.py#L72)
-[materialize.toml](src/ki_dev/flow/materialize.toml)
+[Leser antwortet ohne Werkzeuge](workflows/blindtest/blindtest.toml)
+[Leser erhält nur Text und Frage](tests/test_workflow_blindtest.py#L139)
 
-**Übergabe je Aufruf.** Aus Auftrag, Rolle, Ablaufschritt und Lauf
-erhält jeder Aufruf nur seinen Ausschnitt.
-[Umsetzerübergabe](docs/beispiele/rounding/laeufe/rounding-1/handoff-worker.md)
-[Ablauf bestimmt Übergabereihenfolge](tests/test_handoff_context.py#L70)
+Bedient wird ki-dev über Befehle. Damit kann auch ein KI-Verwalter
+Aufträge anlegen, Läufe starten und Halte beantworten.
+[Jeder Aufrufer setzt per resume fort](tests/test_runner_cli_resume.py#L259)
 
-**Verbrauch.** Das Profil begrenzt je Lauf Schritte, Agentenaufrufe,
-neue Tokens, Kosten und Restkontingent, je Sitzung die Kontextgröße.
-Eine erreichte Grenze oder ein fehlender Pflichtmesswert hält den Lauf
-an; `resume` setzt dort fort.
-[Aufrufgrenze stoppt](tests/test_runner_dispatch_budget.py#L274)
-[Fortsetzung](tests/test_runner_limits.py#L369)
+## Eigenbetrieb
 
-**Halt und unabhängige Prüfung.** Der Umsetzer meldet ein Hindernis
-(`blocked`), statt zu raten.
-Der Lauf hält bis zur Antwort und setzt dort fort. Nur am Halt braucht
-ki-dev eine Antwort von außen, vom Menschen oder einem KI-Verwalter in
-seinem Auftrag; Abnahme und Hochladen bleiben beim Menschen.
-[Halt und Fortsetzung](docs/beispiele/README.md#rounding)
-[Entscheidung in Übergabe](docs/beispiele/rounding/laeufe/rounding-2/handoff-worker-after-decision.md)
-[Antwort setzt fort](tests/test_runner_cli_resume.py#L259)
-
-Fehlgeschlagene Tests sperren Prüfung und Übernahme. Danach urteilt der
-Prüfer in eigener Sitzung: Er ändert nichts und sieht den Verlauf des
-Umsetzers nicht, nur Auftrag, Diff und Prüfbericht.
-[Prüferübergabe](docs/beispiele/rounding/laeufe/rounding-1/handoff-review.md)
-[Testfehler sperren Übernahme](tests/test_review_gate_cli.py#L208)
-
-**Eigener Betrieb.** Der Verwalter, ein KI-Agent, legt Aufträge
-an, startet und setzt Läufe fort (`start`, `resume`) und beantwortet
-Halte
+Im Eigenbetrieb bedient ein KI-Verwalter ki-dev
 ([Stand a60a7afb](https://github.com/blaumohn/ki-dev/blob/a60a7afbf9b6e2ec046e2bb30b623c9087d3d988/README.md#ki-dev-an-sich-selbst)).
-An sich selbst fuhr ki-dev seit 02.11. 314 Läufe, davon 224
+Seit 02.11. fuhr ki-dev 314 Läufe an sich selbst, davon 224
 `implement`, 25 `materialize` und 20 `investigate` (Stand 26.11.);
 223 Commits tragen `Generated-by: ki-dev` (Stand 342177c).
 Ein Fall: Ein starkes Modell (Claude Fable 5.2, Co-Autor in
 [6fb726d](https://github.com/blaumohn/ki-dev/commit/6fb726d90a6ca67d81d97239d6ef8474da42760c)
 und [d05fe10](https://github.com/blaumohn/ki-dev/commit/d05fe108dd2a237f5b35d694d821ec13703b8dd2))
 löschte allein in einer Sitzung den alten Ausführer und
-Wortlaut-Tests. Eine Untersuchung (`investigate`) fand vier dabei
-verlorene Verhaltensprüfungen; ein Umsetzungslauf zog sie nach
+Wortlaut-Tests. `investigate` fand vier dabei verlorene
+Verhaltensprüfungen, `implement` zog sie nach
 ([d048a916](https://github.com/blaumohn/ki-dev/commit/d048a916e0f2dd7fac89a4d5eb59062e6924e82d)).
-Daher: Ablauf mit unabhängiger Prüfung statt einzelner Sitzung.
+Die Lehre: Eine einzelne Sitzung ohne unabhängige Prüfung reichte
+nicht.
 
 ## Ausblick
 
-Geplant: Der Verwalter wählt Abläufe und Profile selbst,
-Planungssitzungen werden verdichtet, der Verbrauch wird zum
+Geplant: Der Verwalter wählt Abläufe und Profile selbst, Planungssitzungen werden verdichtet, der Verbrauch wird zum
 Betriebssignal.
 
 ## Ausprobieren
