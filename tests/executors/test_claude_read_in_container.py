@@ -21,6 +21,7 @@ from ki_dev.adapter.executors.contract import TurnBudget
 def test_access_arguments(session_id, budget, in_container, access):
     request = TurnRequest(
         session_id=session_id,
+        new_session_id=None if session_id else "new-session",
         message="Bead und Diff lesen",
         model="claude-haiku-4-5",
         effort=Effort.LOW,

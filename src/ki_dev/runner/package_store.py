@@ -17,8 +17,10 @@ from ki_dev.runner.events import (
     run_event_record,
     validate_record,
 )
-from ki_dev.runner.limits import COUNT, MEASUREMENT_SCHEMA
+from ki_dev.runner.limits import MEASUREMENT_SCHEMA, quota_notes
+from ki_dev.runner.pre_turn import retry_blocker
 from ki_dev.runner.protocol import ProtocolError
+from ki_dev.runner.record_contract import RECORD_SCHEMA, record_limits
 from ki_dev.runner.session_handoff import (
     answers_in_halt,
     build_handoff,
@@ -96,8 +98,22 @@ class PackageStore:
                     reason=str(error), answer_path=error.answer_path
                 )
                 validate_record(row)
+            notes = self._quota_notes(region, taken.event, kwargs)
+            if notes:
+                row["reason"] = notes
+                validate_record(row)
             self.store.append_event(row)
         self.machine.journal.clear()
+
+    def _quota_notes(
+        self, region: str, event: str, kwargs: Mapping[str, object]
+    ) -> str:
+        """Vermerk eines ungemessenen Aufrufs auf der Zeile
+        ``measured`` der Region operation; sonst leer."""
+        if region != "operation" or event != "measured":
+            return ""
+        measurement = cast(Mapping, kwargs["measurement"])
+        return "; ".join(quota_notes(measurement, self.model.limits))
 
     def _at(self, state: str) -> dict:
         """Datensatz einer frischen Maschine, deren Ablauf in
@@ -187,12 +203,12 @@ class PackageStore:
 
     def _load(self) -> None:
         record = self.store.load_record()
-        validate(record, _RECORD, "record")
+        validate(record, RECORD_SCHEMA, "record")
         if record["digest"] != self.digest:
             raise RunStoreError("Paket wurde seit Laufbeginn verändert")
         self.data = record["data"]
         self.model = self.model_type(
-            record["pending"], self.data, _record_limits(record)
+            record["pending"], self.data, record_limits(record)
         )
         self.model.halt_reason = record["halt_reason"]
         self.machine = Durable(
@@ -217,6 +233,10 @@ class PackageStore:
                     reason=reason,
                     pending=None if pending is None else pending["id"],
                     data=self.data,
+                    retry=retry_blocker(
+                        self.store, status=self.status,
+                        pending=pending, line=self.line,
+                    ) is None,
                 )
                 schema = escalation_answer_schema(
                     self.flow, self.state, self.status, reason, pending,
@@ -247,121 +267,3 @@ class PackageStore:
                 and row["target"] == self.status
             )
         return None
-
-
-def _record_limits(record: dict) -> dict:
-    """Bei Altläufen die Schrittgrenze aus dem Datensatz übernehmen."""
-    limits = record["limits"]
-    run = limits.get("run")
-    if (
-        isinstance(run, dict)
-        and "max_steps" in record and "max_steps" not in run
-    ):
-        run = {**run, "max_steps": record["max_steps"]}
-    validate(
-        run,
-        {
-            "type": "object",
-            "required": ["max_steps"],
-            "properties": {"max_steps": COUNT},
-        },
-        "record.limits.run", property_paths=True,
-    )
-    return {**limits, "run": run}
-
-
-_RECORD = {
-    "type": "object",
-    "additionalProperties": False,
-    "required": [
-        "flow",
-        "digest",
-        "machine",
-        "pending",
-        "data",
-        "limits",
-        "halt_reason",
-        "revision",
-        "line",
-        "attempts",
-    ],
-    "properties": {
-        "flow": {"type": "string"},
-        "status": {"type": "string"},
-        "state": {"type": "string"},
-        "digest": {"type": "string"},
-        "machine": {"type": "object"},
-        "data": {"type": "object"},
-        "limits": {"type": "object"},
-        "halt_reason": {
-            "anyOf": [{"type": "null"}, {"type": "string"}]
-        },
-        "pending": {
-            "anyOf": [
-                {"type": "null"},
-                {
-                    "type": "object",
-                    "additionalProperties": False,
-                    "required": [
-                        "id",
-                        "kind",
-                        "repeatable",
-                        "attempt",
-                        "call_id",
-                        "process_retry",
-                        "protocol_attempt",
-                    ],
-                    "properties": {
-                        "process_retry": {
-                            "type": "integer", "minimum": 0,
-                        },
-                        "protocol_attempt": {
-                            "type": "integer", "minimum": 0,
-                        },
-                        "id": {
-                            "type": "string",
-                            "pattern": r"^op-[0-9]{8,}$",
-                        },
-                        "kind": {"type": "string"},
-                        "repeatable": {"type": "boolean"},
-                        "attempt": {
-                            "anyOf": [
-                                {"type": "null"},
-                                {"type": "string"},
-                            ]
-                        },
-                        "call_id": {
-                            "anyOf": [
-                                {"type": "null"},
-                                {"type": "string", "minLength": 1},
-                            ]
-                        },
-                    },
-                },
-            ]
-        },
-        "revision": {"type": "integer", "minimum": 0},
-        "line": {"type": "integer", "minimum": 0},
-        "attempts": {"type": "integer", "minimum": 0},
-        "max_steps": COUNT,  # Ablageformat der Altläufe
-    },
-}
-
-
-_ARTIFACT = {
-    "type": "object",
-    "additionalProperties": False,
-    "properties": {
-        "result": {},
-        "failed": {
-            "type": "object",
-            "required": ["failure"],
-            "additionalProperties": False,
-            "properties": {
-                "failure": {"type": "string"},
-                "detail": {"type": "string"},
-            },
-        },
-    },
-    "oneOf": [{"required": ["result"]}, {"required": ["failed"]}],
-}

@@ -13,6 +13,9 @@ from enum import StrEnum
 
 from ki_dev.usage import CounterScope, UsageEvent, UsageStatus
 
+UPPER_BOUND_NOTE = "Tokens unbekannt, Obergrenze USD gebucht"
+"""Kennzeichnung eines abgebrochenen Aufrufs, der mit der Obergrenze
+seiner Rolle verbucht ist (``upper_bound`` im Ergebnis)."""
 CATEGORIES = ("fresh_input", "cache_read", "cache_creation", "output")
 LEGACY_CATEGORIES = (
     "input_tokens",
@@ -200,6 +203,7 @@ class CallUsage:
     difference: dict[str, int] | None
     session_cost_usd: float | None = None
     cost_session_missing: bool = False
+    upper_bound_usd: float | None = None
 
     @property
     def total(self) -> int:
@@ -279,8 +283,11 @@ def reconcile_call(
     attribution = _with_created_session(attribution, records)
     if attribution is None or not attribution.complete:
         gaps.append("attribution_missing")
+    # Obergrenze statt Messung: bekannt sind die Kosten, keine Tokens.
+    bound = (result or {}).get("upper_bound")
     if result is None or (
         metered and result.get("usage") is None and started(result)
+        and bound is None
     ):
         gaps.append("external_effect_unknown")
     requests = {}
@@ -366,6 +373,8 @@ def reconcile_call(
         total = detail
         reconciliation = "requests_only"
         gaps.append("summary_missing")
+    elif bound is not None:
+        total, reconciliation = {}, "upper_bound"
     elif metered and started(result):
         gaps.append("measurement_missing")
     return CallUsage(
@@ -373,10 +382,12 @@ def reconcile_call(
         call_id,
         attribution,
         total,
-        usage.get("cost_usd", 0.0) if usage else 0.0,
+        usage.get("cost_usd", 0.0) if usage
+        else bound["cost_usd"] if bound else 0.0,
         result.get("status") if result else None,
         tuple(sorted(set(gaps))),
         tuple(sorted(refs)),
         reconciliation,
         difference,
+        upper_bound_usd=bound["cost_usd"] if bound else None,
     )

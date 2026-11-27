@@ -7,7 +7,7 @@ import pytest
 
 from ki_dev.deltas import ChangeMedium, VcsRef
 from ki_dev.flow.model import load_flow
-from ki_dev.runner import resume
+from ki_dev.runner import beads_base
 from tests.test_runner_cli_package import invoke, profile, writing_mock
 from tests.test_runner_cli_package import project as project_fixture
 from tests.test_runner_cli_resume import (
@@ -45,10 +45,11 @@ def test_accepted_beads_history_and_unaccepted_diagnostic(
     }
     store(tmp_path).save_record(record)
     summary = "📊 Changes from oldhash to newhash"
-    monkeypatch.setattr(resume, "capture_beads_ref", lambda _: VcsRef(
+    monkeypatch.setattr(
+        beads_base, "capture_beads_ref", lambda _: VcsRef(
         ChangeMedium.BEADS, "newhash"
     ))
-    monkeypatch.setattr(resume, "build_beads_delta", lambda *_:
+    monkeypatch.setattr(beads_base, "build_beads_delta", lambda *_:
         SimpleNamespace(summary=summary, issues=(
             SimpleNamespace(issue_id="x-1"),
         )))

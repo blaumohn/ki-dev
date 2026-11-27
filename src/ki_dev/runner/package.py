@@ -31,7 +31,7 @@ from ki_dev.runner.handoff import (
     answered_by,
 )
 from ki_dev.runner.limits import resolve
-from ki_dev.runner.package_store import _ARTIFACT, PackageStore
+from ki_dev.runner.package_store import PackageStore
 from ki_dev.runner.protocol import (
     RUN_DOC,
     AwaitingAnswer,
@@ -41,6 +41,7 @@ from ki_dev.runner.protocol import (
     TurnFailed,
     compose,
 )
+from ki_dev.runner.record_contract import ARTIFACT_SCHEMA
 
 
 class PackageRunner(PackageStore):
@@ -228,6 +229,13 @@ class PackageRunner(PackageStore):
             self._save()
             return self._drive()
 
+    def abandon(self, proceed: Callable[[PackageRunner], dict]) -> dict:
+        """Unter der Schreibsperre fortsetzen (:mod:`.abandon`)."""
+        with self.store.acquire_writer():
+            self._load()
+            self.path = []
+            return proceed(self)
+
     @property
     def status(self) -> str:
         states = RUN_DOC["states"]["lauf"]["states"]["halt"]["states"]
@@ -308,6 +316,9 @@ class PackageRunner(PackageStore):
                         self._send("measured", measurement=measurement)
                         if self.status != "running":
                             return
+                    self.effects.turn_starting(
+                        pending, self.state, self.data, self.path
+                    )
                     call_id = self.effects.reserve(
                         pending, self.state, self.data, self.path
                     )
@@ -350,7 +361,7 @@ class PackageRunner(PackageStore):
                 pending["id"], {"result": artifact}
             )
         else:
-            validate(artifact, _ARTIFACT, "artifact")
+            validate(artifact, ARTIFACT_SCHEMA, "artifact")
             if "failed" in artifact:
                 if artifact["failed"]["failure"] != operation.failure:
                     raise RunStoreError(

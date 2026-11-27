@@ -52,6 +52,13 @@ class AgentFailed(TurnFailed):
     event = "agent_failed"
 
 
+class QuotaHalt(TurnFailed):
+    """Kontolimit des Executors erreicht: Schutzhalt; nach ``resume``
+    wird die vorbereitete Operation erneut gemessen."""
+
+    event = "quota_exhausted"
+
+
 class RunModel:
     """Ops der Regionen ``operation`` und ``halt``: die offene
     Operation. Ein Paket erweitert sie um die Wächter und Aktionen
@@ -85,6 +92,11 @@ class RunModel:
     def within_limits(self, measurement: Mapping) -> bool:
         """Die Messung liegt unter allen Grenzwerten des Laufs."""
         return not limit_reasons(measurement, self.limits)
+
+    def unchanged_since_start(self, unchanged: bool = False) -> bool:
+        """Arbeitsbaum (und Beads einer Schreibrolle) seit Aufrufbeginn
+        unverändert; geprüft in :mod:`ki_dev.runner.abandon`."""
+        return unchanged
 
     def note_stop(self, measurement: Mapping) -> None:
         """Alle erreichten Grenzen als Grund des Schutzhalts ablegen."""

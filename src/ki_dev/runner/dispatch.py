@@ -21,6 +21,7 @@ from ki_dev.adapter.agent import AgentSession
 from ki_dev.adapter.contract import (
     AgentTurnError,
     AnswerPending,
+    QuotaExhausted,
     TurnExecutor,
     TurnPrompt,
 )
@@ -34,6 +35,7 @@ from ki_dev.adapter.executors.contract import (
 from ki_dev.flow.model import Flow
 from ki_dev.run_store import RunStore, RunStoreError
 from ki_dev.runner.beads import BeadsMount
+from ki_dev.runner.beads_base import BeadsBase
 from ki_dev.runner.call_ledger import CallLedger
 from ki_dev.runner.call_sessions import CallSessions
 from ki_dev.runner.handoff import Handoff
@@ -43,8 +45,10 @@ from ki_dev.runner.protocol import (
     AwaitingAnswer,
     ProcessError,
     ProtocolError,
+    QuotaHalt,
     TurnFailed,
 )
+from ki_dev.runner.worktree_base import WorktreeBase
 from ki_dev.usage import UsageStatus
 from ki_dev.usage_accounting import UsageAttribution, UsagePurpose
 
@@ -74,6 +78,10 @@ class Dispatch:
     access: Access | None = None
     process: ContainerProcess | None = None
     beads: BeadsMount | None = None
+    beads_base: BeadsBase | None = None
+    """Driftbasis: ein Schreibzug verschiebt sie (Wirkung)."""
+    worktree_base: WorktreeBase | None = None
+    """Arbeitsbaum-Basis vor dem Start einer Übergabe mit Rolle."""
     meter: Meter | None = None
     ledger: CallLedger | None = None
     """Budgetbilanz der Aufrufe (Wirkung): bucht, was ein Executor mit
@@ -107,6 +115,15 @@ class Dispatch:
             return agent
         return replace(agent, session_id=latest)
 
+    def turn_starting(self, handoff: Handoff) -> None:
+        """Arbeitsbaum-Basis vor ``start`` (Wirkung); eine Übergabe
+        ohne Rolle hat keinen Agentenaufruf und keine Basis."""
+        if self.worktree_base is None:
+            return
+        if role_of(self.flow, handoff.state) is None:
+            return
+        self.worktree_base.turn_started(handoff)
+
     def reserve(self, handoff: Handoff) -> str | None:
         """Reservierung der Kennung vor ``start`` (Wirkung, nur
         schreiben); ``None``, wenn der Executor nicht im Budget
@@ -137,6 +154,12 @@ class Dispatch:
             raise RunStoreError("Abgleich ohne Verbrauchsbilanz")
         self.ledger.reconcile(call_id, artifact)
 
+    def abandon(self, call_id: str, bound_usd: float | None) -> None:
+        """Abgebrochenen Aufruf ohne Änderung verbuchen."""
+        if self.ledger is None:
+            raise RunStoreError("Abbruch ohne Verbrauchsbilanz")
+        self.ledger.abandon(call_id, bound_usd)
+
     def __call__(self, handoff: Handoff) -> dict[str, object]:
         executor = self._executor(handoff)
         try:
@@ -147,6 +170,8 @@ class Dispatch:
                 handoff.operation,
                 role_of(self.flow, handoff.state), prompt,
             )
+            if self.beads_base is not None:
+                self.beads_base.turn_started(self.flow, handoff)
             request = TurnPrompt(
                 handoff.attempt, prompt, self.workdir, self.env,
                 output_schema=self.output_schemas.get(handoff.state),
@@ -168,6 +193,11 @@ class Dispatch:
         except AnswerPending as exc:
             self._book(handoff, executor, f"Antwort ausstehend: {exc}")
             raise AwaitingAnswer(str(exc)) from exc
+        except QuotaExhausted as exc:
+            role = role_of(self.flow, handoff.state)
+            reason = _quota_reason(role, exc.result.quota_resets)
+            self._book(handoff, executor, reason)
+            raise QuotaHalt(reason) from exc
         except AgentTurnError as exc:
             reason = f"{type(exc).__name__}: {exc}"
             self._book(handoff, executor, reason)
@@ -189,6 +219,10 @@ class Dispatch:
             reason = f"{type(exc).__name__}: {exc}"
             path = self.store.write_rejected_answer(answer)
             raise ProtocolError(reason, path) from exc
+        if self.beads_base is not None:
+            update = _with_base(update, self.beads_base.turn_finished(
+                self.flow, handoff, handoff.data
+            ))
         return {
             "event": event,
             "update": update,
@@ -322,6 +356,23 @@ class Dispatch:
             purpose=purpose,
             session_id=getattr(executor, "session_id", None),
         )
+
+
+def _with_base(update: dict, base: dict) -> dict:
+    """Neue Driftbasis einsetzen; ein ``task`` der Antwort behält
+    seine Schlüssel und erhält nur die neue Lesemenge."""
+    if "task" in update and "task" in base:
+        task = {**update["task"],
+                "beads_read_set": base["task"]["beads_read_set"]}
+        return {**update, **base, "task": task}
+    return {**update, **base}
+
+
+def _quota_reason(role: str | None, resets: str | None) -> str:
+    return (
+        f"Kontingentreserve erschöpft für {role}: Kontolimit des "
+        f"Executors erreicht; Zurücksetzung {resets or 'unbekannt'}"
+    )
 
 
 def role_of(flow: Flow, state: str) -> str | None:

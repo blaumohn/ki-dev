@@ -9,7 +9,7 @@ from ki_dev.adapter.mock import MockAnswers
 from ki_dev.deltas import ChangeMedium, VcsRef, step_delta
 from ki_dev.ops.git import finalizer as git_finalizer
 from ki_dev.ops.git.finalizer import RepositoryFinalizer
-from ki_dev.runner import cli, resume
+from ki_dev.runner import beads_base, cli
 from tests.test_repository_finalization import _git
 from tests.test_runner_cli_package import invoke, profile
 from tests.test_runner_cli_package import project as project_fixture
@@ -38,7 +38,7 @@ def decided_run(tmp_path, project, monkeypatch):
         return VcsRef(ChangeMedium.BEADS, "beads-1")
 
     monkeypatch.setattr(cli, "beads_store_exists", lambda _: True)
-    for module in (step_delta, git_finalizer, resume):
+    for module in (step_delta, git_finalizer, beads_base):
         monkeypatch.setattr(module, "capture_beads_ref", capture)
     monkeypatch.setattr(
         cli, "_finalizer", lambda _: RepositoryFinalizer(

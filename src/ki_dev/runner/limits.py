@@ -25,6 +25,10 @@ RUN_DEFAULTS = {
     "min_remaining_percent": 10.0,
     "process_retries": 3,
     "protocol_attempts": 3,
+    # Höchstalter eines kontoweiten Kontingentwerts (Sekunden)
+    "claude_quota_max_age_s": 1800,
+    # Aufruf ohne Kontingentmesswert: "run" (mit Vermerk) oder "halt"
+    "unmeasured_quota": "run",
 }
 ROLE_DEFAULTS = {
     "max_turns": 12,
@@ -38,6 +42,7 @@ EMPTY_FLOW_SCHEMA = {"type": "object", "additionalProperties": False}
 COUNT = {"type": "integer", "minimum": 1}
 PERCENT = {"type": "number", "minimum": 0, "exclusiveMaximum": 100}
 POSITIVE = {"type": "number", "exclusiveMinimum": 0}
+UNMEASURED_QUOTA = {"enum": ["run", "halt"]}
 RUN_SCHEMA = {
     "type": "object",
     "additionalProperties": False,
@@ -50,6 +55,8 @@ RUN_SCHEMA = {
         "min_remaining_percent": PERCENT,
         "process_retries": COUNT,
         "protocol_attempts": COUNT,
+        "claude_quota_max_age_s": COUNT,
+        "unmeasured_quota": UNMEASURED_QUOTA,
     },
 }
 ROLE_SCHEMA = {
@@ -158,6 +165,8 @@ MEASUREMENT_SCHEMA = {
             "maximum": 100,
         },
         "quota_delta": {"type": ["number", "null"], "minimum": 0},
+        "quota_unmeasured": {"type": "boolean"},
+        "quota_age_s": {"type": ["integer", "null"], "minimum": 0},
         "calls": {"type": ["integer", "null"], "minimum": 0},
         "tokens": {"type": ["integer", "null"], "minimum": 0},
         "cost_usd": {"type": ["number", "null"], "minimum": 0},
@@ -191,7 +200,17 @@ def limit_reasons(measurement: Mapping, limits: Mapping) -> list[str]:
             f"Kontextgrenze erreicht für {role}: gemessen {context} "
             f">= Grenze {own['max_context_tokens']}"
         )
-    if left is not None and left < run["min_remaining_percent"]:
+    unmeasured = quota_unmeasured(measurement, run)
+    if unmeasured and run["unmeasured_quota"] == "halt":
+        reasons.append(
+            f"Kontingent ungemessen für {role}: kein frischer "
+            "Messwert; unmeasured_quota = halt"
+        )
+    if (
+        not unmeasured
+        and left is not None
+        and left < run["min_remaining_percent"]
+    ):
         reasons.append(
             f"Kontingentreserve unterschritten für {role}: "
             f"{left:g} % < {run['min_remaining_percent']:g} %"
@@ -216,6 +235,32 @@ def limit_reasons(measurement: Mapping, limits: Mapping) -> list[str]:
     )
     reasons.extend(measurement.get("gaps") or ())
     return reasons
+
+
+def quota_notes(measurement: Mapping, limits: Mapping) -> list[str]:
+    """Vermerke ohne Halt: ein ungemessener Aufruf unter
+    ``unmeasured_quota = run``. Rein."""
+    run = limits["run"]
+    if (
+        quota_unmeasured(measurement, run)
+        and run["unmeasured_quota"] == "run"
+    ):
+        return [
+            f"Kontingent ungemessen für {measurement['role']}; Aufruf "
+            "ohne Messwert (unmeasured_quota = run)"
+        ]
+    return []
+
+
+def quota_unmeasured(measurement: Mapping, run: Mapping) -> bool:
+    """Kein gültiger Kontingentwert: der Adapter meldet ungemessen,
+    oder der kontoweite Ersatzwert ist älter als
+    ``claude_quota_max_age_s``. Die Laufgrenzen werden nur gelesen,
+    wenn die Messung die Felder trägt."""
+    if measurement.get("quota_unmeasured"):
+        return True
+    age = measurement.get("quota_age_s")
+    return age is not None and age > run["claude_quota_max_age_s"]
 
 
 def _nonfinite(value: object) -> bool:

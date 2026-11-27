@@ -45,6 +45,21 @@ class Effects:
             call_id=pending.get("call_id"),  # type: ignore[arg-type]
         )
 
+    def turn_starting(
+        self,
+        pending: Mapping[str, object],
+        state: str,
+        data: Mapping[str, object],
+        path: Sequence[Transition],
+    ) -> None:
+        """Arbeitsbaum-Basis vor ``start`` (Wirkung, nur Übergaben);
+        ein Erfassungsfehler verhindert den Start."""
+        starting = getattr(self.turns, "turn_starting", None)
+        bound = pending["kind"] in self.operations.bindings
+        if bound or starting is None:
+            return
+        starting(self.handoff(pending, state, data, path))
+
     def reserve(
         self,
         pending: Mapping[str, object],
@@ -72,6 +87,19 @@ class Effects:
         if reconcile is None:
             raise RunStoreError("Abgleich ohne Verbrauchsbilanz")
         reconcile(str(call_id), artifact)
+
+    def abandon_call(
+        self, pending: Mapping[str, object], bound_usd: float | None
+    ) -> None:
+        """Eine abgebrochene Reservierung mit der Obergrenze verbuchen
+        (Wirkung); ohne Reservierung nichts zu tun."""
+        call_id = pending.get("call_id")
+        if call_id is None:
+            return
+        abandon = getattr(self.turns, "abandon", None)
+        if abandon is None:
+            raise RunStoreError("Abbruch ohne Verbrauchsbilanz")
+        abandon(str(call_id), bound_usd)
 
     def measure(
         self,

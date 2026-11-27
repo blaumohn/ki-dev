@@ -21,13 +21,15 @@ from .contract import (
     ContextMeasurement,
     ContextStatus,
     Measure,
-    QuotaMeasurement,
-    QuotaStatus,
     TurnRequest,
     TurnResult,
     TurnStatus,
 )
 from .process import DEFAULT_TIMEOUT_S, run_cli_turn
+from .quota_contract import (
+    QuotaMeasurement,
+    QuotaStatus,
+)
 
 ProcessRunner = Callable[..., TurnResult]
 
@@ -166,6 +168,7 @@ class CliAdapter(ABC):
                 f"{self.cli_version_pin} (tool-versions.json); "
                 "Aufruf nicht gestartet"
             ),
+            pre_turn_failure=True,
         )
 
     def _deadline_exhausted_by_probe(self, total: float) -> TurnResult:
@@ -180,6 +183,7 @@ class CliAdapter(ABC):
                 f"Versionsprobe hat die gemeinsame Zeitgrenze von "
                 f"{total:g}s verbraucht; kein Turn gestartet"
             ),
+            pre_turn_failure=True,
         )
 
     def _bound_timeout_s(self, request: TurnRequest) -> float:
@@ -239,7 +243,8 @@ class CliAdapter(ABC):
             if detail:
                 error += f"; {detail}"
             return replace(
-                probe, status=TurnStatus.START_ERROR, error=error
+                probe, status=TurnStatus.START_ERROR, error=error,
+                pre_turn_failure=True,
             )
         return self.parse_version(probe.stdout)
 

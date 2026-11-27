@@ -8,6 +8,7 @@ import pytest
 from ki_dev.flow.model import parse_flow
 from ki_dev.run_store import RunStore
 from ki_dev.runner.bound import BoundOperations
+from ki_dev.runner.history import status_document
 from ki_dev.runner.package import PackageRunner
 from tests.package_fixtures import catalog
 from tests.test_package_runner import runner
@@ -43,14 +44,17 @@ def test_uncertain_operation_needs_reconciliation(tmp_path):
         "uncertain",
         reason=None,
         pending="op-00000001",
-        command="reconcile normalize --reconcile-result DATEI",
+        command="resume normalize --reconcile-result DATEI",
+        unchanged="resume normalize --abandon-interrupted",
     )
     assert calls == ["x"]
     assert run.reconcile("x")["state"] == "accepted"
     assert calls == ["x"]
 
 
-def _assert_halt_note(run, status, *, reason, pending, command):
+def _assert_halt_note(
+    run, status, *, reason, pending, command, unchanged=None,
+):
     directory = run.store.run_dir / "handoffs"
     files = list(directory.glob("*.json"))
     assert [p.name for p in files] == [
@@ -66,6 +70,10 @@ def _assert_halt_note(run, status, *, reason, pending, command):
         "pending": pending,
         "next": f"ki-dev -f {run.flow.name} {command}",
     }
+    if unchanged is not None:
+        expected["next_unchanged"] = (
+            f"ki-dev -f {run.flow.name} {unchanged}"
+        )
     if run.data.get("bead_id"):
         expected["bead_id"] = run.data["bead_id"]
     assert json.loads(path.read_text()) == expected
@@ -227,3 +235,31 @@ def test_finished_run_writes_no_halt_note(tmp_path):
     run = runner(tmp_path)
     assert run.start({"source": "x"})["status"] == "finished"
     assert not (run.store.run_dir / "handoffs").exists()
+
+
+def test_aborted_repeatable_operation_runs_again(tmp_path):
+    run = runner(tmp_path)
+    calls = []
+    normalize = catalog()["text.normalize"]
+
+    def crash(value):
+        calls.append(value)
+        if len(calls) == 1:
+            raise KeyboardInterrupt()
+        return normalize.execute(value)
+
+    specs = catalog()
+    specs["text.normalize"] = replace(normalize, execute=crash)
+    operations = BoundOperations(run.flow.bindings, specs)
+    run = PackageRunner(run.flow, operations, run.store)
+    with pytest.raises(KeyboardInterrupt):
+        run.start({"source": "x"})
+    status = status_document(run.store)
+    assert status["status"] == "aborted"
+    assert status["next"] == "ki-dev -f normalize resume normalize"
+    assert run.store.load_record()["status"] == "running"
+
+    resumed = PackageRunner(run.flow, operations, run.store)
+    assert resumed.resume()["state"] == "accepted"
+    assert calls == ["x", "x"]
+    assert status_document(run.store)["status"] == "finished"

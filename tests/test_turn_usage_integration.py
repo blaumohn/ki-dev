@@ -20,6 +20,8 @@ from ki_dev.adapter.executors import (
 from ki_dev.adapter.executors.contract import (
     ContextMeasurement,
     ContextStatus,
+)
+from ki_dev.adapter.executors.quota_contract import (
     QuotaMeasurement,
     QuotaStatus,
 )

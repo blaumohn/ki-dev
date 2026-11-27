@@ -12,7 +12,7 @@ from ki_dev.ops.git.finalizer import (
     RepositoryFinalizer,
     StaticFinalizer,
 )
-from ki_dev.runner import cli, resume
+from ki_dev.runner import beads_base, cli
 from tests.test_package_runner_finalize import data, make_runner
 from tests.test_repository_finalization import _git
 from tests.test_runner_cli_package import invoke
@@ -45,7 +45,7 @@ def drifted_run(tmp_path, project, monkeypatch, foreign):
         return VcsRef(ChangeMedium.BEADS, "beads-1")
 
     monkeypatch.setattr(cli, "beads_store_exists", lambda _: True)
-    for module in (step_delta, git_finalizer, resume):
+    for module in (step_delta, git_finalizer, beads_base):
         monkeypatch.setattr(module, "capture_beads_ref", capture)
     monkeypatch.setattr(
         cli, "_finalizer", lambda _: RepositoryFinalizer(

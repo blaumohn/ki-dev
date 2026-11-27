@@ -18,6 +18,7 @@ from ki_dev.runner.safety import (
 )
 from ki_dev.usage import UsageEvent
 from ki_dev.usage_accounting import (
+    UPPER_BOUND_NOTE,
     CallUsage,
     UsageAttribution,
     UsageReport,
@@ -87,7 +88,9 @@ class CallLedger:
     ) -> dict[str, object]:
         """Summen des Laufs: ``calls``, ``tokens``, ``cost_usd`` und
         ``gaps`` (ungeklärte Reservierung, unbekannter oder
-        unvollständiger Verbrauch). Misst nur, vergleicht nichts
+        unvollständiger Verbrauch); mit der Obergrenze verbuchte
+        Aufrufe zählen mit diesen Kosten ohne Tokens und stehen unter
+        ``upper_bound_calls``. Misst nur, vergleicht nichts
         (Regel 4); die Grenzen prüft der Wächter des Laufs.
         Für Berichte zusätzlich frische Tokens je Aufrufgruppe."""
         starts = sorted(
@@ -117,7 +120,8 @@ class CallLedger:
             if started(result):
                 calls += 1
             usage = result.get("usage")
-            if start["metered"] and usage is None and started(result):
+            if (start["metered"] and usage is None and started(result)
+                    and "upper_bound" not in result):
                 gaps.append(
                     "Verbrauch eines Agentenaufrufs unbekannt; "
                     "kein weiterer Aufruf ohne Abgleich"
@@ -138,8 +142,15 @@ class CallLedger:
             path.name.removesuffix("-start.json") for path in starts
         }
         tokens_by_group: dict[str, int] = {}
+        bounded = []
         for call in report.calls:
-            if call.call_id in operations:
+            if call.upper_bound_usd is not None:
+                bounded.append({
+                    "call_id": call.call_id,
+                    "cost_usd": call.upper_bound_usd,
+                    "note": UPPER_BOUND_NOTE,
+                })
+            elif call.call_id in operations:
                 group = groups[operations[call.call_id]]
                 tokens_by_group[group] = (
                     tokens_by_group.get(group, 0) + call.fresh
@@ -168,6 +179,8 @@ class CallLedger:
         }
         if tokens_by_group:
             totals["tokens_by_group"] = tokens_by_group
+        if bounded:
+            totals["upper_bound_calls"] = bounded
         return totals
 
     def _admit(self, operation: str, limits: SafetyLimits) -> None:
@@ -205,11 +218,11 @@ class CallLedger:
         with self.store.usage_lock():
             self._write(call_id, "result", {
                 "status": result.status.value if result else "local",
-                # Ohne Prozessstart (Startfehler, Ablehnung vor dem
-                # Turn) ist kein Verbrauch entstanden.
-                "started": (
-                    result is None
-                    or result.status is not TurnStatus.START_ERROR
+                # Ohne Prozessstart (Startfehler, Ablehnung oder
+                # aufgebrauchte Frist vor dem Turn) kein Verbrauch.
+                "started": result is None or not (
+                    result.pre_turn_failure
+                    or result.status is TurnStatus.START_ERROR
                 ),
                 "duration_s": result.duration_s if result else None,
                 "usage": result.usage if result else None,
@@ -297,6 +310,28 @@ class CallLedger:
             ),
             None,
         )
+
+    def abandon(self, call_id: str, bound_usd: float | None) -> None:
+        """Abgebrochenen Aufruf ohne Änderung abschließen: ungemessen
+        ohne Buchung, ``claude-cli`` mit der Obergrenze ``bound_usd``
+        (die CLI hält sie je Aufruf ein); sonst bleibt die Lücke."""
+        start = self.store._load_json(
+            self.store.run_dir / "calls" / f"{call_id}-start.json"
+        )
+        if not start["metered"]:
+            self.finish(call_id, None, None)
+            return
+        if start.get("provider") != "claude-cli" or bound_usd is None:
+            raise RunStoreError(
+                "Obergrenze unbestimmbar für Anbieter "
+                f"{start.get('provider')}; Ergebnis abgleichen mit "
+                "--reconcile-result DATEI"
+            )
+        with self.store.usage_lock():
+            self._write(call_id, "result", {
+                "status": "abandoned", "started": True, "usage": None,
+                "upper_bound": {"cost_usd": bound_usd},
+            })
 
     def _write(self, call_id: str, suffix: str, value: object) -> None:
         if not call_id or Path(call_id).name != call_id:

@@ -10,7 +10,7 @@ from ki_dev.adapter.contract import AgentTurnError
 from ki_dev.adapter.executors import TurnResult, TurnStatus
 from ki_dev.adapter.mock import MockAnswers
 from ki_dev.deltas import ChangeMedium, VcsRef
-from ki_dev.runner import resume
+from ki_dev.runner import beads_base
 from ki_dev.runner.package import PackageRunner
 from tests.test_runner_cli_package import invoke, profile, writing_mock
 from tests.test_runner_cli_package import project as project
@@ -148,10 +148,11 @@ def test_rejection_precedes_beads_acceptance_and_profile_refresh(
         "beads": {"medium": "beads", "value": "old"},
     }
     run.save_record(record)
-    monkeypatch.setattr(resume, "capture_beads_ref", lambda _: VcsRef(
-        ChangeMedium.BEADS, "new",
-    ))
-    monkeypatch.setattr(resume, "build_beads_delta", lambda *_:
+    monkeypatch.setattr(
+        beads_base, "capture_beads_ref",
+        lambda _: VcsRef(ChangeMedium.BEADS, "new"),
+    )
+    monkeypatch.setattr(beads_base, "build_beads_delta", lambda *_:
         SimpleNamespace(
             summary="Kriterium geändert",
             issues=[SimpleNamespace(issue_id="x-1")],
@@ -217,3 +218,21 @@ def _fail_agent(self, _request):
         error="Agentenfehler",
     )
     raise AgentTurnError(self.last_result)
+
+
+@pytest.mark.parametrize(("answer", "message"), [
+    (None, "Antwort fehlt"), ("", "Antwort ist leer"),
+])
+def test_missing_or_empty_release_names_full_resume_command(
+    tmp_path, refused, answer, message,
+):
+    run, _ = refused
+    before = _files(run)
+    args = [] if answer is None else ["--answer", answer]
+    result = invoke(tmp_path, "resume", "r7", *args)
+    assert result.exit_code == 2, result.output
+    assert (
+        f"Antwort in implement.review.$: {message}\n"
+        f"Fortsetzen mit:\n{COMMAND}"
+    ) in result.stderr
+    assert _files(run) == before

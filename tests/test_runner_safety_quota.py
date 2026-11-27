@@ -8,10 +8,24 @@ from ki_dev.adapter.executors.contract import (
     TurnResult,
     TurnStatus,
 )
+from ki_dev.adapter.executors.quota_contract import (
+    QuotaMeasurement,
+    QuotaStatus,
+)
+from ki_dev.flow.binding import BindingError
 from ki_dev.run_store import RunStore, RunStoreError
 from ki_dev.runner.call_ledger import CallLedger
+from ki_dev.runner.limits import (
+    EMPTY_FLOW_SCHEMA,
+    RUN_DEFAULTS,
+    RUN_SCHEMA,
+    resolve,
+)
 from ki_dev.runner.quota_baseline import QuotaBaseline
 from ki_dev.runner.safety import SafetyLimits
+from tests.guard_helpers import MeasuringBooked, quota
+from tests.test_quota_guard import UNMEASURED, measured_rows
+from tests.test_runner_dispatch_budget import _booked_runner
 
 
 def test_quota_baseline_window_rollover_resets_to_zero(tmp_path):
@@ -135,3 +149,63 @@ def test_stored_invalid_usage_leaves_reports_readable(tmp_path):
     assert report.total == 0
     assert "external_effect_unknown" in report.calls[0].gaps
     assert "Ungueltiger Verbrauch: cost_usd" in ledger.totals()["gaps"]
+
+
+# --- Kontingentrichtlinie (ki-dev-ablauf-6700.2) ---------------------
+
+
+def test_quota_policy_defaults_are_run_limits():
+    assert RUN_DEFAULTS["claude_quota_max_age_s"] == 1800
+    assert RUN_DEFAULTS["unmeasured_quota"] == "run"
+    assert set(RUN_SCHEMA["required"]) >= {
+        "claude_quota_max_age_s", "unmeasured_quota",
+    }
+    limits = resolve({}, (), {}, EMPTY_FLOW_SCHEMA)
+    assert limits["run"]["unmeasured_quota"] == "run"
+
+
+@pytest.mark.parametrize(
+    ("name", "value"),
+    [("unmeasured_quota", "egal"), ("claude_quota_max_age_s", 0)],
+)
+def test_invalid_quota_policy_names_its_path(name, value):
+    with pytest.raises(BindingError) as error:
+        resolve({"run": {name: value}}, (), {}, EMPTY_FLOW_SCHEMA)
+    assert str(error.value).startswith(f"limits.run.{name}")
+    assert "egal" not in str(error.value)
+
+
+def _drop_quota_policy(run, value=None):
+    record = run.store.load_record()
+    for name in ("claude_quota_max_age_s", "unmeasured_quota"):
+        del record["limits"]["run"][name]
+    if value is not None:
+        record["limits"]["run"]["unmeasured_quota"] = value
+    run.store.save_record(record)
+
+
+def test_old_run_without_quota_policy_resumes_with_defaults(tmp_path):
+    worker = MeasuringBooked(["done"])
+    review = MeasuringBooked(["PASS"])
+    worker.quota = quota(95.0)
+    executors = {"worker": worker, "review": review}
+    run = _booked_runner(tmp_path, executors)
+    assert run.start({})["status"] == "stopped"
+    _drop_quota_policy(run)
+    worker.quota = QuotaMeasurement(QuotaStatus.PENDING)
+    again = _booked_runner(tmp_path, executors)
+    assert again.resume()["status"] == "finished"
+    assert again.model.limits["run"]["claude_quota_max_age_s"] == 1800
+    assert measured_rows(again)[-2]["reason"].startswith(UNMEASURED)
+
+
+def test_old_run_with_invalid_quota_policy_is_rejected(tmp_path):
+    worker = MeasuringBooked(["done"])
+    worker.quota = quota(95.0)
+    run = _booked_runner(tmp_path, {"worker": worker})
+    assert run.start({})["status"] == "stopped"
+    _drop_quota_policy(run, "egal")
+    again = _booked_runner(tmp_path, {"worker": worker})
+    with pytest.raises(Exception, match="unmeasured_quota") as error:
+        again.resume()
+    assert "egal" not in str(error.value)

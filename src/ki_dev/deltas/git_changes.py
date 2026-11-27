@@ -9,6 +9,7 @@ Commit an; die laufende Pruefgeschichte wird nie umgeschrieben
 
 from __future__ import annotations
 
+import tempfile
 from pathlib import Path
 
 from .command import HOST_GIT, run_command
@@ -25,6 +26,33 @@ def capture_git_ref(repo: Path) -> VcsRef:
     """Erfasse den aktuellen ``HEAD``-Commit reproduzierbar."""
     out = _git(repo, "rev-parse", "HEAD")
     return VcsRef(ChangeMedium.GIT, out.strip())
+
+
+def capture_worktree_ref(repo: Path) -> dict[str, str]:
+    """Fingerabdruck des Arbeitsbaums: ``HEAD`` und Baum-Hash.
+
+    Der Baum umfasst verfolgte und unverfolgte, nicht ignorierte
+    Dateien. Er entsteht in einem temporären Index mit temporärem
+    Objektverzeichnis; echter Index und Objektbestand bleiben
+    unberührt, die echten Objekte sind als Alternate lesbar.
+    """
+    head = capture_git_ref(repo).value
+    objects = _git(
+        repo, "rev-parse", "--path-format=absolute", "--git-path",
+        "objects",
+    ).strip()
+    with tempfile.TemporaryDirectory(prefix="ki-dev-index-") as scratch:
+        store = Path(scratch) / "objects"
+        store.mkdir()
+        env = {
+            "GIT_INDEX_FILE": str(Path(scratch) / "index"),
+            "GIT_OBJECT_DIRECTORY": str(store),
+            "GIT_ALTERNATE_OBJECT_DIRECTORIES": objects,
+        }
+        _git(repo, "read-tree", "HEAD", env=env)
+        _git(repo, "add", "-A", env=env)
+        tree = _git(repo, "write-tree", env=env).strip()
+    return {"head": head, "tree": tree}
 
 
 def main_worktree(repo: Path) -> Path:
@@ -101,6 +129,8 @@ def _has_staged_changes(repo: Path) -> bool:
     return bool(staged.strip())
 
 
-def _git(repo: Path, *args: str) -> str:
+def _git(
+    repo: Path, *args: str, env: dict[str, str] | None = None
+) -> str:
     argv = [*HOST_GIT, "-C", str(repo), *args]
-    return run_command(argv).require_success()
+    return run_command(argv, env=env).require_success()

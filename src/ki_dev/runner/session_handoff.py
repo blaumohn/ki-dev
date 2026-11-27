@@ -27,8 +27,8 @@ def _answer_examples(schema: dict) -> list[str]:
     ]
 
 
-def answer_commands(next_command: str, schema: dict) -> list[str]:
-    base = shlex.split(next_command)
+def answer_commands(command: str, schema: dict) -> list[str]:
+    base = shlex.split(command)
     return [
         shlex.join([*base[:-1], answer])
         for answer in _answer_examples(schema)
@@ -72,7 +72,7 @@ def validate_escalation_answer(
     run_id: str,
 ) -> None:
     where = f"Antwort in {state}"
-    next_step = _next_command(flow.name, run_id, "paused_interactive")
+    next_step = next_command(flow.name, run_id, "paused_interactive")
     (command,) = answer_commands(next_step, schema)
     hint = f"\nFortsetzen mit:\n{command}"
     if raw is None:
@@ -138,6 +138,32 @@ def _check_answer_guards(
     )
 
 
+_UNCHANGED = {"uncertain": " --abandon-interrupted"}
+"""Fortsetzung ohne Ergebnisdatei, wenn der Aufruf nichts änderte."""
+
+
+def next_command(
+    flow: str, run_id: str, status: str, *, unchanged: bool = False,
+    retry: bool = False,
+) -> str:
+    """Befehl, der einen Lauf in diesem Halt fortsetzt; einzige
+    Abbildung von Halt auf Befehl. ``unchanged``: Befehl für einen
+    abgebrochenen Aufruf ohne Änderung. ``retry``: belegter Ausfall
+    vor dem Turn, Neuversuch ohne Antwort."""
+    command = shlex.join(["ki-dev", "-f", flow, "resume", run_id])
+    if retry and status == "paused_interactive":
+        return command
+    suffix = _UNCHANGED[status] if unchanged else {
+        "stopped": "",
+        "aborted": "",
+        "awaiting_input": " --answer ANTWORT_JSON",
+        "uncertain": " --reconcile-result DATEI",
+        "paused_interactive": " --answer ANTWORT_JSON",
+        "waiting": " --answer ANTWORT_JSON",
+    }[status]
+    return command + suffix
+
+
 def build_handoff(
     store: RunStore,
     *,
@@ -147,6 +173,7 @@ def build_handoff(
     reason: str | None,
     pending: str | None,
     data: Mapping[str, object],
+    retry: bool = False,
 ) -> dict[str, object]:
     """Fortsetzung und Haltgrund, ohne Rollen oder Transkripte."""
     handoff = {
@@ -156,26 +183,14 @@ def build_handoff(
         "status": status,
         "reason": reason,
         "pending": pending,
-        "next": _next_command(flow, store.run_id, status),
+        "next": next_command(flow, store.run_id, status, retry=retry),
     }
+    if status in _UNCHANGED:
+        handoff["next_unchanged"] = next_command(
+            flow, store.run_id, status, unchanged=True
+        )
     if data.get("escalation_detail"):
         handoff["escalation_detail"] = data["escalation_detail"]
     if data.get("bead_id"):
         handoff["bead_id"] = data["bead_id"]
     return handoff
-
-
-def _next_command(flow: str, run_id: str, status: str) -> str:
-    command = {
-        "stopped": "resume",
-        "awaiting_input": "resume",
-        "uncertain": "reconcile",
-        "paused_interactive": "resume",
-        "waiting": "resume",
-    }[status]
-    next_command = shlex.join(["ki-dev", "-f", flow, command, run_id])
-    if status == "uncertain":
-        next_command += " --reconcile-result DATEI"
-    if status in {"paused_interactive", "waiting", "awaiting_input"}:
-        next_command += " --answer ANTWORT_JSON"
-    return next_command

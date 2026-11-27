@@ -13,10 +13,12 @@ from ki_dev.adapter.executors.contract import (
     ContextMeasurement,
     ContextStatus,
     Measure,
-    QuotaMeasurement,
-    QuotaStatus,
     TurnResult,
     TurnStatus,
+)
+from ki_dev.adapter.executors.quota_contract import (
+    QuotaMeasurement,
+    QuotaStatus,
 )
 from ki_dev.adapter.mock import MockAnswers
 from ki_dev.flow.model import FlowError, parse_flow
@@ -25,6 +27,7 @@ from ki_dev.runner.dispatch import Dispatch
 from ki_dev.runner.handoff import Handoff
 from ki_dev.runner.limits import limit_reasons, resolve
 from ki_dev.runner.meter import Meter
+from tests import test_claude_quota as quota_cli
 from tests import test_runner_dispatch_budget as budget
 from tests.agent_session_factory import agent_session
 from tests.executor_specs import LOCAL, spec_for
@@ -244,3 +247,33 @@ def test_fresh_call_measures_quota_of_latest_session(tmp_path):
         resolve({}, ["worker"], {}, {"type": "object"}),
     )
     assert any("Kontingentreserve" in reason for reason in reasons)
+
+
+def test_limit_failure_stops_the_new_session_of_another_role(tmp_path):
+    """Nach einem Limitfehler mit Ablage (6700.1) hält die neue
+    Sitzung einer anderen Rolle mit dem kontoweiten Wert."""
+    cli = quota_cli.Cli(
+        quota_cli.limit_failure(quota_cli.LIMIT, quota_cli.five_hour(1))
+    )
+    quota_cli.adapter(tmp_path, cli).send_turn(
+        quota_cli.request(tmp_path)
+    )
+    spec = replace(SPEC, measures=frozenset({Measure.QUOTA}))
+    review = agent_session(
+        quota_cli.adapter(tmp_path, quota_cli.Cli()), None, "m",
+        Effort.LOW, spec=spec,
+    )
+    store = RunStore(tmp_path, "r")
+    measured = Meter(
+        store, {"review": review}, clock=lambda: quota_cli.NOW
+    )
+    measurement = measured.measure("review")
+    assert measurement["quota_age_s"] == 0
+    limits = resolve(
+        {"run": {"min_remaining_percent": 25}}, ["review"], {},
+        {"type": "object"},
+    )
+    assert any(
+        reason.startswith("Kontingentreserve unterschritten für review")
+        for reason in limit_reasons(measurement, limits)
+    )

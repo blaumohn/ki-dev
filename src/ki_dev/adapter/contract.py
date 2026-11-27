@@ -17,8 +17,10 @@ from ki_dev.adapter.executors.contract import (
     Access,
     ContextMeasurement,
     ExecutorSpec,
-    QuotaMeasurement,
     TurnResult,
+)
+from ki_dev.adapter.executors.quota_contract import (
+    QuotaMeasurement,
 )
 
 
@@ -48,6 +50,12 @@ class AgentTurnError(RuntimeError):
                 )
             )
         )
+
+
+class QuotaExhausted(AgentTurnError):
+    """Der Executor meldet ein erreichtes Kontolimit
+    (``TurnResult.quota_exhausted``); wann es zurückgesetzt wird,
+    steht in ``result.quota_resets``."""
 
 
 @dataclass(frozen=True)

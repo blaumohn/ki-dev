@@ -18,6 +18,7 @@ from ki_dev.deltas.beads_changes import (
 from ki_dev.deltas.command import HOST_GIT, run_command
 from ki_dev.deltas.contract import ChangeMedium, RefBoundary, VcsRef
 from ki_dev.deltas.git_changes import build_worktree_git_delta
+from ki_dev.deltas.ref_schema import ref_problems
 from ki_dev.ops.checks.preflight import PreflightConfigError
 
 
@@ -54,8 +55,8 @@ def run_delta_empty(project_root: Path, run_base: object) -> bool:
         if has_own_beads_dir(project_root):
             return False
     elif isinstance(run_base, Mapping):
-        git_base = _ref(run_base.get("git"))
-        beads_base = _ref(run_base.get("beads"))
+        git_base = _ref(run_base, "git")
+        beads_base = _ref(run_base, "beads")
     else:
         raise PreflightConfigError("run_base: Referenzgrenze erwartet")
     git = build_worktree_git_delta(
@@ -75,9 +76,8 @@ def run_delta_empty(project_root: Path, run_base: object) -> bool:
     return beads.is_empty
 
 
-def _ref(value: object) -> str:
-    if isinstance(value, Mapping):
-        value = value.get("value")
-    if not isinstance(value, str) or not value:
-        raise PreflightConfigError("run_base: ungültige Referenz")
-    return value
+def _ref(run_base: Mapping, medium: str) -> str:
+    value = run_base.get(medium)
+    if problems := ref_problems(value, medium, f"run_base.{medium}"):
+        raise PreflightConfigError("; ".join(problems))
+    return value["value"] if isinstance(value, Mapping) else value

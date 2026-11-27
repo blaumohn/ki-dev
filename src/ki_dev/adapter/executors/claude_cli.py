@@ -10,19 +10,23 @@ import json
 import re
 import time
 import uuid
+from collections.abc import Callable
 from dataclasses import replace
 from pathlib import Path
 
 from ki_dev.tool_versions import load_tool_versions
 
 from .base import CliAdapter
+from .claude_quota import (
+    latest_account_quota,
+    read_quota,
+    store_quota,
+)
 from .contract import (
     Access,
     ContextMeasurement,
     ContextStatus,
     Measure,
-    QuotaMeasurement,
-    QuotaStatus,
     TurnRequest,
     TurnResult,
 )
@@ -31,6 +35,10 @@ from .metering import (
     claude_result,
     claude_stream,
     missing_result,
+)
+from .quota_contract import (
+    QuotaMeasurement,
+    QuotaStatus,
 )
 
 # Gemeinsamer Versionsstand fuer Build und Laufzeit.
@@ -87,10 +95,15 @@ class ClaudeCliAdapter(CliAdapter):
         return ContextMeasurement(ContextStatus.MEASURED, tokens=tokens)
 
     def __init__(
-        self, *, quota_dir: Path | None = None, **kwargs
+        self,
+        *,
+        quota_dir: Path | None = None,
+        clock: Callable[[], float] = time.time,
+        **kwargs,
     ) -> None:
         super().__init__(**kwargs)
         self.quota_dir = quota_dir or DEFAULT_QUOTA_DIR
+        self.clock = clock
 
     def measure_quota(self, session_id: str | None) -> QuotaMeasurement:
         """Letzter 5h-Wert aus der Antwort des vorigen Turns.
@@ -99,29 +112,37 @@ class ClaudeCliAdapter(CliAdapter):
         (``rate_limit_event`` in ``stream-json``), nie vorab. Darum
         ``PENDING`` vor dem ersten Turn (auch einer neuen Sitzung) und
         nach einem Fensterwechsel; ein Turn ohne Messwert laesst den
-        letzten Wert stehen.
+        letzten Wert stehen. In diesen Faellen gilt der juengste
+        frische Wert einer anderen Sitzung des Kontos (``ACCOUNT``),
+        sonst ``PENDING``.
         """
+        now = self.clock()
         if session_id is None:
-            return QuotaMeasurement(
+            own = QuotaMeasurement(
                 QuotaStatus.PENDING,
                 detail="neue Sitzung; Messung nach dem ersten Turn",
             )
-        return _read_quota(self._quota_path(session_id))
+        else:
+            own = read_quota(self._quota_path(session_id), now)
+        if own.status is not QuotaStatus.PENDING:
+            return own
+        account = latest_account_quota(self.quota_dir, now)
+        if account.status is QuotaStatus.ACCOUNT:
+            return account
+        return replace(own, detail=f"{own.detail}; {account.detail}")
 
     def _quota_path(self, session_id: str) -> Path:
         return self.quota_dir / f"{session_id}.json"
-
 
     def _store_quota(
         self, session_id: str, quota: tuple[float, int] | None
     ) -> None:
         if quota is None:
-            # Turn ohne Ereignis (Abbruch, Fehler): letzter Wert gilt.
+            # Turn ohne Messwert (Abbruch, Fehler): letzter Wert gilt.
             return
-        value = {"used_percent": quota[0], "resets_at": quota[1]}
-        path = self._quota_path(session_id)
-        path.parent.mkdir(parents=True, exist_ok=True)
-        path.write_text(json.dumps(value), encoding="utf-8")
+        store_quota(
+            self._quota_path(session_id), quota, int(self.clock())
+        )
 
     def parse_version(self, raw: str) -> str | None:
         match = _VERSION_OUTPUT.match(raw.strip())
@@ -136,27 +157,31 @@ class ClaudeCliAdapter(CliAdapter):
                     "(stream-json)"
                 )
             return super().send_turn(request)
+        if request.session_id is None:
+            request = replace(request, new_session_id=str(uuid.uuid4()))
         cli_version, result, turn_ran = self.send_metered_turn(request)
         if not turn_ran:
             return result
         result_line, quota = claude_stream(result.stdout)
+        # Die Ablage gilt der angefragten oder der hier gewaehlten
+        # Sitzung, auch wenn das result-Ereignis keine ID nennt.
+        self._store_quota(
+            request.session_id or request.new_session_id, quota
+        )
         session_id = request.session_id or _reported_session(
             result_line
         )
-        if session_id is None and result.ok:
+        turn = claude_result(
+            replace(result, stdout=result_line),
+            session_id=session_id,
+            cli_version=cli_version,
+            quota=quota,
+        )
+        if session_id is None and turn.ok:
             return missing_result(
                 result, "Claude-Sitzungs-ID fehlt im result-Ereignis"
             )
-        if session_id is not None:
-            self._store_quota(session_id, quota)
-        return replace(
-            claude_result(
-                replace(result, stdout=result_line),
-                session_id=session_id,
-                cli_version=cli_version,
-            ),
-            session_id=session_id,
-        )
+        return replace(turn, session_id=session_id)
 
     def build_argv(self, request: TurnRequest) -> list[str]:
         # Die Claude-CLI kennt ``--effort`` nativ (verifiziert mit
@@ -169,7 +194,7 @@ class ClaudeCliAdapter(CliAdapter):
             "stream-json" if request.budget else "text",
             "--model",
             request.model,
-            *_session_args(request.session_id),
+            *_session_args(request),
             "--effort",
             request.effort.value,
         ]
@@ -191,10 +216,12 @@ class ClaudeCliAdapter(CliAdapter):
         return argv
 
 
-def _session_args(session_id: str | None) -> list[str]:
-    if session_id is None:
-        return ["--session-id", str(uuid.uuid4())]
-    return ["--resume", session_id]
+def _session_args(request: TurnRequest) -> list[str]:
+    if request.session_id is not None:
+        return ["--resume", request.session_id]
+    if request.new_session_id is None:
+        raise ValueError("neue Claude-Sitzung ohne new_session_id")
+    return ["--session-id", request.new_session_id]
 
 
 def _reported_session(result_line: str) -> str | None:
@@ -210,38 +237,3 @@ def _reported_session(result_line: str) -> str | None:
     if not isinstance(session_id, str) or not session_id:
         return None
     return session_id
-
-
-def _read_quota(path: Path) -> QuotaMeasurement:
-    """Abgelegter 5h-Wert einer Sitzung; ``PENDING`` ohne Ablage."""
-    try:
-        value = json.loads(path.read_text(encoding="utf-8"))
-    except FileNotFoundError:
-        return QuotaMeasurement(
-            QuotaStatus.PENDING,
-            detail="noch kein Turn; Messung nach dem ersten",
-        )
-    except (OSError, ValueError) as exc:
-        return QuotaMeasurement(
-            QuotaStatus.UNAVAILABLE, detail=str(exc)
-        )
-    try:
-        return _stored_quota(value)
-    except (AttributeError, KeyError, TypeError, ValueError) as exc:
-        return QuotaMeasurement(
-            QuotaStatus.UNAVAILABLE,
-            detail=f"Messwertdatei ungueltig: {exc!r}",
-        )
-
-
-def _stored_quota(value: dict) -> QuotaMeasurement:
-    if value["resets_at"] <= time.time():
-        return QuotaMeasurement(
-            QuotaStatus.PENDING,
-            detail="5h-Fenster abgelaufen; Messung nach dem Turn",
-        )
-    return QuotaMeasurement(
-        QuotaStatus.MEASURED,
-        used_percent=value["used_percent"],
-        resets_at=value["resets_at"],
-    )

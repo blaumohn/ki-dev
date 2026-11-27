@@ -17,10 +17,12 @@ from ki_dev.adapter.executors.contract import (
     Effort,
     ExecutorSpec,
     Measure,
-    QuotaMeasurement,
-    QuotaStatus,
     TurnResult,
     TurnStatus,
+)
+from ki_dev.adapter.executors.quota_contract import (
+    QuotaMeasurement,
+    QuotaStatus,
 )
 from ki_dev.adapter.mock import MockAnswers
 from ki_dev.flow_ops.review.model import FinalizationModel
@@ -42,10 +44,8 @@ ALL = ExecutorSpec(
 )
 FAR = 4_000_000_000
 USAGE = {
-    "input_tokens": 10,
-    "output_tokens": 20,
-    "cache_read_input_tokens": 100,
-    "cache_creation_input_tokens": 30,
+    "input_tokens": 10, "output_tokens": 20,
+    "cache_read_input_tokens": 100, "cache_creation_input_tokens": 30,
     "cost_usd": 0.2,
 }
 
@@ -186,11 +186,9 @@ def test_measurement_values(tmp_path):
     assert measured == {
         "role": "review",
         "context": 85_000,
-        "quota_left": 8.0,
-        "quota_delta": 0.0,
-        "calls": 0,
-        "tokens": 0,
-        "cost_usd": 0.0,
+        "quota_left": 8.0, "quota_delta": 0.0,
+        "quota_unmeasured": False,
+        "calls": 0, "tokens": 0, "cost_usd": 0.0,
         "gaps": [],
     }
     worker.used = 95.0
@@ -205,7 +203,7 @@ def test_pending_quota_is_not_measured(tmp_path):
         RunStore(tmp_path, "m"), {"review": worker}
     ).measure("review")
     assert measured["quota_left"] is measured["quota_delta"] is None
-    assert measured["gaps"] == []
+    assert measured["quota_unmeasured"] and measured["gaps"] == []
 
 
 @pytest.mark.parametrize("value", [math.nan, math.inf, -math.inf])

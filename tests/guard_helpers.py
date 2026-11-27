@@ -6,10 +6,12 @@ from dataclasses import replace
 from ki_dev.adapter.executors.contract import (
     ContextMeasurement,
     ContextStatus,
-    QuotaMeasurement,
-    QuotaStatus,
     TurnResult,
     TurnStatus,
+)
+from ki_dev.adapter.executors.quota_contract import (
+    QuotaMeasurement,
+    QuotaStatus,
 )
 from tests.executor_specs import BOOKED, spec_for
 from tests.test_runner_dispatch import Inbox, _answer

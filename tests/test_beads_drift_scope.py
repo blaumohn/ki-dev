@@ -15,7 +15,7 @@ from ki_dev.ops.context.bead_input import (
 from ki_dev.ops.context.beads_scope import read_set
 from ki_dev.ops.git import finalizer as git_finalizer
 from ki_dev.ops.git.finalizer import RepositoryFinalizer
-from ki_dev.runner import cli, resume
+from ki_dev.runner import beads_base, cli
 from ki_dev.runner.history import run_history
 from tests.test_repository_finalization import _git
 from tests.test_runner_cli_package import invoke
@@ -57,9 +57,9 @@ def test_drift_uses_start_scope_and_records_foreign_ids(
         )
 
     monkeypatch.setattr(cli, "beads_store_exists", lambda _: True)
-    for module in (step_delta, git_finalizer, resume):
+    for module in (step_delta, git_finalizer, beads_base):
         monkeypatch.setattr(module, "capture_beads_ref", capture)
-    for module in (git_finalizer, resume):
+    for module in (git_finalizer, beads_base):
         monkeypatch.setattr(module, "build_beads_delta", delta)
     monkeypatch.setattr(
         cli, "_finalizer", lambda _: RepositoryFinalizer(

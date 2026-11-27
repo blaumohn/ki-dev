@@ -13,6 +13,7 @@ from pathlib import Path
 
 from ki_dev.adapter.contract import (
     AgentTurnError,
+    QuotaExhausted,
     TurnPrompt,
 )
 from ki_dev.adapter.executors import (
@@ -24,9 +25,11 @@ from ki_dev.adapter.executors import (
 )
 from ki_dev.adapter.executors.contract import (
     ContextMeasurement,
-    QuotaMeasurement,
     TurnBudget,
     TurnResult,
+)
+from ki_dev.adapter.executors.quota_contract import (
+    QuotaMeasurement,
 )
 
 
@@ -105,6 +108,8 @@ def _send(
         )
     )
     agent.last_result = result
+    if result.quota_exhausted:
+        raise QuotaExhausted(result)
     if not result.ok:
         raise AgentTurnError(result)
     if agent.session_id is None:

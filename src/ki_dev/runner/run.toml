@@ -84,6 +84,13 @@ target = "prepared"
 [[statechart.states.lauf.states.operation.states.started.transitions]]
 event = "interrupted"
 
+# Abgebrochener Aufruf ohne Änderung (`--abandon-interrupted`): die
+# Operation beginnt neu, mit neuer Reservierung.
+[[statechart.states.lauf.states.operation.states.started.transitions]]
+event = "abandon"
+cond = "unchanged_since_start"
+target = "prepared"
+
 [[statechart.states.lauf.states.operation.states.started.transitions]]
 event = "turn_failed"
 target = "idle"
@@ -91,6 +98,11 @@ target = "idle"
 # Agentenfehler: erst nach menschlicher Freigabe erneut starten.
 [[statechart.states.lauf.states.operation.states.started.transitions]]
 event = "agent_failed"
+target = "prepared"
+
+# Kontolimit erreicht: nach `resume` wird die Operation erneut gemessen.
+[[statechart.states.lauf.states.operation.states.started.transitions]]
+event = "quota_exhausted"
 target = "prepared"
 
 # Erkannter Fehler: auch eine Wirkung darf erneut beginnen. Beim
@@ -163,6 +175,12 @@ event = "turn_failed"
 target = "stopped"
 on = "note_failure"
 
+# Kontolimit des Executors: Schutzhalt mit Grund und Zurücksetzung.
+[[statechart.states.lauf.states.halt.states.running.transitions]]
+event = "quota_exhausted"
+target = "stopped"
+on = "note_failure"
+
 [[statechart.states.lauf.states.halt.states.running.transitions]]
 event = "done.state.ablauf"
 target = "finished"
@@ -189,9 +207,14 @@ transitions = [
   { event = "resume", target = "running", on = "reset_error_counts" },
 ]
 
-# Bis der Mensch das Ergebnis abgleicht (`--reconcile-result`).
+# Bis der Mensch das Ergebnis abgleicht (`--reconcile-result`) oder
+# einen Aufruf ohne Änderung erneut starten lässt
+# (`--abandon-interrupted`).
 [statechart.states.lauf.states.halt.states.uncertain]
-transitions = [{ event = "reconcile", target = "running" }]
+transitions = [
+  { event = "reconcile", target = "running" },
+  { event = "abandon", cond = "unchanged_since_start", target = "running" },
+]
 
 [statechart.states.lauf.states.halt.states.paused_interactive]
 transitions = [

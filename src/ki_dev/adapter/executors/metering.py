@@ -13,6 +13,7 @@ from ki_dev.usage import (
 )
 
 from .claude_denials import denied_tools
+from .claude_quota import account_limit, five_hour_window
 from .claude_sessions import find_claude_sessions
 from .contract import TurnResult, TurnStatus
 
@@ -22,11 +23,14 @@ def claude_result(
     *,
     session_id: str | None = None,
     cli_version: str | None = None,
+    quota: tuple[float, int] | None = None,
 ) -> TurnResult:
     """Budgetabbrueche trotz Exitcode 0 erkennen. Verweigerte
     Werkzeuge entwerten keine gueltige Antwort; sie stehen als Hinweis
     in ``denied_tools``. Ein ungueltiges ``permission_denials`` ist ein
-    Abbruch, nie ein fehlender Verbrauchsnachweis."""
+    Abbruch, nie ein fehlender Verbrauchsnachweis. Ein Limitfehler im
+    Text ``result`` eines Abbruchs setzt ``quota_exhausted`` (mit
+    ``quota``, dem 5h-Wert des Turns, fuer die Zuruecksetzung)."""
     if not result.stdout.strip():
         return missing_result(result)
     try:
@@ -52,6 +56,7 @@ def claude_result(
             except (ValueError, TypeError):
                 usage = None
             detail = _claude_failure(value, text, denied, invalid)
+            exhausted, resets = account_limit(text, quota)
             return replace(
                 result,
                 status=TurnStatus.NONZERO_EXIT,
@@ -62,6 +67,8 @@ def claude_result(
                 ),
                 error=detail[:2000],
                 denied_tools=denied,
+                quota_exhausted=exhausted,
+                quota_resets=resets,
             )
         usage = _claude_usage(value)
         return replace(
@@ -110,14 +117,13 @@ def claude_stream(
     """Zerlegt ``--output-format stream-json --verbose``.
 
     Liefert die rohe ``result``-Zeile (fuer ``claude_result``) und den
-    5h-Kontingentwert aus dem letzten ``rate_limit_event`` als
-    ``(used_percent, resets_at)``. ``utilization`` ist ein Anteil
-    (0..1), beobachtet mit Claude Code 2.1.272. Ohne ``result``-Zeile
-    bleibt ``stdout`` unveraendert, damit ``claude_result`` den
-    Fehler meldet.
+    5h-Kontingentwert aus dem letzten ``rate_limit_event``
+    (``five_hour_window``); ein ungueltiges letztes Ereignis ergibt
+    keinen Wert. Ohne ``result``-Zeile bleibt ``stdout`` unveraendert,
+    damit ``claude_result`` den Fehler meldet.
     """
     result_line = stdout
-    quota = None
+    last_event = None
     for line in stdout.splitlines():
         try:
             event = json.loads(line)
@@ -128,28 +134,10 @@ def claude_stream(
         if event.get("type") == "result":
             result_line = line
         elif event.get("type") == "rate_limit_event":
-            quota = _claude_five_hour(event) or quota
-    return result_line, quota
-
-
-def _claude_five_hour(event: dict) -> tuple[float, int] | None:
-    window = event.get("rate_limit_info")
-    for key in ("unifiedWindows", "five_hour"):
-        if not isinstance(window, dict):
-            return None
-        window = window.get(key)
-    if not isinstance(window, dict):
-        return None
-    share = window.get("utilization")
-    resets_at = window.get("resetsAt")
-    if (
-        type(share) not in (int, float)
-        or not math.isfinite(share)
-        or share < 0
-        or type(resets_at) is not int
-    ):
-        return None
-    return float(share) * 100, resets_at
+            last_event = event
+    if last_event is None:
+        return result_line, None
+    return result_line, five_hour_window(last_event)
 
 
 def _claude_usage_event(

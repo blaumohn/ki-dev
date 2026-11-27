@@ -28,6 +28,7 @@ from .command import (
     HOST_GIT,
     CommandOutput,
     DeltaCommandError,
+    DeltaCommandTimeout,
     run_command,
 )
 from .contract import (
@@ -50,6 +51,7 @@ from .contract import (
 from .git_changes import (
     build_git_delta,
     capture_git_ref,
+    capture_worktree_ref,
     checkpoint_git_step,
 )
 from .step_delta import (
@@ -71,6 +73,7 @@ __all__ = [
     "CommandOutput",
     "ControllerContext",
     "DeltaCommandError",
+    "DeltaCommandTimeout",
     "DeltaScope",
     "GitDelta",
     "GitFileChange",
@@ -88,6 +91,7 @@ __all__ = [
     "capture_beads_ref",
     "capture_git_ref",
     "capture_media_refs",
+    "capture_worktree_ref",
     "checkpoint_git_step",
     "checkpoint_step_result",
     "installed_bd_version",

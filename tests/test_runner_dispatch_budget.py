@@ -16,10 +16,12 @@ import pytest
 
 from ki_dev.adapter.executors import ClaudeCliAdapter, Effort
 from ki_dev.adapter.executors.contract import (
-    QuotaMeasurement,
-    QuotaStatus,
     TurnResult,
     TurnStatus,
+)
+from ki_dev.adapter.executors.quota_contract import (
+    QuotaMeasurement,
+    QuotaStatus,
 )
 from ki_dev.adapter.mock import MockAnswers
 from ki_dev.flow_ops.review.model import FinalizationModel

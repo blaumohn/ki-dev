@@ -17,7 +17,7 @@ from ki_dev.deltas import ChangeMedium, VcsRef, step_delta
 from ki_dev.ops.context.bead_input import BeadInput
 from ki_dev.ops.git import finalizer
 from ki_dev.run_store import RunStore
-from ki_dev.runner import cli, resume
+from ki_dev.runner import beads_base, cli
 from tests.guideline_fixtures import write_guidelines
 
 REPO = Path(__file__).resolve().parents[1]
@@ -67,7 +67,7 @@ def project(tmp_path, monkeypatch):
         monkeypatch.setattr(
             step_delta, "capture_beads_ref", lambda _: beads_ref,
         )
-        for module in (finalizer, resume):
+        for module in (finalizer, beads_base):
             monkeypatch.setattr(
                 module, "capture_beads_ref", lambda _: beads_ref,
             )

@@ -19,7 +19,6 @@ from ki_dev.adapter.executors.codex_quota import (
 )
 from ki_dev.adapter.executors.contract import (
     ContextStatus,
-    QuotaStatus,
     TurnBudget,
     TurnRequest,
     TurnResult,
@@ -30,6 +29,7 @@ from ki_dev.adapter.executors.metering import (
     claude_result,
     codex_result,
 )
+from ki_dev.adapter.executors.quota_contract import QuotaStatus
 from ki_dev.usage import CounterScope, TokenCounts, UsageStatus
 
 from .conftest import FakeRunner

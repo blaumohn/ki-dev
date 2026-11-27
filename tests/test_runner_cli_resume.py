@@ -8,15 +8,15 @@ from types import SimpleNamespace
 import pytest
 
 from ki_dev.adapter.executors import Measure
-from ki_dev.adapter.executors.contract import (
+from ki_dev.adapter.executors.quota_contract import (
     QuotaMeasurement,
     QuotaStatus,
 )
 from ki_dev.adapter.mock import MockAnswers
-from ki_dev.deltas import ChangeMedium, VcsRef
+from ki_dev.deltas import ChangeMedium, DeltaCommandError, VcsRef
 from ki_dev.flow.model import load_flow
 from ki_dev.run_store import RunStore
-from ki_dev.runner import cli, resume
+from ki_dev.runner import beads_base, cli
 from ki_dev.runner.quota_baseline import QuotaBaseline
 from tests.executor_specs import BOOKED
 from tests.test_runner_cli_package import (  # noqa: F401
@@ -226,10 +226,9 @@ def test_beads_drift_requires_exact_ref_and_adopts_all_boundaries(
             "beads": {"medium": "beads", "value": "old"},
         }
     store(tmp_path).save_record(record)
-    monkeypatch.setattr(resume, "capture_beads_ref", lambda _: VcsRef(
-        ChangeMedium.BEADS, "new"
-    ))
-    monkeypatch.setattr(resume, "build_beads_delta", lambda *_:
+    new = VcsRef(ChangeMedium.BEADS, "new")
+    monkeypatch.setattr(beads_base, "capture_beads_ref", lambda _: new)
+    monkeypatch.setattr(beads_base, "build_beads_delta", lambda *_:
         SimpleNamespace(summary="Auftrag geändert", issues=(
             SimpleNamespace(issue_id="x-1"),
         )))
@@ -390,9 +389,9 @@ def test_beads_measurement_error_prevents_resume(
     store(tmp_path).save_record(record)
 
     def unavailable(_):
-        raise OSError("Dolt nicht erreichbar")
+        raise DeltaCommandError("Dolt nicht erreichbar")
 
-    monkeypatch.setattr(resume, "capture_beads_ref", unavailable)
+    monkeypatch.setattr(beads_base, "capture_beads_ref", unavailable)
     result = invoke(tmp_path, "resume", "r7", "--accept-beads", "new")
     assert result.exit_code == 2
     assert "Beads-Stand nicht prüfbar" in result.output

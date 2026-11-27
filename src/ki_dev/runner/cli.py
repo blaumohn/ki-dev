@@ -68,12 +68,9 @@ from ki_dev.ops.git.identity import git_identity
 from ki_dev.ops.git.support import FinalizationFailure
 from ki_dev.run_paths import default_runs_dir
 from ki_dev.run_store import RunStore, RunStoreError
-from ki_dev.runner.adapter_option import (
-    ADAPTER,
-    apply,
-    resolve,
-)
+from ki_dev.runner.adapter_option import ADAPTER, apply, resolve
 from ki_dev.runner.beads import BeadsMount
+from ki_dev.runner.beads_base import BeadsBase
 from ki_dev.runner.call_ledger import CallLedger
 from ki_dev.runner.container import agent_image, container_process
 from ki_dev.runner.dispatch import Dispatch, role_of
@@ -91,6 +88,7 @@ from ki_dev.runner.profile import (
 )
 from ki_dev.runner.profile_params import validate_params
 from ki_dev.runner.resume import (
+    ABANDON,
     SourceHaltError,
     profile_path,
     resume_run,
@@ -98,6 +96,7 @@ from ki_dev.runner.resume import (
 )
 from ki_dev.runner.start_checks import criteria_checks, missing_recheck
 from ki_dev.runner.turns import recorded_turn_path
+from ki_dev.runner.worktree_base import WorktreeBase
 
 RUNS = Annotated[Path | None, typer.Option("--runs-dir")]
 _ERRORS = (ValueError, OSError, BeadsReadError, BeadInputInvalidError,
@@ -145,6 +144,7 @@ def commands(flow: Flow, path: Path) -> typer.Typer:
         reconcile_result: Annotated[
             Path | None, typer.Option("--reconcile-result")
         ] = None,
+        abandon_interrupted: ABANDON = False,
         preflight_args: Annotated[
             list[str] | None, typer.Option(
                 "--preflight-args", metavar="NAME=ARGS",
@@ -168,16 +168,13 @@ def commands(flow: Flow, path: Path) -> typer.Typer:
                 ),
                 any(b.do == PREFLIGHT for b in flow.bindings.values()),
             )
-            if adapter and reconcile_result is not None:
-                raise ValueError("Abgleich nicht mit --adapter mischen")
             return resume_run(
                 flow, RunStore(
                     (runs_dir or default_runs_dir()).resolve(), run_id
                 ), profile, answer, accept_beads, reconcile_result,
                 build=partial(_runner, vet=False, rejected=rejected),
-                adapter=adapter,
-                read_issue=read_issue,
-                next_step_lines=next_step_lines,
+                adapter=adapter, abandon=abandon_interrupted,
+                read_issue=read_issue, next_step_lines=next_step_lines,
                 extra=preflight.extra, skip=preflight.skip,
             )
 
@@ -252,6 +249,8 @@ def start_run(
         }
         if image is not None:
             data["task"]["agent_image"] = image
+        if isinstance(data["run_base"], dict):
+            data["beads_base"] = data["run_base"]["beads"]
         if profile.usage_task is not None:
             data["usage_task"] = profile.usage_task
         runner.start(
@@ -315,8 +314,7 @@ def _runner(
     agents = executors(profile, store, process=process)
     agents[None] = manual.ManualRelay(
         manual.Inbox(store.run_dir / "inbox"),
-        "human", executor_specs()["inbox"],
-    )
+        "human", executor_specs()["inbox"])
     beads = BeadsMount(Path.cwd(), store.run_dir)
     rejected = rejected or InputRejections(_REJECTED_INPUT)
     dispatch = Dispatch(
@@ -336,8 +334,10 @@ def _runner(
         ledger=CallLedger(store),
         output_schemas=ops.output_schemas,
         access=Access(profile.access_profile),
-        process=process, beads=beads,
-    )
+        process=process, beads=beads, beads_base=BeadsBase(
+            Path.cwd(), store,
+            lambda: read_set(read_issue(issue.id, Path.cwd()))),
+        worktree_base=WorktreeBase(Path.cwd(), store))
     return PackageRunner(
         flow, package.bound, store, model=ops.model,
         turns=dispatch, resources=beads.scope,

@@ -34,6 +34,8 @@ DEFAULTS = {
         "min_remaining_percent": 10.0,
         "process_retries": 3,
         "protocol_attempts": 3,
+        "claude_quota_max_age_s": 1800,
+        "unmeasured_quota": "run",
     },
     "role": {},
     "flow": {},

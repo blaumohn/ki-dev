@@ -49,7 +49,7 @@ def verdict(event="fix", **extra):
     [
         ("stopped", "resume r7"),
         ("awaiting_input", "resume r7 --answer ANTWORT_JSON"),
-        ("uncertain", "reconcile r7 --reconcile-result DATEI"),
+        ("uncertain", "resume r7 --reconcile-result DATEI"),
         ("paused_interactive", "resume r7 --answer ANTWORT_JSON"),
         ("waiting", "resume r7 --answer ANTWORT_JSON"),
     ],
@@ -79,6 +79,11 @@ def test_handoff_names_halt_and_continuation(
         "pending": "op-00000042",
         "next": f"ki-dev -f example {command}",
     }
+    if status == "uncertain":
+        # Ohne Änderung seit Aufrufbeginn auch ohne Ergebnisdatei.
+        expected["next_unchanged"] = (
+            "ki-dev -f example resume r7 --abandon-interrupted"
+        )
     if bead_data.get("bead_id"):
         expected.update(bead_data)
     assert note == expected

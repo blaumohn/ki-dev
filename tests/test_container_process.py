@@ -215,6 +215,7 @@ def test_metered_container_probe_timeout_reports_timeout_and_skips_turn(
     result = adapter.send_turn(request)
 
     assert not result.ok
+    assert result.pre_turn_failure
     message = str(AgentTurnError(result))
     assert "Versionsprobe fehlgeschlagen (timeout)" in message
     visibility, probe, stop = [argv for argv, _ in calls]
@@ -223,6 +224,25 @@ def test_metered_container_probe_timeout_reports_timeout_and_skips_turn(
     name = probe[probe.index("--name") + 1]
     assert stop == [str(LAUNCHER), "stop", name]
     assert [timeout_s for _, timeout_s in calls] == [15.0, 10.0, 30.0]
+
+
+def test_container_probe_using_up_deadline_marks_pre_turn_failure(
+    monkeypatch, tmp_path,
+):
+    adapter = ClaudeCliAdapter(runner=_unexpected_process)
+    process = ContainerProcess(LAUNCHER, "agent:test")
+    request = _metered_request(tmp_path, process, 15.0)
+    version_output = f"{adapter.cli_version_pin} (Claude Code)"
+    calls = _timed_launcher(
+        monkeypatch, (5.0, _result()),
+        (10.0, _result(stdout=version_output)),
+    )
+
+    _, result, turn_ran = adapter.send_metered_turn(request)
+
+    assert not turn_ran and len(calls) == 2
+    assert result.status is TurnStatus.TIMEOUT
+    assert result.pre_turn_failure
 
 
 def test_missing_workdir_is_refused(calls):

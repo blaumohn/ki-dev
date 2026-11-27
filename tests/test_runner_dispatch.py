@@ -16,9 +16,11 @@ import pytest
 from ki_dev.adapter.contract import AnswerPending
 from ki_dev.adapter.executors import Effort
 from ki_dev.adapter.executors.contract import (
+    TurnStatus,
+)
+from ki_dev.adapter.executors.quota_contract import (
     QuotaMeasurement,
     QuotaStatus,
-    TurnStatus,
 )
 from ki_dev.adapter.mock import MockAnswers
 from ki_dev.flow.binding import OperationSpec

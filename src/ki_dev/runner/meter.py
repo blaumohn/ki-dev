@@ -10,13 +10,17 @@ nur; Grenzwerte vergleicht der Wächter ``within_limits`` der SM.
 from __future__ import annotations
 
 import math
-from collections.abc import Mapping
+import time
+from collections.abc import Callable, Mapping
 from typing import cast
 
 from ki_dev.adapter.contract import Measurable, TurnExecutor
 from ki_dev.adapter.executors.contract import (
     ContextStatus,
     Measure,
+)
+from ki_dev.adapter.executors.quota_contract import (
+    QuotaMeasurement,
     QuotaStatus,
 )
 from ki_dev.run_store import RunStore, RunStoreError
@@ -31,9 +35,11 @@ class Meter:
         self,
         store: RunStore,
         executors: Mapping[str | None, TurnExecutor],
+        clock: Callable[[], float] = time.time,
     ) -> None:
         self.store = store
         self.executors = executors
+        self.clock = clock
 
     def measure(
         self,
@@ -61,15 +67,15 @@ class Meter:
             result["context"] = self._context(session, origin, gaps)
         if Measure.QUOTA in measures:
             source = quota or executor
-            left, delta = self._quota(
+            result.update(self._quota(
                 cast(Measurable, source), role,
                 _origin(role, source), gaps,
-            )
-            result["quota_left"] = left
-            result["quota_delta"] = delta
+            ))
         if Measure.BUDGET in measures:
             totals = CallLedger(self.store).totals()
             gaps.extend(cast(list[str], totals.pop("gaps")))
+            # Nur Kennzeichnung; die Kosten stehen schon in cost_usd.
+            totals.pop("upper_bound_calls", None)
             result.update(totals)
         elif Measure.CALLS in measures:
             totals = CallLedger(self.store).totals()
@@ -105,30 +111,31 @@ class Meter:
         role: str | None,
         origin: str,
         gaps: list[str],
-    ) -> tuple[float | None, float | None]:
+    ) -> dict[str, object]:
+        """Kontingentfelder der Messung. ``PENDING`` ist ungemessen;
+        ein kontoweiter Wert (``ACCOUNT``) trägt sein Alter, aber keine
+        Rollenbaseline. Die Richtlinie wendet ``limit_reasons`` an."""
         measurement = session.measure_quota()
+        quota: dict[str, object] = {
+            "quota_left": None,
+            "quota_delta": None,
+            "quota_unmeasured": (
+                measurement.status is QuotaStatus.PENDING
+            ),
+        }
         if measurement.status is QuotaStatus.PENDING:
-            return None, None
-        if measurement.status is not QuotaStatus.MEASURED:
+            return quota
+        if measurement.status not in (
+            QuotaStatus.MEASURED, QuotaStatus.ACCOUNT,
+        ) or not _plausible(measurement):
             gaps.append(quota_missing_reason(origin, measurement))
-            return None, None
-        if (
-            measurement.used_percent is None
-            or measurement.resets_at is None
-        ):
-            gaps.append(quota_missing_reason(origin, measurement))
-            return None, None
-        used = measurement.used_percent
-        if (
-            type(used) not in (int, float)
-            or not math.isfinite(used)
-            or used < 0
-            or used > 100
-            or type(measurement.resets_at) is not int
-        ):
-            gaps.append(quota_missing_reason(origin, measurement))
-            return None, None
-        left = min(100.0, max(0.0, 100.0 - used))
+            return quota
+        used = cast(float, measurement.used_percent)
+        quota["quota_left"] = min(100.0, max(0.0, 100.0 - used))
+        if measurement.status is QuotaStatus.ACCOUNT:
+            age = self.clock() - cast(int, measurement.measured_at)
+            quota["quota_age_s"] = max(0, int(age))
+            return quota
         try:
             delta = QuotaBaseline(self.store).delta_percent(
                 str(role),
@@ -137,8 +144,20 @@ class Meter:
             )
         except RunStoreError as exc:
             gaps.append(f"Kontingent-Basislinie für {origin}: {exc}")
-            return left, None
-        return left, max(0.0, delta)
+            return quota
+        quota["quota_delta"] = max(0.0, delta)
+        return quota
+
+
+def _plausible(measurement: QuotaMeasurement) -> bool:
+    """Vollständiger Messwert in 0..100 mit ganzzahligem Fenster."""
+    used = measurement.used_percent
+    return (
+        type(used) in (int, float)
+        and math.isfinite(cast(float, used))
+        and 0 <= cast(float, used) <= 100
+        and type(measurement.resets_at) is int
+    )
 
 
 def quota_missing_reason(origin: str, measurement: object) -> str:

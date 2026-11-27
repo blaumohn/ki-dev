@@ -12,27 +12,25 @@ from copy import deepcopy
 from dataclasses import asdict, replace
 from datetime import UTC, datetime
 from pathlib import Path
+from typing import Annotated
 
+import typer
 from jsonschema import Draft202012Validator
 from rich.console import Console
 from rich.text import Text
 
 from ki_dev.adapter.registry import executor_specs
 from ki_dev.config_sources import ConfigSource
-from ki_dev.deltas import (
-    ChangeMedium,
-    RefBoundary,
-    VcsRef,
-    build_beads_delta,
-    capture_beads_ref,
-)
 from ki_dev.run_store import RunStore, RunStoreError
+from ki_dev.runner.abandon import abandon_interrupted
 from ki_dev.runner.adapter_option import apply
 from ki_dev.runner.adapter_option import resolve as resolve_adapter
+from ki_dev.runner.beads_base import beads_drift
 from ki_dev.runner.container import agent_image
 from ki_dev.runner.dispatch import role_of
 from ki_dev.runner.history import status_document
 from ki_dev.runner.limits import ROLE_DEFAULTS, resolve
+from ki_dev.runner.pre_turn import retry_blocker
 from ki_dev.runner.profile import (
     Profile,
     ProfileError,
@@ -42,6 +40,7 @@ from ki_dev.runner.profile import (
 )
 from ki_dev.runner.profile_params import validate_params
 from ki_dev.runner.profile_roles import TEXT
+from ki_dev.runner.resume_checks import answer_retry, check_uncertain
 from ki_dev.runner.safety import SafetyStop
 from ki_dev.runner.session_handoff import (
     answers_in_halt,
@@ -161,53 +160,6 @@ def _changes(before: dict, after: dict, prefix="") -> list[str]:
     return result
 
 
-def _beads(
-    store: RunStore, data: dict, accepted: str | None
-) -> str | None:
-    refs = data.get("run_base")
-    base = refs.get("beads") if isinstance(refs, dict) else None
-    if base is None:
-        return None
-    try:
-        now = capture_beads_ref(Path.cwd())
-        if now.value == base["value"]:
-            return None
-        delta = build_beads_delta(
-            Path.cwd(), RefBoundary(
-                VcsRef(ChangeMedium.BEADS, base["value"]), now
-            ),
-        )
-    except Exception as exc:
-        raise RunStoreError(
-            f"Beads-Stand nicht prüfbar: {exc}"
-        ) from exc
-    scope = data.get("task", {}).get("beads_read_set")
-    changed = {item.issue_id for item in delta.issues}
-    if (scope is not None and not changed.intersection(scope)
-            and accepted != now.value):
-        ids = sorted(changed)
-        store.write_message(f"beads-ignored-{now.value}", {
-            "kind": "beads_ignored", "base": base["value"],
-            "result": now.value, "issue_ids": ids,
-        })
-        return "Fremde Vorgänge geändert: " + ", ".join(ids)
-    if accepted != now.value:
-        raise RunStoreError(
-            "Beads geändert seit der Laufbasis:\n"
-            f"{delta.summary}\n"
-            f"Übernehmen mit: --accept-beads {now.value}"
-        )
-    store.write_handoff(f"beads-accepted-{now.value}", {
-        "base": base["value"], "result": now.value,
-        "summary": delta.summary,
-    })
-    data["changed_beads"] = [item.issue_id for item in delta.issues]
-    for name in ("run_base", "round_base", "reviewed_refs"):
-        if data.get(name) is not None:
-            data[name] = {**data[name], "beads": asdict(now)}
-    return ", ".join(sorted(changed))
-
-
 class _Answer:
     """Eine mitgegebene Boten-Antwort, danach wieder der Executor."""
 
@@ -224,6 +176,14 @@ class _Answer:
         return self.answer
 
 
+ABANDON = Annotated[
+    bool, typer.Option(
+        "--abandon-interrupted",
+        help="Abgebrochenen Aufruf ohne Änderung erneut starten.",
+    ),
+]
+
+
 def resume_run(
     flow, store: RunStore, profile_name: str | None,
     answer: str | None, accept_beads: str | None,
@@ -232,14 +192,21 @@ def resume_run(
     extra: Mapping[str, tuple[str, ...]],
     skip: Mapping[str, str],
     adapter: list[str] | None = None,
+    abandon: bool = False,
 ) -> dict:
     """CLI-Verbindung zum selben PackageRunner wie beim Start."""
     record = store.load_record()
     if not isinstance(record, dict):
         raise RunStoreError(f"Lauf {store.run_id}: Datensatz fehlt")
+    status = record["status"]
+    check_uncertain(
+        status, abandon, reconcile_result,
+        any(value is not None
+            for value in (answer, profile_name, accept_beads))
+        or bool(extra or skip or adapter),
+    )
     old = _stored(store, record) if adapter else None
     overrides = resolve_adapter(adapter, old.roles) if old else {}
-    status = record["status"]
     if (status == "awaiting_input"
             and flow.state(record["state"]).kind == "source"):
         lines = next_step_lines(
@@ -249,32 +216,9 @@ def resume_run(
             "Quellhalt: Bead ergänzen und einen neuen Lauf starten; "
             "dieser Lauf endet ohne Integration.\n" + "\n".join(lines)
         )
-    if reconcile_result is not None and status != "uncertain":
-        raise RunStoreError("Lauf wartet nicht auf einen Abgleich")
-    if reconcile_result is not None and (
-        any(value is not None
-            for value in (answer, profile_name, accept_beads))
-        or extra or skip or adapter
-    ):
-        raise ValueError(
-            "Abgleich nicht mit Antwort, Profil, Beads oder "
-            "Vorlaufoptionen mischen"
-        )
-    if (status != "paused_interactive"
-            and answer is not None and not answer.strip()):
-        raise ValueError("Antwort darf nicht leer sein")
-    if answer is not None and status not in {
-        "paused_interactive", "waiting", "awaiting_input", "stopped",
-    }:
-        raise ValueError(f"Antwort passt nicht zum Laufstatus {status}")
-    if answer is None and status == "waiting":
-        raise ValueError("Lauf wartet auf eine Antwort: --answer")
+    retry = answer_retry(store, record, answer)
     if status == "finished":
         return status_document(store)
-    if status == "uncertain" and reconcile_result is None:
-        raise RunStoreError(
-            "Lauf wartet auf einen Abgleich: --reconcile-result DATEI"
-        )
     artifact = None
     if reconcile_result is not None:
         try:
@@ -304,13 +248,22 @@ def resume_run(
         def prepare(current):
             if (current.status != status
                     or current.data.get("profile")
-                    != record["data"].get("profile")):
+                    != record["data"].get("profile")
+                    or retry and retry_blocker(
+                        store, status=current.status,
+                        pending=current.model.pending,
+                        line=current.line,
+                    ) is not None):
                 raise RunStoreError("Laufdaten inzwischen verändert")
-            _prepare_answer(current, answer)
+            if not retry:
+                _prepare_answer(current, answer)
             # Unter derselben Schreibsperre wie die Fortsetzung.
             beads = None
             if current.status not in {"finished", "uncertain"}:
-                beads = _beads(store, current.data, accept_beads)
+                beads = beads_drift(
+                    store, flow, current.state, current.data,
+                    current.model.pending, accept_beads, Path.cwd(),
+                )
             updated = resolve(
                 limits(profile), current.roles, current.flow_limits,
                 current.flow_limits_schema,
@@ -355,7 +308,9 @@ def resume_run(
             for change in changes:
                 Console(stderr=True).print(Text(change), soft_wrap=True)
 
-        if reconcile_result is not None:
+        if abandon:
+            runner.abandon(abandon_interrupted(Path.cwd()))
+        elif reconcile_result is not None:
             try:
                 runner.reconcile(artifact)
             except SafetyStop as exc:

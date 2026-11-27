@@ -6,13 +6,18 @@ unterstützte Pflichtmessungen stoppen dagegen den Lauf.
 
 import pytest
 
-from ki_dev.adapter.executors.contract import (
+from ki_dev.adapter.executors.codex_cli import CodexCliAdapter
+from ki_dev.adapter.executors.quota_contract import (
     QuotaMeasurement,
     QuotaStatus,
 )
 from ki_dev.flow.binding import BindingError
-from ki_dev.runner.limits import EMPTY_FLOW_SCHEMA, resolve
+from ki_dev.runner.limits import (
+    EMPTY_FLOW_SCHEMA,
+    resolve,
+)
 from tests.guard_helpers import (
+    FAR_FUTURE,
     MeasuringBooked,
     answer_decision,
     assert_guard_stop,
@@ -226,3 +231,130 @@ def test_event_log_names_transitions_and_calls(tmp_path):
         row["event"] == "start" and row["region"] == "operation"
         for row in events
     )
+
+
+# --- Ersatzwert und unmeasured_quota (ki-dev-ablauf-6700.2) ----------
+
+NOW = 1_000_000
+UNMEASURED = "Kontingent ungemessen für worker"
+
+
+def account(used_percent, age_s):
+    return QuotaMeasurement(
+        QuotaStatus.ACCOUNT, used_percent, FAR_FUTURE,
+        measured_at=NOW - age_s,
+    )
+
+
+def clocked_runner(tmp_path, executors):
+    run = _booked_runner(tmp_path, executors)
+    run.turns.meter.clock = lambda: NOW
+    return run
+
+
+def measured_rows(run):
+    return [
+        row for row in run.store.load_events()
+        if row["event"] == "measured" and row["region"] == "operation"
+    ]
+
+
+def codex_pending(tmp_path, monkeypatch):
+    """Echter Codex-Adapter ohne Sitzungsdateien: neue Sitzung."""
+    monkeypatch.setenv("HOME", str(tmp_path / "home"))
+    worker = MeasuringBooked(["done"], transport="codex-cli")
+    worker.measure_quota = lambda: CodexCliAdapter().measure_quota(None)
+    return worker
+
+
+def test_fresh_account_value_below_reserve_stops_before_the_call(
+    tmp_path,
+):
+    worker = MeasuringBooked(["done"])
+    worker.quota = account(98.0, age_s=60)
+    run = clocked_runner(tmp_path, {"worker": worker})
+    limits = {"run": {"min_remaining_percent": 25}}
+    result = run.start({}, limits=limits)
+    assert_guard_stop(
+        run, result, "Kontingentreserve unterschritten für worker",
+        "2 % < 25 %",
+    )
+    assert worker.prompts == []
+
+
+@pytest.mark.parametrize("policy", ["run", "halt"])
+def test_stale_account_value_counts_as_unmeasured(tmp_path, policy):
+    worker = MeasuringBooked(["done"])
+    review = MeasuringBooked(["PASS"])
+    worker.quota = account(98.0, age_s=1801)
+    run = clocked_runner(tmp_path, {"worker": worker, "review": review})
+    result = run.start({}, limits={"run": {"unmeasured_quota": policy}})
+    assert "Kontingentreserve" not in (result["reason"] or "")
+    note = measured_rows(run)[0].get("reason", "")
+    assert note.startswith(UNMEASURED) is (policy == "run")
+    if policy == "halt":
+        assert_guard_stop(run, result, UNMEASURED)
+        assert worker.prompts == []
+    else:
+        assert result["status"] == "finished"
+
+
+def test_account_value_builds_no_role_baseline(tmp_path):
+    worker = MeasuringBooked(["done"])
+    review = MeasuringBooked(["PASS"])
+    worker.quota = review.quota = account(40.0, age_s=0)
+    run = clocked_runner(tmp_path, {"worker": worker, "review": review})
+    assert run.start({})["status"] == "finished"
+    row = measured_rows(run)[0]
+    assert "reason" not in row
+    assert not (run.store.run_dir / "quota").exists()
+
+
+def test_unmeasured_run_starts_and_notes_the_measured_row(tmp_path):
+    worker = MeasuringBooked(["done"])
+    worker.quota = QuotaMeasurement(QuotaStatus.PENDING)
+    review = MeasuringBooked(["PASS"])
+    run = _booked_runner(tmp_path, {"worker": worker, "review": review})
+    result = run.start({})
+    assert result["status"] == "finished"
+    assert len(worker.prompts) == 1
+    rows = measured_rows(run)
+    assert rows[0]["reason"] == (
+        "Kontingent ungemessen für worker; Aufruf ohne Messwert "
+        "(unmeasured_quota = run)"
+    )
+    assert "reason" not in rows[1]
+
+
+def test_unmeasured_halt_stops_before_the_call(tmp_path):
+    worker = MeasuringBooked(["done"])
+    worker.quota = QuotaMeasurement(QuotaStatus.PENDING)
+    run = _booked_runner(tmp_path, {"worker": worker})
+    result = run.start({}, limits={"run": {"unmeasured_quota": "halt"}})
+    assert_guard_stop(
+        run, result,
+        "Kontingent ungemessen für worker: kein frischer Messwert; "
+        "unmeasured_quota = halt",
+    )
+    assert worker.prompts == []
+
+
+def test_codex_pending_with_halt_stops_before_the_call(
+    tmp_path, monkeypatch,
+):
+    worker = codex_pending(tmp_path, monkeypatch)
+    run = _booked_runner(tmp_path, {"worker": worker})
+    result = run.start({}, limits={"run": {"unmeasured_quota": "halt"}})
+    assert_guard_stop(run, result, UNMEASURED)
+    assert worker.prompts == []
+
+
+def test_codex_pending_with_run_starts_with_the_note(
+    tmp_path, monkeypatch,
+):
+    worker = codex_pending(tmp_path, monkeypatch)
+    review = MeasuringBooked(["PASS"])
+    run = _booked_runner(tmp_path, {"worker": worker, "review": review})
+    assert run.start({})["status"] == "finished"
+    assert len(worker.prompts) == 1
+    assert measured_rows(run)[0]["reason"].startswith(UNMEASURED)

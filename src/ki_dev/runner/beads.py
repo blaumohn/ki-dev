@@ -47,15 +47,7 @@ class BeadsMount:
         flow: Flow,
         state: str,
     ) -> ContainerProcess:
-        access = next(
-            (
-                flow.roles[operation.role]["beads"]
-                if operation.role is not None else "none"
-                for operation in flow.state(state).operations
-                if operation.turn is not None
-            ),
-            "none",
-        )
+        access = beads_access(flow, state)
         if access == "none":
             return replace(process, beads_source=None)
         source = self._source()
@@ -100,3 +92,16 @@ class BeadsMount:
         if not source.is_dir():
             raise ValueError("Beads-Zugriff angefordert, .beads fehlt")
         return source
+
+
+def beads_access(flow: Flow, state: str) -> str:
+    """Beads-Recht der Übergabe in ``state``: none, read oder write."""
+    return next(
+        (
+            flow.roles[operation.role]["beads"]
+            if operation.role is not None else "none"
+            for operation in flow.state(state).operations
+            if operation.turn is not None
+        ),
+        "none",
+    )

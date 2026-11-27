@@ -61,7 +61,9 @@ def ledger(tmp_path, monkeypatch):
         "ki_dev.adapter.executors.codex_cli.time", lambda: next(times)
     )
     store = RunStore(tmp_path / "runs", "resume")
-    store.initialize({"safety_limits": asdict(SafetyLimits())})
+    store.initialize({
+        "package": "flow", "safety_limits": asdict(SafetyLimits()),
+    })
     return CallLedger(store)
 
 

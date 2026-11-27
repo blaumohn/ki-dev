@@ -8,7 +8,7 @@ import pytest
 
 from ki_dev.adapter.mock import MockAnswers
 from ki_dev.deltas import ChangeMedium, VcsRef
-from ki_dev.runner import cli, resume
+from ki_dev.runner import beads_base, cli
 from ki_dev.runner.history import _timeline
 from ki_dev.runner.history_format import REASON_LINES, WIDTH, _human
 from tests.executor_specs import LOCAL
@@ -45,10 +45,11 @@ def _bead_change(
             "beads": {"medium": "beads", "value": "old"},
         }
     run_store.save_record(record)
-    monkeypatch.setattr(resume, "capture_beads_ref", lambda _: VcsRef(
+    monkeypatch.setattr(
+        beads_base, "capture_beads_ref", lambda _: VcsRef(
         ChangeMedium.BEADS, ref
     ))
-    monkeypatch.setattr(resume, "build_beads_delta", lambda *_:
+    monkeypatch.setattr(beads_base, "build_beads_delta", lambda *_:
         SimpleNamespace(summary=summary, issues=(
             SimpleNamespace(issue_id=issue_id),
         )))

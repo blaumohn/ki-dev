@@ -25,8 +25,13 @@ from ki_dev.adapter.executors import (
     TurnStatus,
 )
 from ki_dev.adapter.executors.claude_denials import denied_tools
-from ki_dev.adapter.executors.contract import QuotaStatus, TurnBudget
+from ki_dev.adapter.executors.contract import (
+    TurnBudget,
+)
 from ki_dev.adapter.executors.metering import claude_result
+from ki_dev.adapter.executors.quota_contract import (
+    QuotaStatus,
+)
 from ki_dev.run_store import RunStore
 from ki_dev.runner.call_ledger import CallLedger
 
@@ -151,9 +156,10 @@ def test_codex_without_access_keeps_cli_setting():
 
 
 def test_claude_new_session_chooses_a_uuid():
-    argv = ClaudeCliAdapter().build_argv(_request())
-    assert "--resume" not in argv
-    UUID(argv[argv.index("--session-id") + 1])
+    runner = FakeRunner(_ok(_claude_result()))
+    ClaudeCliAdapter(runner=runner).send_turn(_request())
+    assert "--resume" not in runner.calls[-1][0]
+    UUID(runner.value_after("--session-id"))
 
 
 def test_claude_new_session_reports_id_from_result_event():
@@ -190,7 +196,9 @@ def test_claude_quota_of_a_new_session_is_pending():
     ],
 )
 def test_claude_access_becomes_tools_or_permission_mode(access, args):
-    argv = ClaudeCliAdapter().build_argv(_request(access=access))
+    argv = ClaudeCliAdapter().build_argv(
+        _request(access=access, new_session_id="new-session")
+    )
     start = argv.index(args[0])
     assert argv[start : start + 2] == args
 

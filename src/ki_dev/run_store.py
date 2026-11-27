@@ -142,6 +142,22 @@ class RunStore:
         path.parent.mkdir(parents=True, exist_ok=True)
         self._write_once(path, value)
 
+    def write_turn_base(
+        self, medium: str, operation_id: str, value: object
+    ) -> None:
+        """Stand eines Mediums zu Beginn eines Zugs, einmalig."""
+        self._write_once(self._turn_base(medium, operation_id), value)
+
+    def load_turn_base(self, medium: str, operation_id: str) -> object:
+        path = self._turn_base(medium, operation_id)
+        return self._load_json(path) if path.exists() else None
+
+    def _turn_base(self, medium: str, operation_id: str) -> Path:
+        if (not operation_id or Path(operation_id).name != operation_id
+                or operation_id in {".", ".."}):
+            raise RunStoreError("ungültiger Übergabebezug")
+        return self.run_dir / f"{medium}-turns" / f"{operation_id}.json"
+
     def write_handoff(
         self,
         handoff_id: str,
@@ -215,6 +231,19 @@ class RunStore:
                 "Aufruf gefahren"
             ) from None
         return handle
+
+    def writer_active(self) -> bool:
+        """Ob ein lebender Prozess die Sperre (acquire_writer) hält."""
+        path = self.root / f".{self.run_id}.lock"
+        if not path.exists():
+            return False
+        with path.open("r") as handle:
+            try:
+                fcntl.flock(handle, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            except BlockingIOError:
+                return True
+            fcntl.flock(handle, fcntl.LOCK_UN)
+        return False
 
     @contextmanager
     def usage_lock(self):

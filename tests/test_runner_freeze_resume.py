@@ -10,7 +10,7 @@ from ki_dev.deltas.contract import BeadsDelta, BeadsIssueChange
 from ki_dev.ops.git import finalizer as git_finalizer
 from ki_dev.ops.git.finalizer import RepositoryFinalizer
 from ki_dev.run_store import RunStore
-from ki_dev.runner import cli, resume
+from ki_dev.runner import beads_base, cli
 from ki_dev.runner.package import PackageRunner
 from tests.test_repository_finalization import _git
 from tests.test_runner_cli_package import invoke
@@ -52,9 +52,10 @@ def test_freeze_halt_and_confirmed_resume(
     monkeypatch.setattr(cli, "beads_store_exists", lambda _: True)
     monkeypatch.setattr(step_delta, "capture_beads_ref", capture)
     monkeypatch.setattr(git_finalizer, "capture_beads_ref", capture)
-    monkeypatch.setattr(resume, "capture_beads_ref", capture)
+    monkeypatch.setattr(beads_base, "capture_beads_ref", capture)
     monkeypatch.setattr(
-        resume, "build_beads_delta", lambda _root, boundary: BeadsDelta(
+        beads_base, "build_beads_delta",
+        lambda _root, boundary: BeadsDelta(
             boundary,
             (BeadsIssueChange(
                 "x-1" if own_bead else "x-2", "modified",
@@ -63,7 +64,8 @@ def test_freeze_halt_and_confirmed_resume(
         ),
     )
     monkeypatch.setattr(
-        git_finalizer, "build_beads_delta", resume.build_beads_delta,
+        git_finalizer, "build_beads_delta",
+        beads_base.build_beads_delta,
     )
     monkeypatch.setattr(
         cli, "_finalizer", lambda _: RepositoryFinalizer(

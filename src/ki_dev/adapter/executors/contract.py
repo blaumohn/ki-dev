@@ -12,9 +12,12 @@ from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field
 from enum import StrEnum
 from pathlib import Path
-from typing import Protocol, runtime_checkable
+from typing import TYPE_CHECKING, Protocol, runtime_checkable
 
 from ki_dev.usage import UsageEvent
+
+if TYPE_CHECKING:
+    from .quota_contract import QuotaMeasurement
 
 
 class Effort(StrEnum):
@@ -138,6 +141,8 @@ class TurnRequest:
 
     ``session_id`` ``None`` heisst: der Turn legt eine neue Sitzung
     an; ihre ID steht danach in ``TurnResult.session_id``.
+    ``new_session_id`` ist dann die ID, die der Adapter fuer sie
+    gewaehlt hat (nur ohne ``session_id``).
 
     ``output_schema`` lässt die CLI die Form der Antwort erzwingen
     (JSON Schema ohne oberste ``allOf``/``anyOf``); ``None``: freie
@@ -154,10 +159,17 @@ class TurnRequest:
     access: Access | None = None
     output_schema: Mapping[str, object] | None = None
     process: Callable[..., TurnResult] | None = None
+    new_session_id: str | None = None
 
     def __post_init__(self) -> None:
         if self.session_id is not None and not self.session_id:
             raise ValueError("session_id darf nicht leer sein")
+        if self.new_session_id is not None and (
+            not self.new_session_id or self.session_id is not None
+        ):
+            raise ValueError(
+                "new_session_id nur nichtleer und ohne session_id"
+            )
         if not self.message:
             raise ValueError("message darf nicht leer sein")
         if not self.model:
@@ -236,86 +248,6 @@ class ContextMeasurement:
             )
 
 
-class QuotaStatus(StrEnum):
-    """Herkunft eines Fuenfstundenkontingent-Messwerts.
-
-    Anders als ``ContextStatus`` gibt es hier keinen Status, der einen
-    Aufruf freigibt, ausser einem tatsaechlichen Messwert unter der
-    Grenze: fuer das Kontokontingent gibt es keine sichere Annahme
-    "klein/unbekannt = ok" wie bei einem kurzen Sitzungskontext.
-    ``UNSUPPORTED`` heisst deshalb hier nicht "kein Blocker", sondern
-    "dieser Executor liefert (noch) keinen Nachweis" -- die
-    Orchestrierung haelt in beiden Nicht-MEASURED-Faellen an
-    (ki-dev-ablauf-hju).
-
-    Einzige Ausnahme ist ``PENDING``: Der Adapter misst erst mit der
-    Antwort eines Aufrufs und hat noch keinen aktuellen Wert
-    (claude-cli: kein ``rate_limit_event`` dieser Sitzung im Fenster;
-    codex-cli: neue Sitzung oder veralteter Kontowert). Dieser Aufruf
-    laeuft ungemessen; ab dem naechsten gilt wieder ``MEASURED``. Ein
-    Adapter ohne diese Faehigkeit liefert ``PENDING`` nie.
-    """
-
-    MEASURED = "measured"
-    PENDING = "pending"
-    UNSUPPORTED = "unsupported"
-    UNAVAILABLE = "unavailable"
-
-
-@dataclass(frozen=True)
-class QuotaMeasurement:
-    """Kontobezogener Fuenfstundenkontingent-Messwert eines Executors.
-
-    ``used_percent`` ist der Anteil des rollierenden
-    Fuenfstundenfensters, den das Konto laut Executor bereits
-    verbraucht hat (0..100), nicht ein aus Tokenzahlen geschaetzter
-    Wert. ``resets_at`` (Unix-Sekunden) identifiziert das Fenster
-    dieses Messwerts und macht einen Fensterrollover erkennbar (siehe
-    ``runner.quota_baseline.QuotaBaseline``). Nur ``MEASURED`` traegt
-    beide Felder; ein veralteter Messwert (``resets_at`` in der
-    Vergangenheit) zaehlt nicht als ``MEASURED`` mit ``0``, sondern als
-    ``PENDING``: gemessen wird wieder mit der naechsten Antwort (siehe
-    Adapterimplementierung).
-    """
-
-    status: QuotaStatus
-    used_percent: float | None = None
-    resets_at: int | None = None
-    detail: str = ""
-
-    def __post_init__(self) -> None:
-        if not isinstance(self.status, QuotaStatus):
-            raise TypeError(
-                "QuotaMeasurement.status muss ein QuotaStatus sein"
-            )
-        if self.status is QuotaStatus.MEASURED:
-            if (
-                type(self.used_percent) not in (int, float)
-                or not math.isfinite(self.used_percent)
-                or self.used_percent < 0
-            ):
-                raise ValueError(
-                    "QuotaMeasurement.used_percent muss bei MEASURED "
-                    "eine nicht negative, endliche Zahl sein"
-                )
-            if type(self.resets_at) is not int:
-                raise ValueError(
-                    "QuotaMeasurement.resets_at muss bei MEASURED "
-                    "eine Ganzzahl sein"
-                )
-        else:
-            if self.used_percent is not None:
-                raise ValueError(
-                    "QuotaMeasurement.used_percent ist nur bei "
-                    "MEASURED erlaubt"
-                )
-            if self.resets_at is not None:
-                raise ValueError(
-                    "QuotaMeasurement.resets_at ist nur bei MEASURED "
-                    "erlaubt"
-                )
-
-
 @dataclass(frozen=True)
 class TurnResult:
     """Einheitliches Ergebnis eines Turn-Prozesses.
@@ -348,6 +280,13 @@ class TurnResult:
     # sobald die CLI sie genannt hat (sonst ``None``).
     session_id: str | None = None
     denied_tools: tuple[str, ...] = ()
+    # Ausgang vor dem Turn (Probe gescheitert, Version abgelehnt,
+    # Frist von der Probe aufgebraucht): kein Turn hat begonnen.
+    pre_turn_failure: bool = False
+    # Die CLI meldet ein erreichtes Kontolimit; ``quota_resets`` sagt,
+    # wann es zurueckgesetzt wird (Text, ``None``: unbekannt).
+    quota_exhausted: bool = False
+    quota_resets: str | None = None
 
     @property
     def ok(self) -> bool:

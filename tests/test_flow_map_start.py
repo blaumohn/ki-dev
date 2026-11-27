@@ -349,3 +349,25 @@ def test_fix_on_missing_criterion_goes_to_decision(
     )
     assert document["state"] == "materialize.decision"
     assert _worker_turns(tmp_path) == 1
+
+
+def _refs(monkeypatch, changed=("x-1",)):
+    """Zähler-Ref als Beads-Stand; jedes Delta meldet ``changed``."""
+    ref = {"n": 0}
+    from ki_dev.deltas import ChangeMedium, VcsRef, step_delta
+    from ki_dev.deltas.contract import BeadsDelta, BeadsIssueChange
+    from ki_dev.runner import beads_base
+
+    def capture(_repo):
+        return VcsRef(ChangeMedium.BEADS, f"r{ref['n']}")
+
+    def delta(_repo, boundary):
+        return BeadsDelta(boundary, tuple(
+            BeadsIssueChange(item, "modified") for item in changed
+        ), "Geändert")
+
+    monkeypatch.setattr(cli, "beads_store_exists", lambda _: True)
+    for module in (step_delta, beads_base):
+        monkeypatch.setattr(module, "capture_beads_ref", capture)
+    monkeypatch.setattr(beads_base, "build_beads_delta", delta)
+    return ref

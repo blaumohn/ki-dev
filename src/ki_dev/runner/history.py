@@ -26,8 +26,9 @@ from ki_dev.runner.history_format import (
     _line,
     _wrapped,
 )
-from ki_dev.runner.package_store import _RECORD
-from ki_dev.runner.session_handoff import answer_commands
+from ki_dev.runner.pre_turn import retry_blocker
+from ki_dev.runner.record_contract import RECORD_SCHEMA
+from ki_dev.runner.session_handoff import answer_commands, next_command
 
 
 def status_document(store: RunStore) -> dict:
@@ -36,8 +37,8 @@ def status_document(store: RunStore) -> dict:
     if not isinstance(record, dict):
         raise RunStoreError(f"Lauf {store.run_id}: Datensatz fehlt")
     validate(record, {
-        **_RECORD,
-        "required": [*_RECORD["required"], "status", "state"],
+        **RECORD_SCHEMA,
+        "required": [*RECORD_SCHEMA["required"], "status", "state"],
     }, "record")
     status, state = record["status"], record["state"]
     reason = record.get("halt_reason")
@@ -57,6 +58,8 @@ def status_document(store: RunStore) -> dict:
             reason = handoff.get("reason")
         if "next" in handoff:
             hints["next"] = handoff["next"]
+        if "next_unchanged" in handoff:
+            hints["next_unchanged"] = handoff["next_unchanged"]
         schema = handoff.get("output_schema", {})
         event = schema.get("properties", {}).get("event", {})
         if "enum" in event:
@@ -65,11 +68,35 @@ def status_document(store: RunStore) -> dict:
                 hints["commands"] = answer_commands(
                     hints["next"], schema
                 )
+    manifest = store.load_manifest()
+    if status == "paused_interactive":
+        # Aus dem Datensatz, nicht aus der Notiz: auch Altläufe mit
+        # veraltetem Hinweis nennen den zulässigen Befehl.
+        retry = retry_blocker(
+            store, status=status, pending=record.get("pending"),
+            line=record["line"],
+        ) is None
+        hints["next"] = next_command(
+            manifest["package"], store.run_id, status, retry=retry,
+        )
+        if retry:
+            hints.pop("commands", None)
+    if status == "running" and not store.writer_active():
+        # Prozess endete ohne Halt (Strg-C, kill, Absturz): Der
+        # Datensatz bleibt running, nur das Statusdokument leitet ab.
+        status = "aborted"
+        reason = (
+            f"Prozess ohne Halt beendet; resume setzt am Zustand "
+            f"{state} fort."
+        )
+        hints["next"] = next_command(
+            manifest["package"], store.run_id, status
+        )
     return {
         "run_id": store.run_id, "status": status, "state": state,
         "reason": reason,
         "usage": CallLedger(store).totals(include_groups=True),
-        "profile": store.load_manifest().get("profile"),
+        "profile": manifest.get("profile"),
         **hints,
     }
 
@@ -160,14 +187,20 @@ def run_history(store: RunStore) -> list[str]:
             or status["state"],
         ))
     else:
-        lines.append(_line(
-            "Halt", "", status["reason"] or status["status"]
-        ))
+        reason = status["reason"] or status["status"]
+        if status["status"] == "aborted":
+            reason = f"aborted: {reason}"
+        lines.append(_line("Halt", "", reason))
     for group, tokens in sorted(
         status["usage"].get("tokens_by_group", {}).items()
     ):
         lines.append(_line(
             "Verbrauch", "", f"{group}: {tokens} frische Tokens"
+        ))
+    for call in status["usage"].get("upper_bound_calls", []):
+        lines += _wrapped("Verbrauch", "", (
+            f"{call['note']} ({call['cost_usd']:g} USD): "
+            f"{call['call_id']}"
         ))
     for call in CallLedger(store).usage_report().calls:
         if call.cost_session_missing:

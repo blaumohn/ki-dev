@@ -10,6 +10,7 @@ import os
 from pathlib import Path
 from tempfile import NamedTemporaryFile
 
+from ki_dev.deltas.ref_schema import ref_problems
 from ki_dev.handoff.package import Call
 from ki_dev.ops.checks.empty import resolve_run_base
 from ki_dev.ops.checks.preflight import PreflightConfigError
@@ -52,21 +53,13 @@ def initial_run_base(call: Call, start: str) -> object:
 
 def _stored_base(base: object, path: Path) -> object:
     """Eine gespeicherte Grenze darf nie als fehlende Basis gelten."""
-    if isinstance(base, str) and base.strip():
+    if isinstance(base, str) and not ref_problems(base, "git", "git"):
         return base
-    if isinstance(base, dict) and all(
-        _valid_ref(base.get(medium), medium)
+    if isinstance(base, dict) and not any(
+        ref_problems(base.get(medium), medium, medium)
         for medium in ("git", "beads")
     ):
         return base
     raise PreflightConfigError(
         f"Ungültige gespeicherte Laufbasis: {path}"
     )
-
-
-def _valid_ref(value: object, medium: str) -> bool:
-    if isinstance(value, dict):
-        if value.get("medium", medium) != medium:
-            return False
-        value = value.get("value")
-    return isinstance(value, str) and bool(value.strip())

@@ -18,7 +18,8 @@ def project(tmp_path, monkeypatch):
     return project_fixture.__wrapped__(tmp_path, monkeypatch)
 
 
-def interrupted(tmp_path, project, monkeypatch):
+def aborted(tmp_path, project, monkeypatch):
+    """Start, den ein KeyboardInterrupt im Executor beendet."""
     calls = writing_mock(monkeypatch, metered=True)
     normal = MockAnswers.ask
 
@@ -30,6 +31,11 @@ def interrupted(tmp_path, project, monkeypatch):
     path = profile(tmp_path, project)
     invoke(tmp_path, "start", "x-1", "--profile", str(path),
            "--run-id", "r7")
+    return calls
+
+
+def interrupted(tmp_path, project, monkeypatch):
+    calls = aborted(tmp_path, project, monkeypatch)
     result = invoke(tmp_path, "resume", "r7")
     assert json.loads(result.stdout)["status"] == "uncertain"
     result = invoke(tmp_path, "resume", "r7")

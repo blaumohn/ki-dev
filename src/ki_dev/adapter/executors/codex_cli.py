@@ -28,8 +28,6 @@ from .codex_sessions import (
 from .contract import (
     Access,
     Measure,
-    QuotaMeasurement,
-    QuotaStatus,
     TurnRequest,
     TurnResult,
     TurnStatus,
@@ -38,6 +36,10 @@ from .metering import (
     _codex_usage_from_source,
     codex_result,
     missing_result,
+)
+from .quota_contract import (
+    QuotaMeasurement,
+    QuotaStatus,
 )
 
 

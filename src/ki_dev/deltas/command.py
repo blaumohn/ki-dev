@@ -9,13 +9,23 @@ Prozess-Arbeitsordners findet nicht statt. Jeder Fehlausgang wird als
 
 from __future__ import annotations
 
+from collections.abc import Mapping
 from dataclasses import dataclass
 
 from plumbum import CommandNotFound, local
+from plumbum.commands.processes import ProcessTimedOut
+
+DEFAULT_TIMEOUT_S = 300.0
+"""Standardfrist eines Aufrufs; großzügig, weil sie auch für ``bd``
+und ``git diff`` über große Stände gilt."""
 
 
 class DeltaCommandError(RuntimeError):
     """Ein Git-/``bd``-Aufruf der Deltabildung ist fehlgeschlagen."""
+
+
+class DeltaCommandTimeout(DeltaCommandError):
+    """Ein Aufruf hat seine Frist überschritten und wurde beendet."""
 
 
 @dataclass(frozen=True)
@@ -53,17 +63,33 @@ HOST_GIT = (
 )
 
 
-def run_command(argv: list[str]) -> CommandOutput:
-    """Starte einen Prozess und erfasse den vollstaendigen Ausgang."""
+def run_command(
+    argv: list[str],
+    *,
+    env: Mapping[str, str] | None = None,
+    timeout_s: float = DEFAULT_TIMEOUT_S,
+) -> CommandOutput:
+    """Starte einen Prozess und erfasse den vollstaendigen Ausgang.
+
+    ``env`` ergänzt die Umgebung des Prozesses um diese Variablen.
+    """
     try:
         command = local[argv[0]][tuple(argv[1:])]
     except CommandNotFound as exc:
         raise DeltaCommandError(
             f"CLI nicht auffindbar: {exc.program}"
         ) from exc
+    if env:
+        command = command.with_env(**env)
 
     try:
-        exit_code, stdout, stderr = command.run(retcode=None)
+        exit_code, stdout, stderr = command.run(
+            retcode=None, timeout=timeout_s
+        )
+    except ProcessTimedOut as exc:
+        raise DeltaCommandTimeout(
+            f"Frist von {timeout_s:g} s überschritten: {' '.join(argv)}"
+        ) from exc
     except OSError as exc:
         # OSError ist die benannte Fehlerfamilie fuer einen nicht
         # startbaren Kindprozess. Breitere Ausnahmen werden nicht
