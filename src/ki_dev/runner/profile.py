@@ -76,6 +76,7 @@ class Profile:
     usage_task: dict[str, str] | None = None
     recheck: dict | None = None
     params: dict[str, OpParams] = field(default_factory=dict)
+    prepare: list[dict] = field(default_factory=list)
 
 
 _TEXTS = {"type": "array", "items": TEXT}
@@ -114,6 +115,12 @@ _RECHECK = {
     "required": ["argv"],
     "properties": {**_COMMAND_FIELDS, "stdin_file": TEXT},
 }
+_PREPARE = {
+    "type": "object",
+    "additionalProperties": False,
+    "required": ["argv"],
+    "properties": {**_COMMAND_FIELDS},
+}
 
 
 def _partial(schema: dict) -> dict:
@@ -137,6 +144,7 @@ def profile_schema() -> dict:
             "finalization": _FINALIZATION,
             "tests": {"type": "array", "items": _CHECK},
             "recheck": _RECHECK,
+            "prepare": {"type": "array", "items": _PREPARE},
             "usage_task": {
                 "type": "object",
                 "additionalProperties": False,
@@ -153,6 +161,8 @@ def profile_schema() -> dict:
             "safety_limits": {"not": {}},
         },
         "additionalProperties": role_schema(executor_specs()),
+        "dependentSchemas": {"prepare": {"required": ["container"],
+            "$comment": "prepare verlangt [container]"}},
         "if": {"properties": {"access_profile": {"const": "host"}}},
         "then": {"properties": {"container": {"not": {},
             "$comment": 'bei access_profile "host" unzulässig'}}},
@@ -196,12 +206,14 @@ def _validate(raw: dict, schema: dict) -> None:
 
 
 def check_command_timeouts(
-    tests: list[dict], recheck: dict | None
+    tests: list[dict], recheck: dict | None,
+    prepare: list[dict] | tuple = (),
 ) -> None:
     """Zeitgrenzen geladener und wiederhergestellter Befehle prüfen."""
     commands = [
-        (f"tests.{index}.timeout_s", item)
-        for index, item in enumerate(tests)
+        (f"{name}.{index}.timeout_s", item)
+        for name, items in (("tests", tests), ("prepare", prepare))
+        for index, item in enumerate(items)
     ]
     if recheck is not None:
         commands.append(("recheck.timeout_s", recheck))
@@ -227,7 +239,9 @@ def load_profile(path: Path) -> Profile:
         raise ProfileError("$: TOML") from None
     schema = profile_schema()
     _validate(raw, schema)
-    check_command_timeouts(raw.get("tests", []), raw.get("recheck"))
+    check_command_timeouts(
+        raw.get("tests", []), raw.get("recheck"), raw.get("prepare", [])
+    )
     if "container" in raw and "references" in raw["container"]:
         raw["container"]["references"] = [
             str(Path(value).expanduser().resolve())
@@ -266,6 +280,10 @@ def load_profile(path: Path) -> Profile:
             if "recheck" in raw else None
         ),
         params=raw.get("params", {}),
+        prepare=[
+            {"timeout_s": DEFAULT_CHECK_TIMEOUT_S, **item}
+            for item in raw.get("prepare", [])
+        ],
     )
 
 

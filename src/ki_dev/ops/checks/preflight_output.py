@@ -2,8 +2,9 @@
 
 from __future__ import annotations
 
-import re
 import shlex
+
+from ki_dev.process_text import bounded, clean
 
 from .preflight_config import CommandResult, PreflightReport
 
@@ -25,43 +26,18 @@ _MAX_ARGV_DISPLAY_CHARS = 100
 # auch bei gekürzter argv sichtbar bleibt.
 ADDED_MARKER = "[ergänzt per --preflight-args]"
 
-_CONTROL_CHARS = re.compile(r"[\x00-\x08\x0b-\x1f\x7f]")
-_ANSI_ESCAPE = re.compile(r"\x1b\[[0-9;?]*[ -/]*[@-~]")
-
-def _clean(text: str) -> str:
-    return _CONTROL_CHARS.sub("", _ANSI_ESCAPE.sub("", text))
-
 
 def _exit_detail(returncode: int, output: str) -> str:
-    text = _clean(output).strip()
+    text = clean(output).strip()
     if returncode == 0:
         lines = text.splitlines()
         last = lines[-1] if lines else ""
         omitted = len(text) - len(last)
-        detail = _bounded(last, _MAX_SUCCESS_DETAIL_CHARS)
+        detail = bounded(last, _MAX_SUCCESS_DETAIL_CHARS)
         marker = f" [{omitted} Zeichen Ausgabe ausgelassen]"
         return detail + (marker if omitted else "")
-    return f"exit={returncode}\n" + _bounded(
+    return f"exit={returncode}\n" + bounded(
         text, _MAX_FAILURE_DETAIL_CHARS
-    )
-
-
-def _bounded(text: str, limit: int, *, inline: bool = False) -> str:
-    """Anfang und Ende behalten, die Auslassung sichtbar markieren.
-
-    ``inline`` hält das Ergebnis einzeilig (für argv im Bericht);
-    sonst steht die Markierung auf eigener Zeile (Prozessausgabe).
-    """
-    if len(text) <= limit:
-        return text
-    head = limit // 2
-    tail = limit - head
-    omitted = len(text) - limit
-    if inline:
-        return f"{text[:head]}…(+{omitted})…{text[-tail:]}"
-    return (
-        f"{text[:head]}\n[... {omitted} Zeichen ausgelassen ...]\n"
-        f"{text[-tail:]}"
     )
 
 
@@ -71,7 +47,7 @@ def report_name(name: str) -> str:
     Gemeinsam für Prüfartefakt und Terminalausgabe, damit beide
     Ausgabewege dieselbe Aufbereitung verwenden.
     """
-    return _bounded(_clean(name), _MAX_SUCCESS_DETAIL_CHARS)
+    return bounded(clean(name), _MAX_SUCCESS_DETAIL_CHARS)
 
 
 def format_command_result(item: CommandResult) -> str:
@@ -92,7 +68,7 @@ def format_command_result(item: CommandResult) -> str:
     ``artifact_line`` einmal je Ausgabe verweist.
     """
     name = report_name(item.name)
-    argv_text = _bounded(
+    argv_text = bounded(
         shlex.join(item.argv), _MAX_ARGV_DISPLAY_CHARS, inline=True
     )
     parts = [f"- {name}: {item.status.upper()}"]

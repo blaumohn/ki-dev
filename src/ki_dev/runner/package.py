@@ -139,13 +139,9 @@ class PackageRunner(PackageStore):
             self.flow_limits_schema,
         )
         with self.store.acquire_writer():
+            if not again:
+                require_new(self.store)
             previous = self.store.load_record()
-            if previous is not None and not again:
-                raise RunStoreError(
-                    f"Lauf {self.store.run_id} existiert bereits unter "
-                    f"{self.store.root}; status und resume zeigen und "
-                    "setzen ihn fort, eine andere Lauf-ID beginnt neu"
-                )
             self.path = []
             self.data = dict(data)
             self.operations.prepare(self.data)
@@ -386,3 +382,13 @@ class PackageRunner(PackageStore):
     def _failure(self, event: str) -> None:
         self._send("failed")
         self._send(event)
+
+
+def require_new(store: RunStore) -> None:
+    """Einen Datensatz unter der Lauf-ID ablehnen."""
+    if store.load_record() is not None:
+        raise RunStoreError(
+            f"Lauf {store.run_id} existiert bereits unter "
+            f"{store.root}; status und resume zeigen und "
+            "setzen ihn fort, eine andere Lauf-ID beginnt neu"
+        )

@@ -35,6 +35,10 @@ effort = "low"
 name = "tests"
 argv = ["python3", "tests.py"]
 
+  # Optional [[prepare]] mit argv = ["npm", "ci"]: Bau-Vorbereitung im
+  # Container vor dem ersten Agentenaufruf. Verlangt [container], läuft
+  # nur beim Start; resume wiederholt sie nicht.
+
 [flow_limits]
 changes_rounds = 2              # höchstens zwei Korrekturrunden
 

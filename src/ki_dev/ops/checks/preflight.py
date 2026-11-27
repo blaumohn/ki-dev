@@ -29,6 +29,8 @@ from pathlib import Path
 from plumbum import ProcessTimedOut, local
 from plumbum.machines.local import LocalCommand
 
+from ki_dev.process_text import bounded
+
 from .preflight_config import (
     ARGV_SCHEMA as ARGV_SCHEMA,
 )
@@ -80,7 +82,6 @@ from .preflight_config import (
 )
 from .preflight_output import (
     _MAX_FAILURE_DETAIL_CHARS,
-    _bounded,
     _exit_detail,
 )
 from .preflight_output import (
@@ -341,7 +342,7 @@ def _start_failure(spec: CommandSpec, reason: str) -> CommandResult:
         spec.argv,
         "fail",
         None,
-        _bounded(f"Startfehler: {reason}", _MAX_FAILURE_DETAIL_CHARS),
+        bounded(f"Startfehler: {reason}", _MAX_FAILURE_DETAIL_CHARS),
         omitted=False,
         added=spec.added,
     )

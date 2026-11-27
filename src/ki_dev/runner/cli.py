@@ -81,6 +81,7 @@ from ki_dev.runner.history import run_history, status_document
 from ki_dev.runner.input_exit import InputRejections
 from ki_dev.runner.meter import Meter
 from ki_dev.runner.package import PackageRunner
+from ki_dev.runner.prepare import prepare_run
 from ki_dev.runner.profile import (
     DEFAULT_CHECK_TIMEOUT_S,
     Profile,
@@ -217,7 +218,7 @@ def start_run(
     overrides = resolve(adapter or [], profile.roles)
     image = (agent_image(profile.container, os.environ)
              if profile.container is not None else None)
-    container_process(profile.container, image)
+    process = container_process(profile.container, image)
     roles = {
         operation.role
         for state in flow.states.values()
@@ -235,6 +236,7 @@ def start_run(
             flow, apply(profile, overrides), store, issue,
             image=image, rejected=rejected,
         )
+        prepare_run(store, process, profile.prepare, Path.cwd())
         data = {
             "profile": saved_profile,
             "adapter_overrides": overrides,
