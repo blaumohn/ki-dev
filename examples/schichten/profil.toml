@@ -4,12 +4,12 @@ access_profile = "write"        # der Umsetzer darf hier schreiben
 [container]
 
 [worker]                        # Schicht 0: setzt um, günstig und schnell
-executor = "codex"
-model = "gpt-6-luna"
+executor = "claude"
+model = "haiku"
 effort = "low"
 
 [review]                        # Schicht 2: prüft Regel für Regel, nur lesend;
-executor = "claude"             # andere Modellfamilie und stärker als der Umsetzer
+executor = "claude"             # stärkeres Modell als der Umsetzer
 model = "sonnet"
 effort = "low"
 

@@ -10,7 +10,7 @@ from pathlib import Path
 import pytest
 import yaml
 
-from ki_dev.adapter.executors import CodexCliAdapter
+from ki_dev.adapter.executors import ClaudeCliAdapter
 from ki_dev.cli import main
 from ki_dev.runner import container
 from ki_dev.tool_versions import load_tool_versions
@@ -212,7 +212,7 @@ def launcher_trace(tmp_path, monkeypatch):
         (home / name).mkdir(parents=True)
     binary = tmp_path / "docker"
     trace = tmp_path / "worker.json"
-    version = CodexCliAdapter().cli_version_pin
+    version = ClaudeCliAdapter().cli_version_pin
     bd_commit = load_tool_versions()["BD_COMMIT"]
     binary.write_text(f"""#!{sys.executable}
 import json
@@ -227,9 +227,9 @@ if args[:2] == ["image", "inspect"]:
 command = args[args.index("agent") + 5:]
 if command[:2] == ["test", "-f"]:
     sys.exit(not Path(command[2]).is_file())
-if command == ["codex", "--version"]:
-    print("codex-cli {version}")
-elif command[:2] == ["codex", "exec"]:
+if command == ["claude", "--version"]:
+    print("{version} (Claude Code)")
+elif command[:1] == ["claude"]:
     env = {{name: os.environ[name] for name in (
         "HOME", "KI_DEV_AGENT_REPO", "KI_DEV_AGENT_CACHE_DIR",
         "KI_DEV_AGENT_AUTH_HOME", "KI_DEV_AGENT_BEADS_REPO",
@@ -237,18 +237,18 @@ elif command[:2] == ["codex", "exec"]:
     ) if name in os.environ}}
     Path({str(trace)!r}).write_text(json.dumps([args, env]))
     answer = json.dumps({{"event": "blocked", "feedback": "Testhalt"}})
-    events = [
-        {{"type": "thread.started",
-          "thread_id": "019a0000-0000-7000-8000-000000000001"}},
-        {{"type": "item.completed",
-          "item": {{"type": "agent_message", "text": answer}}}},
-        {{"type": "turn.completed", "usage": {{
-            "input_tokens": 10, "cached_input_tokens": 0,
-            "output_tokens": 5,
-        }}}},
-    ]
-    for event in events:
-        print(json.dumps(event))
+    print(json.dumps({{
+        "type": "result", "subtype": "success", "is_error": False,
+        "result": answer,
+        "session_id": "019a0000-0000-7000-8000-000000000001",
+        "num_turns": 1, "total_cost_usd": 0.01,
+        "usage": {{
+            "input_tokens": 10, "output_tokens": 5,
+            "cache_read_input_tokens": 0,
+            "cache_creation_input_tokens": 0,
+        }},
+        "permission_denials": [],
+    }}))
 else:
     sys.exit("Unerwarteter Docker-Aufruf")
 """, encoding="utf-8")

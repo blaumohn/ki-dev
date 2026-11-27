@@ -20,8 +20,8 @@ access_profile = "write"        # the worker may write here
 [container]
 
 [worker]                        # implements; history: Umsetzer
-executor = "codex"
-model = "gpt-6-luna"            # cheapest model of the CLI
+executor = "claude"
+model = "haiku"                 # cheapest model of the CLI
 effort = "low"
 
 [review]                        # reviews, read-only
@@ -51,7 +51,8 @@ EOF
 # ```
 #
 # - `executor` can be swapped per role; available are `claude`,
-#   `codex`, `openai-http`, `manual`, `inbox` and `mock`.
+#   `codex` (no longer maintained), `openai-http`, `manual`, `inbox`
+#   and `mock`.
 # - `max_agent_calls` limits the agent calls of the whole run,
 #   including retries after empty or invalid answers (default 6).
 #   Per-call limits (time, cost, quota) have defaults.

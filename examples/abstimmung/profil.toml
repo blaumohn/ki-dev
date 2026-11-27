@@ -1,14 +1,14 @@
 # Vorschlag; lädt mit ki-dev noch nicht: workdir fehlt, [compare] gilt als Rolle.
 # Die Rollennamen legt dein Ablaufpaket fest; hier stehen zwei
-# gleichrangige Löser aus verschiedenen Modellfamilien und kein Prüfer.
+# gleichrangige Löser mit verschiedenen Modellen und kein Prüfer.
 
 access_profile = "write"
 
 [container]
 
 [solver_a]                      # löst den Vorgang in eigener Sitzung und
-executor = "codex"              # eigenem Worktree; sieht Löser B nie
-model = "gpt-6-luna"
+executor = "claude"             # eigenem Worktree; sieht Löser B nie
+model = "sonnet"
 effort = "low"
 
 [solver_b]

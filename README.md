@@ -299,7 +299,7 @@ Die [Beispielseite](docs/beispiele/README.md) führt drei Wege:
 |---|---|---|
 | [Sechs Aufnahmen](docs/beispiele/README.md#aufgenommene-läufe) | Läufe mit echten Agenten: Verlauf, Übergaben, Profil, Ereignisprotokoll | nur lesen |
 | [Vorführung](docs/beispiele/README.md#vorführung-ohne-konten) | Eine Abkürzung besteht Tests und Prüfer; das Nachrechnen hält sie vor `main` auf | `make beispiel`, ohne Konten |
-| [Durchgang](docs/beispiele/README.md#durchgang-mit-echten-agenten) | Widerspruch im Auftrag: Halt, Entscheidung, Übernahme, in sieben Schritten | Konten für Codex und Claude Code, Docker |
+| [Durchgang](docs/beispiele/README.md#durchgang-mit-echten-agenten) | Widerspruch im Auftrag: Halt, Entscheidung, Übernahme, in sieben Schritten | Konto für Claude Code, Docker |
 
 <p align="right"><a href="#inhalt">↑ Zum Inhalt</a></p>
 

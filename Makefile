@@ -2,7 +2,7 @@
 #
 # Verfügbare Ziele:
 #   make setup          venv, ki-dev und bd anlegen
-#   make setup-agents   geprüfte Codex- und Claude-CLI nach .venv/bin (braucht npm)
+#   make setup-agents   geprüfte Claude-CLI nach .venv/bin (braucht npm)
 #   make setup-runtime  eigenes Betriebs-venv und ~/.local/bin/ki-dev
 #   make beispiel       Beispiel rounding ohne Agenten und Konten vorführen
 #   make demo           Mock-Lauf ohne Anbieterzugang
@@ -10,7 +10,7 @@
 #   make live-test      Einzelne pytest-Live-Tests (KI_DEV_LIVE=1)
 #   make spec-test      Anforderungstests mit Ergebnismatrix (dürfen rot sein)
 #   make readme-check   README-Befehle im Wegwerf-Container, setzt Statuszeilen (braucht Docker)
-#   make readme-live    README-Beispiel mit echten Agenten (verbraucht Tokens; codex und claude angemeldet)
+#   make readme-live    README-Beispiel mit echten Agenten (verbraucht Tokens; claude angemeldet)
 #   make readme-render  Statuszeilen und Auszüge in README und Beispielseite aus den Ergebnissen setzen
 #   make readme-accept  Laufergebnisse nach Rückfrage committen (Diff zeigen, dann j/N)
 #   make beads-comments-lint  Kommentare in bd und Kommentar-Journal prüfen
@@ -46,11 +46,10 @@ setup-runtime:
 setup-bd: .venv/bin/ki-dev
 	@"$(BIN)/python" scripts/setup_beads.py
 
-# Agenten-CLIs in den Versionen aus tool-versions.json; ki-dev ruft
-# keine anderen auf. Globale Installationen bleiben unverändert.
+# Claude-CLI in der Version aus tool-versions.json; ki-dev ruft keine
+# andere auf. Globale Installationen bleiben unverändert.
 setup-agents: .venv/bin/ki-dev
-	@bash scripts/setup-agents.sh \
-	  $(call version,CODEX_VERSION) $(call version,CLAUDE_VERSION)
+	@bash scripts/setup-agents.sh $(call version,CLAUDE_VERSION)
 
 # Zwei Läufe mit vorgegebenen Antworten: Abkürzung hält vor main, Lösung
 # wird übernommen. Tests, Nachrechnen und Git laufen echt.

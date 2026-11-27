@@ -298,7 +298,7 @@ The [examples page](docs/beispiele/README.en.md) offers three ways in:
 |---|---|---|
 | [Six recordings](docs/beispiele/README.en.md#recorded-runs) | runs with real agents: history, handoffs, profile, event log | read only |
 | [Demonstration](docs/beispiele/README.en.md#demonstration-without-accounts) | a shortcut passes tests and reviewer; the recheck stops it before `main` | `make beispiel`, no accounts |
-| [Walkthrough](docs/beispiele/README.en.md#walkthrough-with-real-agents) | a contradiction in the task: pause, decision, integration, in seven steps | accounts for Codex and Claude Code, Docker |
+| [Walkthrough](docs/beispiele/README.en.md#walkthrough-with-real-agents) | a contradiction in the task: pause, decision, integration, in seven steps | an account for Claude Code, Docker |
 
 <p align="right"><a href="#contents">↑ Back to contents</a></p>
 

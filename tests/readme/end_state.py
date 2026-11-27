@@ -16,7 +16,7 @@ END_STATE_SCHEMA = {
         "state": {"const": "implement"},
         "reason": {
             "type": "string",
-            "pattern": "codex: in dieser Prüfung nicht verfügbar",
+            "pattern": "claude: in dieser Prüfung nicht verfügbar",
         },
     },
 }

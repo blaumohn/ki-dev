@@ -70,8 +70,8 @@ Folge [Einrichten im README](../../README.md#1-einrichten) und bleib
 für Schritt 2 im ki-dev-Klon. Für das Containerprofil brauchst du
 Docker mit Compose und Buildx. Installiere den Containerstarter mit
 `make setup-runtime`, falls er fehlt, und baue das Image mit
-`scripts/agent-container build`. Melde Codex und Claude Code auf
-dem Host an (`make setup-agents` installiert beide CLIs). Der Starter
+`scripts/agent-container build`. Melde Claude Code auf dem Host an
+(`make setup-agents` installiert die CLI). Der Starter
 erwartet auch `~/.gemini`, das für diese Beispiele leer sein kann.
 Bei Docker-Dateifreigaben muss `TMPDIR` in einem freigegebenen Ordner
 liegen.
@@ -167,8 +167,8 @@ access_profile = "write"        # der Umsetzer darf hier schreiben
 [container]
 
 [worker]                        # setzt um; in history: Umsetzer
-executor = "codex"
-model = "gpt-6-luna"            # günstigstes Modell der CLI
+executor = "claude"
+model = "haiku"                 # günstigstes Modell der CLI
 effort = "low"
 
 [review]                        # prüft, nur lesend
@@ -200,7 +200,8 @@ EOF
 <p align="right"><sub>Im letzten Prüflauf nicht ausgeführt · <a href="../../tests/readme/test_4_rollen.sh">Test</a></sub></p>
 
 - `executor` lässt sich je Rolle austauschen; vorhanden sind `claude`,
-  `codex`, `openai-http`, `manual`, `inbox` und `mock`.
+  `codex` (nicht mehr gewartet), `openai-http`, `manual`, `inbox` und
+  `mock`.
 - `max_agent_calls` begrenzt die Agentenaufrufe des ganzen Laufs,
   Wiederholungen nach leeren oder ungültigen Antworten eingeschlossen
   (Standard 6). Grenzen je Aufruf (Zeit, Kosten, Kontingent) haben

@@ -4,11 +4,11 @@ access_profile = "write"        # der Umsetzer darf hier schreiben
 [container]
 
 [worker]                        # setzt um, günstig und schnell
-executor = "codex"
-model = "gpt-6-luna"
+executor = "claude"
+model = "haiku"
 effort = "low"
 
-[review]                        # prüft, nur lesend, andere Modellfamilie
+[review]                        # prüft, nur lesend, stärkeres Modell
 executor = "claude"
 model = "sonnet"
 effort = "low"

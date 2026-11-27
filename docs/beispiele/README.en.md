@@ -68,8 +68,8 @@ Follow [Set up in the README](../../README.en.md#1-set-up) and stay
 in the ki-dev clone for step 2. The container profile needs Docker
 with Compose and Buildx. If the container launcher is missing,
 install it with `make setup-runtime`, then build the image with
-`scripts/agent-container build`. Sign in to Codex and Claude Code
-on the host (`make setup-agents` installs both CLIs). The launcher
+`scripts/agent-container build`. Sign in to Claude Code on the host
+(`make setup-agents` installs the CLI). The launcher
 also expects `~/.gemini`, which can be empty for these examples.
 When using Docker file sharing, set `TMPDIR` to a shared directory.
 
@@ -164,8 +164,8 @@ access_profile = "write"        # the worker may write here
 [container]
 
 [worker]                        # implements; history: Umsetzer
-executor = "codex"
-model = "gpt-6-luna"            # cheapest model of the CLI
+executor = "claude"
+model = "haiku"                 # cheapest model of the CLI
 effort = "low"
 
 [review]                        # reviews, read-only
@@ -197,7 +197,8 @@ EOF
 <p align="right"><sub>Not run in the last check · <a href="../../tests/readme/test_4_rollen.sh">test</a></sub></p>
 
 - `executor` can be swapped per role; available are `claude`,
-  `codex`, `openai-http`, `manual`, `inbox` and `mock`.
+  `codex` (no longer maintained), `openai-http`, `manual`, `inbox`
+  and `mock`.
 - `max_agent_calls` limits the agent calls of the whole run,
   including retries after empty or invalid answers (default 6).
   Per-call limits (time, cost, quota) have defaults.

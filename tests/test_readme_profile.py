@@ -37,7 +37,7 @@ def profile(script: str) -> dict:
 
 def test_profile_is_toml_with_both_roles():
     shown = profile(SCRIPTS[0])
-    assert shown["worker"]["executor"] == "codex"
+    assert shown["worker"]["executor"] == "claude"
     assert shown["review"]["executor"] == "claude"
     assert shown["finalization"]["target_workdir"] == "../app"
 
@@ -63,8 +63,8 @@ def test_profile_uses_low_cost_pins_and_new_sessions():
     ``session_id`` (ki-dev legt die Sitzungen an)."""
     pins = load_tool_versions()
     shown = profile(SCRIPTS[0])
-    assert shown["worker"]["model"] == pins["CODEX_LOW_COST_MODEL"]
-    assert shown["review"]["model"] == pins["CLAUDE_LOW_COST_MODEL"]
+    for role in ("worker", "review"):
+        assert shown[role]["model"] == pins["CLAUDE_LOW_COST_MODEL"]
     for role in ("worker", "review"):
         assert shown[role]["effort"] == "low"
         assert "session_id" not in shown[role]

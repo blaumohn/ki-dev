@@ -29,7 +29,7 @@ def result(run_id="version-fix"):
         "run_id": run_id,
         "status": "paused_interactive",
         "state": "implement",
-        "reason": "AgentTurnError: codex: in dieser Prüfung "
+        "reason": "AgentTurnError: claude: in dieser Prüfung "
         "nicht verfügbar\n",
         "usage": {},
         "profile": {},

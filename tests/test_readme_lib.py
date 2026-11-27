@@ -301,7 +301,7 @@ def test_profile_container_only_removed_without_agents(
         (tmp_path / ".ki-dev/profiles/default.toml").read_text()
     )
     assert ("container" in profile) is not without_agents
-    assert profile["worker"]["executor"] == "codex"
+    assert profile["worker"]["executor"] == "claude"
     assert profile["review"]["executor"] == "claude"
 
 

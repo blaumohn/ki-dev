@@ -23,7 +23,7 @@ if len(sys.argv) != 2:
 with open(sys.argv[1], "rb") as file:
     profile = tomllib.load(file)
 roles = {name: profile[name]["executor"] for name in ("worker", "review")}
-if roles != {"worker": "codex", "review": "claude"}:
+if roles != {"worker": "claude", "review": "claude"}:
     sys.exit(f"Profil mit Rollen {roles!r}")
 PY
 }
