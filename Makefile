@@ -11,6 +11,8 @@
 #   make spec-test      Anforderungstests mit Ergebnismatrix (dürfen rot sein)
 #   make readme-check   README-Befehle im Wegwerf-Container, setzt Statuszeilen (braucht Docker)
 #   make readme-live    README-Beispiel mit echten Agenten (verbraucht Tokens; codex und claude angemeldet)
+#   make readme-render  Statuszeilen und Auszüge in README und Beispielseite aus den Ergebnissen setzen
+#   make readme-accept  Laufergebnisse nach Rückfrage committen (Diff zeigen, dann j/N)
 #   make beads-comments-lint  Kommentare in bd und Kommentar-Journal prüfen
 #   make clean          Temporäre Dateien und venv entfernen
 
@@ -18,6 +20,7 @@
 
 version     = $(shell sed -n 's/.*"$(1)": "\(.*\)".*/\1/p' src/ki_dev/tool-versions.json)
 BIN        := $(CURDIR)/.venv/bin
+RENDER     := $(MAKE) -s --no-print-directory readme-render
 CHECK      := docker compose -f compose.readme-check.yaml
 # Namenlose Vorgänger des Prüfimages nach erfolgreichem Build (Label im Dockerfile).
 IMAGE_PRUNE := docker image prune -f --filter label=ki-dev.image=readme-check
@@ -26,7 +29,7 @@ IMAGE_PRUNE := docker image prune -f --filter label=ki-dev.image=readme-check
 help:
 	@sed -n '1,/^$$/s/^# \{0,1\}//p' $(firstword $(MAKEFILE_LIST))
 
-.PHONY: setup setup-agents setup-runtime beispiel demo test spec-test readme-check readme-live beads-comments-lint clean
+.PHONY: setup setup-agents setup-runtime beispiel demo test spec-test readme-check readme-live readme-render readme-accept beads-comments-lint clean
 
 setup: .venv/bin/ki-dev setup-bd
 
@@ -101,8 +104,8 @@ readme-check:
 	if [ "$$check" -eq 0 ]; then $(IMAGE_PRUNE) >/dev/null \
 		|| echo "readme-check: alte Prüfimages nicht entfernt" >&2; fi; \
 	if [ "$$check" -eq 0 ]; then $(CHECK) run --rm check || check=$$?; fi; \
-	render=0; $(BIN)/python scripts/render-readme.py \
-		--write "$$READMECHECK_TMP_DIR/readme-ergebnisse" || render=$$?; \
+	render=0; $(RENDER) \
+		README_RESULTS="$$READMECHECK_TMP_DIR/readme-ergebnisse" || render=$$?; \
 	if [ "$$check" -ne 0 ]; then exit "$$check"; fi; \
 	exit "$$render"
 
@@ -128,9 +131,39 @@ readme-live: .venv/bin/ki-dev setup-agents
 	  'source tests/readme/lib.sh; \
 	  check=0; run_readme_test tests/readme/test_9_ergebnis.sh || check=$$?; \
 	  run_readme_test tests/readme/test_3_agenten.sh || check=$$?; \
-	  render=0; "$(BIN)/python" scripts/render-readme.py || render=$$?; \
+	  render=0; $(RENDER) || render=$$?; \
 	  if [ "$$check" -ne 0 ]; then exit "$$check"; fi; \
 	  exit "$$render"'
+
+# Setzt Statuszeilen und Auszüge in README.md, README.en.md und der
+# Beispielseite. Ohne README_RESULTS aus den eingecheckten Aufnahmen in
+# docs/beispiele/echtlauf/, mit README_RESULTS=DIR aus den Ergebnissen
+# eines Prüflaufs (so ruft readme-check es auf).
+readme-render: .venv/bin/ki-dev
+	$(BIN)/python scripts/render-readme.py \
+		$(if $(README_RESULTS),--write "$(README_RESULTS)")
+
+# Abnahme der Laufergebnisse nach readme-check oder readme-live: rendert,
+# zeigt den Diff und committet nach „j“ nur die READMEs und docs/beispiele/
+# unter dem gepinnten Wartungsvorgang „README-Laufergebnisse“.
+README_RESULT_PATHS     := README.md README.en.md docs/beispiele
+README_MAINTENANCE_BEAD := ki-dev-ablauf-7xvx
+readme-accept: readme-render
+	@set -eu; \
+	paths="$(README_RESULT_PATHS)"; \
+	if git diff --quiet HEAD -- $$paths \
+		&& [ -z "$$(git ls-files --others --exclude-standard -- $$paths)" ]; then \
+		echo "readme-accept: keine Laufergebnisse zu übernehmen"; exit 0; fi; \
+	git --no-pager diff HEAD --stat -- $$paths; \
+	git ls-files --others --exclude-standard -- $$paths | sed 's/^/ neu: /'; \
+	git --no-pager diff HEAD -- $$paths ':(exclude)*.jsonl'; \
+	printf 'Übernehmen? [j/N] '; \
+	answer=; read -r answer || true; \
+	case "$$answer" in j|J) ;; \
+		*) echo "readme-accept: nicht übernommen" >&2; exit 1 ;; esac; \
+	git add -- $$paths; \
+	git commit -q -m "README-Laufergebnisse übernommen ($(README_MAINTENANCE_BEAD))" -- $$paths; \
+	git --no-pager log -1 --oneline
 
 # Exit 1 bei Kommentaren in bd, von Hand geänderten Dateien im
 # Kommentar-Journal oder offenen Einträgen; schreibt nichts.
