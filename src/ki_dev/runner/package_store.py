@@ -19,7 +19,11 @@ from ki_dev.runner.events import (
 )
 from ki_dev.runner.limits import COUNT, MEASUREMENT_SCHEMA
 from ki_dev.runner.protocol import ProtocolError
-from ki_dev.runner.session_handoff import answers_in_halt, build_handoff
+from ki_dev.runner.session_handoff import (
+    answers_in_halt,
+    build_handoff,
+    escalation_answer_schema,
+)
 
 JUMP = "@jump"
 """Ereignis der Protokollzeile eines Neubeginns an anderer Stelle."""
@@ -204,21 +208,25 @@ class PackageStore:
             handoff_id = f"rev{self.revision:06d}-{self.status}"
             path = self.store.run_dir / "handoffs"
             if not (path / f"{handoff_id}.json").exists():
+                reason = self._halt_reason()
                 note = build_handoff(
                     self.store,
                     flow=self.flow.name,
                     state=self.state,
                     status=self.status,
-                    reason=self._halt_reason(),
+                    reason=reason,
                     pending=None if pending is None else pending["id"],
                     data=self.data,
                 )
-                schema = getattr(self.turns, "output_schemas", {}).get(
-                    self.state
+                schema = escalation_answer_schema(
+                    self.flow, self.state, self.status, reason, pending,
                 )
-                if schema is not None and answers_in_halt(
+                if schema is None and answers_in_halt(
                     self.flow, self.state, self.status
                 ):
+                    schemas = getattr(self.turns, "output_schemas", {})
+                    schema = schemas.get(self.state)
+                if schema is not None:
                     note["output_schema"] = schema
                 self.store.write_handoff(
                     handoff_id,

@@ -6,15 +6,32 @@ import json
 import shlex
 from collections.abc import Mapping
 
+from ki_dev.flow.binding import BindingError, validate
+from ki_dev.flow.contract import Flow
 from ki_dev.run_store import RunStore
 
+_ESCALATION_ANSWER = {
+    "type": "object",
+    "required": ["event"],
+    "properties": {"event": {"enum": ["answer"]}},
+    "additionalProperties": False,
+}
 
-def answer_examples(schema: dict) -> list[str]:
+
+def _answer_examples(schema: dict) -> list[str]:
     """Erlaubte Ereignisse als direkt verwendbare JSON-Antworten."""
     event_schema = schema.get("properties", {}).get("event", {})
     return [
         json.dumps({"event": event}, ensure_ascii=True)
         for event in event_schema.get("enum", [])
+    ]
+
+
+def answer_commands(next_command: str, schema: dict) -> list[str]:
+    base = shlex.split(next_command)
+    return [
+        shlex.join([*base[:-1], answer])
+        for answer in _answer_examples(schema)
     ]
 
 
@@ -30,6 +47,97 @@ def answers_in_halt(flow, state: str, status: str) -> bool:
     return bool(turns) and all(op.role is None for op in turns)
 
 
+def escalation_answer_schema(
+    flow: Flow, state: str, status: str, reason: str | None,
+    pending: dict | None,
+) -> dict | None:
+    """Vertrag für die Freigabe einer eskalierten Rollenübergabe."""
+    if (
+        status == "paused_interactive"
+        and pending is None
+        and reason is not None
+        and reason.startswith("escalation.")
+        and flow.candidates(state, "answer")
+        and any(
+            op.turn is not None and op.role is not None
+            for op in flow.state(state).operations
+        )
+    ):
+        return _ESCALATION_ANSWER
+    return None
+
+
+def validate_escalation_answer(
+    raw: str | None, schema: dict, flow: Flow, state: str, model,
+    run_id: str,
+) -> None:
+    where = f"Antwort in {state}"
+    next_step = _next_command(flow.name, run_id, "paused_interactive")
+    (command,) = answer_commands(next_step, schema)
+    hint = f"\nFortsetzen mit:\n{command}"
+    if raw is None:
+        raise ValueError(f"{where}.$: Antwort fehlt{hint}")
+    if not raw.strip():
+        raise ValueError(f"{where}.$: Antwort ist leer{hint}")
+    event = _validate_answer(
+        raw, schema, where, property_paths=True, hint=hint,
+    )
+    _check_answer_guards(flow, model, state, event, hint=hint)
+
+
+def validate_state_answer(
+    raw: str, schema: dict, flow: Flow, state: str, model,
+) -> None:
+    """Antwort vor schreibenden Wirkungen am Paketvertrag prüfen."""
+    examples = ", ".join(_answer_examples(schema))
+    hint = f"\nErlaubte Antworten: {examples}" if examples else ""
+    event = _validate_answer(
+        raw, schema, f"Antwort in {state}",
+        property_paths=flow.state(state).answer_schema is not None,
+        hint=hint,
+    )
+    _check_answer_guards(flow, model, state, event)
+
+
+def _validate_answer(
+    raw: str, schema: dict, where: str, *,
+    property_paths: bool, hint: str,
+) -> str:
+    try:
+        value = json.loads(raw, parse_constant=reject_json_constant)
+    except ValueError as exc:
+        raise ValueError(f"{where}.$: ungültiges JSON{hint}") from exc
+    try:
+        validate(value, schema, where, property_paths=property_paths)
+    except BindingError as exc:
+        raise BindingError(f"{exc}{hint}") from exc
+    return str(value["event"])
+
+
+def reject_json_constant(value: str) -> None:
+    raise ValueError(f"Ungültige JSON-Konstante: {value}")
+
+
+def _check_answer_guards(
+    flow: Flow, model, state: str, event: str, *, hint: str = "",
+) -> None:
+    """Antworten abweisen, deren Kanten kein Wächter zulässt."""
+    failed: set[str] = set()
+    for transition in flow.candidates(state, event):
+        unmet = [
+            name for name in transition.cond
+            if bool(getattr(model, name.removeprefix("!"))())
+            == name.startswith("!")
+        ]
+        if not unmet:
+            return
+        failed.update(unmet)
+    raise ValueError(
+        f"Antwort in {state}: Ereignis {event} abgewiesen, "
+        f"Wächter gilt nicht: {', '.join(sorted(failed))}{hint}"
+    )
+
+
 def build_handoff(
     store: RunStore,
     *,
@@ -41,20 +149,6 @@ def build_handoff(
     data: Mapping[str, object],
 ) -> dict[str, object]:
     """Fortsetzung und Haltgrund, ohne Rollen oder Transkripte."""
-    command = {
-        "stopped": "resume",
-        "awaiting_input": "resume",
-        "uncertain": "reconcile",
-        "paused_interactive": "resume",
-        "waiting": "resume",
-    }[status]
-    next_command = shlex.join(
-        ["ki-dev", "-f", flow, command, store.run_id]
-    )
-    if status == "uncertain":
-        next_command += " --reconcile-result DATEI"
-    if status in {"paused_interactive", "waiting", "awaiting_input"}:
-        next_command += " --answer ANTWORT_JSON"
     handoff = {
         "run_id": store.run_id,
         "flow": flow,
@@ -62,10 +156,26 @@ def build_handoff(
         "status": status,
         "reason": reason,
         "pending": pending,
-        "next": next_command,
+        "next": _next_command(flow, store.run_id, status),
     }
     if data.get("escalation_detail"):
         handoff["escalation_detail"] = data["escalation_detail"]
     if data.get("bead_id"):
         handoff["bead_id"] = data["bead_id"]
     return handoff
+
+
+def _next_command(flow: str, run_id: str, status: str) -> str:
+    command = {
+        "stopped": "resume",
+        "awaiting_input": "resume",
+        "uncertain": "reconcile",
+        "paused_interactive": "resume",
+        "waiting": "resume",
+    }[status]
+    next_command = shlex.join(["ki-dev", "-f", flow, command, run_id])
+    if status == "uncertain":
+        next_command += " --reconcile-result DATEI"
+    if status in {"paused_interactive", "waiting", "awaiting_input"}:
+        next_command += " --answer ANTWORT_JSON"
+    return next_command

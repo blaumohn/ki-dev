@@ -24,8 +24,6 @@ from ki_dev.deltas import (
     build_beads_delta,
     capture_beads_ref,
 )
-from ki_dev.flow.binding import BindingError, validate
-from ki_dev.flow.contract import State
 from ki_dev.run_store import RunStore, RunStoreError
 from ki_dev.runner.adapter_option import apply
 from ki_dev.runner.adapter_option import resolve as resolve_adapter
@@ -42,8 +40,11 @@ from ki_dev.runner.profile import (
 from ki_dev.runner.profile_params import validate_params
 from ki_dev.runner.safety import SafetyStop
 from ki_dev.runner.session_handoff import (
-    answer_examples,
     answers_in_halt,
+    escalation_answer_schema,
+    reject_json_constant,
+    validate_escalation_answer,
+    validate_state_answer,
 )
 
 
@@ -200,10 +201,6 @@ class _Answer:
         return self.answer
 
 
-def _invalid_constant(value: str) -> None:
-    raise ValueError(f"Ungültige JSON-Konstante: {value}")
-
-
 def resume_run(
     flow, store: RunStore, profile_name: str | None,
     answer: str | None, accept_beads: str | None,
@@ -240,13 +237,14 @@ def resume_run(
             "Abgleich nicht mit Antwort, Profil, Beads oder "
             "Vorlaufoptionen mischen"
         )
-    if answer is not None and not answer.strip():
+    if (status != "paused_interactive"
+            and answer is not None and not answer.strip()):
         raise ValueError("Antwort darf nicht leer sein")
     if answer is not None and status not in {
         "paused_interactive", "waiting", "awaiting_input", "stopped",
     }:
         raise ValueError(f"Antwort passt nicht zum Laufstatus {status}")
-    if answer is None and status in {"paused_interactive", "waiting"}:
+    if answer is None and status == "waiting":
         raise ValueError("Lauf wartet auf eine Antwort: --answer")
     if status == "finished":
         return status_document(store)
@@ -259,7 +257,7 @@ def resume_run(
         try:
             artifact = json.loads(
                 reconcile_result.read_text(encoding="utf-8"),
-                parse_constant=_invalid_constant,
+                parse_constant=reject_json_constant,
             )
         except (OSError, UnicodeError, ValueError) as exc:
             raise ValueError(f"{reconcile_result}: {exc}") from exc
@@ -278,30 +276,13 @@ def resume_run(
                 **overrides,
             }), store, issue, extra=extra, skip=skip,
         )
-        if answer is not None and answers_in_halt(
-            flow, record["state"], status
-        ) and (status == "awaiting_input"
-               or record["state"] in runner.turns.output_schemas):
-            role = role_of(flow, record["state"])
-            runner.turns.executors[role] = _Answer(
-                answer, runner.turns.executors, role
-            )
 
         def prepare(current):
             if (current.status != status
                     or current.data.get("profile")
                     != record["data"].get("profile")):
                 raise RunStoreError("Laufdaten inzwischen verändert")
-            if (
-                answer is not None
-                and answers_in_halt(flow, current.state, status)
-                and role_of(flow, current.state) is None
-            ):
-                schema = runner.turns.output_schemas.get(current.state)
-                if schema is not None:
-                    state = flow.state(current.state)
-                    _validate_answer(answer, schema, state)
-                    _check_guards(flow, current.model, state.id, answer)
+            _prepare_answer(current, answer)
             # Unter derselben Schreibsperre wie die Fortsetzung.
             beads = None
             if current.status not in {"finished", "uncertain"}:
@@ -362,40 +343,31 @@ def resume_run(
     return status_document(store)
 
 
-def _validate_answer(raw: str, schema: dict, state: State) -> None:
-    """Antwort vor schreibenden Wirkungen am Paketvertrag prüfen."""
-    examples = answer_examples(schema)
-    hint = ""
-    if examples:
-        hint = f"\nErlaubte Antworten: {', '.join(examples)}"
-    where = f"Antwort in {state.id}"
-    try:
-        value = json.loads(raw, parse_constant=_invalid_constant)
-    except ValueError as exc:
-        raise ValueError(f"{where}.$: ungültiges JSON{hint}") from exc
-    property_paths = state.answer_schema is not None
-    try:
-        validate(value, schema, where, property_paths=property_paths)
-    except BindingError as exc:
-        raise BindingError(f"{exc}{hint}") from exc
-
-
-def _check_guards(flow, model, state: str, raw: str) -> None:
-    """Eine Antwort, deren Kanten kein Wächter zulässt, vor schreibenden
-    Wirkungen abweisen; der Lauf bleibt im Halt. Die Meldung nennt die
-    Wächter, die nicht gelten."""
-    event = str(json.loads(raw)["event"])
-    failed: set[str] = set()
-    for transition in flow.candidates(state, event):
-        unmet = [
-            name for name in transition.cond
-            if bool(getattr(model, name.removeprefix("!"))())
-            == name.startswith("!")
-        ]
-        if not unmet:
+def _prepare_answer(current, answer: str | None) -> None:
+    flow, state, status = current.flow, current.state, current.status
+    if status == "paused_interactive":
+        schema = escalation_answer_schema(
+            flow, state, status, current._halt_reason(),
+            current.model.pending,
+        )
+        if schema is not None:
+            validate_escalation_answer(
+                answer, schema, flow, state, current.model,
+                current.store.run_id,
+            )
             return
-        failed.update(unmet)
-    raise ValueError(
-        f"Antwort in {state}: Ereignis {event} abgewiesen, "
-        f"Wächter gilt nicht: {', '.join(sorted(failed))}"
-    )
+        if answer is None:
+            raise ValueError("Lauf wartet auf eine Antwort: --answer")
+        if not answer.strip():
+            raise ValueError("Antwort darf nicht leer sein")
+    if answer is None or not answers_in_halt(flow, state, status):
+        return
+    role = role_of(flow, state)
+    schema = current.turns.output_schemas.get(state)
+    if role is None and schema is not None:
+        validate_state_answer(
+            answer, schema, flow, state, current.model
+        )
+    if status == "awaiting_input" or schema is not None:
+        executors = current.turns.executors
+        executors[role] = _Answer(answer, executors, role)

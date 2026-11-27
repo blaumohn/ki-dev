@@ -283,7 +283,7 @@ def test_human_answer_resumes_through_package_runner(
     rejected = invoke(tmp_path, "resume", "r7")
     assert rejected.exit_code == 2
     answer = '{"event":"correct"}'
-    _, document = continued(tmp_path, "--answer", answer)
+    _, document = continued(tmp_path, "--answer", '{"event":"answer"}')
     assert document["status"] == "awaiting_input"
     _, document = continued(tmp_path, "--answer", answer)
     assert document["status"] == "paused_interactive"

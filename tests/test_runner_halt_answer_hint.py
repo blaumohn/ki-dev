@@ -13,7 +13,7 @@ from tests.test_runner_halt_hint import project as project
 
 def decision(tmp_path, project, monkeypatch):
     pause(tmp_path, project, monkeypatch)
-    _, document = continued(tmp_path, "--answer", "Freigabe")
+    _, document = continued(tmp_path, "--answer", '{"event":"answer"}')
     assert document["state"] == "implement.decision"
     return document
 

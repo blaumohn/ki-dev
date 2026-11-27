@@ -121,7 +121,9 @@ def test_release_does_not_answer_following_question(
     status,
 ):
     pause(tmp_path, project, monkeypatch)
+    answer = '{"event":"answer"}'
     if status == "waiting":
+        answer = json.dumps(verdict("PASS"))
         record = store(tmp_path).load_record()
         record["status"] = status
         record["machine"]["state"] = [
@@ -129,9 +131,7 @@ def test_release_does_not_answer_following_question(
             for s in record["machine"]["state"]
         ]
         store(tmp_path).save_record(record)
-    _, document = continued(
-        tmp_path, "--answer", json.dumps(verdict("PASS"))
-    )
+    _, document = continued(tmp_path, "--answer", answer)
     assert document["status"] == "awaiting_input"
     assert document["state"] == "implement.decision"
     assert not any(
@@ -173,7 +173,7 @@ def test_invalid_decision_leaves_run_unchanged(
     field,
 ):
     pause(tmp_path, project, monkeypatch)
-    continued(tmp_path, "--answer", "Freigabe")
+    continued(tmp_path, "--answer", '{"event":"answer"}')
     root = store(tmp_path).run_dir
     before = {p: p.read_bytes() for p in root.rglob("*") if p.is_file()}
     result = invoke(tmp_path, "resume", "r7", "--answer", answer)

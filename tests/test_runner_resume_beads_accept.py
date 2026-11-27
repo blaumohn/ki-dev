@@ -52,7 +52,7 @@ def test_accepted_beads_history_and_unaccepted_diagnostic(
         SimpleNamespace(summary=summary, issues=(
             SimpleNamespace(issue_id="x-1"),
         )))
-    answer = '{"event":"correct"}'
+    answer = '{"event":"answer"}'
     rejected = invoke(tmp_path, "resume", "r7", "--answer", answer)
     assert rejected.exit_code == 2
     assert summary in rejected.output
@@ -61,7 +61,7 @@ def test_accepted_beads_history_and_unaccepted_diagnostic(
     continued(tmp_path, "--answer", answer, "--accept-beads", "newhash")
     history = invoke(tmp_path, "history", "r7")
     assert history.exit_code == 0, history.output
-    assert "correct; Bead geändert: x-1" in history.output
+    assert "answer; Bead geändert: x-1" in history.output
     assert "📊" not in history.output
     assert "newhash" not in history.output
     proof = (store(tmp_path).run_dir / "handoff"
