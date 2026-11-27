@@ -345,7 +345,18 @@ integrates the result into `main`.
 make demo
 ```
 
-<p align="right"><sub>Not run in the last check · <a href="tests/readme/test_8_demo.sh">test</a></sub></p>
+<p align="right"><sub>✓ Run in an empty container · <a href="tests/readme/test_8_demo.sh">test</a></sub></p>
+
+```text
+Demo-Lauf mit vorgegebenen Antworten:
+Runde 1  Umsetzung  abgegeben
+Runde 1  Tests      bestanden
+Runde 1  Prüfung    Korrektur verlangt
+Runde 2  Umsetzung  Korrektur abgegeben
+Runde 2  Tests      bestanden
+Runde 2  Prüfung    angenommen
+Übernahme  ziel/MOCK.md auf main
+```
 
 The output ends with `Laufverzeichnis: <demo directory>/runs/demo`.
 Two levels up, the result file `<demo directory>/ziel/MOCK.md` is on
@@ -387,7 +398,7 @@ make spec-test
 make readme-check
 ```
 
-<p align="right"><sub>Not run in the last check · <a href="tests/readme/test_7_entwickeln.sh">test</a></sub></p>
+<p align="right"><sub>○ Not checked: make readme-check is this run · <a href="tests/readme/test_7_entwickeln.sh">test</a></sub></p>
 <!-- /readme-script -->
 
 [Project working rules (German)](docs/arbeitsregeln.de.md) ·

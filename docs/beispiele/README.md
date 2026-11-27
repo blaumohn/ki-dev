@@ -126,7 +126,7 @@ BEAD="$(BEADS_DIR="$PWD/../app/.beads" BEADS_DB= BD_DB= \
 echo "$BEAD"
 ```
 
-<p align="right"><sub>Im letzten Prüflauf nicht ausgeführt · <a href="../../tests/readme/test_3_auftrag.sh">Test</a></sub></p>
+<p align="right"><sub>✓ Im leeren Container ausgeführt · <a href="../../tests/readme/test_3_auftrag.sh">Test</a></sub></p>
 
 `$BEAD` enthält die ID des Auftrags für Schritt 4.
 
@@ -197,7 +197,7 @@ sources = []
 EOF
 ```
 
-<p align="right"><sub>Im letzten Prüflauf nicht ausgeführt · <a href="../../tests/readme/test_4_rollen.sh">Test</a></sub></p>
+<p align="right"><sub>✓ Im leeren Container ausgeführt · <a href="../../tests/readme/test_4_rollen.sh">Test</a></sub></p>
 
 - `executor` lässt sich je Rolle austauschen; vorhanden sind `claude`,
   `codex` (nicht mehr gewartet), `openai-http`, `manual`, `inbox` und
@@ -287,9 +287,9 @@ ki-dev -f implement resume version-fix --accept-beads "$STAND" --answer '{"event
 ```text
 $ ki-dev -f implement history version-fix
 Lauf version-fix: awaiting_input nach 1 Runde
-  Runde 1  Umsetzer  blocked: Blockiert: `tests.py` enthält `assert not
-                     is_newer("1.10.0", "1.9.0")`, während Kriterium 1
-                     verlangt, dass derselbe Aufruf `True` ergibt. Kriterium…
+  Runde 1  Umsetzer  blocked: Widerspruch im Auftrag: Kriterium 1 verlangt
+                     is_newer('1.10.0', '1.9.0') == True, Kriterium 2
+                     verbietet Änderungen an tests.py, aber tests.py Zeile 4…
   Halt               awaiting_input
 ```
 
@@ -320,11 +320,11 @@ git -C ../app show main:version.py            # korrigierte Datei
 ```text
 $ ki-dev -f implement history version-fix
 Lauf version-fix: finished nach 2 Runden
-  Runde 1  Umsetzer  blocked: Blockiert: `tests.py` enthält `assert not…
-  Runde 1  Mensch    correct; Bead geändert: app-crq
+  Runde 1  Umsetzer  blocked: Widerspruch im Auftrag: Kriterium 1 verlangt…
+  Runde 1  Mensch    correct; Bead geändert: app-6e1
   Runde 2  Umsetzer  done
   Runde 2  Tests     tests bestanden
-  Runde 2  Review    PASS: AC1 und AC2 durch Diff und Lesen belegt; keine Bef…
+  Runde 2  Review    PASS: AC1 und AC2 erfüllt; Diff auf version.py und tests…
   Runde 2  ki-dev    frozen
   Runde 2  ki-dev    history_finalized
   Runde 2  ki-dev    final_ok
@@ -394,11 +394,11 @@ Lauf palindrome: finished nach 1 Runde
   Runde 1  Umsetzer  done
   Runde 1  Tests     tests bestanden
   Runde 1  Tests     test_palindrome bestanden
-  Runde 1  Review    PASS: Review von app-xw2 (Stand HEAD b0de289). Die Änder…
-                     fake_only: Keiner. test_palindrome.py importiert die
-                       echte Funktion aus palindrome.py und ruft sie direkt
-                       auf; keine Fakes.
-                     invalid_input: Nicht anwendbar: AC3 schließt Eingaben…
+  Runde 1  Review    PASS: Keine Befunde. palindrome.py implementiert shortes…
+                     fake_only: Keiner. Die Tests rufen die echte Funktion
+                       shortest_palindrome_with_prefix auf.
+                     invalid_input: Eingaben außerhalb 1–500000 Großbuchstaben
+                       werden nicht behandelt; leerer String ergibt '' ohne…
   Runde 1  ki-dev    frozen
   Runde 1  ki-dev    history_finalized
   Runde 1  ki-dev    final_ok
