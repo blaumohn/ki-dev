@@ -132,7 +132,8 @@ def _make(repo, tmp_path, **env):
 
 
 def _status_lines(readme: Path) -> dict[str, str]:
-    """Statuszeile je Skript: nach dem letzten bash-Block des Blocks."""
+    """Statuszeile je Skript: erste nach dem letzten bash-Block, auch
+    unter einer aufgenommenen Ausgabe."""
     blocks = re.findall(
         r"^<!-- readme-script: (\S+) -->\n"
         r"(.*?)^<!-- /readme-script -->",
@@ -144,5 +145,8 @@ def _status_lines(readme: Path) -> dict[str, str]:
         lines = body.splitlines()
         opening = len(lines) - 1 - lines[::-1].index("```bash")
         close = lines.index("```", opening + 1)
-        status[script] = lines[close + 2]
+        status[script] = next(
+            line for line in lines[close + 1 :]
+            if line.startswith(STATUS)
+        )
     return status

@@ -272,7 +272,8 @@ def render_block(
 ) -> str:
     script = match.group(1)
     test = test_path(ROOT, script)
-    if Path(script).name in live:
+    below_output = Path(script).name in live
+    if below_output:
         entries = live[Path(script).name]
         line = status_line(language, document, entries, test, live=True)
         output = excerpt(entries)
@@ -288,7 +289,7 @@ def render_block(
     if bash_close_index(body.split("\n")) is None:
         problems.append(f"{script}: kein bash-Block")
         return match.group(0)
-    body = with_status(body, line, output)
+    body = with_status(body, line, output, below_output=below_output)
     return (
         f"<!-- readme-script: {script} -->\n{body}"
         "<!-- /readme-script -->"

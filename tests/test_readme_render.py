@@ -401,3 +401,6 @@ def test_live_result_is_marked_and_wins_over_the_container_stub(
         assert status in text
         assert '{"status": "finished"}' in text
         assert "braucht Agenten" not in text
+        # Herkunft unter der Ausgabe, wie eine Bildunterschrift.
+        assert text.index('{"status": "finished"}') < text.index(status)
+        assert '{"status": "finished"}\n```\n\n<p align' in text

@@ -266,25 +266,43 @@ def excerpt(entries: list[dict] | None) -> list[str] | None:
 
 
 def rendered_status(block: str) -> tuple[str | None, list[str] | None]:
-    """Text der Statuszeile und Ausgabe direkt nach dem letzten
-    bash-Block."""
+    """Text der Statuszeile und Ausgabe nach dem letzten bash-Block.
+    Die Statuszeile steht direkt unter dem bash-Block oder, bei einer
+    aufgenommenen Ausgabe, unter deren text-Block (with_status)."""
     lines = block.splitlines()
     close = bash_close_index(lines)
     if close is None:
         return None, None
-    after = lines[close + 1 : close + 3]
-    text = status_text(after[1]) if len(after) == 2 else None
-    if after[:1] == [""] and text is not None:
+    text = status_at(lines, close + 1)
+    if text is not None:
         return text, text_block_at(lines, close + 3)
-    return None, text_block_at(lines, close + 1)
+    output = text_block_at(lines, close + 1)
+    if output is None:
+        return None, None
+    return status_at(lines, close + 3 + len(output) + 1), output
 
 
-def with_status(body: str, line: str, output: list[str] | None) -> str:
+def status_at(lines: list[str], index: int) -> str | None:
+    """Statuszeile nach einer Leerzeile bei index; sonst None."""
+    after = lines[index : index + 2]
+    if after[:1] != [""] or len(after) != 2:
+        return None
+    return status_text(after[1])
+
+
+def with_status(
+    body: str, line: str, output: list[str] | None,
+    *, below_output: bool = False,
+) -> str:
+    """Statuszeile und Ausgabe nach dem letzten bash-Block. Mit
+    ``below_output`` steht die Zeile unter der Ausgabe: Sie beschreibt
+    dann deren Herkunft wie eine Bildunterschrift, nicht das Skript."""
     lines = body.split("\n")
     close = bash_close_index(lines)
-    block = ["", line]
-    if output:
-        block += ["", TEXT_FENCE, *output, FENCE_MARKER]
+    status = ["", line]
+    shown = ["", TEXT_FENCE, *output, FENCE_MARKER] if output else []
+    below = below_output and output
+    block = shown + status if below else status + shown
     return "\n".join(lines[: close + 1] + block + lines[close + 1 :])
 
 

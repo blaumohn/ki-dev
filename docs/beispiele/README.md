@@ -221,8 +221,6 @@ Aufruf.
 ki-dev -f implement "$BEAD" --run-id version-fix  # Profil default
 ```
 
-<p align="right"><sub>Ausgabe vom 27.11.2026 · ki-dev 4c16996+ · worker: claude haiku · review: claude haiku · <a href="../../tests/readme/test_5_starten.sh">Test</a></sub></p>
-
 ```text
 $ ki-dev -f implement "$BEAD" --run-id version-fix
 {
@@ -233,6 +231,8 @@ $ ki-dev -f implement "$BEAD" --run-id version-fix
   …
 }
 ```
+
+<p align="right"><sub>Ausgabe vom 27.11.2026 · ki-dev 4c16996+ · worker: claude haiku · review: claude haiku · <a href="../../tests/readme/test_5_starten.sh">Test</a></sub></p>
 
 Welcher Übergang auf eine Antwort folgt, legt `implement.toml` fest:
 
@@ -281,8 +281,6 @@ STAND=$(bd vc status --json | sed -n 's/.*"commit": "\(.*\)".*/\1/p')
 ki-dev -f implement resume version-fix --accept-beads "$STAND" --answer '{"event":"correct"}'
 ```
 
-<p align="right"><sub>Ausgabe vom 27.11.2026 · ki-dev 4c16996+ · worker: claude haiku · review: claude haiku · <a href="../../tests/readme/test_9_entscheiden.sh">Test</a></sub></p>
-
 ```text
 $ ki-dev -f implement history version-fix
 Lauf version-fix: awaiting_input nach 1 Runde
@@ -291,6 +289,8 @@ Lauf version-fix: awaiting_input nach 1 Runde
                      verbietet Änderungen an tests.py, aber tests.py Zeile 4…
   Halt               awaiting_input
 ```
+
+<p align="right"><sub>Ausgabe vom 27.11.2026 · ki-dev 4c16996+ · worker: claude haiku · review: claude haiku · <a href="../../tests/readme/test_9_entscheiden.sh">Test</a></sub></p>
 
 - Weicht der Beads-Stand von der Laufbasis ab, startet `resume` keinen
   Agenten, zeigt das Diff und wartet auf deine Bestätigung genau dieses
@@ -314,8 +314,6 @@ git -C ../app log -1 --stat --format=%s main  # Abschluss-Commit auf main
 git -C ../app show main:version.py            # korrigierte Datei
 ```
 
-<p align="right"><sub>Ausgabe vom 27.11.2026 · ki-dev 4c16996+ · worker: claude haiku · review: claude haiku · <a href="../../tests/readme/test_9_ergebnis.sh">Test</a></sub></p>
-
 ```text
 $ ki-dev -f implement history version-fix
 Lauf version-fix: finished nach 2 Runden
@@ -338,6 +336,8 @@ Tests green, review PASS
 $ git -C ../app show main:version.py
 …
 ```
+
+<p align="right"><sub>Ausgabe vom 27.11.2026 · ki-dev 4c16996+ · worker: claude haiku · review: claude haiku · <a href="../../tests/readme/test_9_ergebnis.sh">Test</a></sub></p>
 
 Die `Tests`-Zeilen sind das Ergebnis von `tests.py`, das `implement`
 nach jeder Umsetzung ausführt; `Mensch` ist deine Entscheidung aus
@@ -385,8 +385,6 @@ ki-dev -f implement history palindrome
 git -C ../app log -1 --stat --format=%s main
 ```
 
-<p align="right"><sub>Ausgabe vom 27.11.2026 · ki-dev 4c16996+ · worker: claude haiku · review: claude haiku · <a href="../../tests/readme/test_9_loesbar.sh">Test</a></sub></p>
-
 ```text
 $ ki-dev -f implement history palindrome
 Lauf palindrome: finished nach 1 Runde
@@ -409,6 +407,8 @@ Tests green, review PASS
  palindrome.py | 17 ++++++++++++++++-
  1 file changed, 16 insertions(+), 1 deletion(-)
 ```
+
+<p align="right"><sub>Ausgabe vom 27.11.2026 · ki-dev 4c16996+ · worker: claude haiku · review: claude haiku · <a href="../../tests/readme/test_9_loesbar.sh">Test</a></sub></p>
 
 - **Erwartet:** kein Halt; grüne Tests und `PASS` bringen das Ergebnis
   nach `main`. Kriterium 2 lautet wie bei `is_newer`, nur widerspricht
@@ -441,13 +441,13 @@ eval "$(examples/anlegen.sh rounding clean)"
 ki-dev -f implement_recheck start "$BEAD"
 ```
 
-<p align="right"><sub>Ausgabe vom 27.11.2026 · ki-dev 4c16996+ · worker: claude haiku · review: claude sonnet · <a href="../../tests/readme/test_3_agenten.sh">Test</a></sub></p>
-
 ```text
 {
   "status": "finished"
 }
 ```
+
+<p align="right"><sub>Ausgabe vom 27.11.2026 · ki-dev 4c16996+ · worker: claude haiku · review: claude sonnet · <a href="../../tests/readme/test_3_agenten.sh">Test</a></sub></p>
 <!-- /readme-script -->
 
 [rounding-1](rounding/laeufe/rounding-1/) (2026-11-22, ki-dev
