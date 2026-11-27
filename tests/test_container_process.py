@@ -21,7 +21,6 @@ from ki_dev.adapter.executors.contract import (
 )
 from ki_dev.deltas import checkpoint_git_step
 from ki_dev.ops.git.support import _git
-from ki_dev.tool_versions import image_tag
 
 LAUNCHER = Path("/rt/agent-container")
 
@@ -53,7 +52,7 @@ def calls(monkeypatch):
 def test_cli_call_gets_launcher_workdir_and_only_call_env(
     calls, tmp_path
 ):
-    process = ContainerProcess(LAUNCHER)
+    process = ContainerProcess(LAUNCHER, "agent:test")
     process(
         ["claude", "-p"],
         stdin="auftrag",
@@ -79,7 +78,7 @@ def test_cli_call_gets_launcher_workdir_and_only_call_env(
     ]
     assert kwargs["stdin"] == "auftrag"
     assert kwargs["env"] == {
-        "B": "2", "A": "1", "KI_DEV_AGENT_IMAGE": image_tag(),
+        "B": "2", "A": "1", "KI_DEV_AGENT_IMAGE": "agent:test",
     }
     assert "cwd" not in kwargs
 
@@ -87,7 +86,9 @@ def test_cli_call_gets_launcher_workdir_and_only_call_env(
 def test_adapter_call_and_version_probe_run_in_container(
     calls, tmp_path
 ):
-    adapter = ClaudeCliAdapter(runner=ContainerProcess(LAUNCHER))
+    adapter = ClaudeCliAdapter(
+        runner=ContainerProcess(LAUNCHER, "agent:test")
+    )
     request = TurnRequest(
         session_id="s",
         message="m",
@@ -147,7 +148,7 @@ def test_metered_container_probe_shares_deadline_with_turn(
     monkeypatch, tmp_path, total, visibility_s, launcher_limits,
 ):
     adapter = ClaudeCliAdapter(runner=_unexpected_process)
-    process = ContainerProcess(LAUNCHER)
+    process = ContainerProcess(LAUNCHER, "agent:test")
     request = _metered_request(tmp_path, process, total)
     version_output = f"{adapter.cli_version_pin} (Claude Code)"
     turn_result = _result(stdout="fertig")
@@ -174,7 +175,9 @@ def test_metered_container_probe_shares_deadline_with_turn(
 def test_local_request_process_keeps_local_probe_limit(
     monkeypatch, tmp_path,
 ):
-    adapter = ClaudeCliAdapter(runner=ContainerProcess(LAUNCHER))
+    adapter = ClaudeCliAdapter(
+        runner=ContainerProcess(LAUNCHER, "agent:test")
+    )
     container_calls = _timed_launcher(monkeypatch)
     local_calls = []
     version_output = f"{adapter.cli_version_pin} (Claude Code)"
@@ -196,7 +199,7 @@ def test_metered_container_probe_timeout_reports_timeout_and_skips_turn(
     monkeypatch, tmp_path,
 ):
     adapter = ClaudeCliAdapter(runner=_unexpected_process)
-    process = ContainerProcess(LAUNCHER)
+    process = ContainerProcess(LAUNCHER, "agent:test")
     request = _metered_request(tmp_path, process, 15.0)
     timeout = TurnResult(
         TurnStatus.TIMEOUT, None, "", "", (), 10.0,
@@ -224,12 +227,14 @@ def test_metered_container_probe_timeout_reports_timeout_and_skips_turn(
 
 def test_missing_workdir_is_refused(calls):
     with pytest.raises(ValueError, match="workdir"):
-        ContainerProcess(LAUNCHER)(["claude"], stdin="")
+        ContainerProcess(LAUNCHER, "agent:test")(["claude"], stdin="")
     assert calls == []
 
 
 def test_ok_needs_no_stop(calls, tmp_path):
-    ContainerProcess(LAUNCHER)(["claude"], stdin="", cwd=tmp_path)
+    ContainerProcess(LAUNCHER, "agent:test")(
+        ["claude"], stdin="", cwd=tmp_path
+    )
     assert len(calls) == 2
 
 
@@ -243,7 +248,7 @@ def test_timeout_stops_the_named_container(monkeypatch, tmp_path):
         return _result(TurnStatus.TIMEOUT, error="Zeit")
 
     monkeypatch.setattr(container_module, "run_cli_turn", run)
-    result = ContainerProcess(LAUNCHER)(
+    result = ContainerProcess(LAUNCHER, "agent:test")(
         ["claude"], stdin="", cwd=tmp_path
     )
     assert result.status is TurnStatus.TIMEOUT
@@ -264,7 +269,9 @@ def test_interrupt_stops_the_container_and_stays_an_interrupt(
 
     monkeypatch.setattr(container_module, "run_cli_turn", run)
     with pytest.raises(KeyboardInterrupt):
-        ContainerProcess(LAUNCHER)(["claude"], stdin="", cwd=tmp_path)
+        ContainerProcess(LAUNCHER, "agent:test")(
+            ["claude"], stdin="", cwd=tmp_path
+        )
     assert seen[-1][1] == "stop"
 
 
@@ -277,7 +284,7 @@ def test_failed_stop_is_named_in_the_error(monkeypatch, tmp_path):
         return _result(TurnStatus.TIMEOUT, error="Zeit")
 
     monkeypatch.setattr(container_module, "run_cli_turn", run)
-    result = ContainerProcess(LAUNCHER)(
+    result = ContainerProcess(LAUNCHER, "agent:test")(
         ["claude"], stdin="", cwd=tmp_path
     )
     assert "nicht entfernt: docker weg" in result.error

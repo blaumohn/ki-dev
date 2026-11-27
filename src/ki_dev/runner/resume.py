@@ -5,6 +5,7 @@ bleibt der unveränderliche Nachweis des ursprünglichen Profils.
 """
 
 import json
+import os
 from collections.abc import Mapping
 from contextlib import chdir
 from copy import deepcopy
@@ -12,6 +13,7 @@ from dataclasses import asdict, replace
 from datetime import UTC, datetime
 from pathlib import Path
 
+from jsonschema import Draft202012Validator
 from rich.console import Console
 from rich.text import Text
 
@@ -27,6 +29,7 @@ from ki_dev.deltas import (
 from ki_dev.run_store import RunStore, RunStoreError
 from ki_dev.runner.adapter_option import apply
 from ki_dev.runner.adapter_option import resolve as resolve_adapter
+from ki_dev.runner.container import agent_image
 from ki_dev.runner.dispatch import role_of
 from ki_dev.runner.history import status_document
 from ki_dev.runner.limits import ROLE_DEFAULTS, resolve
@@ -38,6 +41,7 @@ from ki_dev.runner.profile import (
     load_profile,
 )
 from ki_dev.runner.profile_params import validate_params
+from ki_dev.runner.profile_roles import TEXT
 from ki_dev.runner.safety import SafetyStop
 from ki_dev.runner.session_handoff import (
     answers_in_halt,
@@ -97,6 +101,25 @@ def _stored(store: RunStore, record: dict) -> Profile:
             "Manifest-Profil wurde verändert"
         )
     return replace(profile, workdir=profile.workdir.resolve())
+
+
+def _agent_image(
+    record: dict, stored: Profile, environ: Mapping[str, str]
+) -> str | None:
+    """Festgehaltenes Image des Laufs; ohne Container-Tabelle keins."""
+    if stored.container is None:
+        return None
+    task = record["data"].get("task", {})
+    if "agent_image" not in task:
+        # Altläufe vor dem Festhalten: dieselbe Regel wie beim Start,
+        # ohne Rückschreiben.
+        return agent_image(stored.container, environ)
+    image = task["agent_image"]
+    if not Draft202012Validator(TEXT).is_valid(image):
+        raise RunStoreError(
+            "task.agent_image: nichtleerer Text erwartet"
+        )
+    return image
 
 
 def refresh(old: Profile, new: Profile) -> Profile:
@@ -262,6 +285,7 @@ def resume_run(
         except (OSError, UnicodeError, ValueError) as exc:
             raise ValueError(f"{reconcile_result}: {exc}") from exc
     old = old or _stored(store, record)
+    image = _agent_image(record, old, os.environ)
     profile = old
     if profile_name is not None:
         profile = load_profile(profile_path(profile_name))
@@ -274,7 +298,7 @@ def resume_run(
             flow, apply(profile, {
                 **record["data"].get("adapter_overrides", {}),
                 **overrides,
-            }), store, issue, extra=extra, skip=skip,
+            }), store, issue, image=image, extra=extra, skip=skip,
         )
 
         def prepare(current):

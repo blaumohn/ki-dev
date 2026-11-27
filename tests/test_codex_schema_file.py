@@ -80,7 +80,9 @@ def _send(runner, workdir: Path) -> None:
 
 def test_container_reads_schema_from_worktree_git_dir(tmp_path):
     work, git_dir = _worktree(tmp_path)
-    parent = ContainerProcess(LAUNCHER).call_file_parent(work)
+    parent = ContainerProcess(LAUNCHER, "agent:test").call_file_parent(
+        work
+    )
     assert parent == git_dir.resolve() / CALL_FILES
 
     runner = _ContainerRecorder(parent)
@@ -110,4 +112,6 @@ def test_local_process_keeps_system_temp(tmp_path):
 
 def test_container_without_git_worktree_is_an_error(tmp_path):
     with pytest.raises(ValueError, match="kein Git-Worktree"):
-        ContainerProcess(LAUNCHER).call_file_parent(tmp_path)
+        ContainerProcess(LAUNCHER, "agent:test").call_file_parent(
+            tmp_path
+        )

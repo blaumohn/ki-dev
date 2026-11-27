@@ -34,7 +34,6 @@ from ki_dev.adapter.executors.contract import TurnBudget
 from ki_dev.adapter.registry import executor_specs
 from ki_dev.flow.binding import OpParams
 from ki_dev.run_store import RunStore
-from ki_dev.runner.container import container_process
 from ki_dev.runner.limits import (
     COUNT,
     ROLE_DEFAULTS,
@@ -83,7 +82,9 @@ _TEXTS = {"type": "array", "items": TEXT}
 _CONTAINER = {
     "type": "object",
     "additionalProperties": False,
-    "properties": {"launcher": TEXT, "references": _TEXTS},
+    "properties": {
+        "launcher": TEXT, "references": _TEXTS, "image": TEXT,
+    },
 }
 _FINALIZATION = {
     "type": "object",
@@ -276,8 +277,8 @@ def limits(profile: Profile) -> dict:
 def executors(
     profile: Profile, store: RunStore, *, process: ProcessRunner | None
 ) -> dict[str, TurnExecutor]:
-    """Executor je Rolle mit dem Prozess aus dem Profil."""
-    process = container_process(profile.container) or process
+    """Executor je Rolle mit dem übergebenen Prozess (Container oder
+    lokal); der Aufrufer baut ihn aus dem Profil."""
     specs = executor_specs()
     return {
         role: _executor(value, role, specs[value["executor"]],

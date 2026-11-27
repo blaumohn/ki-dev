@@ -161,6 +161,8 @@ access_profile = "write"        # the worker may write here
   # in the container. Without this table, local CLI settings apply.
   # Docker must see the working directory; with Colima or Lima, use only
   # shared directories and set TMPDIR there.
+  # Optional image = "<tag>". Precedence: this image, then KI_DEV_AGENT_IMAGE,
+  # then the default tag; the start keeps the image for resume.
 [container]
 
 [worker]                        # implements; history: Umsetzer

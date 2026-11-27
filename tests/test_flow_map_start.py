@@ -93,7 +93,8 @@ def test_write_role_binds_original_beads(tmp_path, name):
     mounts = BeadsMount(worktree, tmp_path / "run")
     with mounts.scope():
         process = mounts.process(
-            ContainerProcess(Path("launcher")), load_flow(name), name
+            ContainerProcess(Path("launcher"), "agent:test"),
+            load_flow(name), name
         )
         assert process.beads_source == main / ".beads"
 

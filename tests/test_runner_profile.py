@@ -163,6 +163,8 @@ def test_omitted_flow_limits_use_package_defaults(tmp_path):
         (BASE + '[recheck]\nargv = ["python3"]\nextra = "secret"\n',
          "recheck.extra", "secret"),
         (BASE + "[recheck]\nargv = []\n", "recheck.argv", None),
+        (BASE + '[container]\nimage = ""\n', "container.image", None),
+        (BASE + '[container]\nimage = 7\n', "container.image", "7"),
     ],
 )
 def test_invalid_profile_reports_path_without_value(

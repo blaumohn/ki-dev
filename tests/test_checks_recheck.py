@@ -213,7 +213,7 @@ def test_container_rejects_stdin_in_mounted_reference(
     process = container_process({
         "launcher": str(launcher),
         "references": [str(reference.resolve())],
-    })
+    }, "agent:test")
     run = Mock()
     monkeypatch.setattr(ContainerProcess, "__call__", run)
 

@@ -16,7 +16,6 @@ from typing import ClassVar
 from uuid import uuid4
 
 from ki_dev.deltas import HOST_GIT, run_command
-from ki_dev.tool_versions import image_tag
 
 from .contract import TurnResult, TurnStatus
 from .process import DEFAULT_TIMEOUT_S, run_cli_turn
@@ -42,13 +41,16 @@ class ContainerProcess:
     """Gleiche Signatur wie :func:`run_cli_turn`, Lauf im Container.
 
     ``env`` enthält nur die Werte des Aufrufs: Die Host-Umgebung gehört
-    nicht in den Container. Der Name je Aufruf erlaubt das Entfernen,
-    wenn der Docker-Client stirbt, der Container aber weiterliefe.
+    nicht in den Container. ``image`` wählt das Image des Launchers für
+    jeden Aufruf; der Prozess liest dafür keine Umgebung. Der Name je
+    Aufruf erlaubt das Entfernen, wenn der Docker-Client stirbt, der
+    Container aber weiterliefe.
     """
 
     version_probe_timeout_s: ClassVar[float] = 60.0
 
     launcher: Path
+    image: str
     references: tuple[Path, ...] = ()
     beads_source: Path | None = None
     worktree_readonly: bool = False
@@ -134,12 +136,7 @@ class ContainerProcess:
     ) -> TurnResult:
         name = f"ki-dev-{uuid4().hex[:12]}"
         command = self._command(argv, cwd, name, env)
-        launcher_env = dict(env)
-        if "KI_DEV_AGENT_IMAGE" not in launcher_env:
-            launcher_env["KI_DEV_AGENT_IMAGE"] = (
-                os.environ["KI_DEV_AGENT_IMAGE"]
-                if "KI_DEV_AGENT_IMAGE" in os.environ else image_tag()
-            )
+        launcher_env = {**env, "KI_DEV_AGENT_IMAGE": self.image}
         try:
             result = run_cli_turn(
                 command, stdin=stdin, timeout_s=timeout_s,

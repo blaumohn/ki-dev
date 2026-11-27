@@ -6,6 +6,7 @@ der Ausführer selbst bleibt unabhängig von dieser Zusammenstellung.
 
 from __future__ import annotations
 
+import os
 import uuid
 from collections.abc import Mapping
 from contextlib import chdir
@@ -74,7 +75,7 @@ from ki_dev.runner.adapter_option import (
 )
 from ki_dev.runner.beads import BeadsMount
 from ki_dev.runner.call_ledger import CallLedger
-from ki_dev.runner.container import container_process
+from ki_dev.runner.container import agent_image, container_process
 from ki_dev.runner.dispatch import Dispatch, role_of
 from ki_dev.runner.history import run_history, status_document
 from ki_dev.runner.input_exit import InputRejections
@@ -214,7 +215,9 @@ def start_run(
     profile = load_profile(profile_path(profile_name))
     validate_params(profile.params, flow.bindings)
     overrides = resolve(adapter or [], profile.roles)
-    container_process(profile.container)
+    image = (agent_image(profile.container, os.environ)
+             if profile.container is not None else None)
+    container_process(profile.container, image)
     roles = {
         operation.role
         for state in flow.states.values()
@@ -230,7 +233,7 @@ def start_run(
         issue = read_issue(bead_id, Path.cwd())
         runner = _runner(
             flow, apply(profile, overrides), store, issue,
-            rejected=rejected,
+            image=image, rejected=rejected,
         )
         data = {
             "profile": saved_profile,
@@ -247,6 +250,8 @@ def start_run(
                 "beads_read_set": read_set(issue),
             },
         }
+        if image is not None:
+            data["task"]["agent_image"] = image
         if profile.usage_task is not None:
             data["usage_task"] = profile.usage_task
         runner.start(
@@ -262,15 +267,17 @@ def start_run(
 
 def _runner(
     flow: Flow, profile: Profile, store: RunStore, issue,
-    *, extra: Mapping[str, tuple[str, ...]] | None = None,
+    *, image: str | None,
+    extra: Mapping[str, tuple[str, ...]] | None = None,
     skip: Mapping[str, str] | None = None, vet: bool = True,
     rejected: InputRejections | None = None,
 ) -> PackageRunner:
     """Gemeinsame Zusammenstellung für Start und Fortsetzung; die
     Fortsetzung übergibt ``vet=False``: nur der Start prüft die
-    Befehle der Kriterien."""
+    Befehle der Kriterien. ``image`` ist der festgehaltene Tag des
+    Laufs, ohne Container-Tabelle ``None``."""
     preflight = PreflightRequest(dict(extra or {}), dict(skip or {}))
-    process = container_process(profile.container)
+    process = container_process(profile.container, image)
     ops = load_package_ops(flow)
     bind_flow(flow)
     call = Call(
@@ -305,7 +312,7 @@ def _runner(
         if vet else False,
         checks=handoff_checks(flow, resolve_checks, preflight),
     )
-    agents = executors(profile, store, process=None)
+    agents = executors(profile, store, process=process)
     agents[None] = manual.ManualRelay(
         manual.Inbox(store.run_dir / "inbox"),
         "human", executor_specs()["inbox"],
