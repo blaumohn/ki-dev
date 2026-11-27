@@ -163,6 +163,8 @@ access_profile = "write"        # der Umsetzer darf hier schreiben
   # im Container nicht. Ohne diese Tabelle gelten die lokalen CLI-Einstellungen.
   # Docker muss den Arbeitsordner sehen; bei Colima oder Lima nur freigegebene
   # Ordner verwenden und TMPDIR dorthin setzen.
+  # Optional image = "<tag>". Vorrang: dieses image, sonst KI_DEV_AGENT_IMAGE,
+  # sonst der Standard-Tag; der Start hält das Image für resume fest.
 [container]
 
 [worker]                        # setzt um; in history: Umsetzer

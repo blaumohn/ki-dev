@@ -28,7 +28,7 @@ def test_access_arguments(session_id, budget, in_container, access):
         budget=budget,
         access=access,
         process=(
-            ContainerProcess(Path("/opt/agent-container"))
+            ContainerProcess(Path("/opt/agent-container"), "agent:test")
             if in_container else None
         ),
     )

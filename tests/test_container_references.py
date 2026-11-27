@@ -49,7 +49,7 @@ def test_references_reach_visibility_check_and_command(
         return _result()
 
     monkeypatch.setattr(container_module, "run_cli_turn", run)
-    process = container_process(loaded.container)
+    process = container_process(loaded.container, "agent:test")
     process(["agent", "argument"], stdin="", cwd=tmp_path)
     assert len(seen) == 2
     for argv in seen:
@@ -79,7 +79,9 @@ def test_no_implicit_reference_mount(tmp_path, monkeypatch, references):
         return _result()
 
     monkeypatch.setattr(container_module, "run_cli_turn", run)
-    container_process(values)(["true"], stdin="", cwd=tmp_path)
+    container_process(values, "agent:test")(
+        ["true"], stdin="", cwd=tmp_path
+    )
     assert all("--mount-ro" not in argv for argv in seen)
 
 
@@ -151,5 +153,5 @@ def test_relative_and_home_paths_stay_stable_after_chdir(
     (tmp_path / "evidence").mkdir()
     loaded = container_profile(tmp_path, ["evidence", "~/evidence"])
     monkeypatch.chdir(tmp_path / "evidence")
-    process = container_process(loaded.container)
+    process = container_process(loaded.container, "agent:test")
     assert process.references == (tmp_path / "evidence",) * 2

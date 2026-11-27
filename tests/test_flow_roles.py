@@ -67,7 +67,7 @@ def test_peer_roles_select_their_beads_access(raw_flow, tmp_path):
     flow = parse_flow(raw_flow, tmp_path)
     main, worktree = _worktree(tmp_path)
     mounts = BeadsMount(worktree, tmp_path / "run")
-    process = ContainerProcess(tmp_path / "launcher")
+    process = ContainerProcess(tmp_path / "launcher", "agent:test")
     with mounts.scope():
         assert (
             mounts.process(process, flow, "draft").beads_source
@@ -83,7 +83,7 @@ def test_role_with_none_needs_no_beads_store(raw_flow, tmp_path):
     raw_flow["roles"]["author"]["beads"] = "none"
     mounts = BeadsMount(tmp_path, tmp_path / "run")
     process = ContainerProcess(
-        tmp_path / "launcher", beads_source=tmp_path
+        tmp_path / "launcher", "agent:test", beads_source=tmp_path
     )
     assert (
         mounts.process(

@@ -5,6 +5,8 @@ from __future__ import annotations
 from collections.abc import Callable
 from pathlib import Path
 
+from jsonschema import Draft202012Validator
+
 from ki_dev.codex_usage import attach_codex_baseline
 from ki_dev.run_store import RunStore, RunStoreError
 from ki_dev.runner.safety import SafetyStop, validate_usage
@@ -143,27 +145,20 @@ def load_report(
     store: RunStore, cost_for_call: _CallCost
 ) -> UsageReport:
     calls_dir = store.run_dir / "calls"
-    start_ids = {
-        path.name.removesuffix("-start.json")
+    starts = {
+        path.name.removesuffix("-start.json"): store._load_json(path)
         for path in calls_dir.glob("*-start.json")
     }
     # Ergebnisnachweise ohne Startdatei (z. B. Altdaten aus vor der
     # Reservierungspflicht) bleiben sichtbar statt stillschweigend
     # ausgelassen zu werden (reconcile_call markiert sie als
     # start_missing statt sie als gemessen auszugeben).
-    result_ids = {
-        path.name.removesuffix("-result.json")
-        for path in calls_dir.glob("*-result.json")
-    }
+    for path in calls_dir.glob("*-result.json"):
+        starts.setdefault(path.name.removesuffix("-result.json"), None)
     calls = []
     session_costs: dict[str, float] = {}
-    for call_id in sorted(start_ids | result_ids):
-        start_path = calls_dir / f"{call_id}-start.json"
-        start = (
-            store._load_json(start_path)
-            if start_path.exists()
-            else None
-        )
+    for call_id in _ordered_call_ids(starts):
+        start = starts[call_id]
         result_path = calls_dir / f"{call_id}-result.json"
         result = (
             store._load_json(result_path)
@@ -192,6 +187,104 @@ def load_report(
         )
         calls.append(call)
     return UsageReport(tuple(calls))
+
+
+def _ordered_call_ids(starts: dict[str, dict | None]) -> list[str]:
+    """Aufrufe in tatsächlicher Reihenfolge: zuerst Altaufrufe ohne
+    ``seq`` (und Ergebnisse ohne Startdatei) in Altdatenreihenfolge,
+    danach die Aufrufe mit ``seq`` aufsteigend."""
+    sequenced = {
+        call_id: seq
+        for call_id, start in starts.items()
+        if (seq := _start_seq(call_id, start)) is not None
+    }
+    _check_unique_seq(sequenced)
+    legacy = {
+        call_id: start
+        for call_id, start in starts.items()
+        if call_id not in sequenced
+    }
+    _check_legacy_order(legacy)
+    return [
+        *sorted(legacy, key=lambda call_id: _legacy_key(
+            call_id, legacy[call_id]
+        )),
+        *sorted(sequenced, key=sequenced.__getitem__),
+    ]
+
+
+# Vertrag der Reservierungsreihenfolge; die übrigen Felder des
+# Startdatensatzes bleiben hier ungeprüft.
+_START_SEQ = Draft202012Validator({
+    "type": "object",
+    "properties": {"seq": {"type": "integer", "minimum": 1}},
+})
+
+
+def _start_seq(call_id: str, start: dict | None) -> int | None:
+    """``seq`` des Startdatensatzes; ``None`` nur, wenn das Feld fehlt
+    (Altdatensatz). Ein vorhandener ungültiger Wert ist ein Fehler."""
+    if start is None or "seq" not in start:
+        return None
+    if not _START_SEQ.is_valid(start):
+        raise RunStoreError(
+            f"ungueltiger Laufnachweis calls/{call_id}-start.json: seq"
+        )
+    return start["seq"]
+
+
+def _check_unique_seq(sequenced: dict[str, int]) -> None:
+    owners: dict[int, str] = {}
+    for call_id, seq in sorted(sequenced.items()):
+        if seq in owners:
+            raise RunStoreError(
+                f"doppelte Reihenfolge seq in calls/"
+                f"{owners[seq]}-start.json und calls/"
+                f"{call_id}-start.json"
+            )
+        owners[seq] = call_id
+
+
+def _legacy_key(
+    call_id: str, start: dict | None
+) -> tuple[str, bool, str]:
+    """Altdatenregel: Ein Aufruf, der eine Sitzung fortsetzt, beginnt
+    erst nach dem Aufruf, der sie angelegt hat."""
+    return (
+        _operation_prefix(call_id),
+        _continued_session(start) is not None,
+        call_id,
+    )
+
+
+def _check_legacy_order(legacy: dict[str, dict | None]) -> None:
+    """Mehrere fortsetzende Claude-Aufrufe derselben Operation und
+    Sitzung lassen sich ohne ``seq`` nicht ordnen; ihre Kosten wären
+    falsch verteilt oder als gesunken fehlgedeutet."""
+    seen: set[tuple[str, str]] = set()
+    for call_id, start in sorted(legacy.items()):
+        session = _continued_session(start)
+        if session is None or start.get("provider") != "claude-cli":
+            continue
+        key = (_operation_prefix(call_id), session)
+        if key in seen:
+            raise RunStoreError(
+                f"Reihenfolge der Aufrufe {key[0]} in Sitzung "
+                f"{session} unbestimmt (Altdaten)"
+            )
+        seen.add(key)
+
+
+def _operation_prefix(call_id: str) -> str:
+    return call_id.rpartition("-")[0]
+
+
+def _continued_session(start: dict | None) -> str | None:
+    """Sitzung, die der Aufruf fortsetzt; ``None`` bei einem Aufruf,
+    der eine Sitzung anlegt (oder ohne Startdatei)."""
+    attribution = start.get("attribution") if start else None
+    session = attribution.get("session_id") if attribution else None
+    return session or None
 
 
 def is_claude(store: RunStore, call_id: str) -> bool:

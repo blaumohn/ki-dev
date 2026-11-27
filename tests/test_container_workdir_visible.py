@@ -41,7 +41,7 @@ def test_invisible_workdir_blocks_probe_and_turn(
         )
 
     monkeypatch.setattr(container_module, "run_cli_turn", run)
-    process = ContainerProcess(LAUNCHER)
+    process = ContainerProcess(LAUNCHER, "agent:test")
     adapter = ClaudeCliAdapter(runner=process)
     for _ in range(2):
         version, result, started = adapter.send_metered_turn(
@@ -72,7 +72,7 @@ def test_visible_workdir_is_checked_once_per_path_and_process(
         )
 
     monkeypatch.setattr(container_module, "run_cli_turn", run)
-    process = ContainerProcess(LAUNCHER)
+    process = ContainerProcess(LAUNCHER, "agent:test")
     adapter = ClaudeCliAdapter(runner=process)
     other = tmp_path / "other"
     other.mkdir()
@@ -84,7 +84,9 @@ def test_visible_workdir_is_checked_once_per_path_and_process(
     assert calls[1] == ["claude", "--version"]
     assert calls[3] == ["claude", "--version"]
     assert not list(tmp_path.rglob(".ki-dev-visible-*"))
-    ContainerProcess(LAUNCHER)(["true"], stdin="", cwd=tmp_path)
+    ContainerProcess(LAUNCHER, "agent:test")(
+        ["true"], stdin="", cwd=tmp_path
+    )
     assert [call[0] for call in calls].count("test") == 3
 
 
@@ -108,7 +110,9 @@ def test_failed_version_probe_reports_exit_and_first_stderr_line(
         )
 
     monkeypatch.setattr(container_module, "run_cli_turn", run)
-    runner = ContainerProcess(LAUNCHER) if container else run
+    runner = (
+        ContainerProcess(LAUNCHER, "agent:test") if container else run
+    )
     adapter = ClaudeCliAdapter(runner=runner)
     version, result, started = adapter.send_metered_turn(
         request(tmp_path)
@@ -141,7 +145,7 @@ def test_visibility_process_errors_stay_distinct(
         )
 
     monkeypatch.setattr(container_module, "run_cli_turn", run)
-    result = ContainerProcess(LAUNCHER)(
+    result = ContainerProcess(LAUNCHER, "agent:test")(
         ["claude"], stdin="", cwd=tmp_path
     )
     assert result.status is status
@@ -164,7 +168,7 @@ def test_visibility_check_shares_the_process_deadline(
         return _result()
 
     monkeypatch.setattr(container_module, "run_cli_turn", run)
-    result = ContainerProcess(LAUNCHER)(
+    result = ContainerProcess(LAUNCHER, "agent:test")(
         ["true"], stdin="", cwd=tmp_path, timeout_s=timeout_s
     )
     assert calls[0][1]["timeout_s"] == timeout_s
@@ -184,7 +188,9 @@ def test_marker_is_removed_on_interrupt(tmp_path, monkeypatch):
 
     monkeypatch.setattr(container_module, "run_cli_turn", run)
     with pytest.raises(KeyboardInterrupt):
-        ContainerProcess(LAUNCHER)(["true"], stdin="", cwd=tmp_path)
+        ContainerProcess(LAUNCHER, "agent:test")(
+            ["true"], stdin="", cwd=tmp_path
+        )
     assert not list(tmp_path.glob(".ki-dev-visible-*"))
 
 
@@ -195,7 +201,7 @@ def test_missing_host_workdir_does_not_start_container(
         pytest.fail("Ohne Host-Ordner darf kein Container starten")
 
     monkeypatch.setattr(container_module, "run_cli_turn", forbidden)
-    result = ContainerProcess(LAUNCHER)(
+    result = ContainerProcess(LAUNCHER, "agent:test")(
         ["true"], stdin="", cwd=tmp_path / "missing"
     )
     assert result.status is TurnStatus.START_ERROR

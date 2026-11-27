@@ -20,7 +20,7 @@ def test_implement_roles_get_disposable_beads_copy(tmp_path, state):
     main, worktree = _worktree(tmp_path)
     flow = load_flow("implement")
     mounts = BeadsMount(worktree, tmp_path / "runs/r")
-    process = ContainerProcess(tmp_path / "launcher")
+    process = ContainerProcess(tmp_path / "launcher", "agent:test")
     with mounts.scope():
         selected = mounts.process(process, flow, state)
         source = selected.beads_source
@@ -79,7 +79,7 @@ def test_materialize_review_sees_correction_in_same_scope(tmp_path):
     main, worktree = _worktree(tmp_path)
     flow = load_flow("materialize")
     mounts = BeadsMount(worktree, tmp_path / "run")
-    process = ContainerProcess(tmp_path / "launcher")
+    process = ContainerProcess(tmp_path / "launcher", "agent:test")
     with mounts.scope():
         worker = mounts.process(
             process, flow, "materialize"
@@ -112,7 +112,7 @@ def test_investigate_gets_fresh_isolated_copy(tmp_path):
     original.write_text("Original")
     flow = load_flow("investigate")
     mounts = BeadsMount(worktree, tmp_path / "runs/r")
-    process = ContainerProcess(tmp_path / "launcher")
+    process = ContainerProcess(tmp_path / "launcher", "agent:test")
     with mounts.scope():
         selected = mounts.process(process, flow, "investigate")
         source = selected.beads_source
@@ -141,7 +141,7 @@ def test_read_copy_is_removed_on_error(tmp_path):
         pytest.raises(RuntimeError, match="Abbruch"), mounts.scope(),
     ):
         process = mounts.process(
-            ContainerProcess(tmp_path / "launcher"),
+            ContainerProcess(tmp_path / "launcher", "agent:test"),
             load_flow("investigate"),
             "investigate",
         )
@@ -156,7 +156,7 @@ def test_partial_copy_removed_after_second_read_error(
     _, worktree = _worktree(tmp_path)
     flow = load_flow("materialize")
     mounts = BeadsMount(worktree, tmp_path / "run")
-    process = ContainerProcess(tmp_path / "launcher")
+    process = ContainerProcess(tmp_path / "launcher", "agent:test")
 
     def fail_copy(_source, destination):
         (destination / "teilkopie").mkdir(parents=True)
@@ -177,7 +177,7 @@ def test_cleanup_error_is_noted_on_copy_error(tmp_path, monkeypatch):
     _, worktree = _worktree(tmp_path)
     flow = load_flow("investigate")
     mounts = BeadsMount(worktree, tmp_path / "run")
-    process = ContainerProcess(tmp_path / "launcher")
+    process = ContainerProcess(tmp_path / "launcher", "agent:test")
     directories = []
 
     def fail_copy(_source, destination):
@@ -213,7 +213,8 @@ def test_write_binds_original(tmp_path):
     mounts = BeadsMount(worktree, tmp_path / "run")
     with mounts.scope():
         process = mounts.process(
-            ContainerProcess(Path("launcher")), flow, "investigate"
+            ContainerProcess(Path("launcher"), "agent:test"),
+            flow, "investigate"
         )
         assert process.beads_source == main / ".beads"
         args = process._command(["true"], worktree, "probe", {})
@@ -252,7 +253,7 @@ def test_requested_beads_store_must_exist(tmp_path):
         pytest.raises(ValueError, match=".beads fehlt"),
     ):
         mounts.process(
-            ContainerProcess(Path("launcher")),
+            ContainerProcess(Path("launcher"), "agent:test"),
             load_flow("investigate"),
             "investigate",
         )
@@ -314,7 +315,7 @@ def test_dispatch_passes_mount_to_actual_container_command(
         lambda _h, _answer: ({}, "done"),
         worktree,
         store,
-        process=ContainerProcess(tmp_path / "launcher"),
+        process=ContainerProcess(tmp_path / "launcher", "agent:test"),
         beads=mounts,
         output_schemas={"investigate": schema} if schema else {},
     )
@@ -374,7 +375,7 @@ def test_runner_removes_copy_after_drive(tmp_path, waiting):
         ),
         worktree,
         store,
-        process=ContainerProcess(tmp_path / "launcher"),
+        process=ContainerProcess(tmp_path / "launcher", "agent:test"),
         beads=mounts,
     )
     runner = PackageRunner(

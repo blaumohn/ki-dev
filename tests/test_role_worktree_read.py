@@ -53,7 +53,7 @@ def test_dispatch_mounts_each_role_with_effective_access(
 
     monkeypatch.setattr(container_module, "run_cli_turn", launch)
     process = ContainerProcess(
-        sandbox.repo / "scripts/agent-container"
+        sandbox.repo / "scripts/agent-container", "agent:test"
     )
     executor = RunInContainer()
     dispatch = Dispatch(
@@ -124,7 +124,9 @@ def test_readonly_worktree_preserves_explicit_beads_source(
     source = tmp_path / "beads-copy"
     source.mkdir()
     process = replace(
-        ContainerProcess(sandbox.repo / "scripts/agent-container"),
+        ContainerProcess(
+            sandbox.repo / "scripts/agent-container", "agent:test"
+        ),
         worktree_readonly=True, beads_source=source,
     )
     sandbox.run(*process._command(
