@@ -289,7 +289,7 @@ def test_two_writes_give_the_same_readme(repo, results):
         ({"ergebnis": "gruen"}, "1-setup.json: 0/ergebnis: enum"),
         ({"ergebnis": "stub"}, "1-setup.json: 0: required"),
         ({"ergebnis": "failed", "auszug": ["x"]}, "json: 0: not"),
-        ({"skript": "2-runtime.sh"}, "2-runtime.sh statt 1-setup"),
+        ({"skript": "8-demo.sh"}, "8-demo.sh statt 1-setup"),
     ],
 )
 def test_invalid_result_fails_without_writing(

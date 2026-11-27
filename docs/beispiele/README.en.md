@@ -128,7 +128,7 @@ echo "$BEAD"
 `$BEAD` holds the task ID for step 4.
 
 - **The contradiction:** Criterion 1 asks for the numeric comparison;
-  the second line of `tests.py` still checks the text
+  line 4 of `tests.py` still checks the text
   comparison, and criterion 2 forbids changing it. Only a human can
   resolve this contradiction.
 - **Form of the criteria:** They are numbered, and one names the

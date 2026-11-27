@@ -169,4 +169,17 @@ Workflows live in [src/ki_dev/flow/](src/ki_dev/flow/) and
 open task and input file copies
 ([Task and input copies](tests/test_workdir_init.py#L98)).
 
+<!-- readme-script: readme-scripts/en/7-entwickeln.sh -->
+Checks in the clone; `readme-check` needs Docker, `spec-test`
+may end red:
+
+```bash
+make test
+make spec-test
+make readme-check
+```
+
+<p align="right"><sub>Not run in the last check · <a href="tests/readme/test_7_entwickeln.sh">test</a></sub></p>
+<!-- /readme-script -->
+
 [Project working rules (German)](docs/arbeitsregeln.de.md) · [MIT license](LICENSE)

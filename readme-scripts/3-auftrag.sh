@@ -46,7 +46,7 @@ echo "$BEAD"
 # `$BEAD` enthält die ID des Auftrags für Schritt 4.
 #
 # - **Der Widerspruch:** Kriterium 1 verlangt den Zahlenvergleich; die
-#   zweite Zeile von `tests.py` prüft noch den Textvergleich, und
+#   Zeile 4 von `tests.py` prüft noch den Textvergleich, und
 #   Kriterium 2 verbietet, sie zu ändern. Diesen Widerspruch löst nur
 #   ein Mensch.
 # - **Form der Kriterien:** Sie sind nummeriert, und eines nennt mit

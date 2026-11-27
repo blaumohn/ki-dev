@@ -3,5 +3,5 @@
 source "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
 
 readme_test_missing \
-  "Entwicklerbefehle; make readme-check ist dieser Lauf selbst" \
-  "developer commands; make readme-check is this run itself"
+  "make readme-check ist dieser Lauf" \
+  "make readme-check is this run"

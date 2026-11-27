@@ -173,4 +173,17 @@ Abläufe liegen in [src/ki_dev/flow/](src/ki_dev/flow/) und
 Aufgabe und Kopien der Eingabedateien an
 ([Aufgabe und Eingabekopien](tests/test_workdir_init.py#L98)).
 
+<!-- readme-script: readme-scripts/7-entwickeln.sh -->
+Prüfungen im Klon; `readme-check` braucht Docker, `spec-test`
+darf rot enden:
+
+```bash
+make test
+make spec-test
+make readme-check
+```
+
+<p align="right"><sub>Im letzten Prüflauf nicht ausgeführt · <a href="tests/readme/test_7_entwickeln.sh">Test</a></sub></p>
+<!-- /readme-script -->
+
 [Arbeitsregeln](docs/arbeitsregeln.de.md) · [MIT-Lizenz](LICENSE)

@@ -1,12 +1,8 @@
-# In the folder `ki-dev` from the [setup](#1-set-up):
+# Checks in the clone; `readme-check` needs Docker, `spec-test`
+# may end red:
 #
 # ```bash
-make test          # pytest and ruff
-make spec-test     # requirement tests, red results are allowed
-make readme-check  # Docker check; updates README
+make test
+make spec-test
+make readme-check
 # ```
-#
-# `make readme-live` does not start a container itself. To run it in the
-# prepared agent container, call `./scripts/agent-container run make readme-live`
-# from the host; inside its shell, use `make readme-live` directly. The run
-# needs authenticated agent CLIs and uses tokens.
