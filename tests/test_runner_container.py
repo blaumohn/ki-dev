@@ -151,17 +151,18 @@ def test_missing_launcher_fails_before_any_call(
 
 def test_default_and_expanded_launcher(tmp_path, monkeypatch):
     monkeypatch.setenv("XDG_DATA_HOME", str(tmp_path))
-    launcher = (
-        tmp_path / "ki-dev/agent-container/scripts/agent-container"
-    )
+    monkeypatch.setattr("sys.prefix", str(tmp_path / "plain/venv"))
+    relative = "agent-container/scripts/agent-container"
+    launcher = tmp_path / "ki-dev/versions/v1" / relative
     launcher.parent.mkdir(parents=True)
     launcher.touch()
+    (tmp_path / "ki-dev/current").symlink_to("versions/v1")
     assert container_process({}, "x:1") == ContainerProcess(
-        launcher, "x:1"
+        launcher.resolve(), "x:1"
     )
     monkeypatch.setenv("HOME", str(tmp_path))
     assert container_process({
-        "launcher": "~/ki-dev/agent-container/scripts/agent-container",
+        "launcher": f"~/ki-dev/versions/v1/{relative}",
     }, "x:1") == ContainerProcess(launcher, "x:1")
     assert container_process(None, None) is None
 

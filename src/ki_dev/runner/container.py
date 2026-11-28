@@ -4,6 +4,7 @@ from collections.abc import Mapping
 from pathlib import Path
 
 from ki_dev.adapter.executors import ContainerProcess, default_launcher
+from ki_dev.runtime_version import RuntimeVersionError
 from ki_dev.tool_versions import image_tag
 
 IMAGE_VARIABLE = "KI_DEV_AGENT_IMAGE"
@@ -31,7 +32,7 @@ def container_process(
     launcher = (
         Path(values["launcher"]).expanduser()
         if "launcher" in values
-        else default_launcher()
+        else installed_launcher()
     )
     if not launcher.is_file():
         raise ValueError(
@@ -48,3 +49,11 @@ def container_process(
                 "vorhandener Ordner erforderlich"
             )
     return ContainerProcess(launcher, image, references=references)
+
+
+def installed_launcher() -> Path:
+    """Standard-Launcher; ungültiger Marker wird zum Profilfehler."""
+    try:
+        return default_launcher()
+    except RuntimeVersionError as error:
+        raise ValueError(f"container.launcher: {error}") from None

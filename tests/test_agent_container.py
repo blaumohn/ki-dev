@@ -404,10 +404,10 @@ def test_max_chars_requires_compatible_bd(
     python = sandbox.repo / ".venv/bin/python"
     fake_python(sandbox, python, "BD_COMMIT=pinned")
     if setup == "runtime":
-        runtime = sandbox.state / "ki-dev"
-        (runtime / "venv/bin").mkdir(parents=True)
-        (runtime / "agent-container").symlink_to(sandbox.repo)
-        python.rename(runtime / "venv/bin/python")
+        version = sandbox.repo.parent
+        (version / "venv/bin").mkdir(parents=True)
+        (version / "runtime.json").write_text("{}\n")
+        python.rename(version / "venv/bin/python")
     beads = sandbox.repo.parent / "beads"
     if setup == "unbuilt":
         beads.mkdir()

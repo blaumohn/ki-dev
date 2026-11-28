@@ -30,9 +30,11 @@ help:
 
 setup: .venv/bin/ki-dev setup-bd
 
-# Explizites Update nur ohne aktive oder pausierte ki-dev-Läufe. Solange ein
-# ki-dev-Prozess läuft (pgrep), bricht es ab; KI_DEV_SETUP_FORCE=1 übergeht
-# die Sperre. Pausierte Läufe ohne Prozess erkennt sie nicht.
+# Baut eine neue Version unter DATA/versions/ID (venv und Launcher) und
+# schaltet erst nach erfolgreichem Bau den Verweis DATA/current um; keine
+# Sperre, laufende Läufe behalten ihre Version. Die Ausgabe nennt den
+# Rückfallbefehl auf die vorige Version. Alte Versionen bleiben liegen,
+# bis bd:mloz.3 sie bereinigt.
 setup-runtime:
 	bash scripts/setup-runtime.sh
 

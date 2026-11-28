@@ -16,6 +16,7 @@ from typing import ClassVar
 from uuid import uuid4
 
 from ki_dev.deltas import HOST_GIT, run_command
+from ki_dev.runtime_version import read_runtime
 
 from .contract import TurnResult, TurnStatus
 from .process import DEFAULT_TIMEOUT_S, run_cli_turn
@@ -26,14 +27,27 @@ CALL_FILES = "ki-dev-calls"
 
 
 def default_launcher() -> Path:
-    """Der Launcher, den ``make setup-runtime`` installiert."""
+    """Launcher der eigenen Runtime-Version aus ``make setup-runtime``.
+
+    Ohne Marker neben dem venv (``.venv`` aus ``make setup``) gilt die
+    aktive Version: ``current`` wird hier einmal auf den Versionsordner
+    aufgelöst, damit ein späteres Umschalten den Launcher des Prozesses
+    nicht austauscht. Fehlt ``current``, bleibt der Pfad unaufgelöst und
+    der Aufrufer meldet den fehlenden Launcher.
+    """
+    runtime = read_runtime(Path(sys.prefix).resolve())
+    if runtime is not None:
+        return runtime.launcher
     configured = os.environ.get("XDG_DATA_HOME", "")
     data_home = (
         Path(configured)
         if os.path.isabs(configured)
         else Path.home() / ".local/share"
     )
-    return data_home / "ki-dev/agent-container/scripts/agent-container"
+    current = data_home / "ki-dev/current"
+    if current.exists():
+        current = current.resolve()
+    return current / "agent-container/scripts/agent-container"
 
 
 @dataclass(frozen=True)
