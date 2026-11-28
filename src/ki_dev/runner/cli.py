@@ -78,6 +78,7 @@ from ki_dev.runner.call_ledger import CallLedger
 from ki_dev.runner.container import agent_image, container_process
 from ki_dev.runner.dispatch import Dispatch, role_of
 from ki_dev.runner.history import run_history, status_document
+from ki_dev.runner.ignored_files import copy_ignored_files
 from ki_dev.runner.input_exit import InputRejections
 from ki_dev.runner.meter import Meter
 from ki_dev.runner.package import PackageRunner
@@ -231,6 +232,7 @@ def start_run(
     store = RunStore(runs_dir.resolve(), run_id or uuid.uuid4().hex)
     saved_profile = snapshot(profile)
     with chdir(profile.workdir.resolve()):
+        copy_ignored_files(profile.ignored_files, Path.cwd())
         issue = read_issue(bead_id, Path.cwd())
         runner = _runner(
             flow, apply(profile, overrides), store, issue,

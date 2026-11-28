@@ -34,6 +34,10 @@ from ki_dev.adapter.executors.contract import TurnBudget
 from ki_dev.adapter.registry import executor_specs
 from ki_dev.flow.binding import OpParams
 from ki_dev.run_store import RunStore
+from ki_dev.runner.ignored_files import (
+    IGNORED_FILES_SCHEMA,
+    check_paths,
+)
 from ki_dev.runner.limits import (
     COUNT,
     ROLE_DEFAULTS,
@@ -77,6 +81,7 @@ class Profile:
     recheck: dict | None = None
     params: dict[str, OpParams] = field(default_factory=dict)
     prepare: list[dict] = field(default_factory=list)
+    ignored_files: dict | None = None
 
 
 _TEXTS = {"type": "array", "items": TEXT}
@@ -145,6 +150,7 @@ def profile_schema() -> dict:
             "tests": {"type": "array", "items": _CHECK},
             "recheck": _RECHECK,
             "prepare": {"type": "array", "items": _PREPARE},
+            "ignored_files": IGNORED_FILES_SCHEMA,
             "usage_task": {
                 "type": "object",
                 "additionalProperties": False,
@@ -247,6 +253,12 @@ def load_profile(path: Path) -> Profile:
             str(Path(value).expanduser().resolve())
             for value in raw["container"]["references"]
         ]
+    if "ignored_files" in raw:
+        ignored = raw["ignored_files"]
+        check_paths(ignored["paths"])
+        ignored["source"] = str(
+            Path(ignored["source"]).expanduser().resolve()
+        )
     metadata = schema["properties"]
     roles = {
         name: {
@@ -284,6 +296,7 @@ def load_profile(path: Path) -> Profile:
             {"timeout_s": DEFAULT_CHECK_TIMEOUT_S, **item}
             for item in raw.get("prepare", [])
         ],
+        ignored_files=raw.get("ignored_files"),
     )
 
 

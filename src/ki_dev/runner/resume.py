@@ -126,7 +126,8 @@ def _agent_image(
 def refresh(old: Profile, new: Profile) -> Profile:
     """Nur Grenzwerte austauschen; Identität und Ausführung bewahren."""
     for name in ("workdir", "access_profile", "container", "params",
-                 "finalization", "tests", "usage_task", "prepare"):
+                 "finalization", "tests", "usage_task", "prepare",
+                 "ignored_files"):
         before, after = getattr(old, name), getattr(new, name)
         if name == "workdir":
             before, after = before.resolve(), after.resolve()

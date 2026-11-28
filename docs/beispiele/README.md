@@ -186,6 +186,10 @@ argv = ["python3", "tests.py"]
   # Container vor dem ersten Agentenaufruf. Verlangt [container], läuft
   # nur beim Start; resume wiederholt sie nicht.
 
+  # Optional [ignored_files] mit source = "~/edv/werk/repo" und
+  # paths = [".ki-dev"]: Git-ignorierte Repo-Parameter beim Start aus
+  # source in den Bau kopieren; abweichende Ziele brechen ab.
+
 [flow_limits]
 changes_rounds = 2              # höchstens zwei Korrekturrunden
 
