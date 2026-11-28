@@ -19,7 +19,7 @@ from ki_dev.runner.events import (
 )
 from ki_dev.runner.limits import MEASUREMENT_SCHEMA, quota_notes
 from ki_dev.runner.pre_turn import retry_blocker
-from ki_dev.runner.protocol import ProtocolError
+from ki_dev.runner.protocol import RUN_DOC, ProtocolError
 from ki_dev.runner.record_contract import RECORD_SCHEMA, record_limits
 from ki_dev.runner.session_handoff import (
     answers_in_halt,
@@ -33,6 +33,21 @@ JUMP = "@jump"
 
 class PackageStore:
     """Persistenzmethoden für den Zustand von PackageRunner."""
+
+    @property
+    def status(self) -> str:
+        states = RUN_DOC["states"]["lauf"]["states"]["halt"]["states"]
+        return next(
+            s for s in self.machine.configuration if s in states
+        )
+
+    @property
+    def state(self) -> str:
+        return next(
+            s
+            for s in self.machine.configuration
+            if s in self.flow.states
+        )
 
     def _send(
         self, event: str, by: str = MACHINE, **kwargs: object

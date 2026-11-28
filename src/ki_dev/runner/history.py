@@ -69,7 +69,7 @@ def status_document(store: RunStore) -> dict:
                     hints["next"], schema
                 )
     manifest = store.load_manifest()
-    if status == "paused_interactive":
+    if status in {"paused_interactive", "start_failed"}:
         # Aus dem Datensatz, nicht aus der Notiz: auch Altläufe mit
         # veraltetem Hinweis nennen den zulässigen Befehl.
         retry = retry_blocker(

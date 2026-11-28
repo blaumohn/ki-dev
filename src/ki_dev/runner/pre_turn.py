@@ -1,8 +1,10 @@
 """Technische Freigabe ohne Antwort nach einem Ausfall vor dem Turn.
 
-Gemeinsamer Nachweis für ``resume``, Halt-Notiz und Status: Ein Halt
-nach ``agent_failed``, dessen budgetierte Reservierung belegt keinen
-Turn begann, setzt ``resume`` ohne ``--answer`` fort. Nur lesend.
+Gemeinsamer Nachweis für Haltwahl, ``resume``, Halt-Notiz und Status:
+Ein Agentenausfall, dessen budgetierte Reservierung belegt keinen Turn
+begann, hält in ``start_failed``; ``resume`` setzt ihn ohne
+``--answer`` fort. Altläufe hielten dafür in ``paused_interactive``.
+Nur lesend.
 """
 
 from __future__ import annotations
@@ -12,6 +14,8 @@ from collections.abc import Mapping
 from ki_dev.run_store import RunStore
 from ki_dev.runner.call_proof import unstarted_blocker
 
+_HALTS = {"start_failed", "paused_interactive"}
+
 
 def failed_before_turn(
     store: RunStore, *, status: str,
@@ -19,7 +23,7 @@ def failed_before_turn(
 ) -> bool:
     """Ob der Halt überhaupt ein Agentenausfall mit Reservierung ist;
     nur dann prüft ``retry_blocker`` die Belege."""
-    if status != "paused_interactive" or not pending:
+    if status not in _HALTS or not pending:
         return False
     if pending.get("call_id") is None:
         return False
@@ -40,6 +44,18 @@ def retry_blocker(
         store, status=status, pending=pending, line=line,
     ):
         return "kein Halt nach Agentenausfall mit Reservierung"
+    return turn_blocker(store, pending)
+
+
+def turn_blocker(
+    store: RunStore, pending: Mapping[str, object] | None,
+) -> str | None:
+    """``None``: Die offene Operation begann belegt keinen Turn
+    (budgetierte Reservierung, Ledger, kein Artefakt); sonst der
+    Grund. Prüft den Halt nicht, auch beim Senden von
+    ``agent_failed`` verwendbar."""
+    if pending is None or pending.get("call_id") is None:
+        return "keine budgetierte Reservierung"
     operation = str(pending["id"])
     # Nicht über CallLedger: das Gerüst importiert sonst den
     # Adaptervertrag (tests/test_schichten.py).

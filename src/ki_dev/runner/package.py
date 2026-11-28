@@ -32,6 +32,7 @@ from ki_dev.runner.handoff import (
 )
 from ki_dev.runner.limits import resolve
 from ki_dev.runner.package_store import PackageStore
+from ki_dev.runner.pre_turn import turn_blocker
 from ki_dev.runner.protocol import (
     RUN_DOC,
     AwaitingAnswer,
@@ -42,6 +43,9 @@ from ki_dev.runner.protocol import (
     compose,
 )
 from ki_dev.runner.record_contract import ARTIFACT_SCHEMA
+
+Prepare = Callable[["PackageRunner"], None] | None
+"""Vorbereitung unter der Schreibsperre, vor dem ersten Ereignis."""
 
 
 class PackageRunner(PackageStore):
@@ -172,9 +176,7 @@ class PackageRunner(PackageStore):
             self._save()
             return self._drive()
 
-    def resume(
-        self, *, prepare: Callable[[PackageRunner], None] | None = None,
-    ) -> dict:
+    def resume(self, *, prepare: Prepare = None) -> dict:
         """Fortsetzen; Vorbereitung unter der Schreibsperre."""
         with self.store.acquire_writer():
             self._load()
@@ -186,20 +188,32 @@ class PackageRunner(PackageStore):
                 self._save()
             return self._drive()
 
-    def answer(
-        self, *, prepare: Callable[[PackageRunner], None] | None = None,
-    ) -> dict:
+    def answer(self, *, prepare: Prepare = None) -> dict:
         """Ein Mensch gibt den interaktiven Halt zur Fortsetzung frei.
 
         Was die Antwort im Ablauf bewirkt, bestimmt dessen Kante.
         """
+        return self._release(
+            {"paused_interactive", "waiting"}, prepare,
+            "Lauf wartet nicht auf eine menschliche Freigabe",
+        )
+
+    def retry(self, *, prepare: Prepare = None) -> dict:
+        """Neuversuch im Halt ``start_failed``; ``prepare`` prüft den
+        Nachweis unter der Schreibsperre erneut."""
+        return self._release(
+            {"start_failed"}, prepare,
+            "Lauf wartet nicht auf einen Neuversuch",
+        )
+
+    def _release(
+        self, halts: set[str], prepare: Prepare, refusal: str,
+    ) -> dict:
         with self.store.acquire_writer():
             self._load()
             self.path = []
-            if self.status not in {"paused_interactive", "waiting"}:
-                raise RunStoreError(
-                    "Lauf wartet nicht auf eine menschliche Freigabe"
-                )
+            if self.status not in halts:
+                raise RunStoreError(refusal)
             if prepare is not None:
                 prepare(self)
             # Eine offene Operation freigeben, ohne dem Ablauf eine
@@ -235,21 +249,6 @@ class PackageRunner(PackageStore):
             self._load()
             self.path = []
             return proceed(self)
-
-    @property
-    def status(self) -> str:
-        states = RUN_DOC["states"]["lauf"]["states"]["halt"]["states"]
-        return next(
-            s for s in self.machine.configuration if s in states
-        )
-
-    @property
-    def state(self) -> str:
-        return next(
-            s
-            for s in self.machine.configuration
-            if s in self.flow.states
-        )
 
     def _drive(self) -> dict:
         with self.resources():
@@ -335,7 +334,10 @@ class PackageRunner(PackageStore):
                 self._send(exc.event, error=exc)
                 return
             except TurnFailed as exc:
-                self._send(exc.event, reason=str(exc))
+                self._send(exc.event, reason=str(exc), not_started=(
+                    exc.event == "agent_failed"
+                    and turn_blocker(self.store, pending) is None
+                ))
                 return
             except OperationFailure as exc:
                 if operation.failure is None:
@@ -350,9 +352,7 @@ class PackageRunner(PackageStore):
                 )
                 self._failure(operation.failure)
                 return
-            except self.input_errors:
-                raise
-            except BindingError:
+            except (*self.input_errors, BindingError):
                 raise
             except (OSError, ValueError, RunStoreError) as exc:
                 self._send("failed", error=exc)

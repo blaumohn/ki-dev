@@ -129,7 +129,7 @@ def test_stale_note_is_overridden_by_status_without_writing(
 ):
     halted(tmp_path, project, monkeypatch, probe_ok=False)
     store = RunStore(tmp_path / "runs", "r7")
-    (note,) = (store.run_dir / "handoffs").glob("*-paused_*.json")
+    (note,) = (store.run_dir / "handoffs").glob("*-start_failed.json")
     _edit(note, next=STALE)
     before = {p: p.read_bytes() for p in store.run_dir.rglob("*")
               if p.is_file()}

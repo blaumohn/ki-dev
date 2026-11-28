@@ -299,7 +299,7 @@ def _output(
     Übergabe einen Befund trägt."""
     state = str(result["state"])
     path = cast(list[Transition], result["path"])
-    if result["status"] == "paused_interactive":
+    if result["status"] in {"paused_interactive", "start_failed"}:
         data = cast(Mapping[str, object], result["data"])
         detail = data.get("escalation_detail")
         text = f"Halt: {result['reason']}\n"

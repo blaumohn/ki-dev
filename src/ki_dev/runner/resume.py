@@ -315,6 +315,8 @@ def resume_run(
                 runner.reconcile(artifact)
             except SafetyStop as exc:
                 raise ValueError(f"usage: {exc}") from exc
+        elif status == "start_failed":
+            runner.retry(prepare=prepare)
         elif status in {"paused_interactive", "waiting"}:
             runner.answer(prepare=prepare)
         else:
@@ -324,7 +326,7 @@ def resume_run(
 
 def _prepare_answer(current, answer: str | None) -> None:
     flow, state, status = current.flow, current.state, current.status
-    if status == "paused_interactive":
+    if status in {"paused_interactive", "start_failed"}:
         schema = escalation_answer_schema(
             flow, state, status, current._halt_reason(),
             current.model.pending,

@@ -165,8 +165,18 @@ cond = "unexpected_error"
 target = "stopped"
 on = "note_error"
 
+# Agentenausfall: belegt vor dem Turn (`turn_not_started`, Nachweis in
+# src/ki_dev/runner/pre_turn.py) ein eigener Halt, sonst entscheidet
+# der Mensch.
 [[statechart.states.lauf.states.halt.states.running.transitions]]
 event = "agent_failed"
+cond = "turn_not_started"
+target = "start_failed"
+on = "note_failure"
+
+[[statechart.states.lauf.states.halt.states.running.transitions]]
+event = "agent_failed"
+unless = "turn_not_started"
 target = "paused_interactive"
 on = "note_failure"
 
@@ -216,6 +226,14 @@ transitions = [
   { event = "abandon", cond = "unchanged_since_start", target = "running" },
 ]
 
+# Belegter Agentenausfall vor dem Turn: kein Turn begann. `resume`
+# ohne Antwort versucht die Operation einmal neu; ist der Nachweis
+# nicht mehr belegt, gibt eine Antwort des Menschen sie frei.
+[statechart.states.lauf.states.halt.states.start_failed]
+transitions = [{ event = "retry_authorized", target = "running" }]
+
+# Wartet auf eine Entscheidung des Menschen; `retry_authorized` gibt
+# eine offene Operation frei (nach gestartetem Turn, Altläufe).
 [statechart.states.lauf.states.halt.states.paused_interactive]
 transitions = [
   { event = "answer", target = "running" },

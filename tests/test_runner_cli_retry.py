@@ -88,7 +88,7 @@ def halted(tmp_path, project, monkeypatch, *, probe_ok):
                     "--run-id", "r7")
     assert result.exit_code == 0, result.output
     document = json.loads(result.stdout)
-    assert document["status"] == "paused_interactive"
+    assert document["status"] == "start_failed"
     return process, path
 
 
@@ -119,7 +119,7 @@ def test_resume_without_answer_retries_operation_once(
 
     assert resumed.exit_code == 0, resumed.output
     # Erneuter Ausfall: wieder Halt vor dem Turn, kein weiterer Versuch.
-    assert json.loads(resumed.stdout)["status"] == "paused_interactive"
+    assert json.loads(resumed.stdout)["status"] == "start_failed"
     assert process.calls == ["probe", *["turn"] * turns] * 2
     events = [row["event"] for row in store.load_events()]
     assert events.count("retry_authorized") == 1

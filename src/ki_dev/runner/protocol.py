@@ -98,6 +98,11 @@ class RunModel:
         unverändert; geprüft in :mod:`ki_dev.runner.abandon`."""
         return unchanged
 
+    def turn_not_started(self, not_started: bool = False) -> bool:
+        """Der gescheiterte Agentenaufruf begann belegt keinen Turn;
+        berechnet in :mod:`ki_dev.runner.pre_turn`."""
+        return not_started
+
     def note_stop(self, measurement: Mapping) -> None:
         """Alle erreichten Grenzen als Grund des Schutzhalts ablegen."""
         self.halt_reason = "; ".join(

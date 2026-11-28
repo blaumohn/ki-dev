@@ -149,9 +149,10 @@ def next_command(
     """Befehl, der einen Lauf in diesem Halt fortsetzt; einzige
     Abbildung von Halt auf Befehl. ``unchanged``: Befehl für einen
     abgebrochenen Aufruf ohne Änderung. ``retry``: belegter Ausfall
-    vor dem Turn, Neuversuch ohne Antwort."""
+    vor dem Turn, Neuversuch ohne Antwort; ohne Beleg entscheidet
+    auch in ``start_failed`` der Mensch."""
     command = shlex.join(["ki-dev", "-f", flow, "resume", run_id])
-    if retry and status == "paused_interactive":
+    if retry and status in {"paused_interactive", "start_failed"}:
         return command
     suffix = _UNCHANGED[status] if unchanged else {
         "stopped": "",
@@ -159,6 +160,7 @@ def next_command(
         "awaiting_input": " --answer ANTWORT_JSON",
         "uncertain": " --reconcile-result DATEI",
         "paused_interactive": " --answer ANTWORT_JSON",
+        "start_failed": " --answer ANTWORT_JSON",
         "waiting": " --answer ANTWORT_JSON",
     }[status]
     return command + suffix
