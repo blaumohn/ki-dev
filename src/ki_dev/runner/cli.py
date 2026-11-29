@@ -328,7 +328,7 @@ def _runner(
         render=rejected.watch(lambda h: rendering.text(
             h.state, h.data,
             h.path or recorded_turn_path(flow, store.load_events()),
-            h.attempt,
+            h.attempt, guards=h.guards,
             answered_handoff=isinstance(
                 agents.get(role_of(flow, h.state)), manual.ManualRelay
             ),

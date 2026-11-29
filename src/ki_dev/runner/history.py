@@ -65,6 +65,8 @@ def status_document(store: RunStore) -> dict:
                 hints["commands"] = answer_commands(
                     hints["next"], schema
                 )
+        if "answer_effects" in handoff:
+            hints["answer_effects"] = handoff["answer_effects"]
     return {
         "run_id": store.run_id, "status": status, "state": state,
         "reason": reason,

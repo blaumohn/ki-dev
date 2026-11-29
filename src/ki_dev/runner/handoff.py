@@ -21,6 +21,8 @@ class Handoff:
     """Kennung der offenen Operation (Präfix der Budget-Kennung)."""
     call_id: str | None = None
     """Budgetreservierung vor ``start`` (``None``: nicht gebucht)."""
+    guards: frozenset[str] = frozenset()
+    """Wächter, die bei der Übergabe am Laufmodell gelten."""
 
 
 TurnRun = Callable[[Handoff], Mapping[str, object]]

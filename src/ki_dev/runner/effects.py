@@ -1,6 +1,6 @@
 """Wirkungen offener Operationen außerhalb der Lauf-Maschine."""
 
-from collections.abc import Mapping, Sequence
+from collections.abc import Callable, Mapping, Sequence
 
 from ki_dev.flow.model import Transition
 from ki_dev.run_store import RunStoreError
@@ -10,10 +10,14 @@ from ki_dev.runner.handoff import Handoff, TurnRun
 
 class Effects:
     def __init__(
-        self, operations: BoundOperations, turns: TurnRun | None
+        self, operations: BoundOperations, turns: TurnRun | None,
+        guards: Callable[[], frozenset[str]],
     ) -> None:
+        """``guards`` liefert die am Laufmodell geltenden Wächter zum
+        Zeitpunkt der Übergabe."""
         self.operations = operations
         self.turns = turns
+        self.guards = guards
 
     def execute(
         self,
@@ -29,8 +33,8 @@ class Effects:
         handoff = self.handoff(pending, state, data, path)
         return dict(self.turns(handoff))
 
-    @staticmethod
     def handoff(
+        self,
         pending: Mapping[str, object],
         state: str,
         data: Mapping[str, object],
@@ -43,6 +47,7 @@ class Effects:
             tuple(path),
             operation=str(pending["id"]),
             call_id=pending.get("call_id"),  # type: ignore[arg-type]
+            guards=self.guards(),
         )
 
     def reserve(

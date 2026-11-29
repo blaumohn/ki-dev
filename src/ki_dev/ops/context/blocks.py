@@ -17,7 +17,9 @@ from collections.abc import (
     Iterable,
     Sequence,
 )
+from typing import cast
 
+from ki_dev.flow.answer_choice import answer_effect, choose_answer
 from ki_dev.flow.model import Flow, FlowError, Transition, Turn
 from ki_dev.flow.templates import lines as lines_of
 from ki_dev.flow.templates import render, text
@@ -166,15 +168,16 @@ def next_step_lines(
 ) -> list[str]:
     """Übergabe an den Menschen als Boten: Folgeschritte aus dem
     Ablauf mit eingesetzter Bead-ID; ``events`` beschränkt sie auf die
-    Übergänge eines Urteils. Je Ereignis steht eine Kante: unter
-    mehreren die erste, deren Wächter alle in ``guards`` gelten, sonst
-    die erste."""
+    Übergänge eines Urteils. Je Ereignis steht die Kante, die die
+    Antwort nähme (``guards``: geltende Wächter), mit ihrer Wirkung;
+    gilt keine, das Ziel der Eskalation oder der ersten Kante mit
+    Abweisung."""
     wanted = None if events is None else set(events)
     lines = [
         f"Hinweis für den Menschen: Zustand {state}; Folgeschritte "
         f"laut {flow.name}.toml (Adapter manual, du trägst sie weiter):"
     ]
-    by_event: dict[str, list[Transition]] = {}
+    answers: dict[str, None] = {}
     for transition in flow.outgoing(state):
         # Lebenszyklus des Runners und Eskalationen sind keine
         # Antwortmöglichkeiten der bearbeitenden Sitzung.
@@ -184,15 +187,15 @@ def next_step_lines(
             continue
         if wanted is not None and transition.event not in wanted:
             continue
-        by_event.setdefault(transition.event, []).append(transition)
-    for edges in by_event.values():
-        transition = next(
-            (edge for edge in edges if set(edge.cond) <= set(guards)),
-            edges[0],
+        answers[transition.event] = None
+    for event in answers:
+        choice = choose_answer(
+            flow, state, event, set(guards).__contains__,
+            escalations=False,
         )
-        command = (transition.hint or "").replace("{bead}", bead)
+        target = cast(Transition, choice.shown).target
         lines.append(
-            f"- {transition.event} → {transition.target}: {command}"
+            f"- {event} → {target}: {answer_effect(choice, bead)}"
         )
     return lines
 

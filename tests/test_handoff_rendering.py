@@ -123,7 +123,9 @@ def test_rendering_rereads_issue_but_vets_criteria_once():
     with pytest.raises(BeadInputInvalidError, match="ohne \\[\\[tests"):
         _review_rendering(
             _stand("Stand", UNCOVERED), criteria_checks=()
-        ).text("materialize.review", {}, [])
+        ).text(
+            "materialize.review", {}, [], guards=frozenset()
+        )
 
     rendering = _review_rendering(
         _stand("Erster Stand", "1. [error] Fehler gemeldet"),
@@ -131,5 +133,6 @@ def test_rendering_rereads_issue_but_vets_criteria_once():
         criteria_checks=(),
     )
     review = "materialize.review"
-    assert "Erster Stand" in rendering.text(review, {}, [])
-    assert "Zweiter Stand" in rendering.text(review, {}, [])
+    no = frozenset()
+    assert "Erster Stand" in rendering.text(review, {}, [], guards=no)
+    assert "Zweiter Stand" in rendering.text(review, {}, [], guards=no)

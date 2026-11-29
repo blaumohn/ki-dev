@@ -121,7 +121,11 @@ def test_review_states_are_the_review_of_their_phase(phase):
 
 def test_hint_inserts_bead_and_lists_session_answers():
     graph = FLOWS["graph"]
-    lines = next_step_lines(graph.flow, "graph.review", "b-7")
+    # Wächter einer ersten Runde: Runden und Versuche übrig.
+    lines = next_step_lines(
+        graph.flow, "graph.review", "b-7",
+        guards=frozenset({"rounds_left", "attempts_left"}),
+    )
     assert lines[0].startswith("Hinweis für den Menschen: Zustand")
     assert "laut graph.toml" in lines[0]
     assert len(lines) == 5  # PASS und die drei Befundklassen

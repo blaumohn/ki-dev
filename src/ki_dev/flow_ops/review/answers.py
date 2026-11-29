@@ -78,6 +78,7 @@ from ki_dev.runner.review_output import (
 
 REVIEW_KIND = "review"
 MACHINE_KIND = "machine"
+DECISION_KIND = "decision"
 WRITE_KINDS = ("write", "correction")
 
 # Laufdaten des Musters neben denen der Wächter (model.py).
@@ -224,7 +225,6 @@ class ReviewOps:
                 else phase_feedback_limit(self.flow.flow, base.state)
             ),
             pass_allowed=self._pass_allowed(data),
-            guards=check_guards(dict(data)),
             verdict=(
                 None
                 if verdict is None
@@ -234,7 +234,9 @@ class ReviewOps:
             preflight_skip=control.get("skip", {}),
         )
         answered = self._answered(path)
-        if answered is None:
+        # Am Entscheidungshalt nennen die Folgeschritte die Antworten
+        # des haltenden Zustands, nicht das Urteil davor.
+        if answered is None or self._kind(base.state) == DECISION_KIND:
             return subject
         return replace(
             subject, state=answered.source, events=(answered.event,)

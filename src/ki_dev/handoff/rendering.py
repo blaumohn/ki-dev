@@ -58,10 +58,12 @@ class Rendering:
         path: Sequence[Transition],
         attempt: str | None = None,
         *,
+        guards: frozenset[str],
         answered_handoff: bool = True,
     ) -> str | None:
         """Übergabe in ``state`` nach dem Weg ``path``; ``None``, wenn
-        der Ablauf dort keine bestimmt (Ende ohne Nachricht)."""
+        der Ablauf dort keine bestimmt (Ende ohne Nachricht).
+        ``guards`` sind die am Laufmodell geltenden Wächter."""
         declared = _declared_turn(self.flow, state, path)
         if declared is None:
             return None
@@ -90,6 +92,7 @@ class Rendering:
             ),
             checks=checks,
             data=dict(data),
+            guards=guards,
         )
         self.subject = self.ops.subject(
             base, data, path if answered_handoff else ()

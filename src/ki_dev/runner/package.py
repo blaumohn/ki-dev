@@ -41,6 +41,7 @@ from ki_dev.runner.protocol import (
     TurnFailed,
     compose,
 )
+from ki_dev.runner.session_handoff import held_guards
 
 
 class PackageRunner(PackageStore):
@@ -79,7 +80,9 @@ class PackageRunner(PackageStore):
         self.flow, self.operations, self.store = flow, operations, store
         self.resources = resources
         self.turns = turns
-        self.effects = Effects(operations, turns)
+        self.effects = Effects(
+            operations, turns, lambda: held_guards(flow, self.model)
+        )
         self.model_type = model
         self.input_errors = input_errors
         self.flow_limits = dict(

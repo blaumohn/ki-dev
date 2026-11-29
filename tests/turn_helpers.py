@@ -101,9 +101,11 @@ def render_handoff(
     flow: ReviewFlow | None = None,
     reading_hint: str | None = None,
     report: PreflightReport | None = None,
+    guards: frozenset[str] = frozenset(),
 ) -> str:
     """Übergabe des validierten Zustands. Ohne ``flow`` der
-    mitgelieferte Ablauf des Zustands."""
+    mitgelieferte Ablauf des Zustands; ``guards`` sind die geltenden
+    Wächter."""
     flow = flow or phase_flow(state)
     require_valid(issue, flow.flow, state)
     subject = TurnInput(
@@ -114,6 +116,7 @@ def render_handoff(
         reading_hint=reading_hint,
         report=report,
         checks=TEST_CHECKS,
+        guards=guards,
     )
     turn = state_turn(flow.flow, state)
     if not guidelines:
@@ -131,6 +134,7 @@ def render_base_handoff(
     *,
     reading_hint: str | None = None,
     max_chars: int | None = None,
+    guards: frozenset[str] = frozenset(),
 ) -> str:
     """Nur die Basis: ohne Leitlinien und ohne Bericht."""
     return render_handoff(
@@ -138,6 +142,7 @@ def render_base_handoff(
         state,
         base_max_chars=max_chars,
         reading_hint=reading_hint,
+        guards=guards,
     )
 
 

@@ -346,7 +346,9 @@ def test_edge_turn_selects_its_own_role(tmp_path, monkeypatch):
         lambda: issue, flow, load_package_ops(flow),
         guideline_choice(flow),
     )
-    text = rendering.text(edge.target, {}, [edge])
+    text = rendering.text(
+        edge.target, {}, [edge], guards=frozenset()
+    )
     assert _ids(rendering.subject.guidelines) == ["graph-task"]
     assert "Q0:graph-task" in text
     assert "Q0:graph-review" not in text
@@ -387,7 +389,9 @@ def test_again_handoff_ends_with_again_block(
         lambda: issue, flow, load_package_ops(flow),
         guideline_choice(flow),
     )
-    text = rendering.text(f"{phase}.review", {}, [edge])
+    text = rendering.text(
+        f"{phase}.review", {}, [edge], guards=frozenset()
+    )
     selected = select_guidelines(
         load_guidelines(tmp_path), f"{phase}.again"
     )

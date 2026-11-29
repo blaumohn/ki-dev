@@ -46,6 +46,7 @@ from ki_dev.runner.bound import BoundOperations
 from ki_dev.runner.dispatch import Dispatch, role_of
 from ki_dev.runner.handoff import Handoff
 from ki_dev.runner.package import PackageRunner
+from ki_dev.runner.session_handoff import held_guards
 
 
 class Output(NamedTuple):
@@ -166,7 +167,8 @@ class Package:
     ) -> Mapping[str, object]:
         """Ein Lauf nur für diesen Aufruf, ab ``request.position`` mit
         den Laufdaten aus früheren Antworten."""
-        data: dict[str, object] = {}
+        # Wie beim Start über die CLI kennt der Lauf seinen Bead.
+        data: dict[str, object] = {"bead_id": request.bead_id}
         for state, raw in request.earlier:
             data.update(self.earlier(state, raw, data))
         # Eine vorliegende manuelle Antwort vor dem Runner prüfen:
@@ -195,12 +197,15 @@ class Package:
                 flow_limits_schema=self.ops.flow_limits_schema,
             )
             try:
-                return runner.start(data, request.position)
+                result = runner.start(data, request.position)
             except TransitionNotAllowed as exc:
                 # Ohne Antwort dieses Aufrufs ist es ein Programmfehler.
                 if self.answered is None:
                     raise
                 raise self._refused(*self.answered) from exc
+            # Wächter am Laufmodell für die Ausgabe nach dem Lauf.
+            guards = held_guards(self.flow, runner.model)
+            return {**result, "guards": guards}
 
     def _refused(self, state: str, event: str) -> AnswerError:
         """Die Kantenwahl der Bibliothek wies das Ereignis der Antwort
@@ -252,7 +257,8 @@ class Package:
             if messenger.answer is not None:
                 return ""
             return rendering.text(
-                handoff.state, handoff.data, handoff.path
+                handoff.state, handoff.data, handoff.path,
+                guards=handoff.guards,
             ) or ""
 
         def read(handoff: Handoff, raw: str) -> tuple[dict, str]:
@@ -315,7 +321,8 @@ def _output(
         # in tests/test_package_projection.py, Ende des Ablaufs).
         state = path[-1].target if path else state
         data = cast(Mapping[str, object], result["data"])
-        text = rendering.text(state, data, path) or (
+        guards = cast(frozenset[str], result["guards"])
+        text = rendering.text(state, data, path, guards=guards) or (
             f"Ende: {state} (keine weitere Übergabe)\n"
         )
     subject = rendering.subject

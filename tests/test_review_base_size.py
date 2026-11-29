@@ -3,7 +3,9 @@
 import pytest
 
 from ki_dev.flow.model import load_flow
+from ki_dev.flow_ops.review.model import FLOW_LIMITS, FinalizationModel
 from ki_dev.ops.context.bead_input import BeadInput
+from ki_dev.runner.session_handoff import held_guards
 from tests.turn_helpers import render_base_handoff
 
 FIXED_MAX_CHARS = 3000
@@ -15,12 +17,19 @@ ANSWER_KEYS = (
 
 @pytest.fixture(name="handoff")
 def _handoff():
-    """Basis ohne Eltern, Rückmeldung, Leitlinien und Bericht."""
+    """Basis ohne Eltern, Rückmeldung, Leitlinien und Bericht, mit
+    den Wächtern einer ersten Runde nach grünem Vorlauf."""
+    model = FinalizationModel(
+        None, {"facts": ["full_checks"]}, {"flow": FLOW_LIMITS},
+    )
     issue = BeadInput(
         id="x-1", title="Kurz", description="A", design="D",
         acceptance_criteria="1. [error] F",
     )
-    return render_base_handoff(issue, "implement.review")
+    return render_base_handoff(
+        issue, "implement.review",
+        guards=held_guards(load_flow("implement"), model),
+    )
 
 
 def test_fixed_review_text_stays_within_limit(handoff):

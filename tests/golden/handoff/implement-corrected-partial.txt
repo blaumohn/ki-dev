@@ -18,5 +18,5 @@ Hinweis für den Menschen: Zustand implement.review; Folgeschritte laut implemen
 - fix → implement.correction: Befunde an den Umsetzer (implementer)
 - source → source: offene Fragen in einer Planungssitzung klären
 - decision → implement.decision: wähle: accept, approve, correct oder source
-- PASS → implement.freeze: Finalisierung läuft mit `ki-dev -f implement resume RUN`
+- PASS → implement.freeze: abgewiesen, Wächter gilt nicht: checks_deferred, full_checks
 --- stderr ---
