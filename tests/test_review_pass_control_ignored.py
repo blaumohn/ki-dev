@@ -42,6 +42,7 @@ def test_pass_drops_controls_without_config(
     update, event = ReviewOps(FLOW)._verdict(
         json.dumps(answer),
         SimpleNamespace(issue=ISSUE, checks=None),
+            "implement.review",
     )
     assert event == "PASS"
     assert update["control"] == {"args": {}, "skip": {}}
@@ -56,6 +57,7 @@ def test_pass_without_controls_has_no_notice(controls):
     update, event = ReviewOps(FLOW)._verdict(
         json.dumps(_answer("PASS", **controls)),
         SimpleNamespace(issue=ISSUE, checks=None),
+            "implement.review",
     )
     assert event == "PASS"
     assert update["observations"] == []
@@ -67,6 +69,7 @@ def test_pass_still_rejects_wrong_control_types(field):
         ReviewOps(FLOW)._verdict(
             json.dumps(_answer("PASS", **{field: None})),
             SimpleNamespace(issue=ISSUE, checks=None),
+            "implement.review",
         )
 
 

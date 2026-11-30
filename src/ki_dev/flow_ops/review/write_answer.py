@@ -8,12 +8,21 @@ from jsonschema import Draft202012Validator
 from ki_dev.flow.model import Flow
 from ki_dev.handoff.boundary import feedback_limit
 from ki_dev.handoff.package import AnswerError
+from ki_dev.review_decision import DEFAULT_REVIEW_DETAIL_MAX_CHARS
 
 
 def phase_feedback_limit(flow: Flow, state: str) -> int:
     limits = flow.phase_feedback.get(state.partition(".")[0], {})
     limit = limits.get(flow.state(state).kind, limits.get("write"))
     return feedback_limit() if limit is None else limit
+
+
+def review_detail_limit(flow: Flow, state: str) -> int:
+    """Grenze von ``detail`` im Review-Zustand ``state``:
+    ``[phase.feedback] review`` seiner Phase, sonst der Standard des
+    Antwortvertrags; nie die Grenze der Schreibrückmeldung."""
+    limits = flow.phase_feedback.get(state.partition(".")[0], {})
+    return limits.get("review", DEFAULT_REVIEW_DETAIL_MAX_CHARS)
 
 
 def read_write(raw: str, schema: dict) -> tuple[dict, str]:

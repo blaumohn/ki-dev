@@ -79,6 +79,10 @@ source = ["imported"]
 [write_event.blocked]
 feedback = "required"
 
+# detail einer Review-Antwort hat höchstens [phase.feedback] review
+# Zeichen (sonst DEFAULT_REVIEW_DETAIL_MAX_CHARS, review_decision.py),
+# damit Korrektur und Halt unter base_max_chars bleiben. Passt der
+# Befund nicht, urteilt der Reviewer mit source/decision zum Zuschnitt.
 [finding_class.fix]
 verdict = "CHANGES"
 text = "aus vorhandenen Quellen korrigierbar"

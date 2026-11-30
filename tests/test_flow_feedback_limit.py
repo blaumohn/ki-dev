@@ -150,3 +150,18 @@ def test_null_character_is_protocol_error(
     )
     with pytest.raises(ProtocolError, match="Antwort abgeschnitten"):
         dispatch(Handoff(state, "attempt", {}, operation="ask"))
+
+
+@pytest.mark.parametrize("value", [5000, 6000, 0, 1500.0, "secret"])
+def test_invalid_review_limit_fails_loading(
+    tmp_path, monkeypatch, value
+):
+    project(tmp_path)
+    monkeypatch.chdir(tmp_path)
+    raw = read_raw("investigate")
+    raw["phase"][0]["feedback"]["review"] = value
+    with pytest.raises(FlowError) as error:
+        parse_flow(raw)
+    message = str(error.value)
+    assert "feedback.review" in message
+    assert "secret" not in message

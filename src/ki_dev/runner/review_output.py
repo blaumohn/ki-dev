@@ -39,15 +39,20 @@ def parse_planning_answer(
     refs: Collection[str],
     extra_properties: Mapping[str, dict],
     check: Callable[[ReviewVerdict, Mapping[str, object]], None],
+    *,
+    detail_limit: int,
 ) -> PlanningAnswer:
     """Den gemeinsamen Kern aus review_decision samt optionaler Felder
-    (``extra_properties``) prüfen;
+    (``extra_properties``, ``detail`` höchstens ``detail_limit``
+    Zeichen) prüfen;
     ``check`` prüft Urteil und Zusatzfelder gegen die Außenwelt des
     Aufrufers. Danach wird CHANGES an die Abnahmekriterien ``refs``
     gebunden. Vertragsfehler werden AgentProtocolError."""
     try:
         value = load_json_object(raw)
-        verdict = parse_verdict(value, flow, extra_properties)
+        verdict = parse_verdict(
+            value, flow, extra_properties, detail_limit=detail_limit
+        )
         extras = {
             k: v for k, v in value.items() if k not in CORE_FIELDS
         }

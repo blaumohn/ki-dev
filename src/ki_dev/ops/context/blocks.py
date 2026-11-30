@@ -66,6 +66,15 @@ def _judgement(turn: TurnInput) -> str:
     return turn.flow.verdict(_verdict(turn).event).value
 
 
+def _answer(turn: TurnInput) -> str:
+    """Antwortblock des Reviews mit der Grenze von ``detail``."""
+    if turn.review_detail_limit is None:
+        raise MissingTurnData("review_detail_limit")
+    return render(
+        TEXTS, "answer-json", detail_limit=turn.review_detail_limit
+    )
+
+
 def _detail(turn: TurnInput) -> str:
     return one_line(_verdict(turn).detail)
 
@@ -75,7 +84,7 @@ FIELDS: dict[str, Callable[[TurnInput], object]] = {
     "common": lambda _turn: text(TEXTS, "common"),
     "rules": lambda _turn: text(TEXTS, "review-rules"),
     "output": _output,
-    "answer": lambda _turn: text(TEXTS, "answer-json"),
+    "answer": _answer,
     "answer_done": lambda _turn: text(TEXTS, "answer-done"),
     "limit": lambda turn: turn.feedback_limit,
     "event": lambda turn: _verdict(turn).event,

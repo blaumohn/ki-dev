@@ -4,7 +4,7 @@ Empfänger: Review-Agent (bisherige, vom Schreibagenten getrennte Sitzung)
 Reviewziel: map
 Bead: x-1 - Titel [red]rot[/red]
 
-Erneute Prüfung nach Korrekturen: Prüfe fachlich, ob die Korrekturen die früheren Befunde beheben und bei Quellenabdeckung, Fundstellen und bewahrten Einschränkungen keine neuen Abweichungen entstanden sind. Starte selbst keine Prüfwerkzeuge oder Folgemodelle; du hast keine automatische Autorität gegenüber dem Schreibagenten und schließt nichts automatisch. Ausgabe: PASS oder die stärkste Befundklasse. Zum Schluss genau ein JSON-Objekt {"event": …, "detail": …, "requirement_ref": …}: event ist das Ergebnis (PASS oder eine Befundklasse), requirement_ref ist immer vorhanden: bei fix "AC<n>", sonst null. Der Mensch gibt es als Antwort dieses Zustands an ki-dev weiter.
+Erneute Prüfung nach Korrekturen: Prüfe fachlich, ob die Korrekturen die früheren Befunde beheben und bei Quellenabdeckung, Fundstellen und bewahrten Einschränkungen keine neuen Abweichungen entstanden sind. Starte selbst keine Prüfwerkzeuge oder Folgemodelle; du hast keine automatische Autorität gegenüber dem Schreibagenten und schließt nichts automatisch. Ausgabe: PASS oder die stärkste Befundklasse. Am Ende als Antwort dieses Zustands genau ein JSON-Objekt: event PASS oder Befundklasse; requirement_ref ist immer vorhanden, bei fix "AC<n>", sonst null; detail ≤ 2000 Zeichen, sonst source (zuerst Kartierung) oder decision (Teilung) mit kurzem Urteil zum Laufzuschnitt.
 
 Empfänger und Befundkontext verantwortest du, auch den Stand seit dem Vorlauf (ki-dev prüft ihn nicht nach); Schließen und weitere Schritte entscheidest du selbst.
 

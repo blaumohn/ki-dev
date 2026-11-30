@@ -11,7 +11,13 @@ from ki_dev.flow.templates import text
 from ki_dev.flow_ops.review import baseline
 from ki_dev.handoff import projection
 from ki_dev.ops.context.bead_input import BeadInput
-from ki_dev.review_decision import ReviewContractError, parse_verdict
+from ki_dev.review_decision import (
+    DEFAULT_REVIEW_DETAIL_MAX_CHARS as LIMIT,
+)
+from ki_dev.review_decision import (
+    ReviewContractError,
+    parse_verdict,
+)
 from ki_dev.runner.turns import declared_turns
 from tests.turn_helpers import project_turn
 
@@ -91,9 +97,10 @@ def test_missing_rule_by_rule_is_a_contract_error(package):
     with pytest.raises(
         ReviewContractError, match=r"answers\.rule_by_rule",
     ):
-        parse_verdict(answer, flow)
+        parse_verdict(answer, flow, detail_limit=LIMIT)
     answer["answers"] = {"rule_by_rule": "1. erfüllt\n2. erfüllt"}
-    assert parse_verdict(answer, flow).event == "PASS"
+    verdict = parse_verdict(answer, flow, detail_limit=LIMIT)
+    assert verdict.event == "PASS"
 
 
 def test_package_is_data_and_has_every_declared_template(package):

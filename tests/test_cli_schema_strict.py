@@ -9,7 +9,12 @@ from jsonschema import Draft202012Validator
 from ki_dev.flow.model import load_flow
 from ki_dev.flow_ops.review.cli_form import strict_violations
 from ki_dev.handoff.package import AnswerError, load_package_ops
-from ki_dev.review_decision import cli_schema
+from ki_dev.review_decision import (
+    DEFAULT_REVIEW_DETAIL_MAX_CHARS as LIMIT,
+)
+from ki_dev.review_decision import (
+    cli_schema,
+)
 
 
 @pytest.fixture
@@ -26,7 +31,9 @@ def test_all_implement_turn_schemas_are_strict(package):
     assert set(package.output_schemas) == turn_states
     for state, schema in package.output_schemas.items():
         assert strict_violations(schema) == [], state
-    assert strict_violations(cli_schema(flow)) == []
+    assert strict_violations(
+        cli_schema(flow, LIMIT)
+    ) == []
 
 
 @pytest.mark.parametrize("state", ["implement", "implement.correction"])
