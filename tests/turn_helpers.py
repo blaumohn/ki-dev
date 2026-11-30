@@ -7,13 +7,14 @@ from collections.abc import Sequence
 from dataclasses import replace
 from pathlib import Path
 
-from ki_dev.flow.model import Turn, load_flow_file
+from ki_dev.flow.model import Flow, Turn, load_flow_file
 from ki_dev.flow.package import find_flow
 from ki_dev.flow.review_flow import (
     ReviewFlow,
     load_review_flow,
     review_flow_files,
 )
+from ki_dev.flow_ops.review.write_answer import review_detail_limit
 from ki_dev.handoff.boundary import guideline_choice
 from ki_dev.handoff.options import (
     NO_PREFLIGHT_OPTIONS,
@@ -101,9 +102,11 @@ def render_handoff(
     flow: ReviewFlow | None = None,
     reading_hint: str | None = None,
     report: PreflightReport | None = None,
+    guards: frozenset[str] = frozenset(),
 ) -> str:
     """Übergabe des validierten Zustands. Ohne ``flow`` der
-    mitgelieferte Ablauf des Zustands."""
+    mitgelieferte Ablauf des Zustands; ``guards`` sind die geltenden
+    Wächter."""
     flow = flow or phase_flow(state)
     require_valid(issue, flow.flow, state)
     subject = TurnInput(
@@ -114,6 +117,8 @@ def render_handoff(
         reading_hint=reading_hint,
         report=report,
         checks=TEST_CHECKS,
+        guards=guards,
+        review_detail_limit=_detail_limit(flow.flow, state),
     )
     turn = state_turn(flow.flow, state)
     if not guidelines:
@@ -125,12 +130,21 @@ def render_handoff(
     return hand_over(flow.flow, turn, subject, base_max_chars)
 
 
+def _detail_limit(flow: Flow, state: str) -> int | None:
+    """Wie ``ReviewOps.subject``: die Grenze von detail nur im
+    Review-Zustand."""
+    if flow.state(state).kind != "review":
+        return None
+    return review_detail_limit(flow, state)
+
+
 def render_base_handoff(
     issue: BeadInput,
     state: str,
     *,
     reading_hint: str | None = None,
     max_chars: int | None = None,
+    guards: frozenset[str] = frozenset(),
 ) -> str:
     """Nur die Basis: ohne Leitlinien und ohne Bericht."""
     return render_handoff(
@@ -138,6 +152,7 @@ def render_base_handoff(
         state,
         base_max_chars=max_chars,
         reading_hint=reading_hint,
+        guards=guards,
     )
 
 
@@ -171,6 +186,7 @@ def render_review_turn(
         report=report,
         feedback=feedback,
         pass_allowed=pass_allowed,
+        review_detail_limit=_detail_limit(flow.flow, f"{phase}.review"),
     )
     turn = turn_after(flow, f"{phase}.correction", "done")
     return hand_over(flow.flow, turn, subject)

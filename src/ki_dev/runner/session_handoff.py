@@ -6,6 +6,7 @@ import json
 import shlex
 from collections.abc import Mapping
 
+from ki_dev.flow.answer_choice import answer_effect, choose_answer
 from ki_dev.flow.binding import BindingError, validate
 from ki_dev.flow.contract import Flow
 from ki_dev.run_store import RunStore
@@ -122,19 +123,15 @@ def _check_answer_guards(
     flow: Flow, model, state: str, event: str, *, hint: str = "",
 ) -> None:
     """Antworten abweisen, deren Kanten kein Wächter zulässt."""
-    failed: set[str] = set()
-    for transition in flow.candidates(state, event):
-        unmet = [
-            name for name in transition.cond
-            if bool(getattr(model, name.removeprefix("!"))())
-            == name.startswith("!")
-        ]
-        if not unmet:
-            return
-        failed.update(unmet)
+    choice = choose_answer(
+        flow, state, event, lambda name: bool(getattr(model, name)()),
+        escalations=True,
+    )
+    if choice.transition is not None:
+        return
     raise ValueError(
         f"Antwort in {state}: Ereignis {event} abgewiesen, "
-        f"Wächter gilt nicht: {', '.join(sorted(failed))}{hint}"
+        f"Wächter gilt nicht: {', '.join(choice.unmet)}{hint}"
     )
 
 
@@ -164,6 +161,38 @@ def next_command(
         "waiting": " --answer ANTWORT_JSON",
     }[status]
     return command + suffix
+
+
+def held_guards(flow: Flow, model) -> frozenset[str]:
+    """Wächter des Ablaufs, die am Laufmodell gelten; die Laufdaten
+    bleiben unverändert."""
+    names = {
+        name.removeprefix("!")
+        for transition in flow.transitions
+        for name in transition.cond
+    } | set(flow.vocabulary.guards)
+    return frozenset(
+        name for name in names if bool(getattr(model, name)())
+    )
+
+
+def answer_effects(
+    flow: Flow, state: str, schema: dict, model, bead: str | None,
+) -> dict[str, str]:
+    """Wirkung je Ereignis des Antwortschemas, in dessen Reihenfolge."""
+    held = held_guards(flow, model)
+    event_schema = schema.get("properties", {}).get("event", {})
+    events = event_schema.get("enum", [])
+    return {
+        event: answer_effect(
+            choose_answer(
+                flow, state, event, held.__contains__,
+                escalations=False,
+            ),
+            bead,
+        )
+        for event in events
+    }
 
 
 def build_handoff(

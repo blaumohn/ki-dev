@@ -13,7 +13,12 @@ from ki_dev.adapter.executors import (
 from ki_dev.flow.model import FlowError, load_flow
 from ki_dev.flow_ops.review.answers import ReviewOps
 from ki_dev.handoff.package import load_package_ops
-from ki_dev.review_decision import cli_schema
+from ki_dev.review_decision import (
+    DEFAULT_REVIEW_DETAIL_MAX_CHARS as LIMIT,
+)
+from ki_dev.review_decision import (
+    cli_schema,
+)
 from ki_dev.runner import cli
 from tests.agent_session_factory import agent_session
 from tests.executor_specs import LOCAL
@@ -72,7 +77,9 @@ def test_package_passes_schema_and_access_to_executor(
     schemas = load_package_ops(flow).output_schemas
     assert writing.output_schema == schemas["implement"]
     assert reviewing.access == Access.READ
-    assert reviewing.output_schema == cli_schema(flow)
+    assert reviewing.output_schema == cli_schema(
+        flow, LIMIT
+    )
     assert reviewing.session_id == "recorded"
     assert writing.workdir == reviewing.workdir == project
 

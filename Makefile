@@ -4,6 +4,8 @@
 #   make setup          venv, ki-dev und bd anlegen
 #   make setup-agents   geprüfte Claude-CLI nach .venv/bin (braucht npm)
 #   make setup-runtime  eigenes Betriebs-venv und ~/.local/bin/ki-dev
+#   make runtime-list   installierte Runtime-Versionen, aktive mit *
+#   make runtime-use VERSION=ID  current auf eine fertige Version umschalten
 #   make beispiel       Beispiel rounding ohne Agenten und Konten vorführen
 #   make demo           Mock-Lauf ohne Anbieterzugang
 #   make test           Tests und Lint
@@ -29,13 +31,33 @@ IMAGE_PRUNE := docker image prune -f --filter label=ki-dev.image=readme-check
 help:
 	@sed -n '1,/^$$/s/^# \{0,1\}//p' $(firstword $(MAKEFILE_LIST))
 
-.PHONY: setup setup-agents setup-runtime beispiel demo test spec-test readme-check readme-live readme-render readme-accept beads-comments-lint clean
+.PHONY: setup setup-agents setup-runtime runtime-list runtime-use beispiel demo test spec-test readme-check readme-live readme-render readme-accept beads-comments-lint clean
 
 setup: .venv/bin/ki-dev setup-bd
 
-# Explizites Update nur ohne aktive oder pausierte ki-dev-Läufe.
+# Baut eine neue Version unter DATA/versions/ID (venv und Launcher) und
+# schaltet erst nach erfolgreichem Bau den Verweis DATA/current um; keine
+# Sperre, laufende Läufe behalten ihre Version. Die Ausgabe nennt den
+# Rückfallbefehl auf die vorige Version. Alte Versionen bleiben liegen,
+# bis bd:mloz.3 sie bereinigt. Anzeige mit make runtime-list, Umschalten
+# mit make runtime-use VERSION=ID.
 setup-runtime:
 	bash scripts/setup-runtime.sh
+
+# Python des Repo-venv, nicht DATA/current: Ältere Versionen kennen nur
+# write und activate. Kennungsmuster und Ablage prüft runtime_version.
+runtime-list: .venv/bin/ki-dev
+	@"$(BIN)/python" -m ki_dev.runtime_version list
+
+runtime-use: .venv/bin/ki-dev
+	@"$(BIN)/python" -m ki_dev.runtime_version use "$(VERSION)"
+
+# Fehlende VERSION beim Einlesen melden, vor jeder Voraussetzung.
+ifneq ($(filter runtime-use,$(MAKECMDGOALS)),)
+ifeq ($(strip $(VERSION)),)
+$(error runtime-use braucht VERSION=ID (Liste: make runtime-list))
+endif
+endif
 
 .venv/bin/ki-dev:
 	python3 -m venv .venv

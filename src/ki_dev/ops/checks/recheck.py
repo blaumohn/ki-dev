@@ -13,9 +13,9 @@ from plumbum import ProcessTimedOut
 
 from ki_dev.deltas import HOST_GIT
 from ki_dev.flow.binding import OperationSpec
+from ki_dev.process_text import clean
 
 from .preflight import _program
-from .preflight_output import _clean
 
 RECHECK = "checks.recheck"
 _MAX_LINES = 20
@@ -253,7 +253,7 @@ def _finished(exit_code: int, stdout: str) -> dict[str, object]:
     lines = stdout.splitlines()[:_MAX_LINES]
     return {
         "event": "wrong",
-        "wrong": [_clean(line) for line in lines],
+        "wrong": [clean(line) for line in lines],
     }
 
 

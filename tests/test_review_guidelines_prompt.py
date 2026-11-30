@@ -1,5 +1,6 @@
 """Der Review-Auftrag verweist auf die mitgelieferten Leitlinien."""
 
+from ki_dev.flow_ops.review.write_answer import review_detail_limit
 from ki_dev.handoff.turn import hand_over, require_valid
 from ki_dev.ops.context.bead_input import BeadInput
 from ki_dev.ops.context.blocks import state_turn
@@ -21,7 +22,10 @@ def _review_handoff(guidelines):
     flow = phase_flow("implement.review").flow
     state = "implement.review"
     require_valid(issue, flow, state)
-    subject = TurnInput(issue, flow, state, guidelines=guidelines)
+    subject = TurnInput(
+        issue, flow, state, guidelines=guidelines,
+        review_detail_limit=review_detail_limit(flow, state),
+    )
     return hand_over(flow, state_turn(flow, state), subject)
 
 

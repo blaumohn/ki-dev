@@ -35,6 +35,14 @@ effort = "low"
 name = "tests"
 argv = ["python3", "tests.py"]
 
+  # Optional [[prepare]] with argv = ["npm", "ci"]: build preparation in
+  # the container before the first agent call. Requires [container], runs
+  # only at start; resume does not repeat it.
+
+  # Optional [ignored_files] with source = "~/edv/werk/repo" and
+  # paths = [".ki-dev"]: copy Git-ignored repo parameters from source
+  # into the build at start; differing targets abort.
+
 [flow_limits]
 changes_rounds = 2              # at most two correction rounds
 

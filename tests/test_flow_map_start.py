@@ -38,7 +38,11 @@ def _issue(source_refs):
 def project(tmp_path, monkeypatch):
     work = tmp_path / "work"
     work.mkdir()
-    _preflight_project(work, checks="[]")
+    # Gültige Prüfliste: materialize zeigt sie im Baustein
+    # criteria_commands, eine leere Tabelle wäre ungültig.
+    _preflight_project(
+        work, checks='[{name="tests", argv=["true"], timeout_s=5}]',
+    )
     write_guidelines(work)
     monkeypatch.chdir(tmp_path)
     monkeypatch.setattr(cli, "_finalizer", lambda _: StaticFinalizer())

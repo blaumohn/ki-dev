@@ -1,0 +1,9 @@
+Befehle in den Abnahmekriterien: Jeder Befehl und jeder einzelne
+Testpfad in Backticks in `acceptance_criteria` braucht einen passenden
+Prüfeintrag. Sonst hält der Start eines Ablaufs mit Vorlauf vor dem
+ersten Aufruf. Wortlaut ohne Prüfzweck (etwa Ausgabetexte) ohne
+Backticks schreiben, Prüfbefehle im `design` nennen.
+Wirksame Prüfeinträge aus ${source}:
+${checks}
+Abgleich mit dem aktuellen Stand der Kriterien:
+${findings}

@@ -22,6 +22,7 @@ from ki_dev.runner.pre_turn import retry_blocker
 from ki_dev.runner.protocol import RUN_DOC, ProtocolError
 from ki_dev.runner.record_contract import RECORD_SCHEMA, record_limits
 from ki_dev.runner.session_handoff import (
+    answer_effects,
     answers_in_halt,
     build_handoff,
     escalation_answer_schema,
@@ -263,6 +264,12 @@ class PackageStore:
                     schema = schemas.get(self.state)
                 if schema is not None:
                     note["output_schema"] = schema
+                    effects = answer_effects(
+                        self.flow, self.state, schema, self.model,
+                        self.data.get("bead_id"),
+                    )
+                    if effects:
+                        note["answer_effects"] = effects
                 self.store.write_handoff(
                     handoff_id,
                     note,

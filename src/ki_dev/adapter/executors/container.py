@@ -16,6 +16,7 @@ from typing import ClassVar
 from uuid import uuid4
 
 from ki_dev.deltas import HOST_GIT, run_command
+from ki_dev.runtime_version import read_runtime
 
 from .contract import TurnResult, TurnStatus
 from .process import DEFAULT_TIMEOUT_S, run_cli_turn
@@ -26,14 +27,27 @@ CALL_FILES = "ki-dev-calls"
 
 
 def default_launcher() -> Path:
-    """Der Launcher, den ``make setup-runtime`` installiert."""
+    """Launcher der eigenen Runtime-Version aus ``make setup-runtime``.
+
+    Ohne Marker neben dem venv (``.venv`` aus ``make setup``) gilt die
+    aktive Version: ``current`` wird hier einmal auf den Versionsordner
+    aufgelöst, damit ein späteres Umschalten den Launcher des Prozesses
+    nicht austauscht. Fehlt ``current``, bleibt der Pfad unaufgelöst und
+    der Aufrufer meldet den fehlenden Launcher.
+    """
+    runtime = read_runtime(Path(sys.prefix).resolve())
+    if runtime is not None:
+        return runtime.launcher
     configured = os.environ.get("XDG_DATA_HOME", "")
     data_home = (
         Path(configured)
         if os.path.isabs(configured)
         else Path.home() / ".local/share"
     )
-    return data_home / "ki-dev/agent-container/scripts/agent-container"
+    current = data_home / "ki-dev/current"
+    if current.exists():
+        current = current.resolve()
+    return current / "agent-container/scripts/agent-container"
 
 
 @dataclass(frozen=True)
@@ -44,7 +58,8 @@ class ContainerProcess:
     nicht in den Container. ``image`` wählt das Image des Launchers für
     jeden Aufruf; der Prozess liest dafür keine Umgebung. Der Name je
     Aufruf erlaubt das Entfernen, wenn der Docker-Client stirbt, der
-    Container aber weiterliefe.
+    Container aber weiterliefe. ``mounts`` nennt Mount-Dateien des
+    Launchers (``--mount NAME``); ihre Pfade kennt ki-dev nicht.
     """
 
     version_probe_timeout_s: ClassVar[float] = 60.0
@@ -52,6 +67,7 @@ class ContainerProcess:
     launcher: Path
     image: str
     references: tuple[Path, ...] = ()
+    mounts: tuple[str, ...] = ()
     beads_source: Path | None = None
     worktree_readonly: bool = False
     _visibility: dict[Path, TurnResult | None] = field(
@@ -203,6 +219,8 @@ class ContainerProcess:
             name,
             *[argument for path in self.references
               for argument in ("--mount-ro", str(path))],
+            *[argument for mount in self.mounts
+              for argument in ("--mount", mount)],
             *(["--beads-source", str(self.beads_source)]
               if self.beads_source is not None else []),
             *forwarded,

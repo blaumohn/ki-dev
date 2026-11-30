@@ -14,7 +14,7 @@ Verlangt ein Befund eine Änderung außerhalb des Auftrags, ist er decision, nic
 Nach dem deterministischen Vorlauf starte selbst keine Formatter, Linter, Typprüfer oder Tests, keine Programme, Prüfwerkzeuge oder Folgemodelle. Lesen von Dateien, Diff bleibt erlaubt; beurteile Testqualität und Abdeckung; unzureichende Nachweise sind Befunde.
 Keine Autorität über Umsetzer; nicht korrigieren oder schließen.
 Ausgabe: PASS oder die stärkste Befundklasse; je Befund Anforderungs- oder Codebezug.
-Zum Schluss genau ein JSON-Objekt {"event": …, "detail": …, "requirement_ref": …}: event ist das Ergebnis (PASS oder eine Befundklasse), requirement_ref ist immer vorhanden: bei fix "AC<n>", sonst null. Der Mensch gibt es als Antwort dieses Zustands an ki-dev weiter.
+Am Ende als Antwort dieses Zustands genau ein JSON-Objekt: event PASS oder Befundklasse; requirement_ref ist immer vorhanden, bei fix "AC<n>", sonst null; detail ≤ 2000 Zeichen, sonst source (zuerst Kartierung) oder decision (Teilung) mit kurzem Urteil zum Laufzuschnitt.
 - invalid_input: Ungültige Eingabe je Eingabegrenze (NaN, negativ, fehlende Felder, auch Altfunktionen): Halt, stille Annahme, Ausnahme?
 - fake_only: Welcher neue Code wird nur mit Fakes getestet, nie mit der echten Klasse?
 - open_notes: Was aus den Notizen des Auftrags fehlt?

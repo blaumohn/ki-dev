@@ -75,9 +75,11 @@ from ki_dev.runner.call_ledger import CallLedger
 from ki_dev.runner.container import agent_image, container_process
 from ki_dev.runner.dispatch import Dispatch, role_of
 from ki_dev.runner.history import run_history, status_document
+from ki_dev.runner.ignored_files import copy_ignored_files
 from ki_dev.runner.input_exit import InputRejections
 from ki_dev.runner.meter import Meter
 from ki_dev.runner.package import PackageRunner
+from ki_dev.runner.prepare import prepare_run
 from ki_dev.runner.profile import (
     DEFAULT_CHECK_TIMEOUT_S,
     Profile,
@@ -214,7 +216,7 @@ def start_run(
     overrides = resolve(adapter or [], profile.roles)
     image = (agent_image(profile.container, os.environ)
              if profile.container is not None else None)
-    container_process(profile.container, image)
+    process = container_process(profile.container, image)
     roles = {
         operation.role
         for state in flow.states.values()
@@ -227,11 +229,13 @@ def start_run(
     store = RunStore(runs_dir.resolve(), run_id or uuid.uuid4().hex)
     saved_profile = snapshot(profile)
     with chdir(profile.workdir.resolve()):
+        copy_ignored_files(profile.ignored_files, Path.cwd())
         issue = read_issue(bead_id, Path.cwd())
         runner = _runner(
             flow, apply(profile, overrides), store, issue,
             image=image, rejected=rejected,
         )
+        prepare_run(store, process, profile.prepare, Path.cwd())
         data = {
             "profile": saved_profile,
             "adapter_overrides": overrides,
@@ -322,7 +326,7 @@ def _runner(
         render=rejected.watch(lambda h: rendering.text(
             h.state, h.data,
             h.path or recorded_turn_path(flow, store.load_events()),
-            h.attempt,
+            h.attempt, guards=h.guards,
             answered_handoff=isinstance(
                 agents.get(role_of(flow, h.state)), manual.ManualRelay
             ),

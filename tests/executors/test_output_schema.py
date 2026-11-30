@@ -24,6 +24,9 @@ from ki_dev.adapter.executors.metering import (
 )
 from ki_dev.flow.review_flow import load_review_flow
 from ki_dev.ops.checks.options import CONTROL_SCHEMA
+from ki_dev.review_decision import (
+    DEFAULT_REVIEW_DETAIL_MAX_CHARS as LIMIT,
+)
 from ki_dev.runner.review_output import parse_planning_answer
 
 from .conftest import FakeRunner
@@ -146,7 +149,7 @@ def test_real_claude_answer_passes_the_contract(name, observations):
     value["answers"] = dict.fromkeys(FLOW.review_questions, "geprüft")
     answer = parse_planning_answer(
         json.dumps(value), FLOW, ["AC1"], CONTROL_SCHEMA,
-        lambda *_: None,
+        lambda *_: None, detail_limit=LIMIT,
     )
     assert answer.verdict.event == "PASS"
     assert tuple(answer.extras["observations"]) == observations
@@ -165,7 +168,7 @@ def test_real_codex_answer_passes_the_contract(name, observations):
     value["answers"] = dict.fromkeys(FLOW.review_questions, "geprüft")
     answer = parse_planning_answer(
         json.dumps(value), FLOW, ["AC1"], CONTROL_SCHEMA,
-        lambda *_: None,
+        lambda *_: None, detail_limit=LIMIT,
     )
     assert answer.verdict.event == "PASS"
     assert tuple(answer.extras["observations"]) == observations

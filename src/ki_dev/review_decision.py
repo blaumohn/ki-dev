@@ -32,6 +32,11 @@ from ki_dev.json_reply import unwrap_json_fence
 
 CORE_FIELDS = ("event", "detail", "requirement_ref")
 
+DEFAULT_REVIEW_DETAIL_MAX_CHARS = 2000
+"""Grenze von ``detail`` ohne ``[phase.feedback] review`` im Ablauf.
+Ein Befund in voller Länge passt so in jede Folgeübergabe unter
+base_max_chars; mehr Befunde zeigen ein Problem im Laufzuschnitt."""
+
 CONTROL_CLI_SCHEMA = dict.fromkeys(
     ("preflight_args", "preflight_skip"),
     {
@@ -89,11 +94,14 @@ def parse_verdict(
     value: Mapping[str, object],
     flow: Flow,
     extra_properties: Mapping[str, dict] | None = None,
+    *,
+    detail_limit: int,
 ) -> ReviewVerdict:
     """Kern gegen das Review-Vokabular von ``flow`` prüfen.
     ``extra_properties`` erlaubt einem Aufrufer zusätzliche, optionale
-    Felder mit eigenem Schema."""
-    _check_schema(value, flow, extra_properties or {})
+    Felder mit eigenem Schema; ``detail`` hat höchstens
+    ``detail_limit`` Zeichen."""
+    _check_schema(value, flow, extra_properties or {}, detail_limit)
     event = cast(str, value["event"])
     detail = cast(str, value["detail"])
     ref = cast("str | None", value["requirement_ref"])
@@ -236,9 +244,13 @@ def _event_rules(flow: Flow) -> list[dict]:
 
 
 # Diagnose je (Feld, Regel); der Text stammt aus dem Vertrag, nie aus
-# der Antwort.
+# der Antwort. ``{}`` steht für den Regelwert des Schemas.
 _FIELD_DIAGNOSES = {
     ("detail", "pattern"): "Nicht-PASS braucht eine Begruendung",
+    ("detail", "maxLength"): (
+        "höchstens {} Zeichen; zu viele Befunde zeigen ein Problem "
+        "im Laufzuschnitt"
+    ),
     (
         "requirement_ref",
         "type",
@@ -257,10 +269,13 @@ _DIAGNOSES = {
 
 
 def review_schema(
-    flow: Flow, extra: Mapping[str, dict] | None = None
+    flow: Flow,
+    extra: Mapping[str, dict] | None = None,
+    *,
+    detail_limit: int,
 ) -> dict:
     """JSON Schema des Kerns; das ``event``-enum und die Prüffragen
-    kommen aus ``flow``."""
+    kommen aus ``flow``, die Grenze von ``detail`` vom Aufrufer."""
     findings = _finding_fields(flow)
     return {
         "type": "object",
@@ -268,7 +283,7 @@ def review_schema(
         "additionalProperties": False,
         "properties": {
             "event": {"enum": list(flow.review_events())},
-            "detail": {"type": "string"},
+            "detail": {"type": "string", "maxLength": detail_limit},
             "requirement_ref": _REF_SCHEMA,
             **findings,
             **(extra or {}),
@@ -294,12 +309,14 @@ def _finding_fields(flow: Flow) -> dict[str, dict]:
     }
 
 
-def cli_schema(flow: Flow) -> dict:
+def cli_schema(flow: Flow, detail_limit: int) -> dict:
     """Das Schema in der Form, die Claude und Codex annehmen: beide
     weisen oberste ``allOf``-Regeln mit HTTP 400 ab (Claude Code
     2.1.316, codex 0.166.0). Die Regeln zwischen den Feldern
     prüft weiter :func:`parse_verdict`."""
-    schema = review_schema(flow, CONTROL_CLI_SCHEMA)
+    schema = review_schema(
+        flow, CONTROL_CLI_SCHEMA, detail_limit=detail_limit
+    )
     schema["required"].extend(CONTROL_CLI_SCHEMA)
     del schema["allOf"]
     return schema
@@ -309,8 +326,11 @@ def _check_schema(
     value: Mapping[str, object],
     flow: Flow,
     extra: Mapping[str, dict],
+    detail_limit: int,
 ) -> None:
-    validator = Draft202012Validator(review_schema(flow, extra))
+    validator = Draft202012Validator(
+        review_schema(flow, extra, detail_limit=detail_limit)
+    )
     errors = sorted(
         validator.iter_errors(value),
         key=lambda error: list(map(str, error.absolute_path)),
@@ -335,8 +355,9 @@ def _diagnosis(error) -> str:
         unknown = sorted(set(error.instance) - known)
         names = ", ".join(prefix + key for key in unknown)
         return f"{names}: unbekanntes Feld"
-    message = _FIELD_DIAGNOSES.get(
-        (path, str(error.validator)),
-        _DIAGNOSES.get(str(error.validator), "ist ungültig"),
-    )
+    field_message = _FIELD_DIAGNOSES.get((path, str(error.validator)))
+    if field_message is not None:
+        message = field_message.format(error.validator_value)
+    else:
+        message = _DIAGNOSES.get(str(error.validator), "ist ungültig")
     return f"{path or '$'}: {message}"

@@ -20,6 +20,7 @@ from ki_dev.runner.bound import BoundOperations
 from ki_dev.runner.events import check_conformance
 from ki_dev.runner.package import PackageRunner
 from ki_dev.runner.protocol import RUN_DOC
+from ki_dev.runner.session_handoff import held_guards
 
 
 def make_runner(tmp_path, finalizer=None, *, manual=False):
@@ -124,7 +125,11 @@ def test_step_stops_before_freeze_without_git_inputs(tmp_path):
         lambda: issue, run.flow, ReviewOps(ReviewFlow(run.flow)),
         lambda _: (),
     )
-    output = _output(rendering, Messenger(), result)
+    # Wie Package.run: die Wächter am Laufmodell zum Ergebnis.
+    guards = held_guards(run.flow, run.model)
+    output = _output(
+        rendering, Messenger(), {**result, "guards": guards}
+    )
     assert output.state == "implement.freeze"
     hint = "Finalisierung läuft mit `ki-dev -f implement resume RUN`"
     assert hint in output.text

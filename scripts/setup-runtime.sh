@@ -1,60 +1,65 @@
 #!/usr/bin/env bash
-# Installation aktualisiert bewusst einen einzelnen Betriebsstand.
+# Baut jede Runtime als eigene Version neben die vorhandenen und schaltet
+# erst nach erfolgreichem Bau über den Verweis current um. Laufende
+# Prozesse behalten venv und Launcher ihrer Version; gelöscht wird nichts.
 set -euo pipefail
 
 repo=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd -P)
-runtime="${XDG_DATA_HOME:-$HOME/.local/share}/ki-dev/venv"
+data="${XDG_DATA_HOME:-$HOME/.local/share}/ki-dev"
 link="$HOME/.local/bin/ki-dev"
+entry="$data/current/venv/bin/ki-dev"
+legacy_entry="$data/venv/bin/ki-dev"
 python=${KI_DEV_SETUP_PYTHON:-python3}
 
 fail() { printf '%s\n' "$*" >&2; exit 1; }
 
-# Eigene Kopie: Arbeitsbaum und Merges ändern den Launcher laufender Läufe
-# nicht. Der Austausch per Umbenennen trifft kein gerade laufendes Skript.
-install_launcher() {
-  local target="${XDG_DATA_HOME:-$HOME/.local/share}/ki-dev/agent-container"
-  local staging="$target.neu"
-  rm -rf -- "$staging"
-  mkdir -p "$staging/scripts" "$staging/docker"
-  cp "$repo"/compose.yaml "$repo"/compose.beads.yaml "$repo"/compose.fresh.yaml \
-    "$repo"/compose.workdir.yaml "$staging/"
-  cp "$repo/scripts/agent-container" "$staging/scripts/"
-  cp -R "$repo/scripts/lib" "$staging/scripts/"
-  cp -R "$repo/docker/agent-settings" "$staging/docker/"
-  rm -rf -- "$target"
-  mv -- "$staging" "$target"
+# Kennung aus Zeit und Commit; das Muster prüft ki_dev.runtime_version
+# beim Schreiben des Markers. Zeit über Python: BSD-date kennt keine
+# Mikrosekunden.
+version_id() {
+  local top commit changes stamp suffix=
+  top=$(git -C "$repo" rev-parse --show-toplevel 2>/dev/null) &&
+    [[ "$top" -ef "$repo" ]] &&
+    commit=$(git -C "$repo" rev-parse --verify HEAD 2>/dev/null) ||
+    fail "setup-runtime: $repo ist kein Git-Arbeitsbaum mit Commit."
+  changes=$(git -C "$repo" status --porcelain) ||
+    fail 'setup-runtime: git status fehlgeschlagen.'
+  if [[ -n "$changes" ]]; then suffix=-dirty; fi
+  stamp=$("$python" -I -c 'from datetime import datetime, timezone
+print(datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%S%fZ"))') ||
+    fail 'setup-runtime: Zeitstempel nicht ermittelbar.'
+  printf '%s\n' "$stamp-${commit:0:12}$suffix"
 }
 
-[[ "$runtime" == /* ]] || fail 'XDG_DATA_HOME muss ein absoluter Pfad sein.'
-if [[ -e "$link" || -L "$link" ]]; then
-  [[ -L "$link" && $(readlink "$link") == "$runtime/bin/ki-dev" ]] ||
-    fail "Vorhandenes $link gehört nicht zu dieser Installation."
-fi
+# Vor jeder Änderung: fehlt (create), bleibt (keep) oder Altziel (migrate).
+link_action() {
+  if [[ -L "$link" ]]; then
+    case $(readlink "$link") in
+      "$entry") printf 'keep\n'; return ;;
+      "$legacy_entry") printf 'migrate\n'; return ;;
+    esac
+  elif [[ ! -e "$link" ]]; then
+    printf 'create\n'
+    return
+  fi
+  fail "Vorhandenes $link gehört nicht zu dieser Installation."
+}
 
-# Auch Symlink-Pfade dürfen die Betriebsinstallation nicht ins Repo legen.
-"$python" -I - "$runtime" "$repo" <<'PY'
-from pathlib import Path
-import sys
+# Ein unfertiger Versionsordner wird nie wählbar und wird entfernt.
+remove_unfinished() {
+  local status=$?
+  trap - EXIT
+  if [[ $status -ne 0 ]]; then
+    rm -rf -- "$version" ||
+      printf 'setup-runtime: unfertige Version %s nicht entfernt.\n' "$version" >&2
+  fi
+  exit "$status"
+}
 
-if sys.version_info < (3, 12):
-    sys.exit("Python >= 3.12 erforderlich.")
-runtime, repo = map(lambda value: Path(value).resolve(), sys.argv[1:])
-if runtime == repo or repo in runtime.parents:
-    sys.exit("Betriebsinstallation muss außerhalb des Quellrepos liegen.")
-PY
-
-if [[ ! -e "$runtime" ]]; then
-  "$python" -I -m venv "$runtime"
-elif [[ ! -f "$runtime/pyvenv.cfg" || ! -x "$runtime/bin/python" ]]; then
-  fail "Vorhandenes $runtime ist kein venv."
-fi
-
-printf '%s\n' 'Runtime-Update: aktive und pausierte ki-dev-Läufe müssen vorher abgeschlossen sein.' >&2
-# Ein lokales Paket wird auch bei unveränderter Versionsnummer neu gebaut
-# und installiert. Kein -e: Arbeitsbaumänderungen wirken erst nach Update.
-"$runtime/bin/python" -I -m pip install --upgrade "$repo"
 # Isolierter Einstieg: auch geerbtes PYTHONPATH darf kein Arbeitsrepo laden.
-"$runtime/bin/python" -I - "$runtime" <<'PY'
+# Er startet den Interpreter seiner Version, nie über current.
+write_entry() {
+  "$version/venv/bin/python" -I - "$version/venv" <<'PY'
 from pathlib import Path
 import shlex
 import sys
@@ -68,9 +73,77 @@ entry.write_text(
 )
 entry.chmod(0o755)
 PY
+}
+
+# Eigene Kopie: Arbeitsbaum und Merges ändern den Launcher laufender Läufe
+# nicht.
+install_launcher() {
+  local target="$version/agent-container"
+  mkdir -p "$target/scripts" "$target/docker"
+  cp "$repo"/compose.yaml "$repo"/compose.beads.yaml "$repo"/compose.fresh.yaml \
+    "$repo"/compose.workdir.yaml "$target/"
+  cp "$repo/scripts/agent-container" "$target/scripts/"
+  cp -R "$repo/scripts/lib" "$target/scripts/"
+  cp -R "$repo/docker/agent-settings" "$target/docker/"
+}
+
+# Atomar umsetzen: temporärer Symlink, dann os.replace (portabel, kein mv -T).
+migrate_link() {
+  "$python" -I - "$entry" "$link" <<'PY'
+import os
+import sys
+
+entry, link = sys.argv[1:]
+temporary = f"{link}.{os.getpid()}"
+os.symlink(entry, temporary)
+os.replace(temporary, link)
+PY
+}
+
+[[ "$data" == /* ]] || fail 'XDG_DATA_HOME muss ein absoluter Pfad sein.'
+
+# Auch Symlink-Pfade dürfen die Betriebsinstallation nicht ins Repo legen.
+"$python" -I - "$data" "$repo" <<'PY'
+from pathlib import Path
+import sys
+
+if sys.version_info < (3, 12):
+    sys.exit("Python >= 3.12 erforderlich.")
+data, repo = map(lambda value: Path(value).resolve(), sys.argv[1:])
+if data == repo or repo in data.parents:
+    sys.exit("Betriebsinstallation muss außerhalb des Quellrepos liegen.")
+PY
+
+id=$(version_id)
+commit=${id#*Z-}
+commit=${commit%-dirty}
+dirty=()
+if [[ "$id" == *-dirty ]]; then dirty=(--dirty); fi
+action=$(link_action)
+
+mkdir -p "$data/versions"
+version="$data/versions/$id"
+mkdir -- "$version" || fail "setup-runtime: $version ist schon vorhanden."
+trap remove_unfinished EXIT
+"$python" -I -m venv "$version/venv"
+# Frischer venv je Version; kein -e: Arbeitsbaumänderungen wirken erst
+# nach dem nächsten Bau.
+"$version/venv/bin/python" -I -m pip install "$repo"
+write_entry
 install_launcher
-mkdir -p "$HOME/.local/bin"
-if [[ ! -L "$link" ]]; then
-  ln -s "$runtime/bin/ki-dev" "$link"
-fi
+"$version/venv/bin/python" -I -m ki_dev.runtime_version write "$version" \
+  --commit "$commit" ${dirty[@]+"${dirty[@]}"}
+trap - EXIT
+
+"$version/venv/bin/python" -I -m ki_dev.runtime_version activate "$version"
+case $action in
+  create)
+    mkdir -p "$HOME/.local/bin"
+    ln -s "$entry" "$link"
+    ;;
+  migrate)
+    migrate_link
+    printf '%s\n' "Altbestand $data/venv und $data/agent-container kann von Hand entfernt werden, sobald kein alter Prozess mehr läuft."
+    ;;
+esac
 printf 'Installiert: %s\nPATH muss %s enthalten.\n' "$link" "$HOME/.local/bin"

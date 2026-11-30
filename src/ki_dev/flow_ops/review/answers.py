@@ -37,6 +37,7 @@ from ki_dev.flow_ops.review.write_answer import (
     read_json,
     read_write,
     reject_null_characters,
+    review_detail_limit,
     write_schema,
 )
 from ki_dev.handoff.boundary import progress
@@ -78,6 +79,7 @@ from ki_dev.runner.review_output import (
 
 REVIEW_KIND = "review"
 MACHINE_KIND = "machine"
+DECISION_KIND = "decision"
 WRITE_KINDS = ("write", "correction")
 
 # Laufdaten des Musters neben denen der Wächter (model.py).
@@ -175,7 +177,7 @@ class ReviewOps:
                 raw, write_schema(self.flow.flow, handoff.state)
             )
         if kind == REVIEW_KIND:
-            return self._verdict(raw, call)
+            return self._verdict(raw, call, handoff.state)
         return {}, self._chosen(handoff.state, raw)
 
     @property
@@ -191,7 +193,8 @@ class ReviewOps:
         if kind in WRITE_KINDS:
             return write_schema(self.flow.flow, state, strict=True)
         if kind == REVIEW_KIND:
-            return cli_schema(self.flow.flow)
+            limit = review_detail_limit(self.flow.flow, state)
+            return cli_schema(self.flow.flow, limit)
         events = sorted({t.event for t in self.flow.outgoing(state)})
         return {
             "type": "object",
@@ -223,8 +226,12 @@ class ReviewOps:
                 if finding is None
                 else phase_feedback_limit(self.flow.flow, base.state)
             ),
+            review_detail_limit=(
+                review_detail_limit(self.flow.flow, base.state)
+                if self.review(base.state)
+                else None
+            ),
             pass_allowed=self._pass_allowed(data),
-            guards=check_guards(dict(data)),
             verdict=(
                 None
                 if verdict is None
@@ -234,7 +241,9 @@ class ReviewOps:
             preflight_skip=control.get("skip", {}),
         )
         answered = self._answered(path)
-        if answered is None:
+        # Am Entscheidungshalt nennen die Folgeschritte die Antworten
+        # des haltenden Zustands, nicht das Urteil davor.
+        if answered is None or self._kind(base.state) == DECISION_KIND:
             return subject
         return replace(
             subject, state=answered.source, events=(answered.event,)
@@ -246,10 +255,12 @@ class ReviewOps:
     def _kind(self, state: str) -> str:
         return self.flow.flow.state(state).kind
 
-    def _verdict(self, raw: str, call: Call) -> tuple[dict, str]:
+    def _verdict(
+        self, raw: str, call: Call, state: str
+    ) -> tuple[dict, str]:
         """Urteil, vorgeschlagene Prüfsteuerung und, wenn der Ablauf
         Prüffragen hat, Antworten und Beobachtungen."""
-        answer = self._parse(raw, call)
+        answer = self._parse(raw, call, state)
         verdict, extras = ignore_pass_control(
             answer.verdict, answer.extras
         )
@@ -274,10 +285,12 @@ class ReviewOps:
         }
         return update, verdict.event
 
-    def _parse(self, raw: str, call: Call) -> PlanningAnswer:
-        """Antwort prüfen und an die Abnahmekriterien binden; die
-        Steuerfelder gegen die Prüfungen, die der Vorlauf dieses
-        Aufrufs ausführt (Profil, sonst Projekt)."""
+    def _parse(
+        self, raw: str, call: Call, state: str
+    ) -> PlanningAnswer:
+        """Antwort in ``state`` prüfen und an die Abnahmekriterien
+        binden; die Steuerfelder gegen die Prüfungen, die der Vorlauf
+        dieses Aufrufs ausführt (Profil, sonst Projekt)."""
         refs = [ref for ref, _ in criteria_with_refs(call.issue)]
         try:
             value = load_json_object(raw)
@@ -291,6 +304,7 @@ class ReviewOps:
                     check_control,
                     load_config=partial(_run_config, call),
                 ),
+                detail_limit=review_detail_limit(self.flow.flow, state),
             )
         except (AgentProtocolError, ReviewContractError) as exc:
             raise AnswerError(

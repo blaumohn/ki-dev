@@ -9,7 +9,12 @@ import pytest
 
 from ki_dev.flow.review_flow import load_review_flow
 from ki_dev.ops.checks.options import CONTROL_SCHEMA, check_control
-from ki_dev.review_decision import ReviewContractError
+from ki_dev.review_decision import (
+    DEFAULT_REVIEW_DETAIL_MAX_CHARS as LIMIT,
+)
+from ki_dev.review_decision import (
+    ReviewContractError,
+)
 from ki_dev.runner.review_output import (
     AgentProtocolError,
     parse_planning_answer,
@@ -42,7 +47,10 @@ def _accept(_verdict, _extras) -> None:
 
 
 def _parse(raw: str, check=_accept):
-    return parse_planning_answer(raw, FLOW, REFS, CONTROL_SCHEMA, check)
+    return parse_planning_answer(
+        raw, FLOW, REFS, CONTROL_SCHEMA, check,
+        detail_limit=LIMIT,
+    )
 
 
 def test_answer_carries_verdict():

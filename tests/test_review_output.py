@@ -7,6 +7,9 @@ import pytest
 
 from ki_dev.flow.review_flow import load_review_flow
 from ki_dev.ops.checks.options import CONTROL_SCHEMA
+from ki_dev.review_decision import (
+    DEFAULT_REVIEW_DETAIL_MAX_CHARS as LIMIT,
+)
 from ki_dev.runner.review_output import (
     AgentProtocolError,
     parse_planning_answer,
@@ -21,7 +24,8 @@ FINDINGS = {
 
 def _parse(raw):
     return parse_planning_answer(
-        raw, FLOW, ["AC1", "AC2"], CONTROL_SCHEMA, lambda *_: None
+        raw, FLOW, ["AC1", "AC2"], CONTROL_SCHEMA, lambda *_: None,
+        detail_limit=LIMIT,
     ).verdict
 
 

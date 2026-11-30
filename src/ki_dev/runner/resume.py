@@ -86,7 +86,8 @@ def _stored(store: RunStore, record: dict) -> Profile:
     values = record["data"].get("profile")
     if values is not None:
         values = deepcopy(values)
-        check_command_timeouts(values["tests"], values.get("recheck"))
+        check_command_timeouts(values["tests"], values.get("recheck"),
+                               values.get("prepare", []))
         for name in ("path", "workdir"):
             values[name] = Path(values[name])
         return Profile(**values)
@@ -124,7 +125,8 @@ def _agent_image(
 def refresh(old: Profile, new: Profile) -> Profile:
     """Nur Grenzwerte austauschen; Identität und Ausführung bewahren."""
     for name in ("workdir", "access_profile", "container", "params",
-                 "finalization", "tests", "usage_task"):
+                 "finalization", "tests", "usage_task", "prepare",
+                 "ignored_files"):
         before, after = getattr(old, name), getattr(new, name)
         if name == "workdir":
             before, after = before.resolve(), after.resolve()

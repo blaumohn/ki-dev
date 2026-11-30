@@ -2,15 +2,18 @@
 
 from __future__ import annotations
 
-from collections.abc import Callable, Mapping, Sequence
+from collections.abc import Callable, Collection, Mapping, Sequence
 from dataclasses import dataclass
 
 from ki_dev.flow.model import Flow, Operation, Transition, Turn
 from ki_dev.handoff.package import PackageOps
 from ki_dev.handoff.turn import hand_over, require_valid
 from ki_dev.ops.checks.preflight_config import (
+    CONFIG_FILE,
+    CONFIG_TABLE,
     CommandSpec,
     PreflightConfigError,
+    PreflightConfigMissing,
 )
 from ki_dev.ops.context.bead_input import BeadInput
 from ki_dev.ops.context.checks import CheckList
@@ -58,18 +61,18 @@ class Rendering:
         path: Sequence[Transition],
         attempt: str | None = None,
         *,
+        guards: frozenset[str],
         answered_handoff: bool = True,
     ) -> str | None:
         """Übergabe in ``state`` nach dem Weg ``path``; ``None``, wenn
-        der Ablauf dort keine bestimmt (Ende ohne Nachricht)."""
+        der Ablauf dort keine bestimmt (Ende ohne Nachricht).
+        ``guards`` sind die am Laufmodell geltenden Wächter."""
         declared = _declared_turn(self.flow, state, path)
         if declared is None:
             return None
         turn, inputs = declared
         missing_input(f"Übergabe in {state}", inputs, data)
-        checks = self.checks if "checks" in turn.context else None
-        if isinstance(checks, PreflightConfigError):
-            raise checks
+        checks = turn_checks(turn.context, self.checks)
         issue = self.read_issue()
         if handoff_operation(self.flow, state) is not None:
             require_valid(
@@ -90,6 +93,7 @@ class Rendering:
             ),
             checks=checks,
             data=dict(data),
+            guards=guards,
         )
         self.subject = self.ops.subject(
             base, data, path if answered_handoff else ()
@@ -100,6 +104,31 @@ class Rendering:
             raise InputMissingError(
                 f"Übergabe in {state}", exc.name, None
             ) from exc
+
+
+def turn_checks(
+    context: Collection[str],
+    value: CheckList | PreflightConfigError | None,
+) -> CheckList | None:
+    """Prüfliste der Übergabe mit diesem Kontext. Der Baustein
+    ``checks`` braucht eine gültige Konfiguration; nur
+    ``criteria_commands`` zeigt bei fehlender Projekttabelle eine
+    leere Liste, wie der Start eines Ablaufs mit Vorlauf (kein Befehl
+    hat dann einen Eintrag). Eine ungültige Konfiguration bleibt ein
+    Fehler."""
+    if "checks" in context:
+        if isinstance(value, PreflightConfigError):
+            raise value
+        return value
+    if "criteria_commands" not in context:
+        return None
+    if isinstance(value, PreflightConfigMissing):
+        return CheckList(
+            f"[{CONFIG_TABLE}.checks] in {CONFIG_FILE} (fehlt)", ()
+        )
+    if isinstance(value, PreflightConfigError):
+        raise value
+    return value
 
 
 def handoff_operation(flow: Flow, state: str) -> Operation | None:

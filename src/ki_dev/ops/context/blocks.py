@@ -17,7 +17,9 @@ from collections.abc import (
     Iterable,
     Sequence,
 )
+from typing import cast
 
+from ki_dev.flow.answer_choice import answer_effect, choose_answer
 from ki_dev.flow.model import Flow, FlowError, Transition, Turn
 from ki_dev.flow.templates import lines as lines_of
 from ki_dev.flow.templates import render, text
@@ -29,12 +31,16 @@ from ki_dev.ops.checks.preflight import (
 from ki_dev.ops.context.bead_input import criterion_line
 from ki_dev.ops.context.checks import check_lines
 from ki_dev.ops.context.contract import TEXTS, one_line
+from ki_dev.ops.context.criteria_commands import criteria_command_lines
 from ki_dev.ops.context.guidelines import guideline_lines
 from ki_dev.ops.context.turn_input import MissingTurnData, TurnInput
 from ki_dev.review_decision import ReviewVerdict
 
 OUTSIDE_BASE = frozenset({"report", "attempt", "guidelines"})
 """Bausteine, die nicht zur Basis der Übergabe zählen (Basisgrenze)."""
+
+CHECK_BLOCKS = frozenset({"checks", "criteria_commands"})
+"""Bausteine, die die aufgelöste Prüfliste brauchen."""
 
 
 # --- Felder -----------------------------------------------------------
@@ -60,6 +66,15 @@ def _judgement(turn: TurnInput) -> str:
     return turn.flow.verdict(_verdict(turn).event).value
 
 
+def _answer(turn: TurnInput) -> str:
+    """Antwortblock des Reviews mit der Grenze von ``detail``."""
+    if turn.review_detail_limit is None:
+        raise MissingTurnData("review_detail_limit")
+    return render(
+        TEXTS, "answer-json", detail_limit=turn.review_detail_limit
+    )
+
+
 def _detail(turn: TurnInput) -> str:
     return one_line(_verdict(turn).detail)
 
@@ -69,7 +84,7 @@ FIELDS: dict[str, Callable[[TurnInput], object]] = {
     "common": lambda _turn: text(TEXTS, "common"),
     "rules": lambda _turn: text(TEXTS, "review-rules"),
     "output": _output,
-    "answer": lambda _turn: text(TEXTS, "answer-json"),
+    "answer": _answer,
     "answer_done": lambda _turn: text(TEXTS, "answer-done"),
     "limit": lambda turn: turn.feedback_limit,
     "event": lambda turn: _verdict(turn).event,
@@ -146,6 +161,12 @@ def _checks(turn: TurnInput) -> list[str]:
     return check_lines(turn.checks)
 
 
+def _criteria_commands(turn: TurnInput) -> list[str]:
+    if turn.checks is None:
+        raise MissingTurnData("checks")
+    return criteria_command_lines(turn.issue, turn.checks)
+
+
 def _next_steps(turn: TurnInput) -> list[str]:
     """Folgeschritte laut Ablauf als abschließender Block."""
     return [
@@ -166,15 +187,16 @@ def next_step_lines(
 ) -> list[str]:
     """Übergabe an den Menschen als Boten: Folgeschritte aus dem
     Ablauf mit eingesetzter Bead-ID; ``events`` beschränkt sie auf die
-    Übergänge eines Urteils. Je Ereignis steht eine Kante: unter
-    mehreren die erste, deren Wächter alle in ``guards`` gelten, sonst
-    die erste."""
+    Übergänge eines Urteils. Je Ereignis steht die Kante, die die
+    Antwort nähme (``guards``: geltende Wächter), mit ihrer Wirkung;
+    gilt keine, das Ziel der Eskalation oder der ersten Kante mit
+    Abweisung."""
     wanted = None if events is None else set(events)
     lines = [
         f"Hinweis für den Menschen: Zustand {state}; Folgeschritte "
         f"laut {flow.name}.toml (Adapter manual, du trägst sie weiter):"
     ]
-    by_event: dict[str, list[Transition]] = {}
+    answers: dict[str, None] = {}
     for transition in flow.outgoing(state):
         # Lebenszyklus des Runners und Eskalationen sind keine
         # Antwortmöglichkeiten der bearbeitenden Sitzung.
@@ -184,15 +206,15 @@ def next_step_lines(
             continue
         if wanted is not None and transition.event not in wanted:
             continue
-        by_event.setdefault(transition.event, []).append(transition)
-    for edges in by_event.values():
-        transition = next(
-            (edge for edge in edges if set(edge.cond) <= set(guards)),
-            edges[0],
+        answers[transition.event] = None
+    for event in answers:
+        choice = choose_answer(
+            flow, state, event, set(guards).__contains__,
+            escalations=False,
         )
-        command = (transition.hint or "").replace("{bead}", bead)
+        target = cast(Transition, choice.shown).target
         lines.append(
-            f"- {transition.event} → {transition.target}: {command}"
+            f"- {event} → {target}: {answer_effect(choice, bead)}"
         )
     return lines
 
@@ -302,6 +324,7 @@ BLOCKS: dict[str, Callable[[TurnInput], Sequence[str]]] = {
     "source_refs": _source_refs,
     "criteria": _criteria,
     "checks": _checks,
+    "criteria_commands": _criteria_commands,
     "next_steps": _next_steps,
     "attempt": _attempt,
     "reading_hint": _reading_hint,

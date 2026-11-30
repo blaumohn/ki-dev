@@ -68,6 +68,8 @@ def status_document(store: RunStore) -> dict:
                 hints["commands"] = answer_commands(
                     hints["next"], schema
                 )
+        if "answer_effects" in handoff:
+            hints["answer_effects"] = handoff["answer_effects"]
     manifest = store.load_manifest()
     if status in {"paused_interactive", "start_failed"}:
         # Aus dem Datensatz, nicht aus der Notiz: auch Altläufe mit

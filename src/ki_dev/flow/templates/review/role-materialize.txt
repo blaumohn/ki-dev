@@ -17,6 +17,8 @@ Code-Einstiege. Verteile den aktuellen Auftrag auf die Bead-Felder.
   `[error] entfällt: Grund`). Bei neuen Schnittstellen beginnt eines mit
   `[real]` (Test mit der echten Klasse).
 
+Der Block „Befehle in den Abnahmekriterien“ zeigt die Befunde der
+Startprüfung für den aktuellen Stand; behebe sie vor `done`.
 Speichere alle drei Felder im Bead, bevor du mit `done` antwortest.
 Gib zu große Vorgänge als begründeten Teilungsvorschlag zurück.
 Schreibe keine Historie als Nachtragsstapel in die

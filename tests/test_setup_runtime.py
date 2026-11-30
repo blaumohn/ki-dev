@@ -1,13 +1,19 @@
-"""Reale Offline-Installation und Update bei gleicher Paketversion."""
+"""Reale Offline-Installation und Neubau bei gleicher Paketversion."""
 
+import os
+import shlex
 import shutil
 import sys
 from pathlib import Path
 
+import jsonschema
 import pytest
 from plumbum import local
 
 ROOT = Path(__file__).resolve().parents[1]
+# Der frische venv hat keinen Index: jsonschema für runtime_version
+# kommt per .pth aus der Testumgebung, hinter den Paketen des venv.
+DEPENDENCIES = str(Path(jsonschema.__file__).parents[1]) + "\n"
 
 
 @pytest.fixture
@@ -50,6 +56,7 @@ def project(tmp_path):
         "'Root-Is-Purelib: true\\nTag: py3-none-any\\n')\n"
         "  wheel.writestr(prefix + 'entry_points.txt', "
         "'[console_scripts]\\nki-dev = ki_dev.cli:main\\n')\n"
+        f"  wheel.writestr('test_deps.pth', {DEPENDENCIES!r})\n"
         "  wheel.writestr(prefix + 'RECORD', '')\n"
         " return name\n"
     )
@@ -58,10 +65,24 @@ def project(tmp_path):
     (repo / "ki_dev/cli.py").write_text(
         "from . import VALUE\ndef main():\n print(VALUE)\n"
     )
+    shutil.copy(ROOT / "src/ki_dev/runtime_version.py", repo / "ki_dev")
+    (repo / ".gitignore").write_text("__pycache__/\n")
+    git(repo, "init", "-q")
+    git(repo, "add", ".")
+    git(repo, "commit", "-q", "-m", "Stand")
     return repo
 
 
-def setup(repo, user_dir, data_home=""):
+def git(repo, *args):
+    command = local["git"][
+        "-C", str(repo), "-c", "user.name=Test",
+        "-c", "user.email=test@example.invalid", *args,
+    ]
+    return command.run(timeout=30)[1]
+
+
+def setup(repo, user_dir, data_home="", *, path=None):
+    make = local.which("make")
     with (
         local.cwd(repo),
         local.env(
@@ -71,11 +92,17 @@ def setup(repo, user_dir, data_home=""):
             PIP_NO_INDEX="1",
             PIP_CONFIG_FILE="/dev/null",
             PYTHONPATH="",
+            PATH=path or os.environ["PATH"],
         ),
     ):
-        return local["make"].run(
+        return local[str(make)].run(
             args=["setup-runtime"], retcode=None, timeout=120
         )
+
+
+def current(data):
+    """Versionsordner, auf den DATA/current zeigt."""
+    return (data / "current").resolve()
 
 
 @pytest.mark.parametrize("custom_xdg", [False, True])
@@ -87,10 +114,10 @@ def test_install_and_update_are_independent_of_repo(
     code, _, error = setup(project, user_dir, data_home)
     assert code == 0, error
     root = Path(data_home) if data_home else user_dir / ".local/share"
-    runtime = root / "ki-dev/venv"
+    data = root / "ki-dev"
     link = user_dir / ".local/bin/ki-dev"
     assert link.is_symlink()
-    assert link.readlink() == runtime / "bin/ki-dev"
+    assert link.readlink() == data / "current/venv/bin/ki-dev"
     command = local[str(link)]
     with local.env(PYTHONPATH=str(project), PYTHONHOME="/wrong"):
         assert command().strip() == "first"
@@ -99,10 +126,11 @@ def test_install_and_update_are_independent_of_repo(
     code, _, error = setup(project, user_dir, data_home)
     assert code == 0, error
     assert command().strip() == "second"
-    installed = local[str(runtime / "bin/python")](
+    version = current(data)
+    installed = local[str(version / "venv/bin/python")](
         "-I", "-c", "import ki_dev; print(ki_dev.__file__)"
     ).strip()
-    assert Path(installed).is_relative_to(runtime)
+    assert Path(installed).is_relative_to(version)
     assert not (project / ".venv").exists()
 
 
@@ -129,16 +157,25 @@ def test_runtime_cannot_be_installed_inside_repo(project, tmp_path):
     code, _, error = setup(project, tmp_path / "user", str(project))
     assert code != 0
     assert "außerhalb" in error
-    assert not (project / "ki-dev/venv").exists()
+    assert not (project / "ki-dev").exists()
 
 
-def test_existing_non_venv_is_preserved(project, tmp_path):
-    data = tmp_path / "data"
-    runtime = data / "ki-dev/venv"
-    runtime.mkdir(parents=True)
-    marker = runtime / "foreign.txt"
-    marker.write_text("preserve")
-    code, _, error = setup(project, tmp_path / "user", str(data))
-    assert code != 0
-    assert "kein venv" in error
-    assert marker.read_text() == "preserve"
+def test_build_ignores_running_ki_dev(project, tmp_path):
+    """Kein pgrep und kein ps: ein Neubau stört laufende Läufe nicht."""
+    bin_dir = tmp_path / "fake-bin"
+    bin_dir.mkdir()
+    calls = shlex.quote(str(bin_dir / "calls"))
+    for name in ("pgrep", "ps"):
+        script = bin_dir / name
+        script.write_text(
+            f"#!/bin/sh\necho {name} >> {calls}\n"
+            "echo '4711 python -m ki_dev.cli -f implement'\nexit 0\n"
+        )
+        script.chmod(0o755)
+    user_dir = tmp_path / "user"
+    path = f"{bin_dir}{os.pathsep}{os.environ['PATH']}"
+    code, _, error = setup(project, user_dir, path=path)
+    assert code == 0, error
+    assert not (bin_dir / "calls").exists()
+    link = local[str(user_dir / ".local/bin/ki-dev")]
+    assert link().strip() == "first"

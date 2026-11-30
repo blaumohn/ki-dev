@@ -11,6 +11,9 @@ from hypothesis import strategies as st
 from ki_dev.flow.model import load_flow
 from ki_dev.json_reply import unwrap_json_fence
 from ki_dev.review_decision import (
+    DEFAULT_REVIEW_DETAIL_MAX_CHARS as LIMIT,
+)
+from ki_dev.review_decision import (
     ReviewContractError,
     ReviewVerdict,
     bind_requirement,
@@ -34,7 +37,8 @@ def test_allowed_events_come_from_the_flow():
     """Ein Vokabular: das event-enum ist PASS plus die Befundklassen
     des jeweiligen Ablaufs, keine Code-Konstante."""
     for flow in (MAP, IMPLEMENT):
-        enum = review_schema(flow)["properties"]["event"]["enum"]
+        schema = review_schema(flow, detail_limit=LIMIT)
+        enum = schema["properties"]["event"]["enum"]
         assert enum == ["PASS", *flow.priority]
 
 
@@ -45,12 +49,16 @@ def test_review_rejects_obsolete_escalate_event(flow):
     value = _core("escalate", "Grenze", None)
     findings = REVIEW_FINDINGS if flow is IMPLEMENT else {}
     with pytest.raises(ReviewContractError, match="event: ungültiger"):
-        parse_verdict({**value, **findings}, flow)
+        parse_verdict(
+            {**value, **findings}, flow, detail_limit=LIMIT
+        )
 
 
 def test_implement_accepts_decision_with_all_declared_questions():
     value = _core("decision", "Grenze", None)
-    verdict = parse_verdict({**value, **REVIEW_FINDINGS}, IMPLEMENT)
+    verdict = parse_verdict(
+        {**value, **REVIEW_FINDINGS}, IMPLEMENT, detail_limit=LIMIT
+    )
     assert verdict.event == "decision"
     assert IMPLEMENT.verdict(verdict.event) == "NEEDS_DECISION"
     assert set(verdict.answers) == set(IMPLEMENT.review_questions)
@@ -77,7 +85,7 @@ def test_implement_accepts_decision_with_all_declared_questions():
 )
 def test_invalid_core_names_field_without_raw_value(value, message):
     with pytest.raises(ReviewContractError, match=message) as excinfo:
-        parse_verdict(value, MAP)
+        parse_verdict(value, MAP, detail_limit=LIMIT)
     assert "MAYBE" not in str(excinfo.value)
 
 
@@ -141,7 +149,9 @@ def test_valid_answers_parse_and_bind_like_the_loop(event, detail, ref):
     ein automatischer Auftrag."""
     value = _core(event, detail, ref)
     try:
-        verdict = parse_verdict(json.loads(json.dumps(value)), MAP)
+        verdict = parse_verdict(
+            json.loads(json.dumps(value)), MAP, detail_limit=LIMIT
+        )
     except ReviewContractError:
         needs_detail = event != "PASS"
         assert (needs_detail and not detail.strip()) or (
@@ -181,3 +191,14 @@ def test_bind_keeps_bound_changes():
     verdict = ReviewVerdict("fix", "x", "AC2")
     bound = bind_requirement(verdict, ("AC1", "AC2"), MAP)
     assert bound is verdict
+
+
+def test_detail_limit_is_part_of_the_contract():
+    schema = review_schema(MAP, detail_limit=7)
+    assert schema["properties"]["detail"]["maxLength"] == 7
+    value = {"event": "decision", "detail": "x" * 8,
+             "requirement_ref": None}
+    with pytest.raises(ReviewContractError) as error:
+        parse_verdict(value, MAP, detail_limit=7)
+    assert str(error.value).startswith("detail: höchstens 7 Zeichen")
+    assert "xxx" not in str(error.value)

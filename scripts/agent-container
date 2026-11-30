@@ -9,9 +9,11 @@ source "$(dirname -- "${BASH_SOURCE[0]}")/lib/agent-container-workdir.sh"
 
 main() {
   refuse_inside_container
-  repo_dir="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)"
+  # pwd -P: Ein Aufruf über DATA/current nutzt den echten Versionsordner.
+  repo_dir="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd -P)"
+  owner_dir="$(volume_owner)"
   image_name="${KI_DEV_AGENT_IMAGE:-$(derived_image_tag)}"
-  volume_key="$(printf '%s' "$repo_dir" | cksum | cut -d ' ' -f 1)"
+  volume_key="$(printf '%s' "$owner_dir" | cksum | cut -d ' ' -f 1)"
   mount_dir="${XDG_CONFIG_HOME:-$HOME/.config}/ki-dev/agent-container/mounts"
   cache_dir="${XDG_CACHE_HOME:-$HOME/.cache}/agent-container"
   checkouts_dir="${XDG_STATE_HOME:-$HOME/.local/state}/ki-dev/agent-container/checkouts"
@@ -240,10 +242,25 @@ derived_image_tag() {
   printf '%s\n' "$tag"
 }
 
+# Pfad hinter volume_key: Alle Versionen einer Installation teilen Home,
+# venv und Compose-Projekt über DATA/current/agent-container. DATA ist
+# repo_dir (DATA/versions/ID/agent-container) ohne die letzten drei
+# Pfadteile, sonst bekäme jede Version einen eigenen Schlüssel.
+volume_owner() {
+  if [[ -f "${repo_dir%/*}/runtime.json" ]]; then
+    local data="${repo_dir%/*}"
+    data="${data%/*}"
+    data="${data%/*}"
+    printf '%s\n' "$data/current/agent-container"
+  else
+    printf '%s\n' "$repo_dir"
+  fi
+}
+
+# Eine installierte Version nutzt den Interpreter ihres eigenen venv.
 host_python() {
-  local runtime="${XDG_DATA_HOME:-$HOME/.local/share}/ki-dev"
-  if [[ "$repo_dir" -ef "$runtime/agent-container" ]]; then
-    "$runtime/venv/bin/python" -I "$@"
+  if [[ -f "${repo_dir%/*}/runtime.json" ]]; then
+    "${repo_dir%/*}/venv/bin/python" -I "$@"
     return
   fi
   local python="$repo_dir/.venv/bin/python"
@@ -352,7 +369,7 @@ export_compose_env() {
 # repo or a deleted worktree.
 record_checkout() {
   mkdir -p "$checkouts_dir"
-  printf '%s\n' "$repo_dir" > "$checkouts_dir/$volume_key"
+  printf '%s\n' "$owner_dir" > "$checkouts_dir/$volume_key"
 }
 
 # Host folders of the caches bound in compose.yaml; created here, otherwise

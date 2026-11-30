@@ -5,6 +5,9 @@ Bead: x-1 - Titel [red]rot[/red]
 
 Review-Urteil NEEDS_DECISION (decision): Umfang?
 
-Hinweis für den Menschen: Zustand implement.review; Folgeschritte laut implement.toml (Adapter manual, du trägst sie weiter):
-- decision → implement.decision: wähle: accept, approve, correct oder source
+Hinweis für den Menschen: Zustand implement.decision; Folgeschritte laut implement.toml (Adapter manual, du trägst sie weiter):
+- accept → finished: Entscheidung im Bead festhalten; der Lauf endet ohne Übernahme (anders als approve); Schließen entscheidest du
+- correct → implement.correction: Entscheidung an den Umsetzer (implementer) (bisherige Sitzung)
+- source → source: Entscheidung in einer Planungssitzung festhalten
+- approve → implement.freeze: Angenommene Abweichung übernehmen: der zuletzt geprüfte Stand geht wie nach PASS in die Finalisierung (anders als accept)
 --- stderr ---

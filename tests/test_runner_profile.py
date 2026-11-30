@@ -20,6 +20,7 @@ from ki_dev.flow_ops.review.answers import ReviewOps
 from ki_dev.run_store import RunStore
 from ki_dev.runner.limits import ROLE_DEFAULTS, RUN_DEFAULTS, resolve
 from ki_dev.runner.profile import (
+    DEFAULT_CHECK_TIMEOUT_S,
     ProfileError,
     executors,
     limits,
@@ -370,3 +371,22 @@ def test_profile_stages_equal_preflight_stages():
 
     check = profile_schema()["properties"]["tests"]["items"]
     assert check["properties"]["stage"]["enum"] == list(STAGES)
+
+
+PREPARE = '[[prepare]]\nargv = ["npm", "ci"]\n'
+
+
+def test_prepare_keeps_order_and_default_timeout(tmp_path):
+    loaded = profile(tmp_path, BASE + "[container]\n" + PREPARE
+                     + '[[prepare]]\nargv = ["make"]\ntimeout_s = 9\n')
+    assert loaded.prepare == [
+        {"argv": ["npm", "ci"], "timeout_s": DEFAULT_CHECK_TIMEOUT_S},
+        {"argv": ["make"], "timeout_s": 9},
+    ]
+
+
+@pytest.mark.parametrize("access", ["write", "host"])
+def test_prepare_without_container_is_rejected(tmp_path, access):
+    text = BASE.replace('"write"', f'"{access}"') + PREPARE
+    with pytest.raises(ProfileError, match=r"^container: prepare verl"):
+        profile(tmp_path, text)

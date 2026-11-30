@@ -23,6 +23,9 @@ from ki_dev.ops.context.beads_reader import (
     read_issue_with_notes,
 )
 from ki_dev.review_decision import (
+    DEFAULT_REVIEW_DETAIL_MAX_CHARS as LIMIT,
+)
+from ki_dev.review_decision import (
     ReviewContractError,
     cli_schema,
     criteria_form_problems,
@@ -83,7 +86,9 @@ def test_question_without_text_is_a_flow_error():
 
 def test_verdict_carries_answers_and_observations():
     verdict = parse_verdict(
-        _core(observations=["NaN geht durch"]), IMPLEMENT
+        _core(observations=["NaN geht durch"]),
+        IMPLEMENT,
+        detail_limit=LIMIT,
     )
     assert verdict.observations == ("NaN geht durch",)
     assert set(verdict.answers) == set(QUESTIONS)
@@ -128,7 +133,7 @@ def test_flow_without_questions_does_not_know_the_fields():
     with pytest.raises(
         ReviewContractError, match="observations: unbek"
     ):
-        parse_verdict(value, MAP)
+        parse_verdict(value, MAP, detail_limit=LIMIT)
 
 
 def test_observation_keeps_the_event():
@@ -179,8 +184,8 @@ def test_cli_schema_leaves_the_field_rules_to_ki_dev():
 
 
 def test_cli_schema_does_not_change_the_contract_schema():
-    assert "allOf" not in cli_schema(IMPLEMENT)
-    assert "allOf" in review_schema(IMPLEMENT)
+    assert "allOf" not in cli_schema(IMPLEMENT, LIMIT)
+    assert "allOf" in review_schema(IMPLEMENT, detail_limit=LIMIT)
 
 
 def _bead(**over) -> dict:

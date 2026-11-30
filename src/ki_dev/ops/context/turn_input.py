@@ -47,6 +47,7 @@ class TurnInput:
     report: PreflightReport | None = None
     feedback: str | None = None
     feedback_limit: int | None = None
+    review_detail_limit: int | None = None
     finding: str | None = None
     pass_allowed: bool = True
     attempt: str | None = None
