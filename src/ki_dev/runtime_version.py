@@ -3,7 +3,8 @@
 Neutral: importiert weder runner, adapter noch flow. Einzige Quelle für
 Kennungsmuster und Marker-Schema; ``scripts/setup-runtime.sh`` schreibt
 den Marker und schaltet über die Unterbefehle ``write`` und
-``activate``.
+``activate``. ``make runtime-list`` und ``make runtime-use`` nutzen
+``list`` und ``use``.
 
 Ablage unter DATA: ``versions/ID/{venv,agent-container,runtime.json}``
 und der relative Verweis ``current`` auf ``versions/ID``.
@@ -14,10 +15,11 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import re
 import shlex
 import sys
 import tempfile
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -135,7 +137,7 @@ def activate(root: Path) -> list[str]:
     if runtime is None:
         raise RuntimeVersionError(f"{root}: {MARKER} fehlt")
     data = root.parent.parent
-    previous = previous_version(data / CURRENT)
+    previous = active_version(data / CURRENT)
     replace_symlink(data / CURRENT, f"{VERSIONS}/{runtime.id}")
     lines = [f"Aktiv: {runtime.id}"]
     if previous is not None and previous.name != runtime.id:
@@ -147,7 +149,7 @@ def activate(root: Path) -> list[str]:
     return lines
 
 
-def previous_version(current: Path) -> Path | None:
+def active_version(current: Path) -> Path | None:
     """Versionsordner, auf den ``current`` zeigt; sonst ``None``."""
     if not current.is_symlink():
         if current.exists():
@@ -171,7 +173,97 @@ def replace_symlink(path: Path, target: str) -> None:
         raise
 
 
+def data_dir(environ: Mapping[str, str]) -> Path:
+    """DATA wie in ``scripts/setup-runtime.sh``, nur aus ``environ``.
+
+    Nie ``Path.home()``: Das wiche ohne HOME still auf den
+    passwd-Eintrag aus.
+    """
+    xdg = environ.get("XDG_DATA_HOME", "")
+    if xdg:
+        if not Path(xdg).is_absolute():
+            raise RuntimeVersionError(
+                "XDG_DATA_HOME muss ein absoluter Pfad sein"
+            )
+        return Path(xdg) / "ki-dev"
+    home = environ.get("HOME", "")
+    if not home:
+        raise RuntimeVersionError("HOME fehlt")
+    if not Path(home).is_absolute():
+        raise RuntimeVersionError("HOME muss ein absoluter Pfad sein")
+    return Path(home) / ".local/share/ki-dev"
+
+
+def list_versions(data: Path) -> tuple[list[str], list[str]]:
+    """Ausgabe- und Fehlerzeilen der fertigen Versionen unter ``data``.
+
+    Ordner ohne Marker (unfertig oder im Bau) fehlen; ein ungültiger
+    Marker erscheint als Fehlerzeile mit Kennung und Feldpfad.
+    """
+    active = active_version(data / CURRENT)
+    active_id = None if active is None else active.name
+    lines: list[str] = []
+    errors: list[str] = []
+    for root in finished_folders(data / VERSIONS):
+        try:
+            runtime = read_runtime(root / "venv")
+        except RuntimeVersionError as error:
+            errors.append(f"{root.name}: {error}")
+            continue
+        mark = "*" if runtime.id == active_id else " "
+        lines.append(f"{mark} {runtime.id}")
+    if not lines and not errors:
+        lines.append(
+            "Keine Runtime-Version; make setup-runtime baut eine."
+        )
+    return lines, errors
+
+
+def finished_folders(versions: Path) -> list[Path]:
+    """Versionsordner mit Marker, nach Kennung sortiert."""
+    if not versions.is_dir():
+        return []
+    return sorted(
+        (
+            entry for entry in versions.iterdir()
+            if entry.is_dir() and (entry / MARKER).exists()
+        ),
+        key=lambda entry: entry.name,
+    )
+
+
+def use_version(data: Path, version_id: str) -> list[str]:
+    """``current`` auf die vorhandene Version ``version_id`` setzen.
+
+    Die Kennung wird vor jedem Pfadaufbau geprüft und nicht in die
+    Meldung übernommen; ``current`` ändert nur ``activate``.
+    """
+    if re.fullmatch(ID_PATTERN, version_id) is None:
+        raise RuntimeVersionError("Kennung entspricht nicht dem Muster")
+    root = data / VERSIONS / version_id
+    if not root.is_dir():
+        raise RuntimeVersionError(f"unbekannte Version {version_id}")
+    return activate(root)
+
+
 def main(argv: Sequence[str] | None = None) -> int:
+    args = parse_args(argv)
+    try:
+        if args.command == "write":
+            write_marker(args.root, args.commit, args.dirty)
+        elif args.command == "activate":
+            print("\n".join(activate(args.root)))
+        elif args.command == "list":
+            return print_list(data_dir(os.environ))
+        else:
+            print("\n".join(use_version(data_dir(os.environ), args.id)))
+    except RuntimeVersionError as error:
+        print(f"runtime_version: {error}", file=sys.stderr)
+        return 2
+    return 0
+
+
+def parse_args(argv: Sequence[str] | None) -> argparse.Namespace:
     parser = argparse.ArgumentParser(
         prog="python -m ki_dev.runtime_version"
     )
@@ -180,18 +272,21 @@ def main(argv: Sequence[str] | None = None) -> int:
     write.add_argument("root", type=Path)
     write.add_argument("--commit", required=True)
     write.add_argument("--dirty", action="store_true")
-    use = commands.add_parser("activate", help="current umsetzen")
-    use.add_argument("root", type=Path)
-    args = parser.parse_args(argv)
-    try:
-        if args.command == "write":
-            write_marker(args.root, args.commit, args.dirty)
-        else:
-            print("\n".join(activate(args.root)))
-    except RuntimeVersionError as error:
+    activate_ = commands.add_parser("activate", help="current umsetzen")
+    activate_.add_argument("root", type=Path)
+    commands.add_parser("list", help="fertige Versionen, aktive mit *")
+    use = commands.add_parser("use", help="current auf ID umsetzen")
+    use.add_argument("id")
+    return parser.parse_args(argv)
+
+
+def print_list(data: Path) -> int:
+    """Liste auf stdout, Fehlerzeilen auf stderr; Exit 2 bei Fehlern."""
+    lines, errors = list_versions(data)
+    print("\n".join(lines))
+    for error in errors:
         print(f"runtime_version: {error}", file=sys.stderr)
-        return 2
-    return 0
+    return 2 if errors else 0
 
 
 if __name__ == "__main__":
