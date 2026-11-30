@@ -34,6 +34,7 @@ from ki_dev.adapter.executors.contract import TurnBudget
 from ki_dev.adapter.registry import executor_specs
 from ki_dev.flow.binding import OpParams
 from ki_dev.run_store import RunStore
+from ki_dev.runner.container import CONTAINER_SCHEMA
 from ki_dev.runner.ignored_files import (
     IGNORED_FILES_SCHEMA,
     check_paths,
@@ -85,13 +86,6 @@ class Profile:
 
 
 _TEXTS = {"type": "array", "items": TEXT}
-_CONTAINER = {
-    "type": "object",
-    "additionalProperties": False,
-    "properties": {
-        "launcher": TEXT, "references": _TEXTS, "image": TEXT,
-    },
-}
 _FINALIZATION = {
     "type": "object",
     "additionalProperties": False,
@@ -145,7 +139,7 @@ def profile_schema() -> dict:
                 "type": "object", "additionalProperties": COUNT
             },
             "params": OVERRIDE_SCHEMA,
-            "container": _CONTAINER,
+            "container": CONTAINER_SCHEMA,
             "finalization": _FINALIZATION,
             "tests": {"type": "array", "items": _CHECK},
             "recheck": _RECHECK,

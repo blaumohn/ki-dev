@@ -1,13 +1,42 @@
 """Prozesswahl aus der Container-Tabelle des Profils."""
 
+import os
 from collections.abc import Mapping
 from pathlib import Path
 
+from plumbum import CommandNotFound, local
+from plumbum.commands.processes import ProcessTimedOut
+
 from ki_dev.adapter.executors import ContainerProcess, default_launcher
+from ki_dev.process_text import bounded, clean
+from ki_dev.runner.profile_roles import TEXT
 from ki_dev.runtime_version import RuntimeVersionError
 from ki_dev.tool_versions import image_tag
 
 IMAGE_VARIABLE = "KI_DEV_AGENT_IMAGE"
+MOUNT_CHECK_TIMEOUT_S = 30.0
+_STDERR_LIMIT = 300
+
+CONTAINER_SCHEMA = {
+    "type": "object",
+    "additionalProperties": False,
+    "properties": {
+        "launcher": TEXT,
+        "references": {"type": "array", "items": TEXT},
+        "image": TEXT,
+        "mounts": {
+            "type": "array",
+            "uniqueItems": True,
+            "items": {
+                "type": "string",
+                # Muster des Launchers; \Z statt $, weil jsonschema
+                # re.search nutzt und $ dort ein Zeilenende zuließe.
+                "pattern": r"^[a-z0-9-]+\Z",
+                "$comment": "Name einer Mount-Datei (a-z, 0-9, -)",
+            },
+        },
+    },
+}
 
 
 def agent_image(values: Mapping, environ: Mapping[str, str]) -> str:
@@ -48,7 +77,65 @@ def container_process(
                 f"container.references.{index}: "
                 "vorhandener Ordner erforderlich"
             )
-    return ContainerProcess(launcher, image, references=references)
+    mounts = tuple(values.get("mounts", ()))
+    if mounts:
+        check_mounts(launcher, image, mounts)
+    return ContainerProcess(
+        launcher, image, references=references, mounts=mounts
+    )
+
+
+def check_mounts(
+    launcher: Path, image: str, mounts: tuple[str, ...]
+) -> None:
+    """Mount-Namen vom Launcher auflösen lassen, vor dem ersten Lauf.
+
+    ``LAUNCHER --mount A … image`` löst die Namen beim Optionsparsen
+    auf und endet bei einem unbekannten oder mehrdeutigen Namen mit
+    Exit 2. Der Launcher bestimmt sein Repo aus dem eigenen Pfad;
+    Arbeitsverzeichnis ist deshalb sein Ordner.
+    """
+    timeout_s = MOUNT_CHECK_TIMEOUT_S
+    arguments = [
+        argument for mount in mounts for argument in ("--mount", mount)
+    ]
+    try:
+        exit_code, _, stderr = local[str(launcher.absolute())].run(
+            args=[*arguments, "image"],
+            retcode=None,
+            timeout=timeout_s,
+            cwd=launcher.parent,
+            env={**os.environ, IMAGE_VARIABLE: image},
+        )
+    except ProcessTimedOut:
+        raise ValueError(
+            f"container.mounts: Startprüfung über {timeout_s:g} s"
+        ) from None
+    except (CommandNotFound, OSError) as error:
+        raise ValueError(
+            f"container.mounts: Launcher {launcher} nicht startbar "
+            f"({type(error).__name__})"
+        ) from None
+    if exit_code == 0:
+        return
+    line = _first_line(stderr)
+    if exit_code == 2:
+        raise ValueError(
+            f"container.mounts: Launcher lehnt ab (Exit 2): {line}; "
+            "Namen zeigt: agent-container mounts"
+        )
+    raise ValueError(
+        f"container.mounts: Startprüfung endete mit Exit "
+        f"{exit_code}: {line}"
+    )
+
+
+def _first_line(stderr: str) -> str:
+    """Erste nichtleere Zeile, bereinigt und begrenzt."""
+    for line in clean(stderr).splitlines():
+        if line.strip():
+            return bounded(line.strip(), _STDERR_LIMIT, inline=True)
+    return "keine Fehlerausgabe"
 
 
 def installed_launcher() -> Path:
