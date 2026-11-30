@@ -97,6 +97,7 @@ def test_implement_template_rejects_missing_check_data():
 def _review_rendering(*issues, criteria_checks=None):
     from ki_dev.handoff.package import load_package_ops
     from ki_dev.handoff.rendering import Rendering
+    from ki_dev.ops.context.checks import CheckList
 
     flow = load_flow("materialize")
     reads = iter(issues)
@@ -104,6 +105,7 @@ def _review_rendering(*issues, criteria_checks=None):
     return Rendering(
         lambda: next(reads), flow, load_package_ops(flow),
         lambda _: (section,), criteria_checks=criteria_checks,
+        checks=CheckList("Profil", ()),
     )
 
 

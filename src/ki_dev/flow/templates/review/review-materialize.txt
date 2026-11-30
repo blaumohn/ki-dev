@@ -19,7 +19,9 @@ Entscheidungen von Umsetzungsvorschlägen und offenen
 Produktfragen. Eine fehlende Quelle ist Klasse source;
 formal gefüllte Felder allein rechtfertigen kein PASS.
 Benenne Übergröße, widersprüchliche Nachträge und nötige
-Teilung mit betroffenem Abschnitt. Starte selbst keine
+Teilung mit betroffenem Abschnitt. Jeder Befund im Block
+„Befehle in den Abnahmekriterien“ ist ein Befund der Klasse fix;
+mit ihm kein PASS. Starte selbst keine
 Prüfwerkzeuge oder Folgemodelle.
 Ausgabe: PASS oder die stärkste Befundklasse; je Befund
 Klasse, Quellenbezug, konkrete Abweichung und betroffener

@@ -25,6 +25,7 @@ from ki_dev.handoff_limit_config import (
 from ki_dev.ops.checks.options import apply_preflight_options
 from ki_dev.ops.checks.preflight_config import PreflightConfigError
 from ki_dev.ops.checks.source import ResolvedPreflight
+from ki_dev.ops.context.blocks import CHECK_BLOCKS
 from ki_dev.ops.context.checks import CheckList
 from ki_dev.ops.context.feedback import load_feedback_max_chars
 from ki_dev.ops.context.guideline_config import (
@@ -126,10 +127,11 @@ def handoff_checks(
     flow: Flow, resolve: Callable[[], ResolvedPreflight],
     request: PreflightRequest,
 ) -> CheckList | PreflightConfigError | None:
-    """Prüfliste samt Optionen. Ein Fehler gilt für Übergaben, die
-    den Baustein nutzen, auch wenn der Aufruf eine andere erreicht."""
+    """Prüfliste samt Optionen für Übergaben mit einem Baustein aus
+    :data:`CHECK_BLOCKS`. Ein Fehler gilt für Übergaben, die einen
+    davon nutzen, auch wenn der Aufruf eine andere erreicht."""
     turns = declared_turns(flow)
-    if not any("checks" in turn.context for turn in turns):
+    if not any(CHECK_BLOCKS.intersection(t.context) for t in turns):
         return None
     try:
         resolved = resolve()

@@ -63,6 +63,7 @@ context = [
   "next_steps", "attempt", "reading_hint", "report", "report_followup",
   "guidelines", "feedback_review", "feedback_repair", "human_note",
   "finding", "control", "decision_bead", "checks",
+  "criteria_commands",
 ]
 
 # Pflichtereignisse je Zustandsart: jeder Zustand dieser Art muss sie

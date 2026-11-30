@@ -22,6 +22,8 @@ Code-Einstiege. Verteile den aktuellen Auftrag auf die Bead-Felder.
   `[error] entfällt: Grund`). Bei neuen Schnittstellen beginnt eines mit
   `[real]` (Test mit der echten Klasse).
 
+Der Block „Befehle in den Abnahmekriterien“ zeigt die Befunde der
+Startprüfung für den aktuellen Stand; behebe sie vor `done`.
 Speichere alle drei Felder im Bead, bevor du mit `done` antwortest.
 Gib zu große Vorgänge als begründeten Teilungsvorschlag zurück.
 Schreibe keine Historie als Nachtragsstapel in die
@@ -32,6 +34,16 @@ Zum Schluss genau ein JSON-Objekt: {} oder {"feedback": "…"} (done); bei fehle
 Quellenreferenzen (unaufgelöst):
 - a.md#L1-L2
 - bd:k
+
+Befehle in den Abnahmekriterien: Jeder Befehl und jeder einzelne
+Testpfad in Backticks in `acceptance_criteria` braucht einen passenden
+Prüfeintrag. Sonst hält der Start eines Ablaufs mit Vorlauf vor dem
+ersten Aufruf. Wortlaut ohne Prüfzweck (etwa Ausgabetexte) ohne
+Backticks schreiben, Prüfbefehle im `design` nennen.
+Wirksame Prüfeinträge aus [tool.ki-dev.handoff.preflight.checks] in pyproject.toml (fehlt):
+- keine Einträge
+Abgleich mit dem aktuellen Stand der Kriterien:
+- keine Befunde
 
 Hinweis für den Menschen: Zustand materialize; Folgeschritte laut materialize.toml (Adapter manual, du trägst sie weiter):
 - blocked → materialize.blocked: Fehlende Voraussetzung oder Auftragswiderspruch: Entscheidung erforderlich

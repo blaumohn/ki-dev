@@ -24,7 +24,9 @@ Entscheidungen von Umsetzungsvorschlägen und offenen
 Produktfragen. Eine fehlende Quelle ist Klasse source;
 formal gefüllte Felder allein rechtfertigen kein PASS.
 Benenne Übergröße, widersprüchliche Nachträge und nötige
-Teilung mit betroffenem Abschnitt. Starte selbst keine
+Teilung mit betroffenem Abschnitt. Jeder Befund im Block
+„Befehle in den Abnahmekriterien“ ist ein Befund der Klasse fix;
+mit ihm kein PASS. Starte selbst keine
 Prüfwerkzeuge oder Folgemodelle.
 Ausgabe: PASS oder die stärkste Befundklasse; je Befund
 Klasse, Quellenbezug, konkrete Abweichung und betroffener
@@ -39,6 +41,16 @@ Nenne je Befund seine Klasse; das Urteil folgt der stärksten Klasse (decision >
 Quellenreferenzen (unaufgelöst):
 - a.md#L1-L2
 - bd:k
+
+Befehle in den Abnahmekriterien: Jeder Befehl und jeder einzelne
+Testpfad in Backticks in `acceptance_criteria` braucht einen passenden
+Prüfeintrag. Sonst hält der Start eines Ablaufs mit Vorlauf vor dem
+ersten Aufruf. Wortlaut ohne Prüfzweck (etwa Ausgabetexte) ohne
+Backticks schreiben, Prüfbefehle im `design` nennen.
+Wirksame Prüfeinträge aus [tool.ki-dev.handoff.preflight.checks] in pyproject.toml (fehlt):
+- keine Einträge
+Abgleich mit dem aktuellen Stand der Kriterien:
+- keine Befunde
 
 Hinweis für den Menschen: Zustand materialize.review; Folgeschritte laut materialize.toml (Adapter manual, du trägst sie weiter):
 - fix → materialize.correction: Befunde an den Materialisierungsagenten (bisherige Sitzung)

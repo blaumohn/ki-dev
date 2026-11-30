@@ -31,12 +31,16 @@ from ki_dev.ops.checks.preflight import (
 from ki_dev.ops.context.bead_input import criterion_line
 from ki_dev.ops.context.checks import check_lines
 from ki_dev.ops.context.contract import TEXTS, one_line
+from ki_dev.ops.context.criteria_commands import criteria_command_lines
 from ki_dev.ops.context.guidelines import guideline_lines
 from ki_dev.ops.context.turn_input import MissingTurnData, TurnInput
 from ki_dev.review_decision import ReviewVerdict
 
 OUTSIDE_BASE = frozenset({"report", "attempt", "guidelines"})
 """Bausteine, die nicht zur Basis der Übergabe zählen (Basisgrenze)."""
+
+CHECK_BLOCKS = frozenset({"checks", "criteria_commands"})
+"""Bausteine, die die aufgelöste Prüfliste brauchen."""
 
 
 # --- Felder -----------------------------------------------------------
@@ -146,6 +150,12 @@ def _checks(turn: TurnInput) -> list[str]:
     if turn.checks is None:
         raise MissingTurnData("checks")
     return check_lines(turn.checks)
+
+
+def _criteria_commands(turn: TurnInput) -> list[str]:
+    if turn.checks is None:
+        raise MissingTurnData("checks")
+    return criteria_command_lines(turn.issue, turn.checks)
 
 
 def _next_steps(turn: TurnInput) -> list[str]:
@@ -305,6 +315,7 @@ BLOCKS: dict[str, Callable[[TurnInput], Sequence[str]]] = {
     "source_refs": _source_refs,
     "criteria": _criteria,
     "checks": _checks,
+    "criteria_commands": _criteria_commands,
     "next_steps": _next_steps,
     "attempt": _attempt,
     "reading_hint": _reading_hint,
