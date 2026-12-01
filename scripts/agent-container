@@ -6,6 +6,8 @@ set -euo pipefail
 source "$(dirname -- "${BASH_SOURCE[0]}")/lib/agent-container-mounts.sh"
 # shellcheck source=lib/agent-container-workdir.sh
 source "$(dirname -- "${BASH_SOURCE[0]}")/lib/agent-container-workdir.sh"
+# shellcheck source=lib/agent-container-image.sh
+source "$(dirname -- "${BASH_SOURCE[0]}")/lib/agent-container-image.sh"
 
 main() {
   refuse_inside_container
@@ -101,6 +103,7 @@ main() {
   fi
   case "${1:-shell}" in
     image) printf '%s\n' "$image_name" ;;
+    check-image) check_image ;;
     build) build_image ;;
     mounts) list_mounts ;;
     reset) reset_volumes ;;
@@ -131,7 +134,13 @@ Usage: scripts/agent-container [OPTION]... [shell [ARGS...]]
        scripts/agent-container [OPTION]... run COMMAND [ARGS...]
        scripts/agent-container [OPTION]... reset
        scripts/agent-container prune [--yes]
-       scripts/agent-container build | image | mounts | stop NAME
+       scripts/agent-container build | image | check-image | mounts | stop NAME
+
+check-image prüft, ob das Agent-Image lokal vorhanden ist; shell und run
+prüfen es vor dem Start. Docker lädt es nie aus einer Registry.
+  Exit 0  Image vorhanden
+  Exit 4  Image fehlt (Meldung mit Tag und Baubefehl)
+  Exit 3  Docker nicht erreichbar
 
 Build the agent image or start the agent sandbox from the host.
 Without a command, shell starts bash in the sandbox; mounts lists the
@@ -288,6 +297,7 @@ copy_build_sources() {
 run_agent() {
   # Reuse the user's existing CLI logins; no API keys are forwarded.
   local auth_root="${KI_DEV_AGENT_AUTH_HOME:-$HOME}"
+  check_image
   add_dependency_volumes
   require_cli_logins "$auth_root"
   export_compose_env "$auth_root"

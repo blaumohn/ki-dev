@@ -69,7 +69,11 @@ Folge [Einrichten im README](../../README.md#1-einrichten) und bleib
 für Schritt 2 im ki-dev-Klon. Für das Containerprofil brauchst du
 Docker mit Compose und Buildx. Installiere den Containerstarter mit
 `make setup-runtime`, falls er fehlt, und baue das Image mit
-`scripts/agent-container build`. Melde Claude Code auf dem Host an
+`scripts/agent-container build`. Fehlt das Image, brechen `shell` und
+`run` mit Exit 4 ab und nennen Tag und Baubefehl; Docker lädt
+`ki-dev-agent` nie aus einer Registry (kein `pull`). Ist Docker nicht
+erreichbar, enden sie mit Exit 3. `scripts/agent-container check-image`
+prüft das ohne Start. Melde Claude Code auf dem Host an
 (`make setup-agents` installiert die CLI). Der Starter
 erwartet auch `~/.gemini`, das für diese Beispiele leer sein kann.
 Bei Docker-Dateifreigaben muss `TMPDIR` in einem freigegebenen Ordner

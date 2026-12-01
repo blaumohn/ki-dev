@@ -1,6 +1,9 @@
 services:
   agent:
     image: ${KI_DEV_AGENT_IMAGE:?KI_DEV_AGENT_IMAGE muss gesetzt sein}
+    # Das Image baut der Launcher lokal; fehlt es, meldet er das, statt
+    # dass Docker aus einer Registry zu laden versucht.
+    pull_policy: never
     working_dir: /workspace
     stdin_open: true
     tty: true
