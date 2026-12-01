@@ -76,22 +76,30 @@ Aufträge und Projektdokumentation enthalten den aktuellen Stand, keine
 überholte Inhalte. Umsetzer ändern weder Auftrag noch Beads-Status. Im
 ki-dev-Lauf schreibt die Finalisierung die Commitnachricht; Ergebnis und
 Prüfnachweise stehen im Diff und, soweit daraus nicht ersichtlich, in der
-Antwort (`feedback`). Außerhalb von ki-dev gehören Ergebnis und Prüfnachweise
+Antwort (`feedback`).
+
+Außerhalb von ki-dev gehören Ergebnis und Prüfnachweise
 in Commit/Diff und Commitnachricht; ein fehlender Commit bleibt ausdrücklich
-uncommitteter Stand. Im ki-dev-Lauf bestimmt `[roles.NAME].beads` im Ablauf
+uncommitteter Stand.
+
+Im ki-dev-Lauf bestimmt `[roles.NAME].beads` im Ablauf
 den Beads-Zugriff. Nur Rollen mit `beads = "write"` dürfen Beads anlegen oder
 ändern, und nur im Auftrag ihres Ablaufs (etwa in map, graph und materialize).
 Auch diese Rollen ändern keinen Beads-Status und schreiben keine `notes`;
-Rückmeldungen gehören in die Antwort (`feedback`). Außerhalb des ki-dev-Laufs
+Rückmeldungen gehören in die Antwort (`feedback`).
+
+Außerhalb des ki-dev-Laufs
 ist die einzige Beads-Schreibausnahme
 `notes` als temporäre Kurzmitteilung (höchstens 600 Zeichen, ersetzen statt
 anhängen). Der nächste Handoff-Schritt ersetzt oder leert sie nach Verarbeitung;
 Reviewer bilden davor ihr eigenes Urteil. Keine Fortschrittskommentare.
+
 Vorhandene Kommentare lagert `python -m ki_dev.beads_journal comments export`
 ins Beads-Journal aus. Abgeschlossen wird nur per
 `python -m ki_dev.beads_journal comments mark-incorporated <ID>`, geprüft mit
 `python -m ki_dev.beads_journal comments lint` (`make beads-comments-lint`).
 Das Kommentar-Journal nur per Befehl ändern.
+
 Verbindliches gehört in die Abnahmekriterien, nie in `notes`: Eine Notiz ist
 nur ein Hinweis, `ki-dev -f implement` gibt sie als solchen weiter.
 Kriterien sind nummeriert, und mindestens

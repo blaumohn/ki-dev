@@ -2,48 +2,35 @@
 # Nach Änderungen: scripts/render-guidelines.py (erzeugt das Markdown).
 title: Architektur- und Programmierleitlinien
 permalink: /de/policies/programmierleitlinien/
-# Breite Zuordnung: Alle allgemeinen Regeln gelten in jedem Schritt
-# (siehe geltungsbereich); nur die Phasenschwerpunkte sind zugeordnet.
-common: [einleitung, geltungsbereich, automatisierte-pruefung, gemeinsame-regeln, funktionen-eine-aufgabe, programmfluss, fallbacks, datenregeln, fehlerbehandlung, ueberschaubarkeit, modulgrenzen, eine-quelle, module-mit-nutzer, ressourcen, tests-fehlerpfade, tests-sicherheit, dokumentation-im-code]
+# Das gemeinsame common gilt nur für Turns ohne eigenes common; die
+# mitgelieferten Abläufe wählen je Turn (roles). Beispiele und Belege sind
+# eigene Einträge (-beispiel-N), die nur auf der Seite stehen.
+common: [einleitung, geltungsbereich, automatisierte-pruefung, gemeinsame-regeln, funktionen-eine-aufgabe, funktionen-eine-aufgabe-beispiel-1, programmfluss, programmfluss-beispiel-1, fallbacks, fallbacks-beispiel-1, datenregeln, datenregeln-beispiel-1, fehlerbehandlung, fehlerbehandlung-beispiel-1, ueberschaubarkeit, ueberschaubarkeit-beispiel-1, ueberschaubarkeit-beispiel-2, modulgrenzen, modulgrenzen-beispiel-1, modulgrenzen-beispiel-2, eine-quelle, eine-quelle-beispiel-1, module-mit-nutzer, module-mit-nutzer-beispiel-1, ressourcen, ressourcen-beispiel-1, tests-fehlerpfade, tests-fehlerpfade-beispiel-1, tests-sicherheit, dokumentation-im-code]
 roles:
   # Die Schlüssel sind Turn-IDs der Leitlinienauswahl, keine Ablaufrollen.
   # Das common eines Turns ersetzt das gemeinsame common der Quelle.
-  map.write:
+  # Je Ablauf gilt dieselbe Auswahl für write, review und again.
+  map.write: &bereichsneutral
     common: []
     sections: []
-  map.review:
-    common: []
+  map.review: *bereichsneutral
+  map.again: *bereichsneutral
+  investigate.write: *bereichsneutral
+  investigate.review: *bereichsneutral
+  investigate.again: *bereichsneutral
+  graph.write: &planung
+    common: [architektur-planung, fallbacks, datenregeln, ueberschaubarkeit, modulgrenzen, eine-quelle, module-mit-nutzer, tests-fehlerpfade, tests-sicherheit]
     sections: []
-  map.again:
-    common: []
+  graph.review: *planung
+  graph.again: *planung
+  materialize.write: *planung
+  materialize.review: *planung
+  materialize.again: *planung
+  implement.write: &umsetzung
+    common: [programmierung-umsetzung, docstrings-kopf, docstrings, funktionen-eine-aufgabe, programmfluss, fallbacks, datenregeln, fehlerbehandlung, ueberschaubarkeit, modulgrenzen, eine-quelle, module-mit-nutzer, ressourcen, tests-fehlerpfade, tests-sicherheit]
     sections: []
-  investigate.write:
-    common: []
-    sections: []
-  investigate.review:
-    common: []
-    sections: []
-  investigate.again:
-    common: []
-    sections: []
-  graph.write:
-    sections: [architektur-planung]
-  graph.review:
-    sections: [architektur-planung]
-  graph.again:
-    sections: [architektur-planung]
-  materialize.write:
-    sections: [architektur-planung]
-  materialize.review:
-    sections: [architektur-planung]
-  materialize.again:
-    sections: [architektur-planung]
-  implement.write:
-    sections: [programmierung-umsetzung, docstrings]
-  implement.review:
-    sections: [programmierung-umsetzung, docstrings]
-  implement.again:
-    sections: [programmierung-umsetzung, docstrings]
+  implement.review: *umsetzung
+  implement.again: *umsetzung
 sections:
   - id: einleitung
     text: |-
@@ -99,14 +86,15 @@ sections:
       gekennzeichnet und neu erzeugt; übernommener Fremdcode wird getrennt gepflegt.
       Die Belege zeigen jeweils das genannte Prinzip. `…` kennzeichnet Auslassungen.
   - id: funktionen-eine-aufgabe
+    page_class: policy-subtitle
     text: |-
       ### Funktionen haben eine Aufgabe
-      {: .policy-subtitle }
 
       - Jede Funktion hat eine klar benennbare Aufgabe; ihr Name beschreibt diese.
       - Ablaufsteuerung ruft Teilaufgaben auf, deren Einzelheiten in eigenen
         Funktionen stehen.
-
+  - id: funktionen-eine-aufgabe-beispiel-1
+    text: |-
       **Beispiel – C++ Core Guidelines:**
 
       ```cpp
@@ -119,15 +107,16 @@ sections:
 
       [Beleg: F.2 – eine logische Operation je Funktion](https://isocpp.github.io/CppCoreGuidelines/CppCoreGuidelines#Rf-logical).
   - id: programmfluss
+    page_class: policy-subtitle
     text: |-
       ### Programmfluss bleibt von oben nach unten lesbar
-      {: .policy-subtitle }
 
       - Zweck und Hauptfluss stehen vor Einzelheiten; Hilfsfunktionen folgen möglichst
         in Aufrufreihenfolge. Sprachvorgaben und feste Projektkonventionen gehen vor.
       - Einzelheiten, die den Hauptfluss verdecken, werden ausgelagert. Reine
         Umordnung braucht einen konkreten Nutzen für das Verständnis.
-
+  - id: programmfluss-beispiel-1
+    text: |-
       **Beispiel – Uber Go Style Guide, gekürzt:**
 
       ```go
@@ -140,16 +129,17 @@ sections:
 
       [Beleg: Function Grouping and Ordering](https://github.com/uber-go/guide/blob/master/style.md#function-grouping-and-ordering).
   - id: fallbacks
+    page_class: policy-subtitle
     text: |-
       ### Fallbacks verdecken keine Fehler
-      {: .policy-subtitle }
 
       - Ein Ersatzpfad ist nur für einen ausdrücklich benannten, fachlich gültigen
         und getesteten Anlass zulässig.
       - Fehlende Pflichtwerte, ungültige Zustände und unerwartete Fehler bleiben
         sichtbar; sie werden nicht durch Standardwerte in scheinbaren Erfolg verwandelt.
       - Ersatzpfade ohne gültigen fachlichen Anlass werden entfernt.
-
+  - id: fallbacks-beispiel-1
+    text: |-
       **Beispiel – Go-Standardbibliothek, gekürzt; Kommentar übersetzt:**
 
       ```go
@@ -169,9 +159,9 @@ sections:
 
       [Beleg: handleCopyFileRangeErr – ENOSYS-Zweig](https://go.dev/src/internal/poll/copy_file_range_linux.go).
   - id: datenregeln
+    page_class: policy-subtitle
     text: |-
       ### Datenregeln werden gemeinsam deklarativ beschrieben
-      {: .policy-subtitle }
 
       - Für strukturierte Daten eine bewährte gemeinsame Validierungssprache
         verwenden. Wiederkehrende Regeln einmal definieren und wiederverwenden,
@@ -184,21 +174,23 @@ sections:
       - Fachliche Beziehungen, die die Validierungssprache nicht ausdrücken kann,
         in benannten Prüffunktionen ergänzen. Werkzeugwahl und begründete Ausnahmen
         stehen in der jeweiligen projektweiten Technikleitlinie.
-
+  - id: datenregeln-beispiel-1
+    text: |-
       **Beispiel – optionale Angaben:** `metadata.handoff` ist ein optionales
       Mapping. Fehlt es, ist das erlaubt; der vorhandene Wert `7` ist ein Typfehler.
       Ein vorhandenes `epic_context` muss nichtleerer Text innerhalb der definierten
       Längengrenze sein. Ein falscher Typ darf nicht als „Angabe fehlt“ weiterlaufen.
   - id: fehlerbehandlung
+    page_class: policy-subtitle
     text: |-
       ### Fehler werden nicht pauschal geschluckt
-      {: .policy-subtitle }
 
       - Nur konkret erwartete Fehler behandeln; alle übrigen weitergeben oder erneut
         werfen. Das gilt für Fehlerwerte ebenso wie für Ausnahmen.
       - An einer zentralen Programmgrenze darf ein Fehler gemeldet und die Operation
         erfolglos beendet werden. Ein Fehler darf nicht als Erfolg zurückkehren.
-
+  - id: fehlerbehandlung-beispiel-1
+    text: |-
       **Beispiel – LLVM, gekürzt:**
 
       ```cpp
@@ -209,9 +201,9 @@ sections:
       `handleErrors` gibt Fehler zurück, für die kein passender Handler vorliegt.
       [Beleg: Recoverable Errors](https://llvm.org/docs/ProgrammersManual.html#recoverable-errors).
   - id: ueberschaubarkeit
+    page_class: policy-subtitle
     text: |-
       ### Funktionen und Dateien bleiben überschaubar
-      {: .policy-subtitle }
 
       - Aufgabe, Verzweigungen und Fehlerpfade einer Funktion müssen gemeinsam
         verständlich bleiben. Tiefe Verschachtelung wird vereinfacht.
@@ -226,11 +218,13 @@ sections:
         wird begründet, weshalb eine weitere Trennung das Verständnis verschlechtern würde.
       - Umfangreiche Daten aus dem Programmcode auslagern; notwendige Datentabellen
         nach ihrem Inhalt gliedern.
-
+  - id: ueberschaubarkeit-beispiel-1
+    text: |-
       **Parnas (1972), sinngemäß:** Module verbergen schwierige oder voraussichtlich
       veränderliche Entwurfsentscheidungen vor anderen Modulen.
       [On the Criteria To Be Used in Decomposing Systems into Modules](https://dl.acm.org/doi/10.1145/361598.361623).
-
+  - id: ueberschaubarkeit-beispiel-2
+    text: |-
       **Beispiel – CPython:** Aus der zur Aufteilung vorgesehenen, 16.683 Zeilen langen
       `Objects/unicodeobject.c` wurde die Zeichenketten-Erzeugung mit
       `PyUnicodeWriter` und `_PyUnicodeWriter` nach `Objects/unicode_writer.c`
@@ -238,9 +232,9 @@ sections:
       [Anlass: #139353](https://github.com/python/cpython/issues/139353) ·
       [Umgesetzte Trennung: #139911](https://github.com/python/cpython/pull/139911).
   - id: modulgrenzen
+    page_class: policy-subtitle
     text: |-
       ### Modulgrenzen machen Abhängigkeiten ausdrücklich
-      {: .policy-subtitle }
 
       - Fachliche Berechnungen erhalten ihre Eingaben ausdrücklich; Dateien,
         Umgebungsvariablen und veränderlicher globaler Zustand werden an benannten
@@ -255,17 +249,19 @@ sections:
         hat genau eine maßgebliche Definition. Profile bündeln nur zusammengehörige
         Einstellungen; keine Sammeldatei für unabhängige Bereiche. Eigene Dateien
         entstehen erst, wenn die Trennung die Übersicht verbessert.
-
+  - id: modulgrenzen-beispiel-1
+    text: |-
       **Beispiel – Konfiguration:** Feldbreiten gehören unter `anzeige`,
       Prozessfristen unter `prozesse`.
-
+  - id: modulgrenzen-beispiel-2
+    text: |-
       **Beispiel – rust-analyzer:** Der Analysekern erhält Quelltexte und
       Projektstruktur als Daten im Speicher und führt selbst keine Ein- oder Ausgabe aus.
       [Beleg: Architecture – Bird’s Eye View](https://rust-analyzer.github.io/book/contributing/architecture.html#birds-eye-view).
   - id: eine-quelle
+    page_class: policy-subtitle
     text: |-
       ### Jeder Sachverhalt hat genau eine maßgebliche Quelle
-      {: .policy-subtitle }
 
       - Ein Modell beschreibt einen Sachverhalt einmal. Eine zweite
         Darstellung desselben Inhalts (ein weiteres Zustandsmodell, eine
@@ -278,15 +274,16 @@ sections:
       - Bevor eine Bibliothek ein Modell erhält, das sie selbst ausdrücken
         kann, wird entschieden, welche Seite maßgeblich ist; die andere
         wird daraus übersetzt.
-
+  - id: eine-quelle-beispiel-1
+    text: |-
       **Beispiel – Ablauf:** Die Zustände stehen nur in der Ablaufdatei.
       Die Zustandsmaschine zur Laufzeit und die Mermaid-Diagramme der
       Dokumentation werden daraus erzeugt; Review-Antworten sind Ereignisse dieses Ablaufs, das
       Urteil folgt aus seiner Befundklasse.
   - id: module-mit-nutzer
+    page_class: policy-subtitle
     text: |-
       ### Jedes Modul hat einen belegten Nutzer
-      {: .policy-subtitle }
 
       - Ein Modul wird importiert, von außen aufgerufen (Hook, Skript,
         Container) oder gehört zu einem offenen Auftrag, der seine
@@ -296,20 +293,22 @@ sections:
         nennt; ein Test hält fest, dass der übrige Code sie noch nicht nutzt.
       - Ohne einen dieser Belege wird ein Modul gelöscht, nicht
         aufbewahrt.
-
+  - id: module-mit-nutzer-beispiel-1
+    text: |-
       **Beispiel:** Ein Pilot für einen späteren Versuch liegt als
       Paket `pilot/` mit Verweis auf seinen Auftrag; ein Schichtentest
       meldet, sobald es ohne diese Anbindung importiert wird.
   - id: ressourcen
+    page_class: policy-subtitle
     text: |-
       ### Ressourcen werden auch bei frühem Verlassen freigegeben
-      {: .policy-subtitle }
 
       - Nach erfolgreichem Erwerb die Freigabe unmittelbar absichern, etwa durch
         RAII, `defer` oder `finally`; auch bei früher Rückgabe und Fehlern.
       - Fehler bei der Freigabe sichtbar behandeln, ohne einen ursprünglichen Fehler
         unbemerkt zu ersetzen.
-
+  - id: ressourcen-beispiel-1
+    text: |-
       **Beispiel – Uber Go Style Guide, gekürzt:**
 
       ```go
@@ -320,16 +319,17 @@ sections:
 
       [Beleg: Defer to Clean Up](https://github.com/uber-go/guide/blob/master/style.md#defer-to-clean-up).
   - id: tests-fehlerpfade
+    page_class: policy-subtitle
     text: |-
       ### Tests prüfen Fehler- und Ersatzpfade gezielt
-      {: .policy-subtitle }
 
       - Für jeden Ersatzpfad den erlaubten Anlass und einen ähnlich aussehenden,
         unzulässigen Fehlerfall prüfen.
       - Beobachtbares Verhalten prüfen; interne Umordnung allein darf Tests nicht brechen.
       - Testdaten auf den geprüften Fall beschränken und äußere Einflüsse wie Zeit
         und Dateizugriffe kontrollieren.
-
+  - id: tests-fehlerpfade-beispiel-1
+    text: |-
       **Beispiel – rust-analyzer:** Parser-Tests vergleichen kurze Rust-Eingaben mit
       zugehörigen erwarteten Syntaxbäumen.
       [Beleg: Architecture – crates/syntax](https://rust-analyzer.github.io/book/contributing/architecture.html#cratessyntax).
@@ -349,12 +349,13 @@ sections:
       - Öffentliche Erklärungen in GitHub Pages.
       - Runbooks für Schrittfolgen (Betrieb/Wartung/Störung).
       - Entscheidungen als ADRs, Vorschläge als KEP-Lite.
-  - id: docstrings
+  - id: docstrings-kopf
     text: |-
       ## PHPDoc / Docstrings
-
+  - id: docstrings
+    page_class: policy-subtitle
+    text: |-
       ### Docstrings nur für das, was PHP nicht selbst ausdrücken kann
-      {: .policy-subtitle }
 
       - PHP drückt Parametertypen, Rückgabetypen, Property-Typen, `readonly`,
         `enum`, `mixed`, `never` und Vereinigungstypen (z. B. `string|false`)

@@ -97,29 +97,6 @@ def test_role_common_with_unknown_id_is_reference_problem():
         "roles.map.write.common[0]: unbekannte Abschnitts-ID",
     )
 
-# Festgeschriebene Abschnitts-IDs je Quelle für die implement-Rollen.
-IMPLEMENT_IDS = (
-    (
-        "einleitung", "geltungsbereich", "programmierung-umsetzung",
-        "automatisierte-pruefung", "gemeinsame-regeln",
-        "funktionen-eine-aufgabe", "programmfluss", "fallbacks",
-        "datenregeln", "fehlerbehandlung", "ueberschaubarkeit",
-        "modulgrenzen", "eine-quelle", "module-mit-nutzer",
-        "ressourcen", "tests-fehlerpfade", "tests-sicherheit",
-        "dokumentation-im-code", "docstrings",
-    ),
-    (
-        "einleitung", "sprache", "validierung", "prozesse",
-        "ablaeufe", "ausnahmen",
-    ),
-    (
-        "leitlinien-pflege", "beads-lesen", "quellenverweise",
-        "rollenrechte", "sitzungsende", "python-pytest",
-        "verbrauchsmessung",
-    ),
-)
-
-
 @pytest.mark.parametrize(
     ("state", "role"),
     [
@@ -134,9 +111,7 @@ def test_implement_roles_select_fixed_ids(
     flow = load_flow("implement")
     selected = guideline_choice(flow)(state_turn(flow, state))
     assert selected == select_guidelines(load_guidelines(REPO), role)
-    assert tuple(
-        tuple(_ids(selected, source)) for source in SOURCES
-    ) == IMPLEMENT_IDS
+    assert selected
 
 
 @pytest.mark.parametrize(

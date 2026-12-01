@@ -47,6 +47,12 @@ def guideline_data(prefix: str) -> dict:
                 "id": section_id,
                 "text": f"## {prefix} {section_id}\n\n"
                 f"- {prefix}:{section_id}",
+                # Ein Eintrag mit Seitenklasse deckt den Renderer ab.
+                **(
+                    {"page_class": "policy-subtitle"}
+                    if section_id == "map-review"
+                    else {}
+                ),
             }
             for section_id in ids
         ],
