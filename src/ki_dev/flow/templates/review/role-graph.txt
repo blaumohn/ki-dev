@@ -1,5 +1,6 @@
 Schritt: graph
 Bead: ${bead}
+${no_subagents}
 
 ${common}
 

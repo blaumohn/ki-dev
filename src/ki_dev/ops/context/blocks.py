@@ -82,6 +82,7 @@ def _detail(turn: TurnInput) -> str:
 FIELDS: dict[str, Callable[[TurnInput], object]] = {
     "bead": _bead,
     "common": lambda _turn: text(TEXTS, "common"),
+    "no_subagents": lambda _turn: text(TEXTS, "no-subagents"),
     "rules": lambda _turn: text(TEXTS, "review-rules"),
     "output": _output,
     "answer": _answer,

@@ -3,6 +3,7 @@ exit: 0
 Empfänger: Review-Agent (bisherige, vom Schreibagenten getrennte Sitzung)
 Reviewziel: implement
 Bead: x-1 - Titel [red]rot[/red]
+Starte keine Unter-Agenten.
 
 Erneute Prüfung nach Korrekturen: Prüfe die Korrekturen und die davon betroffenen Kriterien samt Regressionen fachlich anhand von Diff und Prüfbericht. Grüne Tests sind kein Review-PASS. Starte selbst keine Prüfwerkzeuge oder Folgemodelle; du hast keine automatische Autorität gegenüber dem Schreibagenten und schließt nichts automatisch. Ausgabe: die stärkste Befundklasse (Teillauf, kein PASS). Am Ende als Antwort dieses Zustands genau ein JSON-Objekt: event PASS oder Befundklasse; requirement_ref ist immer vorhanden, bei fix "AC<n>", sonst null; detail ≤ 2000 Zeichen, sonst source (zuerst Kartierung) oder decision (Teilung) mit kurzem Urteil zum Laufzuschnitt.
 

@@ -3,6 +3,7 @@ exit: 0
 Schritt: review
 Reviewziel: materialize
 Bead: x-1 - Titel [red]rot[/red]
+Starte keine Unter-Agenten.
 
 Die Beads-ID ist im gemeinsamen Arbeitsbaum die Übergabe. Lies
 den Bead (`bd show BEAD_ID`), den Auftrag und

@@ -12,6 +12,11 @@ from tempfile import TemporaryDirectory
 
 import pytest
 
+from ki_dev.adapter.executors.claude_auth import (
+    ClaudeAuthError,
+    chosen_api_key,
+)
+
 ROOT = Path(__file__).resolve().parents[2]
 # Günstigstes Modell der jeweiligen CLI für diese Live-Tests;
 # Terra ist die ausdrückliche Vorgabe für Codex.
@@ -121,3 +126,19 @@ def require_login(executor, env):
 @pytest.fixture
 def live_cli(executor, live_env):
     require_login(executor, live_env)
+
+
+def require_claude_access(env):
+    """Zugang, den der Claude-Adapter mit ``env`` wählt, vor dem Aufruf.
+
+    Mit ``KI_DEV_CLAUDE_AUTH=api-key`` zählt die Schlüsselwahl des
+    Adapters; ``loggedIn`` kennt den Schlüssel nicht. Eine unbrauchbare
+    Wahl ist ein Fehlschlag, kein übersprungener Test. Sonst gilt die
+    Abo-Anmeldung wie bei ``require_login``.
+    """
+    try:
+        key = chosen_api_key(env)
+    except ClaudeAuthError as exc:
+        pytest.fail(f"claude: {exc}")
+    if key is None:
+        require_login("claude", env)

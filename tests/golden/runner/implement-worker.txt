@@ -1,5 +1,6 @@
 Schritt: implement
 Bead: x-1 - Auftrag
+Starte keine Unter-Agenten.
 
 Die Beads-ID ist im gemeinsamen Arbeitsbaum die Übergabe. Lies
 den Bead (`bd show BEAD_ID`), den Auftrag und

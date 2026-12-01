@@ -1,4 +1,5 @@
-"""Claude-Rechte: Shell im Container, Lesewerkzeuge auf dem Host."""
+"""Claude-Rechte: Shell im Container, Lesewerkzeuge auf dem Host;
+Unter-Agenten sind überall gesperrt."""
 
 from pathlib import Path
 
@@ -13,12 +14,24 @@ from ki_dev.adapter.executors import (
 from ki_dev.adapter.executors.container import ContainerProcess
 from ki_dev.adapter.executors.contract import TurnBudget
 
+# Belegt mit Claude Code 2.1.332: ``init`` zeigt das Agent-Werkzeug
+# als ``Task`` neben ``Workflow`` (ki-dev-ablauf-sh1k).
+SUBAGENT_TOOLS = "Agent,Workflow,Task"
+
 
 @pytest.mark.parametrize("session_id", [None, "review-session"])
 @pytest.mark.parametrize("budget", [None, TurnBudget()])
-@pytest.mark.parametrize("in_container", [False, True])
-@pytest.mark.parametrize("access", [Access.READ, Access.WRITE, None])
-def test_access_arguments(session_id, budget, in_container, access):
+@pytest.mark.parametrize(
+    ("access", "in_container"),
+    [
+        (access, in_container)
+        for access in (Access.READ, Access.WRITE, Access.HOST, None)
+        for in_container in (False, True)
+        # host nur ohne Container (test_access_host.py)
+        if not (access is Access.HOST and in_container)
+    ],
+)
+def test_access_arguments(session_id, budget, access, in_container):
     request = TurnRequest(
         session_id=session_id,
         new_session_id=None if session_id else "new-session",
@@ -42,9 +55,13 @@ def test_access_arguments(session_id, budget, in_container, access):
         assert "--tools" not in argv
         assert "Read,Grep,Glob" not in argv
     assert "--allowedTools" not in argv
-    assert "--disallowedTools" not in argv
-    if access is Access.WRITE:
+    assert argv.count("--disallowedTools") == 1
+    assert argv[argv.index("--disallowedTools") + 1] == SUBAGENT_TOOLS
+    if access in _MODES:
         mode = argv[argv.index("--permission-mode") + 1]
-        assert mode == "acceptEdits"
+        assert mode == _MODES[access]
     else:
         assert "--permission-mode" not in argv
+
+
+_MODES = {Access.WRITE: "acceptEdits", Access.HOST: "bypassPermissions"}

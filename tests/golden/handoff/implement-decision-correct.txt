@@ -2,6 +2,7 @@ exit: 0
 --- stdout ---
 Empfänger: Umsetzer (bisherige Sitzung)
 Bead: x-1 - Titel [red]rot[/red]
+Starte keine Unter-Agenten.
 
 Review-Befund (decision, NEEDS_DECISION, None): Umfang?
 Bitte beheben. Melde anschließend nur zurück, was aus Diff und Prüfergebnissen nicht hervorgeht, etwa offene Entscheidungen oder Hindernisse.

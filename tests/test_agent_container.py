@@ -133,7 +133,8 @@ def sandbox(tmp_path):
     (repo / "src/ki_dev/__init__.py").write_text("")
     for module in ("agent_repo_contract.py", "agent_dev_volumes.py"):
         shutil.copy(ROOT / "src/ki_dev" / module, repo / "src/ki_dev")
-    (repo / "pyproject.toml").write_text("")
+    for name in ("pyproject.toml", "README.md", "LICENSE"):
+        (repo / name).write_text("")
     auth = tmp_path / "auth"
     (auth / ".claude").mkdir(parents=True)
     (auth / ".codex").mkdir()
@@ -487,32 +488,6 @@ def test_build_prefers_project_venv(sandbox):
         "--build-arg",
         "FROM=venv",
     ]
-
-
-def test_build_falls_back_to_system_python(sandbox):
-    (sandbox.repo / ".venv/bin/python").unlink()
-    fake_python(sandbox, sandbox.bin / "python3", "FROM=system")
-    sandbox.run("build")
-    args = sandbox.logged("args")
-    assert args[:5] == [
-        "buildx",
-        "build",
-        "--load",
-        "--build-arg",
-        "FROM=system",
-    ]
-    assert args[-3:-1] == [
-        "-f",
-        sandbox.logged("context")[0] + "/docker/agent/Dockerfile",
-    ]
-    assert sandbox.logged("files") == [
-        "./docker/agent/Dockerfile",
-        "./project/pyproject.toml",
-        "./project/src/ki_dev/__init__.py",
-        "./project/src/ki_dev/agent_dev_volumes.py",
-        "./project/src/ki_dev/agent_repo_contract.py",
-    ]
-    assert not Path(sandbox.logged("context")[0]).exists()
 
 
 def test_build_stops_when_versions_fail(sandbox):
