@@ -15,6 +15,11 @@ from ki_dev.tool_versions import image_tag
 
 IMAGE_VARIABLE = "KI_DEV_AGENT_IMAGE"
 MOUNT_CHECK_TIMEOUT_S = 30.0
+IMAGE_CHECK_TIMEOUT_S = 30.0
+# Exitcodes von ``LAUNCHER check-image``
+# (scripts/lib/agent-container-image.sh).
+IMAGE_MISSING_EXIT = 4
+DOCKER_UNREACHABLE_EXIT = 3
 _STDERR_LIMIT = 300
 
 CONTAINER_SCHEMA = {
@@ -77,11 +82,53 @@ def container_process(
                 f"container.references.{index}: "
                 "vorhandener Ordner erforderlich"
             )
+    check_image(launcher, image)
     mounts = tuple(values.get("mounts", ()))
     if mounts:
         check_mounts(launcher, image, mounts)
     return ContainerProcess(
         launcher, image, references=references, mounts=mounts
+    )
+
+
+def check_image(launcher: Path, image: str) -> None:
+    """Fehlendes Agent-Image vor dem ersten Agentenaufruf melden.
+
+    ``LAUNCHER check-image`` prüft, ob Docker das Image lokal hat.
+    Nur Exit 4 (Image fehlt) und Exit 3 (Docker nicht erreichbar) haben
+    eine eigene Meldung; jeder andere Exitcode, auch 1 und 2, endet als
+    allgemeiner Fehler der Startprüfung.
+    """
+    timeout_s = IMAGE_CHECK_TIMEOUT_S
+    try:
+        exit_code, _, stderr = local[str(launcher.absolute())].run(
+            args=["check-image"],
+            retcode=None,
+            timeout=timeout_s,
+            cwd=launcher.parent,
+            env={**os.environ, IMAGE_VARIABLE: image},
+        )
+    except ProcessTimedOut:
+        raise ValueError(
+            f"container.image: Startprüfung über {timeout_s:g} s"
+        ) from None
+    except (CommandNotFound, OSError) as error:
+        raise ValueError(
+            f"container.image: Launcher {launcher} nicht startbar "
+            f"({type(error).__name__})"
+        ) from None
+    if exit_code == 0:
+        return
+    line = _first_line(stderr)
+    if exit_code == IMAGE_MISSING_EXIT:
+        raise ValueError(f"container.image: {line}")
+    if exit_code == DOCKER_UNREACHABLE_EXIT:
+        raise ValueError(
+            f"container.image: Docker nicht erreichbar: {line}"
+        )
+    raise ValueError(
+        f"container.image: Startprüfung endete mit Exit "
+        f"{exit_code}: {line}"
     )
 
 

@@ -26,6 +26,8 @@ from ki_dev.runner.container import container_process
 from ki_dev.runner.protocol import RunModel
 from tests.handoff_fixtures import _git, _preflight_project
 
+pytestmark = pytest.mark.usefixtures("image_present")
+
 
 @pytest.fixture
 def workdir(tmp_path):

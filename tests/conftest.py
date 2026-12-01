@@ -45,3 +45,14 @@ def scaffold_flows_only(monkeypatch):
     Paket der Umgebung (``KI_DEV_FLOW_PATH``); Tests, die es
     brauchen, setzen es selbst."""
     monkeypatch.delenv("KI_DEV_FLOW_PATH", raising=False)
+
+
+@pytest.fixture
+def image_present(monkeypatch):
+    """Startprüfung des Agent-Images besteht; Tests mit Launcher-Doubles
+    prüfen andere Vorgaben (die Image-Prüfung testet
+    ``test_container_image_check.py``)."""
+    monkeypatch.setattr(
+        "ki_dev.runner.container.check_image",
+        lambda *_: None,
+    )

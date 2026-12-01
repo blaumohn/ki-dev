@@ -14,6 +14,8 @@ from tests.test_container_process import _result
 from tests.test_runner_profile import BASE
 from tests.test_runner_profile import profile as load_test_profile
 
+pytestmark = pytest.mark.usefixtures("image_present")
+
 
 def _launches(monkeypatch, failure):
     """Launcher-Aufrufe aufzeichnen; der Agentenaufruf scheitert."""

@@ -18,6 +18,8 @@ from ki_dev.runtime_version import (
     write_marker,
 )
 
+pytestmark = pytest.mark.usefixtures("image_present")
+
 ROOT = Path(__file__).resolve().parents[1]
 FIRST = "20261128T120000000000Z-abcdef012345"
 SECOND = "20261128T120000000001Z-abcdef012345-dirty"

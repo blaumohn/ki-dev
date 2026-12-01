@@ -22,6 +22,8 @@ from tests.test_runner_container import _profile
 from tests.test_runner_profile import BASE
 from tests.test_runner_profile import profile as load_test_profile
 
+pytestmark = pytest.mark.usefixtures("image_present")
+
 NPM = ["npm", "ci"]
 MAKE = ["make", "deps"]
 
