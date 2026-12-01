@@ -73,7 +73,7 @@ from ki_dev.runner.beads import BeadsMount
 from ki_dev.runner.beads_base import BeadsBase
 from ki_dev.runner.call_ledger import CallLedger
 from ki_dev.runner.container import agent_image, container_process
-from ki_dev.runner.dispatch import Dispatch, role_of
+from ki_dev.runner.dispatch import Dispatch, relayed
 from ki_dev.runner.history import run_history, status_document
 from ki_dev.runner.ignored_files import copy_ignored_files
 from ki_dev.runner.input_exit import InputRejections
@@ -327,9 +327,7 @@ def _runner(
             h.state, h.data,
             h.path or recorded_turn_path(flow, store.load_events()),
             h.attempt, guards=h.guards,
-            answered_handoff=isinstance(
-                agents.get(role_of(flow, h.state)), manual.ManualRelay
-            ),
+            relay=relayed(agents, flow, h.state),
         ) or ""),
         read=lambda h, raw: ops.read(
             _rendered(call, rendering), h, raw

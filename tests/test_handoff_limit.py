@@ -39,7 +39,7 @@ def _issue(title="Titel", epic=(), refs=("a.md#L1",)) -> BeadInput:
 
 
 def _base(state, **issue_fields) -> str:
-    return render_handoff(_issue(**issue_fields), state)
+    return render_handoff(_issue(**issue_fields), state, relay=True)
 
 
 def _padded_title(state, size: int) -> str:
@@ -111,12 +111,15 @@ def test_rendered_base_boundary_for_every_step(state, size, allowed):
     assert len(_base(state, title=title)) == size
     if allowed:
         text = render_handoff(
-            _issue(title=title), state, base_max_chars=5000
+            _issue(title=title), state, base_max_chars=5000,
+            relay=True,
         )
         assert len(text) == size
         return
     with pytest.raises(HandoffBaseTooLongError):
-        render_handoff(_issue(title=title), state, base_max_chars=5000)
+        render_handoff(_issue(title=title), state, base_max_chars=5000,
+            relay=True,
+        )
 
 
 def test_default_limit_is_5000_and_fits_every_step_with_one_epic():
@@ -128,7 +131,8 @@ def test_default_limit_is_5000_and_fits_every_step_with_one_epic():
 
 def test_without_limit_nothing_is_checked():
     text = render_handoff(
-        _issue(title="T" * 9000), "implement"
+        _issue(title="T" * 9000), "implement",
+        relay=True,
     )
     assert len(text) > 9000
 
@@ -145,6 +149,7 @@ def test_guidelines_are_not_counted():
         "implement",
         sections,
         base_max_chars=5000,
+        relay=True,
     )
     assert len(text) >= 5000 + 17000
     assert "Regel " * 3000 in text
@@ -158,6 +163,7 @@ def test_epic_context_and_source_refs_count_to_the_base():
             _issue(epic=[("ep", SECRET)]),
             step,
             base_max_chars=size,
+            relay=True,
         )
     assert "epic_context[0]" in str(error.value)
     with pytest.raises(HandoffBaseTooLongError) as error:
@@ -165,15 +171,18 @@ def test_epic_context_and_source_refs_count_to_the_base():
             _issue(refs=["a.md", SECRET + "x"]),
             step,
             base_max_chars=size,
+            relay=True,
         )
     assert "source_refs[1]" in str(error.value)
     assert SECRET not in str(error.value)
 
 
 def test_reading_hint_counts_to_the_base():
-    plain = render_base_handoff(_issue(), "map")
+    plain = render_base_handoff(_issue(), "map", relay=True)
     hint = "Hinweis " * 10
-    both = render_base_handoff(_issue(), "map", reading_hint=hint)
+    both = render_base_handoff(_issue(), "map", reading_hint=hint,
+        relay=True,
+    )
     assert both == f"{plain}\n{hint}\n"
     with pytest.raises(HandoffBaseTooLongError) as error:
         render_base_handoff(
@@ -181,6 +190,7 @@ def test_reading_hint_counts_to_the_base():
             "map",
             reading_hint=hint,
             max_chars=len(plain),
+            relay=True,
         )
     assert "Lesehinweis" in str(error.value)
 
@@ -191,6 +201,7 @@ def test_diagnosis_does_not_contain_the_title_text():
             _issue(title=SECRET * 400),
             "implement",
             base_max_chars=100,
+            relay=True,
         )
     assert SECRET not in str(error.value)
     assert len(str(error.value)) <= MAX_DIAGNOSIS_CHARS

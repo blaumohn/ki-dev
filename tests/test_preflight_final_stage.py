@@ -17,6 +17,7 @@ from ki_dev.ops.checks.preflight_config import (
 from ki_dev.ops.context.blocks import next_step_lines
 from tests import test_decision_approve as decision_approve
 from tests import test_finalize_target_drift as target_drift
+from tests.inbox_review import review_handoffs, review_via_inbox
 from tests.test_runner_cli_package import invoke, profile, writing_mock
 from tests.test_runner_cli_package import project as project_fixture
 from tests.test_runner_cli_resume import continued, store
@@ -152,10 +153,12 @@ def test_review_next_steps_name_final_checks_only_when_deferred(
         "- PASS → implement.freeze",
     ]
     # Im Lauf: die Review-Übergabe nennt den Schlussvorlauf.
-    calls = writing_mock(monkeypatch)
+    writing_mock(monkeypatch)
     _commands(monkeypatch)
-    _start(tmp_path, _profile(tmp_path, project, review_count=1))
-    review, = _review_prompts(calls)
+    path = _profile(tmp_path, project, review_count=1)
+    review_via_inbox(path)
+    _start(tmp_path, path)
+    review, = review_handoffs(tmp_path)
     assert "- PASS → implement.final_checks:" in review
     assert "- PASS → implement.freeze:" not in review
 
@@ -163,10 +166,12 @@ def test_review_next_steps_name_final_checks_only_when_deferred(
 def test_without_stage_review_next_steps_name_freeze(
     tmp_path, project, monkeypatch
 ):
-    calls = writing_mock(monkeypatch)
+    writing_mock(monkeypatch)
     _commands(monkeypatch)
-    _start(tmp_path, profile(tmp_path, project))
-    review, = _review_prompts(calls)
+    path = profile(tmp_path, project)
+    review_via_inbox(path)
+    _start(tmp_path, path)
+    review, = review_handoffs(tmp_path)
     assert "- PASS → implement.freeze:" in review
     assert "final_checks" not in review
 

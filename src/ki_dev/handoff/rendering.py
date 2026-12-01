@@ -62,11 +62,13 @@ class Rendering:
         attempt: str | None = None,
         *,
         guards: frozenset[str],
-        answered_handoff: bool = True,
+        relay: bool,
     ) -> str | None:
         """Übergabe in ``state`` nach dem Weg ``path``; ``None``, wenn
         der Ablauf dort keine bestimmt (Ende ohne Nachricht).
-        ``guards`` sind die am Laufmodell geltenden Wächter."""
+        ``guards`` sind die am Laufmodell geltenden Wächter, ``relay``
+        ist wahr, wenn ein Bote (Adapter manual) die Übergabe
+        überbringt."""
         declared = _declared_turn(self.flow, state, path)
         if declared is None:
             return None
@@ -85,6 +87,7 @@ class Rendering:
             issue,
             self.flow,
             state,
+            relay=relay,
             attempt=attempt,
             guidelines=(
                 self.guidelines(turn)
@@ -96,7 +99,7 @@ class Rendering:
             guards=guards,
         )
         self.subject = self.ops.subject(
-            base, data, path if answered_handoff else ()
+            base, data, path if relay else ()
         )
         try:
             return hand_over(self.flow, turn, self.subject, self.limit)

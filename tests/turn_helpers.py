@@ -103,16 +103,18 @@ def render_handoff(
     reading_hint: str | None = None,
     report: PreflightReport | None = None,
     guards: frozenset[str] = frozenset(),
+    relay: bool,
 ) -> str:
     """Übergabe des validierten Zustands. Ohne ``flow`` der
     mitgelieferte Ablauf des Zustands; ``guards`` sind die geltenden
-    Wächter."""
+    Wächter; ``relay``: ein Bote überbringt die Übergabe."""
     flow = flow or phase_flow(state)
     require_valid(issue, flow.flow, state)
     subject = TurnInput(
         issue,
         flow.flow,
         state,
+        relay=relay,
         guidelines=guidelines,
         reading_hint=reading_hint,
         report=report,
@@ -138,6 +140,14 @@ def _detail_limit(flow: Flow, state: str) -> int | None:
     return review_detail_limit(flow, state)
 
 
+def render_relayed(
+    issue: BeadInput, state: str, *args, **kwargs
+) -> str:
+    """Wie :func:`render_handoff`, die Übergabe überbringt ein Bote
+    (Adapter manual)."""
+    return render_handoff(issue, state, *args, relay=True, **kwargs)
+
+
 def render_base_handoff(
     issue: BeadInput,
     state: str,
@@ -145,6 +155,7 @@ def render_base_handoff(
     reading_hint: str | None = None,
     max_chars: int | None = None,
     guards: frozenset[str] = frozenset(),
+    relay: bool,
 ) -> str:
     """Nur die Basis: ohne Leitlinien und ohne Bericht."""
     return render_handoff(
@@ -153,6 +164,7 @@ def render_base_handoff(
         base_max_chars=max_chars,
         reading_hint=reading_hint,
         guards=guards,
+        relay=relay,
     )
 
 
@@ -160,12 +172,15 @@ def render_review_handoff(
     issue: BeadInput,
     report: PreflightReport,
     guidelines: Sequence[GuidelineSection] = (),
+    *,
+    relay: bool,
 ) -> str:
     return render_handoff(
         issue,
         "implement.review",
         guidelines=guidelines,
         report=report,
+        relay=relay,
     )
 
 
@@ -183,6 +198,7 @@ def render_review_turn(
         issue,
         flow.flow,
         f"{phase}.review",
+        relay=True,
         report=report,
         feedback=feedback,
         pass_allowed=pass_allowed,
@@ -204,6 +220,7 @@ def render_repair_turn(
         issue,
         flow.flow,
         "implement.correction",
+        relay=True,
         finding=finding,
         feedback=feedback,
         feedback_limit=limit,

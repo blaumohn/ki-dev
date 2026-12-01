@@ -112,6 +112,6 @@ def test_build_handoff_refers_to_bead_for_acceptance_criteria():
             "2. [error] Kein Netzwerkzugriff"
         ),
     )
-    message = render_handoff(issue, "implement")
+    message = render_handoff(issue, "implement", relay=True)
     assert "Bead: x-1" in message
     assert "bd show BEAD_ID" in message

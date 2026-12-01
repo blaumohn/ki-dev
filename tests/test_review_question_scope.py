@@ -18,7 +18,7 @@ def _handoff():
         id="x-1", title="Test", description="Auftrag", design="Entwurf",
         acceptance_criteria="1. [error] Fehlerfall",
     )
-    return render_base_handoff(issue, "implement.review")
+    return render_base_handoff(issue, "implement.review", relay=True)
 
 
 def test_scope_question_is_transferred_verbatim():

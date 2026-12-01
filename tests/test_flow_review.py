@@ -106,7 +106,7 @@ def test_every_handoff_ends_with_its_flow_hint(state):
         acceptance_criteria="1. AC\n2. [error] Fehlerfall",
         source_refs=["a.md"],
     )
-    text = render_handoff(issue, state)
+    text = render_handoff(issue, state, relay=True)
     assert text.rstrip().endswith(
         "\n".join(next_step_lines(phase_flow(state).flow, state, "x-1"))
     )
@@ -344,9 +344,11 @@ def test_renderer_uses_the_flow_it_is_given():
         acceptance_criteria="1. AC\n2. [error] Fehlerfall",
         source_refs=["a.md"],
     )
-    text = render_handoff(issue, "implement", flow=other)
+    text = render_handoff(issue, "implement", flow=other, relay=True)
     assert "EIGENER-BEFEHL x-1" in text
-    assert "EIGENER-BEFEHL" not in render_handoff(issue, "implement")
+    assert "EIGENER-BEFEHL" not in render_handoff(issue, "implement",
+        relay=True,
+    )
 
 
 def test_cli_reports_invalid_table_at_its_boundary(

@@ -79,6 +79,17 @@ def _detail(turn: TurnInput) -> str:
     return one_line(_verdict(turn).detail)
 
 
+def _relay_answer(turn: TurnInput) -> str:
+    """Satz an den Boten mit Leerzeichen; ohne ``relay`` leer."""
+    if not turn.relay:
+        return ""
+    return f" {text(TEXTS, 'relay-answer')}"
+
+
+def _answer_done(turn: TurnInput) -> str:
+    return text(TEXTS, "answer-done") + _relay_answer(turn)
+
+
 FIELDS: dict[str, Callable[[TurnInput], object]] = {
     "bead": _bead,
     "common": lambda _turn: text(TEXTS, "common"),
@@ -86,7 +97,8 @@ FIELDS: dict[str, Callable[[TurnInput], object]] = {
     "rules": lambda _turn: text(TEXTS, "review-rules"),
     "output": _output,
     "answer": _answer,
-    "answer_done": lambda _turn: text(TEXTS, "answer-done"),
+    "answer_done": _answer_done,
+    "relay_answer": _relay_answer,
     "limit": lambda turn: turn.feedback_limit,
     "event": lambda turn: _verdict(turn).event,
     "judgement": _judgement,
@@ -169,7 +181,10 @@ def _criteria_commands(turn: TurnInput) -> list[str]:
 
 
 def _next_steps(turn: TurnInput) -> list[str]:
-    """Folgeschritte laut Ablauf als abschließender Block."""
+    """Folgeschritte laut Ablauf als abschließender Block; nur der Bote
+    braucht sie, die Sitzung eines Agenten nicht."""
+    if not turn.relay:
+        return []
     return [
         "",
         *next_step_lines(
@@ -290,7 +305,10 @@ def _quoted(line: str) -> str:
     ).strip()
 
 
-def _human_note(_turn: TurnInput) -> list[str]:
+def _human_note(turn: TurnInput) -> list[str]:
+    """Fester Text an den Boten; ein Agent erhält ihn nicht."""
+    if not turn.relay:
+        return []
     return ["", text(TEXTS, "human-note")]
 
 

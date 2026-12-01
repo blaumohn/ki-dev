@@ -23,7 +23,7 @@ def _review_handoff(guidelines):
     state = "implement.review"
     require_valid(issue, flow, state)
     subject = TurnInput(
-        issue, flow, state, guidelines=guidelines,
+        issue, flow, state, relay=True, guidelines=guidelines,
         review_detail_limit=review_detail_limit(flow, state),
     )
     return hand_over(flow, state_turn(flow, state), subject)

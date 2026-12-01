@@ -30,12 +30,6 @@ Rückmeldung des Schreibagenten (unbestätigte Aussage, nicht geprüft; kein Bel
 | Test bestanden
 
 requirement_ref: AC1 (nummerierte Zeilen „N.“ in acceptance_criteria; ohne Nummerierung das ganze Feld).
-
-Hinweis für den Menschen: Zustand implement.review; Folgeschritte laut implement.toml (Adapter manual, du trägst sie weiter):
-- fix → implement.correction: Befunde an den Umsetzer (implementer)
-- source → source: offene Fragen in einer Planungssitzung klären
-- decision → implement.decision: wähle: accept, approve, correct oder source
-- PASS → implement.freeze: Finalisierung läuft mit `ki-dev -f implement resume RUN`
 PRUEFBERICHT vorlauf-start=<ZEIT>
 - profile-unit: PASS 2 [argv=<PY> -c 'print(2)']
 Vollständig: .local/handoff/preflight/<STEMPEL>.json

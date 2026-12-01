@@ -22,8 +22,9 @@ ANSWER_KEYS = (
 
 @pytest.fixture(name="handoff")
 def _handoff():
-    """Basis ohne Eltern, Rückmeldung, Leitlinien und Bericht, mit
-    den Wächtern einer ersten Runde nach grünem Vorlauf."""
+    """Basis der Agentenübergabe ohne Eltern, Rückmeldung, Leitlinien
+    und Bericht, mit den Wächtern einer ersten Runde nach grünem
+    Vorlauf."""
     model = FinalizationModel(
         None, {"facts": ["full_checks"]}, {"flow": FLOW_LIMITS},
     )
@@ -34,6 +35,7 @@ def _handoff():
     return render_base_handoff(
         issue, "implement.review",
         guards=held_guards(load_flow("implement"), model),
+        relay=False,
     )
 
 

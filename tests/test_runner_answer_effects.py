@@ -6,6 +6,7 @@ import pytest
 
 from ki_dev.adapter.mock import MockAnswers
 from ki_dev.flow.model import load_flow
+from tests.inbox_review import review_handoffs, review_via_inbox
 from tests.test_flow_package_external import (  # noqa: F401
     external_package,
     payload_package,
@@ -152,18 +153,20 @@ def test_blocked_halt_names_review_hints(
 
 
 def review_prompts(tmp_path, project, monkeypatch, rounds):
-    calls = writing_mock(monkeypatch)
-    path = profile(
-        tmp_path, project, review=[verdict(), verdict("PASS")],
-    )
+    """Übergaben an das Review (über die Inbox, nur dort stehen die
+    Folgeschritte): vor und nach einer Antwort mit Befund."""
+    writing_mock(monkeypatch)
+    path = profile(tmp_path, project)
+    review_via_inbox(path)
     path.write_text(
         path.read_text()
         + f"\n[flow_limits]\nchanges_rounds={rounds}\n"
     )
     start(tmp_path, path)
+    continued(tmp_path, "--answer", json.dumps(verdict()))
     return [
-        call.prompt for call in calls
-        if "Zustand implement.review;" in call.prompt
+        text for text in review_handoffs(tmp_path)
+        if "Zustand implement.review;" in text
     ]
 
 

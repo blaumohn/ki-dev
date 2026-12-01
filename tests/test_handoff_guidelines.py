@@ -125,11 +125,12 @@ def test_block_follows_unchanged_base_with_source_labels():
     guidelines = (
         GuidelineSection("q.yaml", "a", "## A\n\n```py\nx = 1\n```"),
     )
-    base = render_base_handoff(_issue(), "implement")
+    base = render_base_handoff(_issue(), "implement", relay=True)
     text = render_handoff(
-        _issue(), "implement", guidelines=guidelines
+        _issue(), "implement", guidelines=guidelines,
+        relay=True,
     )
-    assert render_handoff(_issue(), "implement") == base
+    assert render_handoff(_issue(), "implement", relay=True) == base
     assert text.startswith(base)
     block = text[len(base) :]
     assert "LEITLINIEN (mitgeliefert" in block
@@ -138,9 +139,10 @@ def test_block_follows_unchanged_base_with_source_labels():
 def test_long_guidelines_are_neither_cut_nor_part_of_base():
     long_text = "Regel " + "x" * 20_000
     guidelines = (GuidelineSection("q.yaml", "lang", long_text),)
-    base = render_base_handoff(_issue(), "implement")
+    base = render_base_handoff(_issue(), "implement", relay=True)
     text = render_handoff(
-        _issue(), "implement", guidelines=guidelines
+        _issue(), "implement", guidelines=guidelines,
+        relay=True,
     )
     assert long_text in text
     assert len(base) < DEFAULT_BASE_MAX_CHARS < len(text)
@@ -154,8 +156,10 @@ def test_build_review_puts_report_before_guidelines():
         artifact=".local/handoff/preflight/r.json",
     )
     guidelines = (GuidelineSection("q.yaml", "a", "REGEL"),)
-    text = render_review_handoff(_issue(), report, guidelines)
-    base = render_base_handoff(_issue(), "implement.review")
+    text = render_review_handoff(_issue(), report, guidelines,
+        relay=True,
+    )
+    base = render_base_handoff(_issue(), "implement.review", relay=True)
     assert text.startswith(base)
     assert text.index("PRUEFBERICHT") < text.index("\nLEITLINIEN")
     assert text.endswith("REGEL\n")

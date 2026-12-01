@@ -736,7 +736,7 @@ def test_render_review_handoff_appends_compact_report(tmp_path: Path):
     repo = _repo(tmp_path)
     config = _ok_config()
     report = run_preflight(config, repo)
-    text = render_review_handoff(_issue(), report)
+    text = render_review_handoff(_issue(), report, relay=True)
     assert text.startswith("Schritt: review\n")
     assert f"PRUEFBERICHT vorlauf-start={report.started_at}" in text
     assert "- ok: PASS" in text
@@ -749,7 +749,7 @@ def test_render_review_handoff_binds_pass_to_the_checked_stand(
     """Der Hinweis bindet PASS an den Stand dieses Vorlaufs; step
     prüft ihn nicht nach (ki-dev-ablauf-ige.9)."""
     report = run_preflight(_ok_config(), _repo(tmp_path))
-    text = render_review_handoff(_issue(), report)
+    text = render_review_handoff(_issue(), report, relay=True)
     assert "Der Bericht gilt für den Stand bei diesem Vorlauf" in text
 
 
@@ -799,7 +799,7 @@ def test_render_review_handoff_does_not_touch_filesystem(
     # startet Befehle ueber Plumbum, eine Sperre auf subprocess.run
     # waere hier wirkungslos.
     monkeypatch.setattr(LocalMachine, "_popen", _forbidden)
-    render_review_handoff(_issue(), report)
+    render_review_handoff(_issue(), report, relay=True)
 
 
 def test_format_command_result_shortens_long_argv_visibly_on_one_line():
@@ -851,7 +851,7 @@ def test_render_review_handoff_names_artifact_exactly_once(
         ),
     )
     report = run_preflight(config, repo)
-    text = render_review_handoff(_issue(), report)
+    text = render_review_handoff(_issue(), report, relay=True)
     assert text.count("Vollständig:") == 1
     assert f"Vollständig: {report.artifact}\n" in text
 
@@ -961,7 +961,7 @@ def test_added_args_reach_process_artifact_and_report(tmp_path: Path):
     assert payload["commands"][0]["added_args"] == ["--skip"]
     assert payload["partial"] is True
     assert report.partial
-    text = render_review_handoff(_issue(), report)
+    text = render_review_handoff(_issue(), report, relay=True)
     assert ADDED_MARKER in text
     assert PARTIAL_RUN_NOTE in text
 
@@ -1057,7 +1057,7 @@ def test_skipped_check_does_not_start_and_is_reported(tmp_path: Path):
     assert payload["partial"] is True
     assert payload["commands"][1]["skip_reason"] == "nur Doku"
     assert payload["commands"][1]["status"] == "skipped"
-    text = render_review_handoff(_issue(), report)
+    text = render_review_handoff(_issue(), report, relay=True)
     assert PARTIAL_RUN_NOTE in text
 
 
@@ -1087,7 +1087,7 @@ def test_full_run_is_not_partial_and_keeps_pass(tmp_path: Path):
     report = run_preflight(config, repo)
     assert report.valid
     assert not report.partial
-    text = render_review_handoff(_issue(), report)
+    text = render_review_handoff(_issue(), report, relay=True)
     assert PARTIAL_RUN_NOTE not in text
     payload = json.loads((repo / report.artifact).read_text())
     assert payload["partial"] is False

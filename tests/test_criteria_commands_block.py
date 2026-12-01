@@ -73,7 +73,7 @@ def _rendering(*issues, checks=PROFILE, limit=None) -> Rendering:
 
 def _text(state: str, issue: BeadInput, checks=PROFILE) -> str:
     text = _rendering(issue, checks=checks).text(
-        state, {}, [], guards=NO_GUARDS,
+        state, {}, [], guards=NO_GUARDS, relay=True,
     )
     assert text is not None
     return text
@@ -149,8 +149,9 @@ def test_findings_show_issue_state_of_each_handoff():
         _issue(UNCOVERED, "Zweiter Stand"),
     )
 
-    write = rendering.text(WRITE, {}, [], guards=NO_GUARDS)
-    review = rendering.text(REVIEW, {}, [], guards=NO_GUARDS)
+    kwargs = {"guards": NO_GUARDS, "relay": True}
+    write = rendering.text(WRITE, {}, [], **kwargs)
+    review = rendering.text(REVIEW, {}, [], **kwargs)
 
     assert "Erster Stand" in write and "Zweiter Stand" in review
     assert _findings(write) == ["- keine Befunde"]
@@ -270,7 +271,7 @@ def test_real_review_handoff_with_real_project_table(tmp_path):
     issue = _issue(UNCOVERED)
 
     text = _rendering(issue, checks=checks, limit=5000).text(
-        REVIEW, {}, [], guards=NO_GUARDS,
+        REVIEW, {}, [], guards=NO_GUARDS, relay=True,
     )
 
     assert isinstance(checks, CheckList)

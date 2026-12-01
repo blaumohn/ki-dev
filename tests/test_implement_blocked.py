@@ -73,7 +73,8 @@ def make_run(tmp_path, answer, *, phase="implement", changed=False):
         flow,
         {"worker": worker, "review": reviewer, None: inbox},
         render=lambda h: rendering.text(
-            h.state, h.data, h.path, h.attempt, guards=h.guards,
+            h.state, h.data, h.path, h.attempt,
+            guards=h.guards, relay=True,
         ),
         read=lambda h, raw: ops.read(
             SimpleNamespace(issue=issue), h, raw
