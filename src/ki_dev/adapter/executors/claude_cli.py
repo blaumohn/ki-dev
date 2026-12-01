@@ -1,22 +1,32 @@
 """Claude-CLI-Adapter: neue oder bestehende Sitzung, ein Turn je Aufruf.
 
 Der Adapter nutzt ausschliesslich die lokal installierte, bereits
-angemeldete ``claude``-CLI.
+angemeldete ``claude``-CLI; mit ``KI_DEV_CLAUDE_AUTH=api-key`` statt der
+Anmeldung einen API-Schlüssel (claude_auth.py).
 """
 
 from __future__ import annotations
 
 import json
+import os
 import re
 import time
 import uuid
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 from dataclasses import replace
 from pathlib import Path
 
 from ki_dev.tool_versions import load_tool_versions
 
 from .base import CliAdapter
+from .claude_auth import (
+    KEY_SOURCE,
+    KEY_VARIABLE,
+    SWITCH,
+    ClaudeAuthError,
+    chosen_api_key,
+    key_source,
+)
 from .claude_quota import (
     latest_account_quota,
     read_quota,
@@ -29,6 +39,7 @@ from .contract import (
     Measure,
     TurnRequest,
     TurnResult,
+    TurnStatus,
 )
 from .metering import (
     claude_context_tokens,
@@ -99,11 +110,18 @@ class ClaudeCliAdapter(CliAdapter):
         *,
         quota_dir: Path | None = None,
         clock: Callable[[], float] = time.time,
+        environ: Mapping[str, str] | None = None,
         **kwargs,
     ) -> None:
         super().__init__(**kwargs)
         self.quota_dir = quota_dir or DEFAULT_QUOTA_DIR
         self.clock = clock
+        self._environ = os.environ if environ is None else environ
+
+    def api_key(self) -> str | None:
+        """Gewählter API-Schlüssel, ``None`` beim Abo; liest die Datei
+        je Aufruf, damit ein Wechsel ohne Neustart gilt."""
+        return chosen_api_key(self._environ)
 
     def measure_quota(self, session_id: str | None) -> QuotaMeasurement:
         """Letzter 5h-Wert aus der Antwort des vorigen Turns.
@@ -116,6 +134,19 @@ class ClaudeCliAdapter(CliAdapter):
         frische Wert einer anderen Sitzung des Kontos (``ACCOUNT``),
         sonst ``PENDING``.
         """
+        try:
+            if self.api_key() is not None:
+                # Kein Fünfstundenfenster: Grenze sind die Kosten
+                # (max_claude_cost_usd); kein Abo-Wert gilt hier.
+                return QuotaMeasurement(
+                    QuotaStatus.PENDING,
+                    detail=f"API-Schlüssel ({SWITCH}): kein "
+                    "Abo-Kontingent",
+                )
+        except ClaudeAuthError as exc:
+            return QuotaMeasurement(
+                QuotaStatus.UNAVAILABLE, detail=str(exc)
+            )
         now = self.clock()
         if session_id is None:
             own = QuotaMeasurement(
@@ -137,8 +168,9 @@ class ClaudeCliAdapter(CliAdapter):
     def _store_quota(
         self, session_id: str, quota: tuple[float, int] | None
     ) -> None:
-        if quota is None:
+        if quota is None or self.api_key() is not None:
             # Turn ohne Messwert (Abbruch, Fehler): letzter Wert gilt.
+            # Ein Turn über den API-Schlüssel misst kein Abo-Fenster.
             return
         store_quota(
             self._quota_path(session_id), quota, int(self.clock())
@@ -149,6 +181,12 @@ class ClaudeCliAdapter(CliAdapter):
         return match.group(1) if match else None
 
     def send_turn(self, request: TurnRequest) -> TurnResult:
+        key = self.api_key()
+        if key is not None:
+            # Der Container übernimmt Variablen der Turn-Umgebung.
+            request = replace(
+                request, env={**request.env, KEY_VARIABLE: key}
+            )
         if not request.budget:
             if request.session_id is None:
                 # Die ID einer neuen Sitzung nennt nur ``stream-json``.
@@ -181,7 +219,19 @@ class ClaudeCliAdapter(CliAdapter):
             return missing_result(
                 result, "Claude-Sitzungs-ID fehlt im result-Ereignis"
             )
-        return replace(turn, session_id=session_id)
+        turn = replace(turn, session_id=session_id)
+        source = key_source(result.stdout)
+        if key is not None and source != KEY_SOURCE:
+            return replace(
+                turn,
+                status=TurnStatus.NONZERO_EXIT,
+                error=(
+                    f"{SWITCH}: API-Schlüssel gewählt, die CLI meldet "
+                    f"apiKeySource={source!r} statt {KEY_SOURCE!r}; "
+                    "der Turn lief womöglich über das Abo"
+                ),
+            )
+        return turn
 
     def build_argv(self, request: TurnRequest) -> list[str]:
         # Die Claude-CLI kennt ``--effort`` nativ (verifiziert mit
