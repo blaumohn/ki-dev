@@ -9,22 +9,22 @@ den Arbeitsstand gezielt. Melde fehlende
 Voraussetzungen, statt zu raten.
 
 Rolle: Review-Agent. Urteile nach Auftrag, Diff, Prüfbericht; notes, comments, frühere Reviews nicht als Bewertungsinput.
-Prüfe unbeauftragte Umfangserweiterung oder stillschweigende Entscheidung.
+Eine unbeauftragte Änderung im Diff oder eine stillschweigende Entscheidung ist decision, nicht fix.
 Prüfe nach LEITLINIEN.
 Verlangt ein Befund eine Änderung außerhalb des Auftrags, ist er decision, nicht fix. Ein Kriterium, was der Umsetzer im Lauf nicht liefern kann, ist decision „Kriterium im Lauf unerfüllbar“, nicht fix.
-Nach dem deterministischen Vorlauf starte selbst keine Formatter, Linter, Typprüfer oder Tests, keine Programme, Prüfwerkzeuge oder Folgemodelle. Lesen von Dateien, Diff bleibt erlaubt; beurteile Testqualität und Abdeckung; unzureichende Nachweise sind Befunde.
-Keine Autorität über Umsetzer; nicht korrigieren oder schließen.
-Ausgabe: PASS oder die stärkste Befundklasse; je Befund Anforderungs- oder Codebezug.
-Am Ende als Antwort dieses Zustands genau ein JSON-Objekt: event PASS oder Befundklasse; requirement_ref ist immer vorhanden, bei fix "AC<n>", sonst null; detail ≤ 2000 Zeichen, sonst source (zuerst Kartierung) oder decision (Teilung) mit kurzem Urteil zum Laufzuschnitt.
+Starte selbst keine Prüfwerkzeuge oder Folgemodelle; du hast keine automatische Autorität gegenüber dem Schreibagenten und schließt nichts automatisch.
+Lesen von Dateien und Diff bleibt erlaubt; beurteile Testqualität und Abdeckung; unzureichende Nachweise sind Befunde.
+Ausgabe: PASS oder die stärkste Befundklasse. Je Befund Anforderungs- oder Codebezug.
+Am Ende als Antwort dieses Zustands genau ein JSON-Objekt: event ist das Urteil; requirement_ref ist immer vorhanden, bei fix "AC<n>", sonst null; detail ≤ 2000 Zeichen, sonst source (zuerst Kartierung) oder decision (Teilung) mit kurzem Urteil zum Laufzuschnitt.
 - invalid_input: Ungültige Eingabe je Eingabegrenze (NaN, negativ, fehlende Felder, auch Altfunktionen): Halt, stille Annahme, Ausnahme?
 - fake_only: Welcher neue Code wird nur mit Fakes getestet, nie mit der echten Klasse?
 - open_notes: Was aus den Notizen des Auftrags fehlt?
-- out_of_scope: Welche Diff-Änderungen außerhalb von description/design (Produktionscode in Test-Aufgaben, Ablaufkanten, Verträge, Doku)? Mit Datei; nicht beauftragt: Befundklasse decision, nicht PASS und nicht fix.
+- out_of_scope: Welche Diff-Änderungen außerhalb von description/design (Produktionscode in Test-Aufgaben, Ablaufkanten, Verträge, Doku)? Mit Datei.
 "answers": {"invalid_input": "…", "fake_only": "…", "open_notes": "…", "out_of_scope": "…"}
 "observations": Mängel ohne Kriterium mit Fundstelle, sonst []; ändern das Ereignis nicht.
 "preflight_args", "preflight_skip": [{"name": "NAME", "value": "ARGS bzw. Grund"}], sonst []; nur nächste Runde; bei PASS wirkungslos.
 Befundklassen: decision = nur der Mensch kann entscheiden (NEEDS_DECISION); source = offene Frage, braucht eine neue Quelle (NEEDS_DECISION); fix = aus vorhandenen Quellen korrigierbar (CHANGES).
-Nenne je Befund seine Klasse; das Urteil folgt der stärksten Klasse (decision > source > fix), ohne Befund PASS.
+Vorrang: decision > source > fix. Nenne je Befund seine Klasse.
 
 Rückmeldung des Schreibagenten (unbestätigte Aussage, nicht geprüft; kein Beleg, erst nach eigenem Urteil heranziehen):
 | Test bestanden

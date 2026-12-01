@@ -103,11 +103,13 @@ def render_handoff(
     reading_hint: str | None = None,
     report: PreflightReport | None = None,
     guards: frozenset[str] = frozenset(),
+    pass_allowed: bool = True,
     relay: bool,
 ) -> str:
     """Übergabe des validierten Zustands. Ohne ``flow`` der
     mitgelieferte Ablauf des Zustands; ``guards`` sind die geltenden
-    Wächter; ``relay``: ein Bote überbringt die Übergabe."""
+    Wächter; ``pass_allowed``: PASS ist ein zulässiges Urteil (nicht
+    im Teillauf); ``relay``: ein Bote überbringt die Übergabe."""
     flow = flow or phase_flow(state)
     require_valid(issue, flow.flow, state)
     subject = TurnInput(
@@ -120,6 +122,7 @@ def render_handoff(
         report=report,
         checks=TEST_CHECKS,
         guards=guards,
+        pass_allowed=pass_allowed,
         review_detail_limit=_detail_limit(flow.flow, state),
     )
     turn = state_turn(flow.flow, state)

@@ -5,12 +5,12 @@ Reviewziel: implement
 Bead: x-1 - Titel [red]rot[/red]
 Starte keine Unter-Agenten.
 
-Erneute Prüfung nach Korrekturen: Prüfe die Korrekturen und die davon betroffenen Kriterien samt Regressionen fachlich anhand von Diff und Prüfbericht. Grüne Tests sind kein Review-PASS. Starte selbst keine Prüfwerkzeuge oder Folgemodelle; du hast keine automatische Autorität gegenüber dem Schreibagenten und schließt nichts automatisch. Ausgabe: die stärkste Befundklasse (Teillauf, kein PASS). Am Ende als Antwort dieses Zustands genau ein JSON-Objekt: event PASS oder Befundklasse; requirement_ref ist immer vorhanden, bei fix "AC<n>", sonst null; detail ≤ 2000 Zeichen, sonst source (zuerst Kartierung) oder decision (Teilung) mit kurzem Urteil zum Laufzuschnitt.
+Erneute Prüfung nach Korrekturen: Prüfe die Korrekturen und die davon betroffenen Kriterien samt Regressionen fachlich anhand von Diff und Prüfbericht. Grüne Tests sind kein Review-PASS. Starte selbst keine Prüfwerkzeuge oder Folgemodelle; du hast keine automatische Autorität gegenüber dem Schreibagenten und schließt nichts automatisch. Ausgabe: die stärkste Befundklasse (Teillauf, kein PASS). Am Ende als Antwort dieses Zustands genau ein JSON-Objekt: event ist das Urteil; requirement_ref ist immer vorhanden, bei fix "AC<n>", sonst null; detail ≤ 2000 Zeichen, sonst source (zuerst Kartierung) oder decision (Teilung) mit kurzem Urteil zum Laufzuschnitt.
 
 PRUEFBERICHT vorlauf-start=<ZEIT>
 - tests: SKIPPED ausgelassen per --preflight-skip: nur Doku [argv=<PY> -c 'print(1)']
 Vollständig: .local/handoff/preflight/<STEMPEL>.json
-TEILLAUF: Zusatzargumente oder ausgelassene Prüfungen (siehe Bericht). Abweichend von der Rolle ist PASS ausgeschlossen; Ausgabe: die stärkste Befundklasse. PASS erst nach einem vollständigen Vorlauf ohne --preflight-args/--preflight-skip.
+TEILLAUF: Zusatzargumente oder ausgelassene Prüfungen (siehe Bericht). PASS gibt es erst nach einem vollständigen Vorlauf ohne --preflight-args/--preflight-skip.
 Hinweis: Der Bericht gilt für den Stand bei diesem Vorlauf; ein PASS bezieht sich auf diesen Stand.
 
 Empfänger und Befundkontext verantwortest du, auch den Stand seit dem Vorlauf (ki-dev prüft ihn nicht nach); Schließen und weitere Schritte entscheidest du selbst.

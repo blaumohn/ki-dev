@@ -185,10 +185,8 @@ def test_build_may_test_review_may_not():
     )
     assert "Starte keine Formatter, Linter" not in build
 
-    assert "starte selbst keine Formatter, Linter" in review
-    assert "Typprüfer oder Tests" in review
-    assert "Lesen von Dateien, Diff" in review
-    assert "bleibt erlaubt" in review
+    assert "Starte selbst keine Prüfwerkzeuge" in review
+    assert "Lesen von Dateien und Diff bleibt erlaubt" in review
     assert "Testqualität und Abdeckung" in review
     assert "Prüfbericht" in review
 
@@ -303,9 +301,9 @@ def test_review_targets_have_distinct_role_texts():
     assert (
         "Materialisierungsprüfung" in texts["materialize"]
     )
-    assert "deterministischen Vorlauf" in texts["implement"]
+    assert "Testqualität und Abdeckung" in texts["implement"]
     for target in SOURCE_TARGETS:
-        assert "deterministischen Vorlauf" not in texts[target]
+        assert "Testqualität und Abdeckung" not in texts[target]
 
 
 def test_materialize_review_transports_ac3_criteria():

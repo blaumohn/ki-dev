@@ -133,9 +133,8 @@ def finding_class_lines(flow: Flow) -> list[str]:
     ]
     return [
         "Befundklassen: " + "; ".join(parts) + ".",
-        "Nenne je Befund seine Klasse; das Urteil folgt der "
-        f"stärksten Klasse ({' > '.join(flow.priority)}), "
-        "ohne Befund PASS.",
+        f"Vorrang: {' > '.join(flow.priority)}. "
+        "Nenne je Befund seine Klasse.",
     ]
 
 

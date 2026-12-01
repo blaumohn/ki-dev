@@ -26,8 +26,7 @@ text = "Was aus den Notizen des Auftrags fehlt?"
 text = """\
 Welche Diff-Änderungen außerhalb von description/design \
 (Produktionscode in Test-Aufgaben, Ablaufkanten, Verträge, Doku)? \
-Mit Datei; nicht beauftragt: Befundklasse decision, nicht \
-PASS und nicht fix."""
+Mit Datei."""
 
 [op.checks]
 do = "checks.preflight"

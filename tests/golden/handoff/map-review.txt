@@ -17,17 +17,13 @@ Rohquellen und der erstellten Karte; nicht aus notes,
 comments oder früheren Reviews. Prüfe Quellenabdeckung,
 genaue Fundstellen sowie bewahrte Einschränkungen,
 Widersprüche und offene Fragen; werte eine erfundene
-Entscheidung der Karte als Befund. Starte selbst keine
-Prüfwerkzeuge oder Folgemodelle.
-Ausgabe: PASS oder die stärkste Befundklasse; je Befund
-Klasse, Quellenbezug, konkrete Abweichung und betroffener
-Abschnitt. Du hast keine
-automatische Autorität gegenüber dem Kartierungsagenten und
-schließt nichts automatisch; unentscheidbare Konflikte gehen
-an den Menschen.
-Am Ende als Antwort dieses Zustands genau ein JSON-Objekt: event PASS oder Befundklasse; requirement_ref ist immer vorhanden, bei fix "AC<n>", sonst null; detail ≤ 2000 Zeichen, sonst source (zuerst Kartierung) oder decision (Teilung) mit kurzem Urteil zum Laufzuschnitt.
+Entscheidung der Karte als Befund. Unentscheidbare Konflikte
+gehen an den Menschen.
+Starte selbst keine Prüfwerkzeuge oder Folgemodelle; du hast keine automatische Autorität gegenüber dem Schreibagenten und schließt nichts automatisch.
+Ausgabe: PASS oder die stärkste Befundklasse. Je Befund Klasse, Quellenbezug, konkrete Abweichung und betroffener Abschnitt.
+Am Ende als Antwort dieses Zustands genau ein JSON-Objekt: event ist das Urteil; requirement_ref ist immer vorhanden, bei fix "AC<n>", sonst null; detail ≤ 2000 Zeichen, sonst source (zuerst Kartierung) oder decision (Teilung) mit kurzem Urteil zum Laufzuschnitt.
 Befundklassen: decision = nur der Mensch kann entscheiden (NEEDS_DECISION); source = offene Frage, braucht eine neue Quelle (NEEDS_DECISION); fix = aus vorhandenen Quellen korrigierbar (CHANGES).
-Nenne je Befund seine Klasse; das Urteil folgt der stärksten Klasse (decision > source > fix), ohne Befund PASS.
+Vorrang: decision > source > fix. Nenne je Befund seine Klasse.
 
 Quellenreferenzen (unaufgelöst):
 - a.md#L1-L2

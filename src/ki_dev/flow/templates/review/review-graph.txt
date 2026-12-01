@@ -13,12 +13,8 @@ comments oder früheren Reviews. Prüfe, ob alle relevanten
 Anforderungen abgedeckt sind, die Vorgänge sinnvoll begrenzt
 bleiben, Abhängigkeiten echt bestehen und keine
 unbeauftragte Umfangserweiterung oder stillschweigende
-Entscheidung vorliegt. Starte selbst keine Prüfwerkzeuge
-oder Folgemodelle.
-Ausgabe: PASS oder die stärkste Befundklasse; je Befund
-Klasse, Quellenbezug, konkrete Abweichung und betroffener
-Vorgang. Du hast keine
-automatische Autorität gegenüber dem Auflösungsagenten und
-schließt nichts automatisch; unentscheidbare Konflikte gehen
-an den Menschen.
+Entscheidung vorliegt. Unentscheidbare Konflikte gehen an den
+Menschen.
+${rules}
+${output} Je Befund Klasse, Quellenbezug, konkrete Abweichung und betroffener Vorgang.
 ${answer}
