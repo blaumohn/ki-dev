@@ -1,6 +1,7 @@
 Schritt: review
 Reviewziel: materialize
 Bead: ${bead}
+${no_subagents}
 
 ${common}
 

@@ -1,6 +1,7 @@
 Schritt: review
 Reviewziel: map
 Bead: ${bead}
+${no_subagents}
 
 ${common}
 

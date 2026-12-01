@@ -1,5 +1,6 @@
 Empfänger: Umsetzer (bisherige Sitzung)
 Bead: ${bead}
+${no_subagents}
 
 Review-Befund (${event}, ${judgement}, ${ref}): ${detail}
 Bitte beheben. Melde anschließend nur zurück, was aus Diff und Prüfergebnissen nicht hervorgeht, etwa offene Entscheidungen oder Hindernisse.

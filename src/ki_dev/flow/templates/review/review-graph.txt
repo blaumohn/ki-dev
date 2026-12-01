@@ -1,6 +1,7 @@
 Schritt: review
 Reviewziel: graph
 Bead: ${bead}
+${no_subagents}
 
 ${common}
 

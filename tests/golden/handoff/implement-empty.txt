@@ -2,6 +2,7 @@ exit: 1
 --- stdout ---
 Empfänger: Umsetzer (Vorlauf fehlgeschlagen)
 Bead: x-1 - Titel [red]rot[/red]
+Starte keine Unter-Agenten.
 
 Bitte die gemeldeten Fehler beheben. Melde anschließend nur zurück, was aus Diff und Prüfergebnissen nicht hervorgeht, etwa offene Entscheidungen oder Hindernisse. Die Rückmeldung darf höchstens 600 Zeichen lang sein.
 

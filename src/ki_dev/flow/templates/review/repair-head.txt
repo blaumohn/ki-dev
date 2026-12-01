@@ -1,5 +1,6 @@
 Empfänger: Umsetzer (Vorlauf fehlgeschlagen)
 Bead: ${bead}
+${no_subagents}
 
 Bitte die gemeldeten Fehler beheben. Melde anschließend nur zurück, was aus Diff und Prüfergebnissen nicht hervorgeht, etwa offene Entscheidungen oder Hindernisse. Die Rückmeldung darf höchstens ${limit} Zeichen lang sein.
 

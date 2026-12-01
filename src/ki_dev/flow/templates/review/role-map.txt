@@ -1,5 +1,6 @@
 Schritt: map
 Bead: ${bead}
+${no_subagents}
 
 ${common}
 
