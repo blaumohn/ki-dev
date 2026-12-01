@@ -274,7 +274,10 @@ host_python() {
 # Only the sources the image needs, so unrelated changes keep the layer cache.
 copy_build_sources() {
   mkdir -p "$build_context/project" "$build_context/docker"
-  cp "$repo_dir/pyproject.toml" "$build_context/project/"
+  # pyproject.toml nennt README.md und LICENSE (readme, license-files);
+  # ohne sie bricht hatchling den Paketbau im Image ab.
+  cp "$repo_dir/pyproject.toml" "$repo_dir/README.md" "$repo_dir/LICENSE" \
+    "$build_context/project/"
   cp -R "$repo_dir/src" "$build_context/project/"
   cp -R "$repo_dir/docker/agent" "$build_context/docker/"
   # COPY keeps modes; a checkout with private files (0600) would give an image
