@@ -70,6 +70,13 @@ _ACCESS_ARGS = {
     Access.WRITE: ["--permission-mode", "acceptEdits"],
     Access.HOST: ["--permission-mode", "bypassPermissions"],
 }
+# Werkzeuge für Unter-Agenten, für jede Rolle, Zugriffsart und jeden
+# Prozess gesperrt: Eine Bitte in der Übergabe wirkt nur, wenn das
+# Modell sie befolgt (ki-dev-ablauf-sh1k). Claude Code 2.1.332 nennt
+# das Agent-Werkzeug im ``init``-Ereignis noch ``Task``; die Sperre
+# von ``Agent`` entfernt es dort ebenfalls, ``Task`` steht als der
+# dort gezeigte Name trotzdem mit in der Liste.
+_SUBAGENT_TOOLS = ("Agent", "Workflow", "Task")
 
 
 class ClaudeCliAdapter(CliAdapter):
@@ -253,6 +260,9 @@ class ClaudeCliAdapter(CliAdapter):
             and request.process is not None
         ):
             argv += _ACCESS_ARGS[request.access]
+        # Variadische Option; die Nachricht geht über stdin, nicht
+        # als Positionsargument, das sie schlucken könnte.
+        argv += ["--disallowedTools", ",".join(_SUBAGENT_TOOLS)]
         if request.budget:
             argv += [
                 "--verbose",

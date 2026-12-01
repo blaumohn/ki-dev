@@ -47,7 +47,10 @@ def test_live_collection_skips_without_explicit_opt_in(opt_in):
                  "quota_reserve_before_call"):
         assert f"test_{test}[codex-terra] SKIPPED" in result.stdout
         assert f"test_{test}[claude-haiku]" not in result.stdout
-    assert "25 skipped" in result.stdout
+    assert "test_host_turn_without_subagent_tools SKIPPED" in (
+        result.stdout
+    )
+    assert "26 skipped" in result.stdout
     assert "warning" not in result.stdout.lower()
     assert "echte Agenten brauchen KI_DEV_LIVE=1" in result.stdout
 
@@ -158,3 +161,45 @@ def test_container_workspace_cleanup_on_error(tmp_path, monkeypatch):
             support.container_workspace() as directory:
         raise RuntimeError("Abbruch")
     assert not directory.exists()
+
+
+@pytest.mark.parametrize(
+    "mode", ["api-key", "apikey"], ids=["datei-fehlt", "modus-falsch"]
+)
+def test_unusable_claude_key_choice_fails(tmp_path, monkeypatch, mode):
+    """Eine unbrauchbare Schlüsselwahl schlägt fehl, statt zu
+    überspringen; die Abo-Anmeldung wird nicht gefragt."""
+    monkeypatch.setattr(support, "require_login", _no_login)
+    env = {"KI_DEV_CLAUDE_AUTH": mode, "XDG_CONFIG_HOME": str(tmp_path)}
+    failed = pytest.raises(
+        pytest.fail.Exception, match="KI_DEV_CLAUDE_AUTH"
+    )
+    with failed:
+        support.require_claude_access(env)
+
+
+def test_claude_key_choice_skips_login_check(tmp_path, monkeypatch):
+    monkeypatch.setattr(support, "require_login", _no_login)
+    key = tmp_path / "ki-dev/anthropic-api-key"
+    key.parent.mkdir()
+    key.write_text("sk-test\n", encoding="utf-8")
+    key.chmod(0o600)
+    support.require_claude_access(
+        {"KI_DEV_CLAUDE_AUTH": "api-key",
+         "XDG_CONFIG_HOME": str(tmp_path)}
+    )
+
+
+def test_claude_subscription_checks_login(monkeypatch):
+    calls = []
+    monkeypatch.setattr(
+        support, "require_login",
+        lambda executor, env: calls.append((executor, env)),
+    )
+    env = {"PATH": "/cli"}
+    support.require_claude_access(env)
+    assert calls == [("claude", env)]
+
+
+def _no_login(_executor, _env):
+    raise AssertionError("Abo-Anmeldung darf nicht gefragt werden")

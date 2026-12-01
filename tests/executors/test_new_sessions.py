@@ -209,6 +209,8 @@ def test_claude_without_access_keeps_cli_setting():
     )
     assert "--tools" not in argv
     assert "--permission-mode" not in argv
+    disallowed = argv[argv.index("--disallowedTools") + 1]
+    assert disallowed == "Agent,Workflow,Task"
 
 
 @pytest.mark.parametrize(
