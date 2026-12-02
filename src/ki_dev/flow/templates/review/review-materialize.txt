@@ -16,13 +16,11 @@ messbare Abnahmekriterien ab; die Kriterien sind nummeriert
 und mindestens eines beginnt mit `[error]` (Fehlerfall oder
 `[error] entfällt: Grund`). Unterscheide bestätigte
 Entscheidungen von Umsetzungsvorschlägen und offenen
-Produktfragen. Eine fehlende Quelle ist Klasse source;
-formal gefüllte Felder allein rechtfertigen kein PASS.
+Produktfragen. Formal gefüllte Felder allein rechtfertigen kein PASS.
 Benenne Übergröße, widersprüchliche Nachträge und nötige
 Teilung mit betroffenem Abschnitt. Jeder Befund im Block
 „Befehle in den Abnahmekriterien“ ist ein Befund der Klasse fix;
-mit ihm kein PASS. Unentscheidbare Konflikte gehen an den
-Menschen.
+mit ihm kein PASS.
 ${rules}
 ${output} Je Befund Quellenbezug, konkrete Abweichung und betroffener Abschnitt.
 ${answer}

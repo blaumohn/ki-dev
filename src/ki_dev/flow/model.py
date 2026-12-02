@@ -278,10 +278,11 @@ def _flow(
             for transition in _transitions(item)
         ),
         finding_classes={
-            name: FindingClass(item["verdict"], item["text"])
+            name: FindingClass(**item)
             for name, item in table.get("finding_class", {}).items()
         },
         priority=tuple(table.get("priority", ())),
+        pass_effect=table.get("pass_effect"),
         write_events=table.get("write_event", {}),
         review_questions={
             name: item["text"]

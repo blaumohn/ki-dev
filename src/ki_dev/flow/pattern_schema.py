@@ -147,6 +147,7 @@ _CHART_SCHEMA = {
                 "finding_class",
                 "write_event",
                 "priority",
+                "pass_effect",
                 "review_question",
                 "criteria_markers",
             )

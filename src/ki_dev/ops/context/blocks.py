@@ -115,19 +115,24 @@ FIELDS: dict[str, Callable[[TurnInput], object]] = {
 
 def _finding_classes(turn: TurnInput) -> list[str]:
     """Schließt ohne Leerzeile an die Rollenvorlage an."""
-    return finding_class_lines(turn.flow)
+    return finding_class_lines(
+        turn.flow, pass_allowed=turn.pass_allowed
+    )
 
 
-def finding_class_lines(flow: Flow) -> list[str]:
-    """Klassenzeile für Review-Rollen, stärkste Klasse zuerst."""
+def finding_class_lines(flow: Flow, *, pass_allowed: bool) -> list[str]:
+    """Klassenzeile für Review-Rollen, stärkste Klasse zuerst; mit der
+    Wirkung je Klasse und, wenn PASS zulässig ist, der von PASS."""
     classes = flow.finding_classes
     parts = [
-        f"{name} = {classes[name].text} ({classes[name].verdict})"
+        f"{name} = {classes[name].text} "
+        f"({classes[name].verdict}; {classes[name].effect})"
         for name in flow.priority
     ]
+    passing = f" PASS: {flow.pass_effect}." if pass_allowed else ""
     return [
-        "Befundklassen, stärkste zuerst: " + "; ".join(parts) + ". "
-        "Nenne je Befund seine Klasse."
+        "Befundklassen, stärkste zuerst: " + "; ".join(parts) + "."
+        + passing + " Nenne je Befund seine Klasse."
     ]
 
 

@@ -315,11 +315,11 @@ def test_materialize_review_transports_ac3_criteria():
     assert "ursprünglichen, bestätigten Nutzeranforderungen und" in text
     assert "nicht nur gegen einen möglicherweise fehlerhaften" in text
     assert "Modalität (darf/muss/darf nicht)" in text
-    assert "Geltungsbereich" in text
-    assert "Nicht-Ziele" in text
+    assert "Geltungsbereich" in text and "Nicht-Ziele" in text
     # "unbeauftragte Umfangserweiterung" ist ein Graph-Kriterium.
     assert "unbeauftragte Umfangserweiterung" not in text
-    assert "fehlende Quelle ist Klasse source" in text
+    assert "source = offene Frage, braucht eine neue Quelle" in text
+    assert "fehlende Quelle ist Klasse source" not in text
     assert "Übergröße" in text
 
 
@@ -374,8 +374,7 @@ def test_materialize_review_criteria_cover_unauthorized_loop_scope():
         ).split()
     )
     assert "automatische Freigaben" not in text
-    assert "Geltungsbereich" in text
-    assert "Nicht-Ziele" in text
+    assert "Geltungsbereich" in text and "Nicht-Ziele" in text
     assert (
         "Benenne Übergröße, widersprüchliche Nachträge und nötige "
         "Teilung mit betroffenem Abschnitt" in text

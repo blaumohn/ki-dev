@@ -137,6 +137,7 @@ class Vocabulary:
 class FindingClass:
     verdict: str
     text: str
+    effect: str
 
 
 @dataclass(frozen=True)
@@ -149,6 +150,9 @@ class Flow:
     transitions: tuple[Transition, ...]
     finding_classes: Mapping[str, FindingClass]
     priority: tuple[str, ...]
+    pass_effect: str | None = None
+    """Wirkung von PASS für den Reviewer; nur Abläufe mit
+    Befundklassen tragen sie."""
     review_questions: Mapping[str, str] = field(default_factory=dict)
     """Prüffragen des Reviews (id → Text): jede Antwort beantwortet
     alle (Feld ``answers``), dazu ``observations``; ohne Einträge

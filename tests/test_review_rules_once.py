@@ -124,3 +124,34 @@ def test_class_duty_per_finding_stands_once(_flow, state):
     handoff = render_base_handoff(ISSUE, state, relay=False)
     assert handoff.count("Nenne je Befund seine Klasse") == 1
     assert "Je Befund Klasse" not in handoff
+
+
+@pytest.mark.parametrize(("flow_name", "state"), REVIEW_STATES, ids=IDS)
+def test_effect_of_each_class_and_pass_stands_once(flow_name, state):
+    handoff = render_base_handoff(ISSUE, state, relay=False)
+    flow = load_flow(flow_name)
+    for item in flow.finding_classes.values():
+        assert handoff.count(item.effect) == 1
+    assert handoff.count(f"PASS: {flow.pass_effect}.") == 1
+    assert handoff.count("PASS: der Lauf") == 1
+
+
+@pytest.mark.parametrize(("_flow", "state"), REVIEW_STATES, ids=IDS)
+def test_decisions_are_not_stated_twice(_flow, state):
+    handoff = render_base_handoff(ISSUE, state, relay=False)
+    for text in (
+        "Unentscheidbare Konflikte",
+        "nur der Mensch kann entscheiden",
+        "ist Klasse source",
+    ):
+        assert text not in handoff
+
+
+def test_partial_run_names_effects_of_classes_but_not_of_pass():
+    handoff = render_handoff(
+        ISSUE, "implement.review", pass_allowed=False, relay=False
+    )
+    flow = load_flow("implement")
+    assert "PASS: der Lauf" not in handoff
+    for item in flow.finding_classes.values():
+        assert handoff.count(item.effect) == 1

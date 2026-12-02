@@ -186,6 +186,22 @@ def _mutations():
     def bad_verdict(raw):
         raw["finding_class"]["fix"]["verdict"] = "FAIL"
 
+    def effect_missing(raw):
+        del raw["finding_class"]["fix"]["effect"]
+
+    def effect_empty(raw):
+        raw["finding_class"]["fix"]["effect"] = ""
+
+    def effect_blank(raw):
+        raw["finding_class"]["fix"]["effect"] = "   "
+
+    def pass_effect_missing(raw):
+        del raw["pass_effect"]
+
+    def pass_effect_without_classes(raw):
+        del raw["finding_class"], raw["priority"]
+        raw.pop("review_question", None)
+
     def duplicate_state(raw):
         raw["state"].append(dict(raw["state"][0]))
 
@@ -244,6 +260,14 @@ def _mutations():
         (dead_end, "Sackgasse"),
         (extra_key, "$: additionalProperties"),
         (bad_verdict, "finding_class.fix.verdict: enum"),
+        (effect_missing, "finding_class.fix: required"),
+        (effect_empty, "finding_class.fix.effect"),
+        (effect_blank, "finding_class.fix.effect"),
+        (pass_effect_missing, "pass_effect: dependentRequired"),
+        (
+            pass_effect_without_classes,
+            "finding_class: dependentRequired",
+        ),
         (duplicate_state, ".id: doppelt (implement)"),
         (precedence_mismatch, "priority: muss genau die Befundklassen"),
         (duplicate_transition, "doppelter Übergang implement bei done"),

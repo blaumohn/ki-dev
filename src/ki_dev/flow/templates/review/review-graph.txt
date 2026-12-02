@@ -12,8 +12,7 @@ comments oder früheren Reviews. Prüfe, ob alle relevanten
 Anforderungen abgedeckt sind, die Vorgänge sinnvoll begrenzt
 bleiben, Abhängigkeiten echt bestehen und keine
 unbeauftragte Umfangserweiterung oder stillschweigende
-Entscheidung vorliegt. Unentscheidbare Konflikte gehen an den
-Menschen.
+Entscheidung vorliegt.
 ${rules}
 ${output} Je Befund Quellenbezug, konkrete Abweichung und betroffener Vorgang.
 ${answer}

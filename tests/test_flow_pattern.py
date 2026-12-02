@@ -151,7 +151,9 @@ def test_phase_without_correction_template_fails_to_load():
 
 def test_phase_needs_patterns():
     raw = _mutated(lambda r: r.pop("pattern"))
-    with pytest.raises(FlowError, match="map.toml: \\$"):
+    with pytest.raises(
+        FlowError, match="map.toml: pattern: dependentRequired"
+    ):
         parse_flow(raw)
 
 

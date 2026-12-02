@@ -69,8 +69,9 @@ _SCHEMA = {
     ],
     "additionalProperties": False,
     "dependentRequired": {
-        "finding_class": ["priority"],
+        "finding_class": ["priority", "pass_effect"],
         "priority": ["finding_class"],
+        "pass_effect": ["finding_class"],
         "review_question": ["finding_class"],
     },
     "properties": {
@@ -119,7 +120,7 @@ _SCHEMA = {
             "minProperties": 1,
             "additionalProperties": {
                 "type": "object",
-                "required": ["verdict", "text"],
+                "required": ["verdict", "text", "effect"],
                 "additionalProperties": False,
                 "properties": {
                     "verdict": {
@@ -130,9 +131,11 @@ _SCHEMA = {
                         ]
                     },
                     "text": _TEXT,
+                    "effect": _TEXT,
                 },
             },
         },
+        "pass_effect": _TEXT,
         "priority": {
             "type": "array",
             "minItems": 1,
@@ -233,6 +236,16 @@ _SCHEMA = {
 }
 _VALIDATOR = Draft202012Validator(_SCHEMA)
 
+def _missing_key(error) -> str:
+    """Erster fehlender Schlüssel einer dependentRequired-Regel."""
+    for key, needed in error.validator_value.items():
+        if key in error.instance:
+            for name in needed:
+                if name not in error.instance:
+                    return name
+    return "$"
+
+
 def _check_schema(
     raw: object, validator: Draft202012Validator = _VALIDATOR
 ) -> None:
@@ -245,6 +258,8 @@ def _check_schema(
         where = f"{name}.toml" if isinstance(name, str) else "Ablauf"
         path = ".".join(map(str, error.absolute_path)) or "$"
         detail = error.validator
+        if detail == "dependentRequired":
+            path = _missing_key(error)
         if (
             "phase" in error.absolute_path
             and "feedback" in error.absolute_path

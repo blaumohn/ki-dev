@@ -23,7 +23,7 @@ Am Ende als Antwort dieses Zustands genau ein JSON-Objekt: event ist das Urteil;
 "answers": {"invalid_input": "…", "fake_only": "…", "open_notes": "…", "out_of_scope": "…"}
 "observations": Mängel ohne Kriterium mit Fundstelle, sonst []; ändern das Ereignis nicht.
 "preflight_args", "preflight_skip": [{"name": "NAME", "value": "ARGS bzw. Grund"}], sonst []; nur nächste Runde; bei PASS wirkungslos.
-Befundklassen, stärkste zuerst: decision = nur der Mensch kann entscheiden (NEEDS_DECISION); source = offene Frage, braucht eine neue Quelle (NEEDS_DECISION); fix = aus vorhandenen Quellen korrigierbar (CHANGES). Nenne je Befund seine Klasse.
+Befundklassen, stärkste zuerst: decision = weder Quellen noch Auftrag entscheiden es (NEEDS_DECISION; der Lauf hält, der Mensch entscheidet); source = offene Frage, braucht eine neue Quelle (NEEDS_DECISION; der Lauf hält zur Klärung in einer Planungssitzung); fix = aus vorhandenen Quellen korrigierbar (CHANGES; die Schreibsitzung korrigiert, danach neues Review). PASS: der Lauf geht zum nächsten Schritt. Nenne je Befund seine Klasse.
 
 Rückmeldung des Schreibagenten (unbestätigte Aussage, nicht geprüft; kein Beleg, erst nach eigenem Urteil heranziehen):
 | Test bestanden

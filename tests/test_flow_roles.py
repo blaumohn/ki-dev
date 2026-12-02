@@ -131,3 +131,19 @@ def test_legacy_phase_access_is_rejected():
         FlowError, match="phase.0: additionalProperties"
     ):
         parse_flow(raw)
+
+
+def test_statechart_flow_keeps_pass_effect(raw_flow, tmp_path):
+    raw_flow["finding_class"] = {
+        "fix": {"verdict": "CHANGES", "text": "t", "effect": "e"}
+    }
+    raw_flow["priority"] = ["fix"]
+    raw_flow["pass_effect"] = "weiter"
+    flow = parse_flow(raw_flow, tmp_path)
+    assert flow.pass_effect == "weiter"
+    assert flow.finding_classes["fix"].effect == "e"
+    del raw_flow["pass_effect"]
+    with pytest.raises(
+        FlowError, match="pass_effect: dependentRequired"
+    ):
+        parse_flow(raw_flow, tmp_path)

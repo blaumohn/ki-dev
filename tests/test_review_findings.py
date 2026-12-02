@@ -9,7 +9,7 @@ import pytest
 from jsonschema import Draft202012Validator
 
 from ki_dev.flow.model import FlowError, load_flow, parse_flow
-from ki_dev.flow.review_flow import ReviewFlow
+from ki_dev.flow.review_flow import ReviewFlow, review_flow_files
 from ki_dev.flow_ops.review.answers import ReviewOps
 from ki_dev.handoff.package import AnswerError, Call
 from ki_dev.handoff.turn import require_valid
@@ -73,8 +73,11 @@ def test_question_without_text_is_a_flow_error():
         "vocabulary": {"kinds": ["final"], "events": ["go"]},
         "state": [{"id": "a", "kind": "final"}],
         "transition": [],
-        "finding_class": {"fix": {"verdict": "CHANGES", "text": "t"}},
+        "finding_class": {
+            "fix": {"verdict": "CHANGES", "text": "t", "effect": "e"}
+        },
         "priority": ["fix"],
+        "pass_effect": "p",
         "review_question": {"q": {}},
     }
     with pytest.raises(FlowError, match="review_question"):
@@ -279,3 +282,30 @@ def test_task_from_badly_formed_bead_is_refused(
         BeadInputInvalidError, match="acceptance_criteria"
     ):
         require_valid(issue, IMPLEMENT, "implement")
+
+
+# --- Wirkung der Urteile --------------------------------------------
+
+
+def _effect_texts(flow):
+    return [
+        *(item.effect for item in flow.finding_classes.values()),
+        flow.pass_effect,
+    ]
+
+
+@pytest.mark.parametrize(
+    "flow_name", sorted(review_flow_files().values())
+)
+def test_effect_texts_name_no_state_role_or_command(flow_name):
+    flow = load_flow(flow_name)
+    forbidden = {
+        word
+        for state_id in flow.states
+        for word in (state_id, state_id.split(".")[-1])
+    } | set(flow.roles)
+    for text in _effect_texts(flow):
+        assert text
+        assert "`" not in text
+        words = set(re.findall(r"\w+", text))
+        assert not words & forbidden

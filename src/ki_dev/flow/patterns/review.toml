@@ -18,7 +18,9 @@
 # (P.review --fix--> P.correction --done--> P.review), keine eigene
 # Ebene. Ein Review endet mit PASS oder mit der stärksten Befundklasse
 # nach `priority`; das Urteil (CHANGES/NEEDS_DECISION) folgt aus der
-# Klasse. `hint` beschreibt den Folgeschritt für den Menschen.
+# Klasse. `hint` beschreibt den Folgeschritt für den Menschen;
+# `effect` (je Befundklasse) und `pass_effect` beschreiben die Wirkung
+# für den Reviewer, ohne Zustände, Rollen und Befehle.
 # Der Ausführer setzt {bead} als Bead-ID in den Hinweis ein.
 # `input` nennt Laufdaten einer Übergabe oder Kante und den Zustand,
 # der sie liefert (z. B. verdict aus review).
@@ -28,6 +30,7 @@
 ops = "ki_dev.flow_ops.review"
 final = ["finished"]
 priority = ["decision", "source", "fix"]
+pass_effect = "der Lauf geht zum nächsten Schritt"
 [vocabulary]
 kinds = [
   "write", "review", "correction", "decision", "source", "blocked",
@@ -89,14 +92,17 @@ feedback = "required"
 [finding_class.fix]
 verdict = "CHANGES"
 text = "aus vorhandenen Quellen korrigierbar"
+effect = "die Schreibsitzung korrigiert, danach neues Review"
 
 [finding_class.source]
 verdict = "NEEDS_DECISION"
 text = "offene Frage, braucht eine neue Quelle"
+effect = "der Lauf hält zur Klärung in einer Planungssitzung"
 
 [finding_class.decision]
 verdict = "NEEDS_DECISION"
-text = "nur der Mensch kann entscheiden"
+text = "weder Quellen noch Auftrag entscheiden es"
+effect = "der Lauf hält, der Mensch entscheidet"
 
 # --- gemeinsame Zustände ----------------------------------------------
 
