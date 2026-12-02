@@ -33,6 +33,11 @@ from ki_dev.ops.context.checks import check_lines
 from ki_dev.ops.context.contract import TEXTS, one_line
 from ki_dev.ops.context.criteria_commands import criteria_command_lines
 from ki_dev.ops.context.guidelines import guideline_lines
+from ki_dev.ops.context.recipient_fields import (
+    answer_done,
+    no_subagents,
+    relay_answer,
+)
 from ki_dev.ops.context.turn_input import MissingTurnData, TurnInput
 from ki_dev.review_decision import ReviewVerdict
 
@@ -82,11 +87,12 @@ def _detail(turn: TurnInput) -> str:
 FIELDS: dict[str, Callable[[TurnInput], object]] = {
     "bead": _bead,
     "common": lambda _turn: text(TEXTS, "common"),
-    "no_subagents": lambda _turn: text(TEXTS, "no-subagents"),
+    "no_subagents": no_subagents,
     "rules": lambda _turn: text(TEXTS, "review-rules"),
     "output": _output,
     "answer": _answer,
-    "answer_done": lambda _turn: text(TEXTS, "answer-done"),
+    "answer_done": answer_done,
+    "relay_answer": relay_answer,
     "limit": lambda turn: turn.feedback_limit,
     "event": lambda turn: _verdict(turn).event,
     "judgement": _judgement,
@@ -94,11 +100,11 @@ FIELDS: dict[str, Callable[[TurnInput], object]] = {
     "detail": _detail,
     "reason": lambda turn: _detail(turn) or "ohne Begründung",
     "answers_form": lambda turn: ", ".join(
-        f'"{name}": "…"' for name in turn.flow.review_questions
+        f'"{name}": "…"' for name in turn.flow.questions_for(turn.state)
     ),
     "questions": lambda turn: "\n".join(
-        f"- {name}: {question}"
-        for name, question in turn.flow.review_questions.items()
+        f"- {n}: {q}"
+        for n, q in turn.flow.questions_for(turn.state).items()
     ),
 }
 """Platzhalter der Vorlagen, je Name aus der Vorlage."""
@@ -109,21 +115,24 @@ FIELDS: dict[str, Callable[[TurnInput], object]] = {
 
 def _finding_classes(turn: TurnInput) -> list[str]:
     """Schließt ohne Leerzeile an die Rollenvorlage an."""
-    return finding_class_lines(turn.flow)
+    return finding_class_lines(
+        turn.flow, pass_allowed=turn.pass_allowed
+    )
 
 
-def finding_class_lines(flow: Flow) -> list[str]:
-    """Befundklassen für Review-Rollen, in Vorrangreihenfolge."""
+def finding_class_lines(flow: Flow, *, pass_allowed: bool) -> list[str]:
+    """Klassenzeile für Review-Rollen, stärkste Klasse zuerst; mit der
+    Wirkung je Klasse und, wenn PASS zulässig ist, der von PASS."""
     classes = flow.finding_classes
     parts = [
-        f"{name} = {classes[name].text} ({classes[name].verdict})"
+        f"{name} = {classes[name].text} "
+        f"({classes[name].verdict}; {classes[name].effect})"
         for name in flow.priority
     ]
+    passing = f" PASS: {flow.pass_effect}." if pass_allowed else ""
     return [
-        "Befundklassen: " + "; ".join(parts) + ".",
-        "Nenne je Befund seine Klasse; das Urteil folgt der "
-        f"stärksten Klasse ({' > '.join(flow.priority)}), "
-        "ohne Befund PASS.",
+        "Befundklassen, stärkste zuerst: " + "; ".join(parts) + "."
+        + passing + " Nenne je Befund seine Klasse."
     ]
 
 
@@ -169,7 +178,10 @@ def _criteria_commands(turn: TurnInput) -> list[str]:
 
 
 def _next_steps(turn: TurnInput) -> list[str]:
-    """Folgeschritte laut Ablauf als abschließender Block."""
+    """Folgeschritte laut Ablauf als abschließender Block; nur der Bote
+    braucht sie, die Sitzung eines Agenten nicht."""
+    if not turn.relay:
+        return []
     return [
         "",
         *next_step_lines(
@@ -290,7 +302,10 @@ def _quoted(line: str) -> str:
     ).strip()
 
 
-def _human_note(_turn: TurnInput) -> list[str]:
+def _human_note(turn: TurnInput) -> list[str]:
+    """Fester Text an den Boten; ein Agent erhält ihn nicht."""
+    if not turn.relay:
+        return []
     return ["", text(TEXTS, "human-note")]
 
 

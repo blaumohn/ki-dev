@@ -26,6 +26,8 @@ from tests.test_runner_cli_package import (
 from tests.test_runner_cli_resume import start, store
 from tests.test_runner_profile import profile as load_test_profile
 
+pytestmark = pytest.mark.usefixtures("image_present")
+
 VARIABLE = "KI_DEV_AGENT_IMAGE"
 
 

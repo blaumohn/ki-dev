@@ -8,8 +8,9 @@ benannte Referenzprüfung).
 
 from __future__ import annotations
 
+import re
 from collections.abc import Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import PurePosixPath
 
 from jsonschema import Draft202012Validator, ValidationError
@@ -56,6 +57,7 @@ class GuidelineDocument:
     sections: tuple[tuple[str, str], ...]
     common: tuple[str, ...]
     roles: dict[str, dict[str, tuple[str, ...]]]
+    page_classes: dict[str, str] = field(default_factory=dict)
 
 
 class GuidelineContractError(ValueError):
@@ -73,8 +75,9 @@ _SINGLE_LINE_SCHEMA = {
     "type": "string",
     "pattern": r"^[^\r\n]*\S[^\r\n]*$",
 }
-_ID_SCHEMA = {"type": "string", "pattern": r"^[a-z0-9][a-z0-9-]*$"}
-_ID_LIST_SCHEMA = {"type": "array", "items": _ID_SCHEMA}
+ID_SCHEMA = {"type": "string", "pattern": r"^[a-z0-9][a-z0-9-]*$"}
+_ID_LIST_SCHEMA = {"type": "array", "items": ID_SCHEMA}
+_PAGE_CLASS_SCHEMA = {"type": "string", "pattern": r"^[a-z][a-z0-9-]*$"}
 _ROLE_NAME_SCHEMA = {
     "type": "string", "pattern": r"^[a-z_]+\.[a-z_]+$"
 }
@@ -91,7 +94,11 @@ _SECTION_SCHEMA = {
     "type": "object",
     "additionalProperties": False,
     "required": ["id", "text"],
-    "properties": {"id": _ID_SCHEMA, "text": NONEMPTY_TEXT_SCHEMA},
+    "properties": {
+        "id": ID_SCHEMA,
+        "text": NONEMPTY_TEXT_SCHEMA,
+        "page_class": _PAGE_CLASS_SCHEMA,
+    },
 }
 GUIDELINE_SCHEMA = {
     "type": "object",
@@ -139,6 +146,11 @@ def parse_guideline_document(
         title=data["title"],
         permalink=data["permalink"],
         sections=tuple((s["id"], s["text"]) for s in data["sections"]),
+        page_classes={
+            s["id"]: s["page_class"]
+            for s in data["sections"]
+            if "page_class" in s
+        },
         common=tuple(data["common"]),
         roles={
             role: {kind: tuple(ids) for kind, ids in lists.items()}
@@ -180,8 +192,10 @@ def _reason(error: ValidationError) -> str:
         return f"Pflichtfeld {', '.join(missing)} fehlt"
     if error.validator == "additionalProperties":
         return "unbekanntes Feld"
-    if error.schema is _ID_SCHEMA:
+    if error.schema is ID_SCHEMA:
         return "ungültige Abschnitts-ID (erlaubt: a-z, 0-9, -)"
+    if error.schema is _PAGE_CLASS_SCHEMA:
+        return "ungültige Seitenklasse (erlaubt: a-z, 0-9, -)"
     if error.schema is _ROLE_NAME_SCHEMA:
         return "ungültige Rollenkennung (erwartet: phase.turn)"
     if error.schema is _SINGLE_LINE_SCHEMA:
@@ -191,8 +205,29 @@ def _reason(error: ValidationError) -> str:
     return "ungültig"
 
 
+_KRAMDOWN_LINE = re.compile(r"^[ \t]*\{:[^\n]*\}[ \t]*$", re.MULTILINE)
+_HEADING_LINE = re.compile(r"#{1,6} +\S")
+
+
+def _page_markup_problems(index: int, section: dict) -> list[str]:
+    """Seitenmarkup gehört in ``page_class``, nicht in den Regeltext."""
+    problems = []
+    if _KRAMDOWN_LINE.search(section["text"]):
+        problems.append(
+            f"sections[{index}].text: Kramdown-Attribut im Regeltext "
+            "(page_class verwenden)"
+        )
+    first_line = section["text"].split("\n", 1)[0]
+    if "page_class" in section and not _HEADING_LINE.match(first_line):
+        problems.append(
+            f"sections[{index}].page_class: Eintrag ohne Überschrift"
+        )
+    return problems
+
+
 def _reference_problems(data: dict) -> list[str]:
-    """Benannte Zusatzprüfung: eindeutige IDs, bekannte Referenzen."""
+    """Benannte Zusatzprüfung: eindeutige IDs, bekannte Referenzen,
+    kein Seitenmarkup im Regeltext."""
     problems = []
     known = set()
     for index, section in enumerate(data["sections"]):
@@ -201,6 +236,7 @@ def _reference_problems(data: dict) -> list[str]:
                 f"sections[{index}].id: doppelte Abschnitts-ID"
             )
         known.add(section["id"])
+        problems += _page_markup_problems(index, section)
     references = [("common", data["common"])] + [
         (f"roles.{role}.{kind}", ids)
         for role, lists in data["roles"].items()
@@ -222,8 +258,10 @@ def select_guidelines(
     """Common und Abschnitte der Rolle in Quellenreihenfolge wählen.
 
     Rollen-common ersetzt das gemeinsame common der Quelle. Jede ID
-    erscheint je Quelle einmal; eine Quelle ohne Rolle trägt nichts
-    bei. Welche Turns ein Ablauf deklariert, prüft die Ladegrenze.
+    erscheint je Quelle einmal; ein leerer Eintrag trägt nichts bei.
+    Fehlt der Eintrag einer Rolle, trägt die Quelle ebenfalls nichts
+    bei; dass Turns mit Leitlinien einen Eintrag haben, prüft die
+    Ladegrenze (validate_guideline_entries).
     """
     if not documents:
         return NoGuidelineSources()
@@ -250,6 +288,21 @@ def validate_guideline_roles(
             f"roles.{role}: nicht deklarierter Turn"
             for role in document.roles
             if role.rpartition(".")[0] in known and role not in roles
+        )
+        if problems:
+            raise GuidelineContractError(document.source.path, problems)
+
+
+def validate_guideline_entries(
+    documents: tuple[GuidelineDocument, ...],
+    keys: set[str],
+) -> None:
+    """Jede Quelle braucht für jeden Turn mit Leitlinien einen Eintrag;
+    ein ausdrücklich leerer Eintrag gilt als vorhanden."""
+    for document in documents:
+        problems = tuple(
+            f"roles.{key}: Eintrag fehlt"
+            for key in sorted(keys - set(document.roles))
         )
         if problems:
             raise GuidelineContractError(document.source.path, problems)
@@ -285,8 +338,21 @@ def _render_document(document: GuidelineDocument) -> str:
         f"<!-- Generiert aus {document.source.path} mit {GENERATOR}; "
         "Änderungen dort vornehmen. -->\n"
     )
-    body = "\n\n".join(text for _, text in document.sections)
+    body = "\n\n".join(
+        _page_entry(text, document.page_classes.get(section_id))
+        for section_id, text in document.sections
+    )
     return f"{header}\n{body}\n"
+
+
+def _page_entry(text: str, page_class: str | None) -> str:
+    """Eintrag für die Seite; die Klassenzeile folgt der Überschrift."""
+    if page_class is None:
+        return text
+    heading, _, rest = text.partition("\n")
+    return f"{heading}\n{{: .{page_class} }}" + (
+        f"\n{rest}" if rest else ""
+    )
 
 
 def guideline_lines(

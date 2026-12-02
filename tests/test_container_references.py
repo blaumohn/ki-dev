@@ -18,6 +18,8 @@ from tests.test_runner_cli_package import invoke, profile
 from tests.test_runner_cli_package import project as project
 from tests.test_runner_profile import BASE
 
+pytestmark = pytest.mark.usefixtures("image_present")
+
 
 def container_profile(tmp_path, references):
     launcher = tmp_path / "agent-container"

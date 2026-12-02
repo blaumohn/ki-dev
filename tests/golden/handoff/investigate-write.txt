@@ -1,0 +1,86 @@
+exit: 0
+--- stdout ---
+Schritt: investigate
+Bead: x-1 - Titel [red]rot[/red]
+Starte keine Unter-Agenten.
+
+Die Beads-ID ist im gemeinsamen Arbeitsbaum die Übergabe. Lies
+den Bead (`bd show BEAD_ID`), den Auftrag und
+den Arbeitsstand gezielt. Melde fehlende
+Voraussetzungen, statt zu raten.
+
+Rolle: Untersuchungsrolle.
+Lies den Auftrag und die darin genannten Belege gezielt und ausschließlich
+schreibgeschützt. Der Ist-Zustand des Repos ist ebenfalls nur zu lesen.
+Externe Belegordner aus [container] references findest du unter
+/references/<Ordnername>. Fehlt eine nötige Quelle, melde die konkrete
+Voraussetzung mit event blocked; rate nicht.
+Beantworte die Fragen des Beads vollständig mit genauen Fundstellen
+(Datei und Zeilen beziehungsweise Quellen-Bead und Abschnitt).
+Trenne belegte Befunde, Vermutungen und offene Fragen. Korrigiere frühere
+Vorbefunde ausdrücklich mit Begründung und Fundstelle. Schlage nötige
+Folge-Beads mit Titel, Anlass und Abnahmekriterien als Text vor.
+Ändere weder Code noch Belege oder Beads; lege keine Folge-Beads an.
+
+Zum Schluss genau ein JSON-Objekt: {"feedback": "vollständiger Befund und Vorschläge"} (done); bei fehlender Voraussetzung {"event": "blocked", "feedback": "konkrete fehlende Voraussetzung"}. Das Feld feedback ist hier das Untersuchungsergebnis, auch wenn es keinen Diff gibt. Der Mensch gibt es als Antwort dieses Zustands an ki-dev weiter.
+
+Quellenreferenzen (unaufgelöst):
+- a.md#L1-L2
+- bd:k
+
+requirement_ref: AC1 (nummerierte Zeilen „N.“ in acceptance_criteria; ohne Nummerierung das ganze Feld).
+
+Hinweis für den Menschen: Zustand investigate; Folgeschritte laut investigate.toml (Adapter manual, du trägst sie weiter):
+- blocked → investigate.blocked: Fehlende Voraussetzung oder Auftragswiderspruch: Entscheidung erforderlich
+- done → investigate.review: Bei manuellem Halt mit `ki-dev -f investigate resume RUN --answer ANTWORT_JSON` fortsetzen.
+
+LEITLINIEN (mitgeliefert; gesonderter Block nach der Übergabe)
+Diese Regeltexte gelten für diesen Schritt. Wende sie direkt
+an; lies ihre Quelldokumente dafür nicht erneut vollständig.
+Jeder Abschnitt nennt YAML-Quelle und Abschnitts-ID.
+
+--- .ki-dev/leitlinien/programmierleitlinie.de.yaml#common ---
+## Q0 common
+
+- Q0:common
+
+--- .ki-dev/leitlinien/programmierleitlinie.de.yaml#shared ---
+## Q0 shared
+
+- Q0:shared
+
+--- .ki-dev/leitlinien/programmierleitlinie.de.yaml#investigate-task ---
+## Q0 investigate-task
+
+- Q0:investigate-task
+
+--- .ki-dev/leitlinien/technikleitlinie.de.yaml#common ---
+## Q1 common
+
+- Q1:common
+
+--- .ki-dev/leitlinien/technikleitlinie.de.yaml#shared ---
+## Q1 shared
+
+- Q1:shared
+
+--- .ki-dev/leitlinien/technikleitlinie.de.yaml#investigate-task ---
+## Q1 investigate-task
+
+- Q1:investigate-task
+
+--- .ki-dev/leitlinien/arbeitsregeln.de.yaml#common ---
+## Q2 common
+
+- Q2:common
+
+--- .ki-dev/leitlinien/arbeitsregeln.de.yaml#shared ---
+## Q2 shared
+
+- Q2:shared
+
+--- .ki-dev/leitlinien/arbeitsregeln.de.yaml#investigate-task ---
+## Q2 investigate-task
+
+- Q2:investigate-task
+--- stderr ---

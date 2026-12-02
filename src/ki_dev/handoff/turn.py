@@ -10,6 +10,7 @@ from collections.abc import Sequence
 
 from ki_dev.flow.model import Flow, FlowError, Operation, Turn
 from ki_dev.flow.package import import_ops
+from ki_dev.handoff.package import PackageOps, load_package_ops
 from ki_dev.handoff.package_functions import module_location
 from ki_dev.handoff_limit import check_base_length
 from ki_dev.ops.checks.preflight_config import CommandSpec
@@ -41,6 +42,15 @@ def bind_flow(flow: Flow) -> None:
         for operation in state.operations
     }
     bind_turns(flow, flow_plug(flow), used - set(flow.bindings))
+
+
+def bind_package(flow: Flow) -> PackageOps:
+    """Paket eines Ablaufs laden und binden: die einzige Stelle für
+    beides, bevor ein Befehl liest oder schreibt. Fehler bleiben
+    :class:`FlowError`."""
+    ops = load_package_ops(flow)
+    bind_flow(flow)
+    return ops
 
 
 def flow_plug(flow: Flow) -> Plug[TurnInput]:

@@ -95,6 +95,8 @@ def test_series_glob_excludes_published_results(capsys, series):
 
 
 class _SeriesAgent:
+    locks_subagents = False
+
     def __init__(self):
         self.requests = []
         self.answers = iter([*map(answer, ["", "A", "B", "C"]), PASS])

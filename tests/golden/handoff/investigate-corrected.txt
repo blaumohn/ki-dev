@@ -1,0 +1,20 @@
+exit: 0
+--- stdout ---
+Empfänger: Review-Agent (bisherige, vom Schreibagenten getrennte Sitzung)
+Reviewziel: investigate
+Bead: x-1 - Titel [red]rot[/red]
+Starte keine Unter-Agenten.
+
+Erneute Prüfung nach Korrekturen: Prüfe bei erneutem Review den vollständigen korrigierten Befund auch auf neue Abweichungen. Starte selbst keine Prüfwerkzeuge oder Folgemodelle; du hast keine automatische Autorität gegenüber dem Schreibagenten und schließt nichts automatisch. Ausgabe: PASS oder die stärkste Befundklasse. Am Ende als Antwort dieses Zustands genau ein JSON-Objekt: event ist das Urteil; requirement_ref ist immer vorhanden, bei fix "AC<n>", sonst null; detail ≤ 2000 Zeichen, sonst source (zuerst Kartierung) oder decision (Teilung) mit kurzem Urteil zum Laufzuschnitt.
+
+Rückmeldung des Schreibagenten (unbestätigte Aussage, nicht geprüft; kein Beleg, erst nach eigenem Urteil heranziehen):
+| Befund korrigiert: A ist belegt (b.txt:2).
+
+Empfänger und Befundkontext verantwortest du, auch den Stand seit dem Vorlauf (ki-dev prüft ihn nicht nach); Schließen und weitere Schritte entscheidest du selbst.
+
+Hinweis für den Menschen: Zustand investigate.review; Folgeschritte laut investigate.toml (Adapter manual, du trägst sie weiter):
+- fix → investigate.correction: Befunde an die Untersuchungsrolle (bisherige Sitzung); vollständigen Befund in feedback zurückgeben
+- source → source: offene Fragen in einer Planungssitzung klären
+- decision → investigate.decision: du entscheidest: accept, correct oder source
+- PASS → finished: Befund und Vorschläge aus der Antwort auswerten; Folge-Beads legt der Mensch an
+--- stderr ---

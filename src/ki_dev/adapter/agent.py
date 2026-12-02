@@ -52,6 +52,10 @@ class AgentSession:
         if not isinstance(self.budget, TurnBudget):
             raise TypeError("budget muss ein TurnBudget sein")
 
+    @property
+    def locks_subagents(self) -> bool:
+        return self.executor.locks_subagents
+
     def for_call(
         self,
         session_id: str | None,

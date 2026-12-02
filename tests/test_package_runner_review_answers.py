@@ -18,7 +18,6 @@ REVIEW = "implement.review"
 ANSWERS = {
     "invalid_input": "nichts gefunden",
     "fake_only": "nicht geprüft: kein neuer Code",
-    "open_notes": "nichts gefunden",
     "out_of_scope": "nichts gefunden",
 }
 OBSERVATIONS = ["src/x.py:3 Docstring veraltet"]

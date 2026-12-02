@@ -27,6 +27,8 @@ from tests.test_runner_cli_package import project as project
 
 
 class RecordingExecutor:
+    locks_subagents = False
+
     def __init__(self, flow):
         self.requests = []
         self.flow = flow
@@ -78,7 +80,7 @@ def test_package_passes_schema_and_access_to_executor(
     assert writing.output_schema == schemas["implement"]
     assert reviewing.access == Access.READ
     assert reviewing.output_schema == cli_schema(
-        flow, LIMIT
+        flow, LIMIT, "implement.review"
     )
     assert reviewing.session_id == "recorded"
     assert writing.workdir == reviewing.workdir == project
@@ -111,10 +113,13 @@ def test_missing_schema_stops_cli_before_executor(
 
     monkeypatch.setattr(cli, "executors", forbidden)
     path = profile(tmp_path, project)
-    result = invoke(
-        tmp_path, "start", "x-1", "--profile", str(path),
-        "--run-id", "missing-schema",
-    )
-    assert result.exit_code == 2, result.output
-    assert "implement.review: Antwortschema fehlt" in result.output
+    # Das Paket scheitert schon beim Aufbau der Befehle; ``run_flow``
+    # meldet das als „Ablauffehler:“ mit Exit 2.
+    with pytest.raises(
+        FlowError, match="implement.review: Antwortschema fehlt"
+    ):
+        invoke(
+            tmp_path, "start", "x-1", "--profile", str(path),
+            "--run-id", "missing-schema",
+        )
     assert not (tmp_path / "runs").exists()

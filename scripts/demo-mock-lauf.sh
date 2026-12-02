@@ -42,7 +42,7 @@ BEAD="$(cd "$DEMO/arbeit" && bd create "MOCK.md je Runde ergänzen" \
 2. [error] entfällt: der Mock schreibt nur eine Zeile" --silent)"
 
 # Antworten des Prüfers: erst ein Befund zu Kriterium 1, dann PASS.
-antworten='"answers":{"invalid_input":"nichts gefunden","fake_only":"nichts gefunden","open_notes":"nichts gefunden","out_of_scope":"nichts gefunden"},"observations":[]'
+antworten='"answers":{"invalid_input":"nichts gefunden","fake_only":"nichts gefunden","out_of_scope":"nichts gefunden"},"observations":[]'
 cat >"$DEMO/profil.toml" <<EOF
 workdir = "$DEMO/arbeit"
 access_profile = "write"

@@ -18,6 +18,7 @@ from ki_dev.adapter.contract import AnswerPending, TurnPrompt
 from ki_dev.adapter.registry import executor_specs
 from ki_dev.flow.binding import BindingError, ParamValue
 from ki_dev.flow.model import Flow, Transition
+from ki_dev.flow.run_data import apply_turn_update, with_turn_update
 from ki_dev.fsm import TransitionNotAllowed
 from ki_dev.handoff.boundary import handoff_checks
 from ki_dev.handoff.options import (
@@ -170,7 +171,10 @@ class Package:
         # Wie beim Start über die CLI kennt der Lauf seinen Bead.
         data: dict[str, object] = {"bead_id": request.bead_id}
         for state, raw in request.earlier:
-            data.update(self.earlier(state, raw, data))
+            apply_turn_update(
+                data, self.earlier(state, raw, data),
+                keep_none=not self._is_turn(state),
+            )
         # Eine vorliegende manuelle Antwort vor dem Runner prüfen:
         # Protokoll-Wiederholungen gelten für laufende Executoren,
         # der Bote braucht bei ungültigen Dateien sofort Exit 2.
@@ -180,7 +184,7 @@ class Package:
                 self.call, handoff, request.answer
             )
             self.check_edge(
-                request.position, event, {**data, **update}
+                request.position, event, with_turn_update(data, update)
             )
         with TemporaryDirectory(prefix="ki-dev-handoff-") as root:
             store = RunStore(Path(root), request.bead_id)
@@ -217,6 +221,14 @@ class Package:
         return AnswerError(
             f"Antwort in {state}: Ereignis {event} nicht erlaubt "
             f"(Wächter {', '.join(guards)})"
+        )
+
+    def _is_turn(self, state: str) -> bool:
+        """Ob die Antwort in ``state`` eine Übergabe beantwortet (keine
+        Katalogoperation)."""
+        return not any(
+            op.do in self.bound.bindings
+            for op in self.flow.state(state).operations
         )
 
     def earlier(
@@ -258,13 +270,15 @@ class Package:
                 return ""
             return rendering.text(
                 handoff.state, handoff.data, handoff.path,
-                guards=handoff.guards,
+                guards=handoff.guards, relay=True,
+                subagents_locked=False,
             ) or ""
 
         def read(handoff: Handoff, raw: str) -> tuple[dict, str]:
             update, event = self.ops.read(self.call, handoff, raw)
             self.check_edge(
-                handoff.state, event, {**handoff.data, **update}
+                handoff.state, event,
+                with_turn_update(handoff.data, update),
             )
             return update, event
 
@@ -322,7 +336,10 @@ def _output(
         state = path[-1].target if path else state
         data = cast(Mapping[str, object], result["data"])
         guards = cast(frozenset[str], result["guards"])
-        text = rendering.text(state, data, path, guards=guards) or (
+        text = rendering.text(
+            state, data, path, guards=guards, relay=True,
+            subagents_locked=False,
+        ) or (
             f"Ende: {state} (keine weitere Übergabe)\n"
         )
     subject = rendering.subject

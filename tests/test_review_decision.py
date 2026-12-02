@@ -37,7 +37,9 @@ def test_allowed_events_come_from_the_flow():
     """Ein Vokabular: das event-enum ist PASS plus die Befundklassen
     des jeweiligen Ablaufs, keine Code-Konstante."""
     for flow in (MAP, IMPLEMENT):
-        schema = review_schema(flow, detail_limit=LIMIT)
+        schema = review_schema(
+            flow, detail_limit=LIMIT, state=f"{flow.name}.review"
+        )
         enum = schema["properties"]["event"]["enum"]
         assert enum == ["PASS", *flow.priority]
 
@@ -50,14 +52,16 @@ def test_review_rejects_obsolete_escalate_event(flow):
     findings = REVIEW_FINDINGS if flow is IMPLEMENT else {}
     with pytest.raises(ReviewContractError, match="event: ungültiger"):
         parse_verdict(
-            {**value, **findings}, flow, detail_limit=LIMIT
+            {**value, **findings}, flow, detail_limit=LIMIT,
+            state=f"{flow.name}.review",
         )
 
 
 def test_implement_accepts_decision_with_all_declared_questions():
     value = _core("decision", "Grenze", None)
     verdict = parse_verdict(
-        {**value, **REVIEW_FINDINGS}, IMPLEMENT, detail_limit=LIMIT
+        {**value, **REVIEW_FINDINGS}, IMPLEMENT, detail_limit=LIMIT,
+        state="implement.review"
     )
     assert verdict.event == "decision"
     assert IMPLEMENT.verdict(verdict.event) == "NEEDS_DECISION"
@@ -85,7 +89,9 @@ def test_implement_accepts_decision_with_all_declared_questions():
 )
 def test_invalid_core_names_field_without_raw_value(value, message):
     with pytest.raises(ReviewContractError, match=message) as excinfo:
-        parse_verdict(value, MAP, detail_limit=LIMIT)
+        parse_verdict(
+            value, MAP, detail_limit=LIMIT, state="map.review"
+        )
     assert "MAYBE" not in str(excinfo.value)
 
 
@@ -150,7 +156,8 @@ def test_valid_answers_parse_and_bind_like_the_loop(event, detail, ref):
     value = _core(event, detail, ref)
     try:
         verdict = parse_verdict(
-            json.loads(json.dumps(value)), MAP, detail_limit=LIMIT
+            json.loads(json.dumps(value)), MAP, detail_limit=LIMIT,
+            state="map.review"
         )
     except ReviewContractError:
         needs_detail = event != "PASS"
@@ -194,11 +201,13 @@ def test_bind_keeps_bound_changes():
 
 
 def test_detail_limit_is_part_of_the_contract():
-    schema = review_schema(MAP, detail_limit=7)
+    schema = review_schema(MAP, detail_limit=7, state="map.review")
     assert schema["properties"]["detail"]["maxLength"] == 7
     value = {"event": "decision", "detail": "x" * 8,
              "requirement_ref": None}
     with pytest.raises(ReviewContractError) as error:
-        parse_verdict(value, MAP, detail_limit=7)
+        parse_verdict(
+            value, MAP, detail_limit=7, state="map.review"
+        )
     assert str(error.value).startswith("detail: höchstens 7 Zeichen")
     assert "xxx" not in str(error.value)

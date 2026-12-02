@@ -4,7 +4,7 @@ import json
 
 import pytest
 
-from ki_dev.flow.model import FlowError, parse_flow, read_raw
+from ki_dev.flow.model import FlowError, load_flow, parse_flow, read_raw
 from ki_dev.handoff import turn
 from tests.test_runner_cli_package import invoke, profile, writing_mock
 from tests.test_runner_cli_package import project as project_fixture
@@ -26,6 +26,35 @@ def _run(tmp_path, project, monkeypatch, answer):
                     "--run-id", "feedback")
     assert result.exit_code == 0, result.output
     return json.loads(result.stdout), calls
+
+
+def test_follow_up_review_shows_no_feedback_from_earlier_round(
+    tmp_path, project, monkeypatch
+):
+    calls = writing_mock(monkeypatch)
+    questions = dict.fromkeys(
+        load_flow("implement").review_questions, "geprüft"
+    )
+    verdicts = [
+        {"event": "fix", "detail": "Befund", "requirement_ref": "AC1",
+         "answers": questions, "observations": []},
+        {"event": "PASS", "detail": "", "requirement_ref": None,
+         "answers": questions, "observations": []},
+    ]
+    path = profile(tmp_path, project, review=verdicts)
+    path.write_text(path.read_text().replace(
+        "answers = ['{}', '{}']",
+        "answers = ['{\"feedback\": \"ALT\"}', '{}']",
+    ))
+    result = invoke(tmp_path, "start", "x-1", "--profile", str(path),
+                    "--run-id", "feedback")
+    assert result.exit_code == 0, result.output
+    assert json.loads(result.stdout)["status"] == "finished"
+    assert len(calls) == 4
+    assert "ALT" in calls[1].prompt
+    second = calls[3].prompt
+    assert "ALT" not in second
+    assert "Rückmeldung des Schreibagenten" not in second
 
 
 @pytest.mark.parametrize("feedback", [None, "Nachweis: Test bestanden"])

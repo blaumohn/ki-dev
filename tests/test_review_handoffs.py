@@ -8,7 +8,7 @@ from ki_dev.ops.context.bead_input import (
 from tests.turn_helpers import (
     HANDOFF_STATES,
     WRITE_STATES,
-    render_handoff,
+    render_relayed,
     validate_for,
 )
 
@@ -91,8 +91,8 @@ def test_all_problems_are_reported_together():
 
 @pytest.mark.parametrize("step", HANDOFF_STATES)
 def test_render_is_deterministic_plain_and_dump_free(step):
-    first = render_handoff(_issue(), step)
-    assert first == render_handoff(_issue(), step)
+    first = render_relayed(_issue(), step)
+    assert first == render_relayed(_issue(), step)
     assert f"Schritt: {step.rpartition('.')[2]}" in first
     assert "Bead: x-1 - Titel" in first
     assert "\x1b" not in first
@@ -103,7 +103,7 @@ def test_render_is_deterministic_plain_and_dump_free(step):
 
 
 def test_render_roles_are_distinct():
-    roles = {s: render_handoff(_issue(), s) for s in HANDOFF_STATES}
+    roles = {s: render_relayed(_issue(), s) for s in HANDOFF_STATES}
     assert "Kartierungsagent" in roles["map"]
     assert "Abschnittsabdeckung" in roles["map"]
     assert "Auflösungsagent" in roles["graph"]
@@ -120,27 +120,27 @@ def test_render_roles_are_distinct():
 
 def test_source_refs_only_in_reference_steps():
     for step in ("map", "graph", "materialize"):
-        text = render_handoff(_issue(), step)
+        text = render_relayed(_issue(), step)
         assert "- docs/design/a.md#L12-L40\n- bd:karte\n" in text
     for step in ("implement", "implement.review"):
-        assert "docs/design/a.md" not in render_handoff(_issue(), step)
+        assert "docs/design/a.md" not in render_relayed(_issue(), step)
 
 
 def test_review_hands_no_notes_or_self_assessment_to_reviewer():
-    text = render_handoff(_issue(), "implement.review")
+    text = render_relayed(_issue(), "implement.review")
     assert "nicht als Bewertungsinput" in " ".join(text.split())
     assert "GEHEIMER-DUMP" not in text
 
 
 def test_successor_is_only_a_human_hint():
     for step in HANDOFF_STATES:
-        assert "Hinweis für den Menschen:" in render_handoff(
+        assert "Hinweis für den Menschen:" in render_relayed(
             _issue(), step
         )
 
 
 def test_title_control_characters_and_newlines_are_flattened():
-    text = render_handoff(
+    text = render_relayed(
         _issue(title="A\x1b[31mB\nC\t[bold]D"), "implement"
     )
     assert "\x1b" not in text
@@ -149,7 +149,7 @@ def test_title_control_characters_and_newlines_are_flattened():
 
 def test_render_refuses_invalid_issue():
     with pytest.raises(BeadInputInvalidError) as info:
-        render_handoff(_issue(design=None), "implement")
+        render_relayed(_issue(design=None), "implement")
     assert info.value.problems == ("design",)
 
 
@@ -174,9 +174,9 @@ def test_build_may_test_review_may_not():
     """Build darf gezielt testen (kein pauschales Werkzeugverbot);
     Review startet selbst keine Prüfwerkzeuge, darf aber lesen und
     Testqualität/Abdeckung beurteilen (AC1/AC2)."""
-    build = " ".join(render_handoff(_issue(), "implement").split())
+    build = " ".join(render_relayed(_issue(), "implement").split())
     review = " ".join(
-        render_handoff(_issue(), "implement.review").split()
+        render_relayed(_issue(), "implement.review").split()
     )
 
     assert "gezielte Entwicklungstests" in build
@@ -185,10 +185,8 @@ def test_build_may_test_review_may_not():
     )
     assert "Starte keine Formatter, Linter" not in build
 
-    assert "starte selbst keine Formatter, Linter" in review
-    assert "Typprüfer oder Tests" in review
-    assert "Lesen von Dateien, Diff" in review
-    assert "bleibt erlaubt" in review
+    assert "Starte selbst keine Prüfwerkzeuge" in review
+    assert "Lesen von Dateien und Diff bleibt erlaubt" in review
     assert "Testqualität und Abdeckung" in review
     assert "Prüfbericht" in review
 
@@ -202,7 +200,7 @@ def test_every_step_includes_epic_context_with_origin(step):
     issue = _issue(
         epic_context=(("epic-1", context),)
     )
-    text = render_handoff(issue, step)
+    text = render_relayed(issue, step)
     assert f"Epic-Hinweis (epic-1):\n{context}" in text
     normalized = " ".join(text.split())
     assert (
@@ -216,7 +214,7 @@ def test_epic_context_instruction_appears_once_before_ordered_hints():
     issue = _issue(
         epic_context=(("outer", "Ziel"), ("inner", "Beitrag"))
     )
-    text = render_handoff(issue, "implement")
+    text = render_relayed(issue, "implement")
     instruction = "Die Epic-Hinweise vermitteln"
     assert text.count(instruction) == 1
     assert text.index(instruction) < text.index("Epic-Hinweis (outer)")
@@ -227,7 +225,7 @@ def test_epic_context_instruction_appears_once_before_ordered_hints():
 
 @pytest.mark.parametrize("step", HANDOFF_STATES)
 def test_no_epic_context_adds_no_instruction(step):
-    text = render_handoff(_issue(), step)
+    text = render_relayed(_issue(), step)
     assert "Die Epic-Hinweise vermitteln" not in text
     assert "Epic-Hinweis (" not in text
 
@@ -283,19 +281,19 @@ def test_build_review_target_needs_no_source_refs():
 
 @pytest.mark.parametrize("target", SOURCE_TARGETS)
 def test_source_review_targets_render_source_refs(target):
-    text = render_handoff(_issue(), f"{target}.review")
+    text = render_relayed(_issue(), f"{target}.review")
     assert "- docs/design/a.md#L12-L40\n- bd:karte\n" in text
 
 
 def test_build_review_target_does_not_render_source_refs():
-    assert "docs/design/a.md" not in render_handoff(
+    assert "docs/design/a.md" not in render_relayed(
         _issue(), "implement.review"
     )
 
 
 def test_review_targets_have_distinct_role_texts():
     texts = {
-        target: render_handoff(_issue(), f"{target}.review")
+        target: render_relayed(_issue(), f"{target}.review")
         for target in WRITE_STATES
     }
     assert "Kartenprüfung" in texts["map"]
@@ -303,25 +301,25 @@ def test_review_targets_have_distinct_role_texts():
     assert (
         "Materialisierungsprüfung" in texts["materialize"]
     )
-    assert "deterministischen Vorlauf" in texts["implement"]
+    assert "Testqualität und Abdeckung" in texts["implement"]
     for target in SOURCE_TARGETS:
-        assert "deterministischen Vorlauf" not in texts[target]
+        assert "Testqualität und Abdeckung" not in texts[target]
 
 
 def test_materialize_review_transports_ac3_criteria():
     text = " ".join(
-        render_handoff(
+        render_relayed(
             _issue(), "materialize.review"
         ).split()
     )
     assert "ursprünglichen, bestätigten Nutzeranforderungen und" in text
     assert "nicht nur gegen einen möglicherweise fehlerhaften" in text
     assert "Modalität (darf/muss/darf nicht)" in text
-    assert "Geltungsbereich" in text
-    assert "Nicht-Ziele" in text
+    assert "Geltungsbereich" in text and "Nicht-Ziele" in text
     # "unbeauftragte Umfangserweiterung" ist ein Graph-Kriterium.
     assert "unbeauftragte Umfangserweiterung" not in text
-    assert "fehlende Quelle ist Klasse source" in text
+    assert "source = offene Frage, braucht eine neue Quelle" in text
+    assert "fehlende Quelle ist Klasse source" not in text
     assert "Übergröße" in text
 
 
@@ -341,7 +339,7 @@ def test_materialize_review_criteria_cover_invented_build_test_ban():
         )
     )
     text = " ".join(
-        render_handoff(
+        render_relayed(
             issue, "materialize.review"
         ).split()
     )
@@ -371,13 +369,12 @@ def test_materialize_review_criteria_cover_unauthorized_loop_scope():
         )
     )
     text = " ".join(
-        render_handoff(
+        render_relayed(
             issue, "materialize.review"
         ).split()
     )
     assert "automatische Freigaben" not in text
-    assert "Geltungsbereich" in text
-    assert "Nicht-Ziele" in text
+    assert "Geltungsbereich" in text and "Nicht-Ziele" in text
     assert (
         "Benenne Übergröße, widersprüchliche Nachträge und nötige "
         "Teilung mit betroffenem Abschnitt" in text
@@ -389,14 +386,14 @@ def test_all_review_targets_forbid_own_tooling_or_further_models(
     target,
 ):
     text = " ".join(
-        render_handoff(_issue(), f"{target}.review").split()
+        render_relayed(_issue(), f"{target}.review").split()
     )
     assert "Prüfwerkzeuge oder Folgemodelle" in text
 
 
 def test_default_review_is_build_and_forbids_further_models():
     default = " ".join(
-        render_handoff(_issue(), "implement.review").split()
+        render_relayed(_issue(), "implement.review").split()
     )
     assert "Reviewziel: implement" in default
     assert "Prüfwerkzeuge oder Folgemodelle" in default
@@ -406,15 +403,15 @@ def test_default_review_is_build_and_forbids_further_models():
 def test_every_review_target_outputs_pass_changes_needs_decision(
     target,
 ):
-    text = render_handoff(_issue(), f"{target}.review")
+    text = render_relayed(_issue(), f"{target}.review")
     assert "PASS oder die stärkste Befundklasse" in text
 
 
 def test_review_line_names_effective_target():
-    assert "Reviewziel: implement\n" in render_handoff(
+    assert "Reviewziel: implement\n" in render_relayed(
         _issue(), "implement.review"
     )
-    assert "Reviewziel: map\n" in render_handoff(
+    assert "Reviewziel: map\n" in render_relayed(
         _issue(), "map.review"
     )
 
@@ -433,11 +430,11 @@ def test_review_line_names_effective_target():
 def test_productive_steps_name_the_concrete_review_call(
     step, expected
 ):
-    assert expected in render_handoff(_issue(), step)
+    assert expected in render_relayed(_issue(), step)
 
 
 def test_build_review_lists_criterion_refs_without_text():
-    text = render_handoff(
+    text = render_relayed(
         _issue(acceptance_criteria="1. GEHEIM\n2. [error] Zweitens"),
         "implement.review",
     )
@@ -448,14 +445,14 @@ def test_build_review_lists_criterion_refs_without_text():
 
 def test_build_review_rejects_gapped_criterion_numbering():
     with pytest.raises(BeadInputInvalidError, match="fortlaufend"):
-        render_handoff(
+        render_relayed(
             _issue(acceptance_criteria="1. a\n3. b"), "implement.review"
         )
 
 
 def test_build_review_states_requirement_ref_is_always_present():
     text = " ".join(
-        render_handoff(_issue(), "implement.review").split()
+        render_relayed(_issue(), "implement.review").split()
     )
     assert "requirement_ref ist immer vorhanden" in text
     assert "bei fix \"AC<n>\", sonst null" in text

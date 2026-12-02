@@ -17,6 +17,7 @@ from ki_dev.flow.model import load_flow, parse_flow
 from ki_dev.flow.review_flow import ReviewFlow
 from ki_dev.flow_ops.review.answers import ReviewOps
 from ki_dev.handoff.package import Call
+from ki_dev.handoff.turn import bind_package
 from ki_dev.ops.checks.recheck import Recheck
 from ki_dev.ops.context.bead_input import BeadInput
 from ki_dev.run_store import RunStore
@@ -25,6 +26,8 @@ from ki_dev.runner.bound import BoundOperations
 from ki_dev.runner.container import container_process
 from ki_dev.runner.protocol import RunModel
 from tests.handoff_fixtures import _git, _preflight_project
+
+pytestmark = pytest.mark.usefixtures("image_present")
 
 
 @pytest.fixture
@@ -164,7 +167,8 @@ def test_runner_projects_recheck_result_from_profile(
     monkeypatch.setattr(cli, "read_issue", lambda *_: issue)
     monkeypatch.setattr(ReviewOps, "model", RunModel)
     runs = tmp_path / "runs"
-    result = cli.start_run(flow, "x-1", str(profile), "check", runs)
+    result = cli.start_run(
+        flow, bind_package(flow), "x-1", str(profile), "check", runs)
     assert result["status"] == "finished"
     data = RunStore(runs, "check").load_record()["data"]
     assert data["wrong"] == ["Fall aus stdin"]

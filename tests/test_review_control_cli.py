@@ -54,7 +54,8 @@ def _parse(path, answer):
         return update["control"]
     core = normalize_control(answer)
     verdict = parse_verdict(
-        core, FLOW.flow, CONTROL_SCHEMA, detail_limit=LIMIT
+        core, FLOW.flow, CONTROL_SCHEMA, detail_limit=LIMIT,
+        state="implement.review"
     )
     check_control(
         verdict, core, lambda: load_preflight_config(Path.cwd())
@@ -88,7 +89,7 @@ def _check_objects(schema):
 @pytest.mark.parametrize("phase", ["implement", "graph", "map"])
 def test_cli_schema_requires_closed_control_arrays(phase):
     flow = load_review_flow(phase).flow
-    schema = cli_schema(flow, LIMIT)
+    schema = cli_schema(flow, LIMIT, f"{phase}.review")
     _check_objects(schema)
     Draft202012Validator.check_schema(schema)
     for field in FIELDS:
@@ -100,7 +101,8 @@ def test_cli_schema_requires_closed_control_arrays(phase):
             "value": {"type": "string"},
         }
     contract = review_schema(
-        flow, CONTROL_SCHEMA, detail_limit=LIMIT
+        flow, CONTROL_SCHEMA, detail_limit=LIMIT,
+        state=f"{phase}.review",
     )
     for field in FIELDS:
         assert field not in contract["required"]
@@ -118,7 +120,7 @@ def test_control_arrays_match_maps(project, path, field, value, key):
     answer = _answer(**dict.fromkeys(FIELDS, []))
     answer[field] = array
     assert Draft202012Validator(
-        cli_schema(FLOW.flow, LIMIT)
+        cli_schema(FLOW.flow, LIMIT, "implement.review")
     ).is_valid(answer)
     received = _parse(path, answer)
     mapped = _parse(path, _answer(**{field: {"tests": value}}))

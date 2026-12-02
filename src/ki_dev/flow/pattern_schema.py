@@ -10,6 +10,7 @@ from ki_dev.flow.schema import (
     _INPUTS,
     _NAME,
     _NAMES,
+    _QUESTION_IDS,
     _SCHEMA,
     _TEMPLATE,
     _TEXT,
@@ -106,6 +107,10 @@ _PATTERN_SCHEMA = {
                         "type": "object",
                         "additionalProperties": _NAMES,
                     },
+                    "questions": {
+                        "type": "object",
+                        "additionalProperties": _QUESTION_IDS,
+                    },
                     "input": {
                         "type": "object",
                         "additionalProperties": _LOCAL_INPUTS,
@@ -147,6 +152,7 @@ _CHART_SCHEMA = {
                 "finding_class",
                 "write_event",
                 "priority",
+                "pass_effect",
                 "review_question",
                 "criteria_markers",
             )

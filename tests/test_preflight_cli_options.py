@@ -3,6 +3,7 @@ from pathlib import Path
 import pytest
 from typer import Exit
 
+from ki_dev.flow import templates
 from ki_dev.handoff.options import (
     PreflightRequest,
     PreflightValues,
@@ -140,7 +141,8 @@ def test_review_preflight_skip_is_a_partial_run_without_pass(
     skipped = "- lint: SKIPPED ausgelassen per --preflight-skip: nur"
     assert skipped in result.text
     assert "TEILLAUF:" in result.text
-    assert "ist PASS ausgeschlossen" in result.text
+    assert templates.text("turns", "verdict-partial") in result.text
+    assert "PASS oder" not in result.text
 
 
 def test_full_review_run_keeps_pass_without_partial_note(

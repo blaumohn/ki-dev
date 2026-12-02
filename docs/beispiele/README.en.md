@@ -67,7 +67,11 @@ Follow [Set up in the README](../../README.en.md#1-set-up) and stay
 in the ki-dev clone for step 2. The container profile needs Docker
 with Compose and Buildx. If the container launcher is missing,
 install it with `make setup-runtime`, then build the image with
-`scripts/agent-container build`. Sign in to Claude Code on the host
+`scripts/agent-container build`. If the image is missing, `shell` and
+`run` stop with exit 4 and name the tag and the build command; Docker
+never pulls `ki-dev-agent` from a registry (no `pull`). If Docker is
+unreachable they exit with 3. `scripts/agent-container check-image`
+checks this without starting anything. Sign in to Claude Code on the host
 (`make setup-agents` installs the CLI). The launcher
 also expects `~/.gemini`, which can be empty for these examples.
 When using Docker file sharing, set `TMPDIR` to a shared directory.

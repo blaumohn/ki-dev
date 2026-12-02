@@ -29,6 +29,7 @@ class MockAnswers:
     sichtbarer Fehler."""
 
     spec: ExecutorSpec
+    locks_subagents = False
     answers: list[str] = field(default_factory=list)
     prompts: list[str] = field(default_factory=list)
     file: str | None = None

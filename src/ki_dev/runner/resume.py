@@ -165,6 +165,8 @@ def _changes(before: dict, after: dict, prefix="") -> list[str]:
 class _Answer:
     """Eine mitgegebene Boten-Antwort, danach wieder der Executor."""
 
+    locks_subagents = False
+
     def __init__(self, answer, executors, role):
         self.answer = answer
         self.executors, self.role = executors, role
@@ -283,8 +285,6 @@ def resume_run(
             current.data["preflight"] = {
                 "extra": dict(extra), "skip": dict(skip),
             }
-            if answer is not None:
-                current.data["feedback"] = answer
             if (changes or beads is not None or answer is not None
                     or profile_name is not None
                     or extra or skip):

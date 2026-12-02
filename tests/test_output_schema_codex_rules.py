@@ -47,4 +47,4 @@ def test_writer_reader_requires_feedback_for_blocked():
         read_write('{"event": "blocked", "feedback": null}', schema)
     assert read_write(
         '{"event": "done", "feedback": null}', schema
-    ) == ({}, "done")
+    ) == ({"feedback": None}, "done")

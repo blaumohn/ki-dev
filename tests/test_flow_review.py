@@ -106,11 +106,12 @@ def test_every_handoff_ends_with_its_flow_hint(state):
         acceptance_criteria="1. AC\n2. [error] Fehlerfall",
         source_refs=["a.md"],
     )
-    text = render_handoff(issue, state)
+    text = render_handoff(issue, state, relay=True)
     assert text.rstrip().endswith(
         "\n".join(next_step_lines(phase_flow(state).flow, state, "x-1"))
     )
-    assert ("Befundklassen:" in text) is (state in REVIEW_STATES)
+    marker = "Befundklassen, stärkste zuerst:"
+    assert (marker in text) is (state in REVIEW_STATES)
 
 
 @pytest.mark.parametrize("phase", WRITE_STATES)
@@ -185,6 +186,22 @@ def _mutations():
     def bad_verdict(raw):
         raw["finding_class"]["fix"]["verdict"] = "FAIL"
 
+    def effect_missing(raw):
+        del raw["finding_class"]["fix"]["effect"]
+
+    def effect_empty(raw):
+        raw["finding_class"]["fix"]["effect"] = ""
+
+    def effect_blank(raw):
+        raw["finding_class"]["fix"]["effect"] = "   "
+
+    def pass_effect_missing(raw):
+        del raw["pass_effect"]
+
+    def pass_effect_without_classes(raw):
+        del raw["finding_class"], raw["priority"]
+        raw.pop("review_question", None)
+
     def duplicate_state(raw):
         raw["state"].append(dict(raw["state"][0]))
 
@@ -243,6 +260,14 @@ def _mutations():
         (dead_end, "Sackgasse"),
         (extra_key, "$: additionalProperties"),
         (bad_verdict, "finding_class.fix.verdict: enum"),
+        (effect_missing, "finding_class.fix: required"),
+        (effect_empty, "finding_class.fix.effect"),
+        (effect_blank, "finding_class.fix.effect"),
+        (pass_effect_missing, "pass_effect: dependentRequired"),
+        (
+            pass_effect_without_classes,
+            "finding_class: dependentRequired",
+        ),
         (duplicate_state, ".id: doppelt (implement)"),
         (precedence_mismatch, "priority: muss genau die Befundklassen"),
         (duplicate_transition, "doppelter Übergang implement bei done"),
@@ -344,9 +369,11 @@ def test_renderer_uses_the_flow_it_is_given():
         acceptance_criteria="1. AC\n2. [error] Fehlerfall",
         source_refs=["a.md"],
     )
-    text = render_handoff(issue, "implement", flow=other)
+    text = render_handoff(issue, "implement", flow=other, relay=True)
     assert "EIGENER-BEFEHL x-1" in text
-    assert "EIGENER-BEFEHL" not in render_handoff(issue, "implement")
+    assert "EIGENER-BEFEHL" not in render_handoff(issue, "implement",
+        relay=True,
+    )
 
 
 def test_cli_reports_invalid_table_at_its_boundary(

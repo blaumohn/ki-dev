@@ -106,7 +106,7 @@ work() { answer '{}'; }
 review() {  # Ereignis, Befund, Kriterium
   answer "{\"event\":\"$1\",\"detail\":\"$2\",
 \"requirement_ref\":$3,
-\"answers\":{\"invalid_input\":\"-\",\"fake_only\":\"-\",\"open_notes\":\"-\",\"out_of_scope\":\"-\"},
+\"answers\":{\"invalid_input\":\"-\",\"fake_only\":\"-\",\"out_of_scope\":\"-\"},
 \"observations\":[]}"
 }
 inbox() {
@@ -151,8 +151,8 @@ with (Path(sys.argv[3]) / "manual.txt").open("wb") as output:
         answer = {
             "event": "PASS", "detail": "", "requirement_ref": None,
             "answers": dict.fromkeys(
-                ("invalid_input", "fake_only", "open_notes",
-                 "out_of_scope"), "geprüft",
+                ("invalid_input", "fake_only", "out_of_scope"),
+                "geprüft",
             ), "observations": [],
         }
         process.communicate(json.dumps(answer).encode(), timeout=30)

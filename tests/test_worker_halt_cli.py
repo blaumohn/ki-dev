@@ -103,7 +103,7 @@ def test_worker_halt_resumes_at_worker_not_reviewer(sandbox):
     assert not any(e["event"] == "PASS" for e in _events(run["run"]))
     inputs = sorted((run["run"] / "inbox").glob("*worker*.input.md"))
     assert len(inputs) == 2
-    assert '{"event":"correct"}' in inputs[1].read_text()
+    assert '{"event":"correct"}' not in inputs[1].read_text()
     assert "lies dessen aktuellen Stand" in inputs[1].read_text()
     (run["work"] / "MOCK.md").write_text("Änderung des Workers\n")
     finished = _resume(sandbox, run, answer="{}")

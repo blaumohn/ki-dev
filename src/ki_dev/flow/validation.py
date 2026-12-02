@@ -11,9 +11,11 @@ from ki_dev.flow.contract import (
     WAIT_KIND,
     Flow,
     FlowError,
+    Operation,
     State,
     Transition,
 )
+from ki_dev.flow.origins import Origin, origin_names
 from ki_dev.flow.templates import text
 
 
@@ -126,10 +128,9 @@ def _check_operations(flow: Flow, where: str) -> None:
             )
             if op.template is not None:
                 _require_template(flow, op.template, label)
+            _check_questions(flow, op, label)
             for name, origin in op.inputs:
-                if isinstance(origin, dict):
-                    origin = origin["from"]
-                _require_state(flow, origin, f"{label}.input.{name}")
+                _require_origin(flow, origin, f"{label}.input.{name}")
             if op.failure is not None and not any(
                 t.source == state.id and t.event == op.failure
                 for t in flow.transitions
@@ -143,6 +144,15 @@ def _check_operations(flow: Flow, where: str) -> None:
                 raise FlowError(
                     f"{label}: ohne cond nur als letzte Operation"
                 )
+
+
+def _check_questions(flow: Flow, op: Operation, label: str) -> None:
+    """Jede gewählte Prüffrage steht im Katalog ``review_question``."""
+    for index, name in enumerate(op.questions or ()):
+        if name not in flow.review_questions:
+            raise FlowError(
+                f"{label}.questions.{index}: Prüffrage {name} unbekannt"
+            )
 
 
 def _check_answer_schema(flow: Flow, state: State, where: str) -> None:
@@ -202,9 +212,7 @@ def _check_transitions(flow: Flow, where: str) -> None:
                 "Eskalation",
             )
         for name, origin in t.inputs:
-            if isinstance(origin, dict):
-                origin = origin["from"]
-            _require_state(flow, origin, f"{label}.input.{name}")
+            _require_origin(flow, origin, f"{label}.input.{name}")
         if t.turn is not None:
             _require_known(
                 set(t.turn.context),
@@ -218,6 +226,11 @@ def _check_transitions(flow: Flow, where: str) -> None:
 def _require_state(flow: Flow, state: str, label: str) -> None:
     if state not in flow.states:
         raise FlowError(f"{label}: unbekannter Zustand {state}")
+
+
+def _require_origin(flow: Flow, origin: Origin, label: str) -> None:
+    for state in origin_names(origin):
+        _require_state(flow, state, label)
 
 
 def _require_known(

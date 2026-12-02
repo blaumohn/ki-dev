@@ -2,47 +2,35 @@
 # Nach Änderungen: scripts/render-guidelines.py (erzeugt das Markdown).
 title: Technikleitlinie für ki-dev
 permalink: /de/policies/technikleitlinie/
-# Gilt laut einleitung in allen Phasen; daher vollständig gemeinsam.
-common: [einleitung, sprache, validierung, prozesse, ablaeufe, ausnahmen]
+# Das gemeinsame common gilt nur für Turns ohne eigenes common; die
+# mitgelieferten Abläufe wählen je Turn (roles). Beispiele und Belege sind
+# eigene Einträge (-beispiel-N), die nur auf der Seite stehen.
+common: [einleitung, sprache, sprache-beispiel-1, validierung, validierung-beispiel-1, validierung-beziehungen, prozesse, prozesse-beispiel-1, ablaeufe, ablaeufe-beispiel-1, ausnahmen, ausnahmen-bestand]
 roles:
   # Die Schlüssel sind Turn-IDs der Leitlinienauswahl, keine Ablaufrollen.
   # Das common eines Turns ersetzt das gemeinsame common der Quelle.
-  map.write:
+  # Je Ablauf gilt dieselbe Auswahl für write, review und again.
+  map.write: &bereichsneutral
     common: []
     sections: []
-  map.review:
-    common: []
+  map.review: *bereichsneutral
+  map.again: *bereichsneutral
+  investigate.write: *bereichsneutral
+  investigate.review: *bereichsneutral
+  investigate.again: *bereichsneutral
+  graph.write: &planung
+    common: [sprache, validierung, validierung-beziehungen, prozesse, ablaeufe, ausnahmen]
     sections: []
-  map.again:
-    common: []
+  graph.review: *planung
+  graph.again: *planung
+  materialize.write: *planung
+  materialize.review: *planung
+  materialize.again: *planung
+  implement.write: &umsetzung
+    common: [einleitung, sprache, validierung, validierung-beziehungen, prozesse, ablaeufe, ausnahmen]
     sections: []
-  investigate.write:
-    common: []
-    sections: []
-  investigate.review:
-    common: []
-    sections: []
-  investigate.again:
-    common: []
-    sections: []
-  graph.write:
-    sections: []
-  graph.review:
-    sections: []
-  graph.again:
-    sections: []
-  materialize.write:
-    sections: []
-  materialize.review:
-    sections: []
-  materialize.again:
-    sections: []
-  implement.write:
-    sections: []
-  implement.review:
-    sections: []
-  implement.again:
-    sections: []
+  implement.review: *umsetzung
+  implement.again: *umsetzung
 sections:
   - id: einleitung
     text: |-
@@ -64,7 +52,8 @@ sections:
         Menschen (Hinweise, Prompttexte, Fehlermeldungen).
       - Umbenennen ersetzt den alten Namen überall zugleich; keine Aliasse
         oder Übergangsnamen.
-
+  - id: sprache-beispiel-1
+    text: |-
       **Beispiel:** Die Kante `implement.review --fix--> implement.correction`
       trägt den Hinweis „Befunde an den Umsetzer (implementer)“.
   - id: validierung
@@ -84,13 +73,15 @@ sections:
         Vertrag das ausdrücklich vorsieht. Unbekannte Felder je Vertrag behandeln.
       - Validierungsfehler an der zuständigen Grenze in bereinigte Diagnosen mit
         Feldpfad übersetzen; keine ungefilterten Validator-Meldungen mit Rohwerten.
-
+  - id: validierung-beispiel-1
+    text: |-
       **Beispiel:** Ein optionales `handoff` erhält `type: object`; ein enthaltenes
       `epic_context` erhält `type: string`, `minLength: 1`, `maxLength: 600` und
       das Muster `\S` (mindestens ein Nicht-Leerraumzeichen). Die Grenze wird
       einmal im zuständigen Vertrag definiert. `{}` ist als fehlende optionale
       Angabe erlaubt, `{"handoff": 7}` wird am Feld `handoff` abgelehnt.
-
+  - id: validierung-beziehungen
+    text: |-
       Graphzyklen und andere Beziehungen außerhalb des Schemas prüfen benannte
       Funktionen. Das ergänzt die gemeinsame Validierung, ohne deren Typ- und
       Feldregeln nochmals zu implementieren.
@@ -106,7 +97,8 @@ sections:
         Prozessausgaben nicht ungefiltert in Diagnosen übernehmen.
       - Vorhandene Prozesshelfer nur wiederverwenden, wenn ihre Ein-/Ausgabe- und
         Fehlerverträge passen; keine Kopplung unabhängiger Fachmodule erzwingen.
-
+  - id: prozesse-beispiel-1
+    text: |-
       **Beispiel:** `bd --readonly show BEAD_ID --json` wird am Beads-Adapter über
       Plumbum mit getrennten Argumenten, angegebenem Arbeitsverzeichnis und
       10 Sekunden Frist gestartet. Der Kern erhält den normalisierten Bead.
@@ -160,7 +152,8 @@ sections:
         `write_review_preflight` in `review_preflight.toml` mit
         `extends = "review_core"`), kein
         Bedingungsfeld.
-
+  - id: ablaeufe-beispiel-1
+    text: |-
       **Beispiel:** Im Muster `review_core` (`review.toml`) löst der Wächter
       `!rounds_left` beim Ereignis `fix` im Zustand `review` die Eskalation
       `changes_rounds_exhausted` aus.
@@ -171,7 +164,8 @@ sections:
       Abweichende Werkzeuge benötigen eine konkrete technische Begründung an der
       betroffenen Grenze und einen Verweis aus dieser Leitlinie. Bequemlichkeit
       oder ein bestehender abweichender Aufruf begründen keine neue Ausnahme.
-
+  - id: ausnahmen-bestand
+    text: |-
       Bestehende Ausnahmen:
 
       - **Pager von `ki-dev session show --pager`** (`session_output.py`):

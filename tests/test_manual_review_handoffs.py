@@ -20,7 +20,7 @@ from tests.turn_helpers import project_turn
 
 REVIEW_FINDINGS = {
     "answers": dict.fromkeys(
-        ("invalid_input", "fake_only", "open_notes", "out_of_scope"),
+        ("invalid_input", "fake_only", "out_of_scope"),
         "nichts gefunden",
     ),
     "observations": [],

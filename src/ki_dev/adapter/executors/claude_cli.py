@@ -96,6 +96,7 @@ class ClaudeCliAdapter(CliAdapter):
         Measure.CONTEXT, Measure.QUOTA, Measure.BUDGET,
     })
     cli_version_pin = CLI_VERSION
+    locks_subagents = True
 
     @property
     def default_executable(self) -> str:
@@ -262,7 +263,8 @@ class ClaudeCliAdapter(CliAdapter):
             argv += _ACCESS_ARGS[request.access]
         # Variadische Option; die Nachricht geht über stdin, nicht
         # als Positionsargument, das sie schlucken könnte.
-        argv += ["--disallowedTools", ",".join(_SUBAGENT_TOOLS)]
+        if self.locks_subagents:
+            argv += ["--disallowedTools", ",".join(_SUBAGENT_TOOLS)]
         if request.budget:
             argv += [
                 "--verbose",

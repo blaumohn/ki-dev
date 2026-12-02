@@ -29,7 +29,10 @@ from tests.test_runner_cli_package import invoke, profile, writing_mock
 from tests.test_runner_cli_package import project as project
 from tests.test_runner_cli_resume import start
 
+# check-image besteht und bleibt im Log unsichtbar; die Image-Prüfung
+# testet test_container_image_check.py.
 DOUBLE = """#!/bin/sh
+[ "$1" = check-image ] && exit 0
 printf '%s|%s|%s|%s\\n' "$*" "$(pwd)" "$KI_DEV_AGENT_IMAGE" \\
   "${{MOUNT_PROBE-<unset>}}" >> "{log}"
 {body}

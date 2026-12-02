@@ -109,7 +109,8 @@ def test_followup_uses_phase_limit(tmp_path, monkeypatch, state):
     flow = load_flow("investigate")
     ops = ReviewOps(ReviewFlow(flow))
     subject = ops.subject(
-        TurnInput(BeadInput(id="x-1"), flow, state),
+        TurnInput(BeadInput(id="x-1"), flow, state, relay=True,
+        subagents_locked=False),
         {"finding": "Korrigieren", "feedback": "ä" * 2000},
         (),
     )

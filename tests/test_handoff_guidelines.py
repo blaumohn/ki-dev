@@ -30,7 +30,6 @@ from tests.guideline_fixtures import (
     write_guidelines,
 )
 from tests.turn_helpers import (
-    WRITE_STATES,
     render_base_handoff,
     render_handoff,
     render_review_handoff,
@@ -69,6 +68,12 @@ def test_repository_map_gets_only_neutral_work_rules():
         ("arbeitsregeln.de.yaml", "beads-lesen"),
         ("arbeitsregeln.de.yaml", "quellenverweise"),
         ("arbeitsregeln.de.yaml", "rollenrechte"),
+        ("arbeitsregeln.de.yaml", "auftrag-stand"),
+        ("arbeitsregeln.de.yaml", "ergebnis-ausserhalb"),
+        ("arbeitsregeln.de.yaml", "beads-zugriff"),
+        ("arbeitsregeln.de.yaml", "notes-ausserhalb"),
+        ("arbeitsregeln.de.yaml", "kommentar-journal"),
+        ("arbeitsregeln.de.yaml", "kriterienform"),
         ("arbeitsregeln.de.yaml", "sitzungsende"),
     ]
 
@@ -87,49 +92,18 @@ def test_sources_keep_fixed_order_and_markdown():
     assert sources[-1] == ".ki-dev/leitlinien/arbeitsregeln.de.yaml"
     assert selected[0].text == "## Q0 common\n\n- Q0:common"
 
-# Phasenschwerpunkte (Geltungsbereich): nur dort zugeordnet; alle
-# übrigen Abschnitte gelten in jedem Schritt und Reviewziel außer der
-# bereichsneutralen Kartierung (test_repository_map_gets_only_…).
-_FOCUS = {
-    "architektur-planung": {"graph", "materialize"},
-    "programmierung-umsetzung": {"implement"},
-    "docstrings": {"implement"},
-}
-_STATES = [
-    state
-    for phase in WRITE_STATES
-    if phase != "map"
-    for state in (phase, f"{phase}.review")
-]
-
-@pytest.mark.parametrize("state", _STATES)
-def test_repository_mapping_keeps_full_reach(state):
-    documents = load_guidelines(REPO)
-    selected = select_for(documents, state)
-    phase = state.partition(".")[0]
-    for document in documents:
-        expected = [
-            sid
-            for sid, _ in document.sections
-            if phase in _FOCUS.get(sid, set(WRITE_STATES))
-        ]
-        assert _ids(selected, document.source) == expected
-
-def test_focus_sections_exist_in_repository_source():
-    prog = load_guidelines(REPO)[0]
-    assert set(_FOCUS) <= {sid for sid, _ in prog.sections}
-
 # Rendering in der Übergabe (AC1, AC6)
 
 def test_block_follows_unchanged_base_with_source_labels():
     guidelines = (
         GuidelineSection("q.yaml", "a", "## A\n\n```py\nx = 1\n```"),
     )
-    base = render_base_handoff(_issue(), "implement")
+    base = render_base_handoff(_issue(), "implement", relay=True)
     text = render_handoff(
-        _issue(), "implement", guidelines=guidelines
+        _issue(), "implement", guidelines=guidelines,
+        relay=True,
     )
-    assert render_handoff(_issue(), "implement") == base
+    assert render_handoff(_issue(), "implement", relay=True) == base
     assert text.startswith(base)
     block = text[len(base) :]
     assert "LEITLINIEN (mitgeliefert" in block
@@ -138,9 +112,10 @@ def test_block_follows_unchanged_base_with_source_labels():
 def test_long_guidelines_are_neither_cut_nor_part_of_base():
     long_text = "Regel " + "x" * 20_000
     guidelines = (GuidelineSection("q.yaml", "lang", long_text),)
-    base = render_base_handoff(_issue(), "implement")
+    base = render_base_handoff(_issue(), "implement", relay=True)
     text = render_handoff(
-        _issue(), "implement", guidelines=guidelines
+        _issue(), "implement", guidelines=guidelines,
+        relay=True,
     )
     assert long_text in text
     assert len(base) < DEFAULT_BASE_MAX_CHARS < len(text)
@@ -154,8 +129,10 @@ def test_build_review_puts_report_before_guidelines():
         artifact=".local/handoff/preflight/r.json",
     )
     guidelines = (GuidelineSection("q.yaml", "a", "REGEL"),)
-    text = render_review_handoff(_issue(), report, guidelines)
-    base = render_base_handoff(_issue(), "implement.review")
+    text = render_review_handoff(_issue(), report, guidelines,
+        relay=True,
+    )
+    base = render_base_handoff(_issue(), "implement.review", relay=True)
     assert text.startswith(base)
     assert text.index("PRUEFBERICHT") < text.index("\nLEITLINIEN")
     assert text.endswith("REGEL\n")

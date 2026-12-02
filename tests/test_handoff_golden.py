@@ -22,7 +22,7 @@ from ki_dev.handoff.options import PreflightRequest
 from ki_dev.ops.checks import preflight_output
 from tests.checks_empty_fixtures import commit_project
 from tests.fake_bd_command import BdScript
-from tests.guideline_fixtures import write_guidelines
+from tests.guideline_fixtures import PHASES, write_guidelines
 from tests.handoff_fixtures import (
     FULL,
     _command,
@@ -42,7 +42,7 @@ PREFLIGHT = {
 }
 
 
-QUESTIONS = ("invalid_input", "fake_only", "open_notes", "out_of_scope")
+QUESTIONS = ("invalid_input", "fake_only", "out_of_scope")
 """Prüffragen von flow/implement.toml."""
 
 
@@ -60,6 +60,46 @@ def _verdict(
         value["observations"] = []
     return json.dumps(value)
 
+
+RESULT = json.dumps({"feedback": "Befund: A ist belegt (a.txt:1)."})
+INVESTIGATE_CASES = [
+    ("investigate-write", None, "investigate", "investigate", {}),
+    (
+        "investigate-review",
+        None,
+        "investigate",
+        "investigate.review",
+        {"investigate": RESULT},
+    ),
+    (
+        "investigate-review-fix",
+        None,
+        "investigate",
+        "investigate.review",
+        {"investigate": RESULT,
+         "investigate.review": _verdict("fix", "AC1")},
+    ),
+    (
+        "investigate-corrected",
+        None,
+        "investigate",
+        "investigate.correction",
+        {"investigate": RESULT,
+         "investigate.correction": json.dumps(
+             {"feedback": "Befund korrigiert: A ist belegt (b.txt:2)."}
+         )},
+    ),
+    (
+        "investigate-decision-correct",
+        None,
+        "investigate",
+        "investigate.decision",
+        {"investigate": RESULT,
+         "investigate.decision": '{"event":"correct"}',
+         "investigate.review": _verdict("decision")},
+    ),
+]
+"""Untersuchung: Erst- und Folgeübergaben (flow/investigate.toml)."""
 
 # (Name, Vorlauf-Prüfung oder None, Ablauf, Zustand, Antworten)
 CASES = [
@@ -155,6 +195,7 @@ CASES = [
             ("decision", _verdict("decision", answers=True)),
         )
     ),
+    *INVESTIGATE_CASES,
 ]
 
 
@@ -188,7 +229,7 @@ def test_projection_output_matches_golden(
         )
     elif name == "implement-write":
         write_smoke_preflight(tmp_path)
-    write_guidelines(tmp_path)
+    write_guidelines(tmp_path, (*PHASES, "investigate"))
     if name == "implement-empty":
         commit_project(tmp_path)
     monkeypatch.chdir(tmp_path)
@@ -223,3 +264,47 @@ def _normalized(text: str, tmp_path: Path) -> str:
     text = text.replace(sys.executable, "<PY>")
     text = re.sub(r"vorlauf-start=\S+", "vorlauf-start=<ZEIT>", text)
     return re.sub(r"\d{8}T\d{6}\.\d+Z", "<STEMPEL>", text)
+
+
+CORRECTION_SENTENCE = (
+    "Auch nach Korrekturen gehört der vollständige, aktuelle Befund "
+    "samt Vorschlägen in deine Antwort."
+)
+AGAIN_SENTENCE = (
+    "Prüfe bei erneutem Review den vollständigen korrigierten Befund "
+    "auch auf neue Abweichungen."
+)
+ANSWER_DONE_INVITATION = "genau ein JSON-Objekt: {} oder"
+
+
+def _golden_text(name: str) -> str:
+    return (GOLDEN / f"{name}.txt").read_text(encoding="utf-8")
+
+
+@pytest.mark.parametrize(
+    ("name", "present", "absent"),
+    [
+        ("investigate-write", None, CORRECTION_SENTENCE),
+        ("investigate-review", None, AGAIN_SENTENCE),
+        ("investigate-review-fix", CORRECTION_SENTENCE, None),
+        ("investigate-decision-correct", CORRECTION_SENTENCE, None),
+        ("investigate-corrected", AGAIN_SENTENCE, None),
+    ],
+)
+def test_investigate_round_sentences_only_in_follow_ups(
+    name, present, absent
+):
+    text = _golden_text(name)
+    if present is not None:
+        assert present in text
+    if absent is not None:
+        assert absent not in text
+
+
+@pytest.mark.parametrize(
+    "name", ["investigate-review-fix", "investigate-decision-correct"]
+)
+def test_investigate_correction_asks_for_the_full_finding(name):
+    text = _golden_text(name)
+    assert '{"feedback": "vollständiger Befund und Vorschläge"}' in text
+    assert ANSWER_DONE_INVITATION not in text

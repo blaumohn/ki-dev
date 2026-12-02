@@ -97,9 +97,13 @@ def test_missing_rule_by_rule_is_a_contract_error(package):
     with pytest.raises(
         ReviewContractError, match=r"answers\.rule_by_rule",
     ):
-        parse_verdict(answer, flow, detail_limit=LIMIT)
+        parse_verdict(
+            answer, flow, detail_limit=LIMIT, state="implement.review"
+        )
     answer["answers"] = {"rule_by_rule": "1. erfüllt\n2. erfüllt"}
-    verdict = parse_verdict(answer, flow, detail_limit=LIMIT)
+    verdict = parse_verdict(
+            answer, flow, detail_limit=LIMIT, state="implement.review"
+        )
     assert verdict.event == "PASS"
 
 

@@ -17,9 +17,10 @@ Namensregeln, ohne Ausdrücke in Strings:
   Ereignis) für die Kanten ohne eigenen Hinweis im Muster (so behält
   eine zweite Kante desselben Ereignisses, etwa PASS bei geändertem
   Stand, ihren Hinweis).
-- ``template``, ``context``, ``require``, ``input`` und ``role`` der
-  Phase setzen je lokalem Zustand Rollenvorlage, Kontextbausteine,
-  benötigte Bead-Felder, benötigte Laufdaten mit Herkunft und Rolle
+- ``template``, ``context``, ``require``, ``questions``, ``input`` und
+  ``role`` der Phase setzen je lokalem Zustand Rollenvorlage,
+  Kontextbausteine, benötigte Bead-Felder, gewählte Prüffragen (IDs aus
+  ``[review_question]``), benötigte Laufdaten mit Herkunft und Rolle
   seiner einzigen Operation (der Übergabe); so trägt jede Phase ihre
   Übergabe als Daten. Die Herkunft einer Eingabe (``input`` der Phase
   oder einer Kante) nennt einen lokalen oder globalen Zustand.
@@ -162,6 +163,9 @@ def _instantiate(
     for local in operations:
         if local not in locals_:
             raise PatternError(f"{label}: operation.{local}: unbekannt")
+    for local in phase.get("questions", {}):
+        if local not in locals_:
+            raise PatternError(f"{label}: questions.{local}: unbekannt")
     for local in turns:
         if local not in locals_ and local not in referenced:
             raise PatternError(
@@ -211,9 +215,10 @@ def _turns(
     entry: str,
 ) -> dict[str, dict[str, object]]:
     """Übergabe-Parameter je lokalem Zustand (template, context,
-    require, input, role); die Herkunft der Eingaben aufgelöst."""
+    require, questions, input, role); die Herkunft der Eingaben
+    aufgelöst."""
     turns: dict[str, dict[str, object]] = {}
-    for key in ("template", "context", "require", "role"):
+    for key in ("template", "context", "require", "questions", "role"):
         for local, value in dict(phase.get(key, {})).items():
             if key == "role":
                 resolve_role(
@@ -294,12 +299,43 @@ def _transition(
     template = str(item.get("template", ""))
     if template.startswith(REFERENCE):
         name = template.removeprefix(REFERENCE)
+        _template_inputs(
+            transition, item, phase, name, locals_, globals_, label,
+            entry,
+        )
         named = dict(phase.get("template", {}))
         if name not in named:
             raise PatternError(f"{label}: template.{name} fehlt")
         transition["template"] = named[name]
         transition["turn_key"] = f"{phase_id}.{name}"
     return transition
+
+
+def _template_inputs(
+    transition: dict,
+    item: Mapping,
+    phase: Mapping[str, object],
+    name: str,
+    locals_: list[str],
+    globals_: list[str],
+    label: str,
+    entry: str,
+) -> None:
+    """``[phase.input] NAME`` für eine Kantenvorlage, die kein lokaler
+    Zustand ist (``@again``): Eingaben der Kante. Eine Kante mit
+    eigenen ``input`` hat keinen stillen Vorrang."""
+    declared = dict(phase.get("input", {})).get(name)
+    if declared is None or name in locals_:
+        return
+    if "input" in item:
+        raise PatternError(
+            f"{label}: input.{name} und input der Kante "
+            f"{item['source']} --{item['event']}-->"
+        )
+    transition["input"] = _origins(
+        phase, declared, locals_, globals_, f"{label}: input.{name}",
+        entry,
+    )
 
 
 def _check_overrides(

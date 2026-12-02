@@ -23,6 +23,7 @@ class ChatCompletion:
     Ergebnis bleibt für die Verbrauchsbuchung in ``last_result``."""
 
     spec: ExecutorSpec
+    locks_subagents = False
     client: OpenAIHttpAdapter
     last_result: TurnResult | None = None
 

@@ -90,6 +90,7 @@ next = "finished"
 write = "role-implement"
 review = "review-implement"
 again = "again-implement"
+correction = "decision-changes"
 
 [phase.context]
 write = [

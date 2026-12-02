@@ -144,6 +144,7 @@ next = "finished"
 write = "implementer"
 review = "reviewer"
 again = "reviewer-again"
+correction = "decision-changes"
 
 [phase.context]
 write = [{ use = "attempt" }]

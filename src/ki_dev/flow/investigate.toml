@@ -25,10 +25,12 @@ write = 2000
 [phase.template]
 write = "role-investigate"
 review = "review-investigate"
-again = "review-investigate"
+again = "again-investigate"
+correction = "correction-investigate"
 
 [phase.input]
 review = { feedback = "write" }
+again = { feedback = "correction" }
 
 [phase.require]
 write = ["source_refs"]

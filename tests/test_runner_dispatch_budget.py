@@ -77,6 +77,7 @@ class Booked:
     Verbrauch über ``last_result`` oder scheitert mit ``error``."""
 
     spec = BOOKED
+    locks_subagents = False
     session_id = "sess-1"
 
     def __init__(self, events=(), *, usage=USAGE, error=None):

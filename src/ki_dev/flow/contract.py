@@ -8,6 +8,7 @@ from enum import StrEnum
 from importlib.resources.abc import Traversable
 
 from ki_dev.flow.binding import Binding
+from ki_dev.flow.origins import Origin
 from ki_dev.flow.templates import SHIPPED
 
 HISTORY = "@history"
@@ -71,7 +72,7 @@ class Operation:
     role: str | None = None
     """Rolle, die die Übergabe bearbeitet; welcher Executor das ist,
     sagt das Profil (Rolle → Executor), nicht der Ablauf."""
-    inputs: tuple[tuple[str, str | dict], ...] = ()
+    inputs: tuple[tuple[str, Origin], ...] = ()
     """Laufdaten, die die Übergabe braucht, je mit dem Zustand, der
     sie liefert (TOML ``input = { report = "work" }``); prüft der
     Aufrufer."""
@@ -82,6 +83,10 @@ class Operation:
     session: str | None = None
     """``"fresh"``: jeder Aufruf beginnt eine neue Sitzung der Rolle;
     ohne Angabe gilt eine Sitzung je Rolle und Lauf."""
+
+    questions: tuple[str, ...] | None = None
+    """Auswahl aus ``Flow.review_questions`` für die Übergabe dieses
+    Zustands; ``None`` = keine Angabe, es gelten alle Fragen."""
 
     @property
     def turn(self) -> Turn | None:
@@ -114,7 +119,7 @@ class Transition:
     turn: Turn | None = None
     """Nachricht am Übergang: Vorlage und Kontext, wenn diese Kante die
     Übergabe bestimmt (statt der Operation des Zielzustands)."""
-    inputs: tuple[tuple[str, str | dict], ...] = ()
+    inputs: tuple[tuple[str, Origin], ...] = ()
     """Laufdaten, die die Kante braucht (Wächter, Nachricht), je mit
     dem Zustand, der sie liefert; prüft der Aufrufer."""
 
@@ -137,6 +142,7 @@ class Vocabulary:
 class FindingClass:
     verdict: str
     text: str
+    effect: str
 
 
 @dataclass(frozen=True)
@@ -149,10 +155,14 @@ class Flow:
     transitions: tuple[Transition, ...]
     finding_classes: Mapping[str, FindingClass]
     priority: tuple[str, ...]
+    pass_effect: str | None = None
+    """Wirkung von PASS für den Reviewer; nur Abläufe mit
+    Befundklassen tragen sie."""
     review_questions: Mapping[str, str] = field(default_factory=dict)
-    """Prüffragen des Reviews (id → Text): jede Antwort beantwortet
-    alle (Feld ``answers``), dazu ``observations``; ohne Einträge
-    kennt der Vertrag beide Felder nicht."""
+    """Katalog der Prüffragen (id → Text); welche Fragen eine Übergabe
+    stellt und ihre Antwort beantwortet (Feld ``answers``, dazu
+    ``observations``), sagt :meth:`questions_for`; ohne Fragen kennt
+    der Vertrag beide Felder nicht."""
     criteria_markers: tuple[str, ...] = ()
     """Marken (``[error]``), von denen die Abnahmekriterien eines
     Auftrags beim Lesen des Beads je mindestens eine tragen müssen."""
@@ -230,6 +240,19 @@ class Flow:
             raise FlowError(
                 f"unbekannter Zustand: {state}"
             ) from None
+
+    def questions_for(self, state: str) -> Mapping[str, str]:
+        """Prüffragen der Übergabe von ``state`` in Katalogreihenfolge;
+        ohne Auswahl an der Operation der ganze Katalog. Die einzige
+        Ableitung „Fragen eines Zustands“."""
+        for operation in self.state(state).operations:
+            if operation.questions is not None:
+                return {
+                    name: text
+                    for name, text in self.review_questions.items()
+                    if name in operation.questions
+                }
+        return self.review_questions
 
     # --- Review-Vokabular: PASS und die Befundklassen ---------------
 

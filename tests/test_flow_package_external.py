@@ -42,6 +42,7 @@ next = "finished"
 write = "write"
 review = "review"
 again = "review"
+correction = "decision-changes"
 
 [phase.role]
 write = "worker"
@@ -95,7 +96,11 @@ def test_projection_uses_external_template_and_answer_format(
 ):
     out = project_turn("implement", "implement").text
     assert out.startswith("Paketvorlage außerhalb des Gerüsts: x-1")
-    assert out.rstrip().endswith(text("turns", "answer-done"))
+    # Die Projektion übergibt an den Boten: der Satz an ihn folgt.
+    assert out.rstrip().endswith(
+        f'{text("turns", "answer-done")} '
+        f'{text("turns", "relay-answer")}'
+    )
 
 
 def test_mock_run_finishes_with_the_external_package(

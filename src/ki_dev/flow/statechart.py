@@ -71,6 +71,7 @@ def table_of(raw: Mapping, history: str) -> dict:
             "ops",
             "op",
             "priority",
+            "pass_effect",
             "finding_class",
             "write_event",
             "review_question",

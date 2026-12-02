@@ -11,8 +11,8 @@ zwei Regeln zwischen den Feldern (``if``/``then``); das erlaubte
 ``event``-enum entsteht aus dem Ablauf. Der separate Altvertrag des
 Ausführers ergänzt Lauf- und Rundenkennung (run_id, round_id).
 
-Ein Ablauf mit Prüffragen (``Flow.review_questions``) verlangt zwei
-weitere Felder: ``answers`` beantwortet jede Frage,
+Ein Zustand mit Prüffragen (``Flow.questions_for``) verlangt zwei
+weitere Felder: ``answers`` beantwortet jede Frage seines Turns,
 ``observations`` nennt Mängel außerhalb der Kriterien. Beide lenken den
 Ablauf nicht; sie gehen an den Menschen.
 """
@@ -96,12 +96,15 @@ def parse_verdict(
     extra_properties: Mapping[str, dict] | None = None,
     *,
     detail_limit: int,
+    state: str,
 ) -> ReviewVerdict:
     """Kern gegen das Review-Vokabular von ``flow`` prüfen.
     ``extra_properties`` erlaubt einem Aufrufer zusätzliche, optionale
     Felder mit eigenem Schema; ``detail`` hat höchstens
-    ``detail_limit`` Zeichen."""
-    _check_schema(value, flow, extra_properties or {}, detail_limit)
+    ``detail_limit`` Zeichen; die Prüffragen nennt ``state``."""
+    _check_schema(
+        value, flow, extra_properties or {}, detail_limit, state
+    )
     event = cast(str, value["event"])
     detail = cast(str, value["detail"])
     ref = cast("str | None", value["requirement_ref"])
@@ -273,10 +276,12 @@ def review_schema(
     extra: Mapping[str, dict] | None = None,
     *,
     detail_limit: int,
+    state: str,
 ) -> dict:
-    """JSON Schema des Kerns; das ``event``-enum und die Prüffragen
-    kommen aus ``flow``, die Grenze von ``detail`` vom Aufrufer."""
-    findings = _finding_fields(flow)
+    """JSON Schema des Kerns; das ``event``-enum kommt aus ``flow``,
+    die Prüffragen aus dem Turn ``state``, die Grenze von ``detail``
+    vom Aufrufer."""
+    findings = _finding_fields(flow.questions_for(state))
     return {
         "type": "object",
         "required": [*CORE_FIELDS, *findings],
@@ -292,30 +297,32 @@ def review_schema(
     }
 
 
-def _finding_fields(flow: Flow) -> dict[str, dict]:
+def _finding_fields(questions: Mapping[str, str]) -> dict[str, dict]:
     """``answers`` (jede Prüffrage genau einmal) und ``observations``;
-    ein Ablauf ohne Prüffragen kennt beide Felder nicht."""
-    questions = list(flow.review_questions)
+    ohne Prüffragen kennt der Vertrag beide Felder nicht."""
     if not questions:
         return {}
+    names = list(questions)
     return {
         "answers": {
             "type": "object",
-            "required": questions,
+            "required": names,
             "additionalProperties": False,
-            "properties": dict.fromkeys(questions, _TEXT_SCHEMA),
+            "properties": dict.fromkeys(names, _TEXT_SCHEMA),
         },
         "observations": {"type": "array", "items": _TEXT_SCHEMA},
     }
 
 
-def cli_schema(flow: Flow, detail_limit: int) -> dict:
+def cli_schema(
+    flow: Flow, detail_limit: int, state: str
+) -> dict:
     """Das Schema in der Form, die Claude und Codex annehmen: beide
     weisen oberste ``allOf``-Regeln mit HTTP 400 ab (Claude Code
     2.1.316, codex 0.166.0). Die Regeln zwischen den Feldern
     prüft weiter :func:`parse_verdict`."""
     schema = review_schema(
-        flow, CONTROL_CLI_SCHEMA, detail_limit=detail_limit
+        flow, CONTROL_CLI_SCHEMA, detail_limit=detail_limit, state=state
     )
     schema["required"].extend(CONTROL_CLI_SCHEMA)
     del schema["allOf"]
@@ -327,9 +334,12 @@ def _check_schema(
     flow: Flow,
     extra: Mapping[str, dict],
     detail_limit: int,
+    state: str,
 ) -> None:
     validator = Draft202012Validator(
-        review_schema(flow, extra, detail_limit=detail_limit)
+        review_schema(
+            flow, extra, detail_limit=detail_limit, state=state
+        )
     )
     errors = sorted(
         validator.iter_errors(value),

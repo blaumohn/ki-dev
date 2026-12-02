@@ -64,7 +64,7 @@ def test_worker_decision_resumes_in_new_runtime(
     )["status"] == "finished"
     prompts = _prompts(tmp_path, "worker")
     assert len(prompts) == 2
-    assert '"event":"correct"' in prompts[1]
+    assert '"event":"correct"' not in prompts[1]
     assert len(_prompts(tmp_path, "review")) == 1
 
 

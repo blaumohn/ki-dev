@@ -49,7 +49,7 @@ def _accept(_verdict, _extras) -> None:
 def _parse(raw: str, check=_accept):
     return parse_planning_answer(
         raw, FLOW, REFS, CONTROL_SCHEMA, check,
-        detail_limit=LIMIT,
+        detail_limit=LIMIT, state="implement.review",
     )
 
 

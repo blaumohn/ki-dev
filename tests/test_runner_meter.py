@@ -54,6 +54,7 @@ class Measuring:
     """Fake-Executor mit allen Messungen; zählt die Aufrufe."""
 
     spec = ALL
+    locks_subagents = False
     session_id = "s-1"
 
     def __init__(self, context=1_000, used=50.0, answers=()):
@@ -75,9 +76,7 @@ class Measuring:
         self.last_result = TurnResult(
             TurnStatus.OK, 0, "", "", (), 1.0, usage=USAGE
         )
-        return self.answers.pop(0).replace(
-            "{attempt}", request.key
-        )
+        return self.answers.pop(0).replace("{attempt}", request.key)
 
 
 def _context(tokens):

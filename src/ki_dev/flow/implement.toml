@@ -20,14 +20,11 @@ auch Altfunktionen): Halt, stille Annahme, Ausnahme?"""
 text = """\
 Welcher neue Code wird nur mit Fakes getestet, nie mit der echten \
 Klasse?"""
-[review_question.open_notes]
-text = "Was aus den Notizen des Auftrags fehlt?"
 [review_question.out_of_scope]
 text = """\
 Welche Diff-Änderungen außerhalb von description/design \
 (Produktionscode in Test-Aufgaben, Ablaufkanten, Verträge, Doku)? \
-Mit Datei; nicht beauftragt: Befundklasse decision, nicht \
-PASS und nicht fix."""
+Mit Datei."""
 
 [op.checks]
 do = "checks.preflight"
@@ -103,6 +100,7 @@ next = "finished"
 write = "role-implement"
 review = "review-implement"
 again = "again-implement"
+correction = "decision-changes"
 
 [phase.context]
 write = [

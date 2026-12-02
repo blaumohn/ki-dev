@@ -194,7 +194,7 @@ class ReviewOps:
             return write_schema(self.flow.flow, state, strict=True)
         if kind == REVIEW_KIND:
             limit = review_detail_limit(self.flow.flow, state)
-            return cli_schema(self.flow.flow, limit)
+            return cli_schema(self.flow.flow, limit, state)
         events = sorted({t.event for t in self.flow.outgoing(state)})
         return {
             "type": "object",
@@ -305,6 +305,7 @@ class ReviewOps:
                     load_config=partial(_run_config, call),
                 ),
                 detail_limit=review_detail_limit(self.flow.flow, state),
+                state=state,
             )
         except (AgentProtocolError, ReviewContractError) as exc:
             raise AnswerError(

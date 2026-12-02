@@ -23,6 +23,6 @@ def test_materialize_review_rejects_misfiled_contract_fields():
     )
 
     with pytest.raises(BeadInputInvalidError) as exc_info:
-        render_handoff(issue, "materialize.review")
+        render_handoff(issue, "materialize.review", relay=True)
 
     assert str(exc_info.value) == "acceptance_criteria; design"

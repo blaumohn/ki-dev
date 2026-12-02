@@ -83,7 +83,8 @@ def test_implement_handoff_reports_preflight_config_error(
 def test_implement_template_rejects_missing_check_data():
     flow = load_flow("implement")
     subject = TurnInput(
-        BeadInput(id="x-1"), flow, "implement",
+        BeadInput(id="x-1"), flow, "implement", relay=True,
+        subagents_locked=False,
         guidelines=(GuidelineSection("q.yaml", "regel", "Regel"),),
     )
 
@@ -104,7 +105,8 @@ def _review_rendering(*issues, criteria_checks=None):
     section = GuidelineSection("q.yaml", "regel", "Regel")
     return Rendering(
         lambda: next(reads), flow, load_package_ops(flow),
-        lambda _: (section,), criteria_checks=criteria_checks,
+        lambda _turn, _issue: (section,),
+        criteria_checks=criteria_checks,
         checks=CheckList("Profil", ()),
     )
 
@@ -126,7 +128,8 @@ def test_rendering_rereads_issue_but_vets_criteria_once():
         _review_rendering(
             _stand("Stand", UNCOVERED), criteria_checks=()
         ).text(
-            "materialize.review", {}, [], guards=frozenset()
+            "materialize.review", {}, [], guards=frozenset(),
+            relay=True, subagents_locked=False,
         )
 
     rendering = _review_rendering(
@@ -136,5 +139,9 @@ def test_rendering_rereads_issue_but_vets_criteria_once():
     )
     review = "materialize.review"
     no = frozenset()
-    assert "Erster Stand" in rendering.text(review, {}, [], guards=no)
-    assert "Zweiter Stand" in rendering.text(review, {}, [], guards=no)
+    first = rendering.text(review, {}, [], guards=no, relay=True,
+    subagents_locked=False)
+    second = rendering.text(review, {}, [], guards=no, relay=True,
+    subagents_locked=False)
+    assert "Erster Stand" in first
+    assert "Zweiter Stand" in second

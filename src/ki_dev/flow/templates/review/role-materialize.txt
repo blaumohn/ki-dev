@@ -1,6 +1,5 @@
 Schritt: materialize
-Bead: ${bead}
-${no_subagents}
+Bead: ${bead}${no_subagents}
 
 ${common}
 

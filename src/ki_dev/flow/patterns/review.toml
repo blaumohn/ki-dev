@@ -11,11 +11,16 @@
 #   P.correction  Schreibagent behebt Befunde der Klasse fix
 #   P.decision    der Mensch entscheidet über einen Review-Befund
 #   P.blocked     Entscheidung über ein gemeldetes Schreibhindernis
+# Parameter einer Phase: next, again (Vorlage des erneuten Reviews) und
+# correction (Vorlage der Korrekturübergabe); jede Phase nennt sie
+# ausdrücklich unter [phase.template].
 # Die Korrekturschleife ist nur eine Rückkante
 # (P.review --fix--> P.correction --done--> P.review), keine eigene
 # Ebene. Ein Review endet mit PASS oder mit der stärksten Befundklasse
 # nach `priority`; das Urteil (CHANGES/NEEDS_DECISION) folgt aus der
-# Klasse. `hint` beschreibt den Folgeschritt für den Menschen.
+# Klasse. `hint` beschreibt den Folgeschritt für den Menschen;
+# `effect` (je Befundklasse) und `pass_effect` beschreiben die Wirkung
+# für den Reviewer, ohne Zustände, Rollen und Befehle.
 # Der Ausführer setzt {bead} als Bead-ID in den Hinweis ein.
 # `input` nennt Laufdaten einer Übergabe oder Kante und den Zustand,
 # der sie liefert (z. B. verdict aus review).
@@ -25,6 +30,7 @@
 ops = "ki_dev.flow_ops.review"
 final = ["finished"]
 priority = ["decision", "source", "fix"]
+pass_effect = "der Lauf geht zum nächsten Schritt"
 [vocabulary]
 kinds = [
   "write", "review", "correction", "decision", "source", "blocked",
@@ -86,14 +92,17 @@ feedback = "required"
 [finding_class.fix]
 verdict = "CHANGES"
 text = "aus vorhandenen Quellen korrigierbar"
+effect = "die Schreibsitzung korrigiert, danach neues Review"
 
 [finding_class.source]
 verdict = "NEEDS_DECISION"
 text = "offene Frage, braucht eine neue Quelle"
+effect = "der Lauf hält zur Klärung in einer Planungssitzung"
 
 [finding_class.decision]
 verdict = "NEEDS_DECISION"
-text = "nur der Mensch kann entscheiden"
+text = "weder Quellen noch Auftrag entscheiden es"
+effect = "der Lauf hält, der Mensch entscheidet"
 
 # --- gemeinsame Zustände ----------------------------------------------
 
@@ -145,6 +154,10 @@ operation = [{ do = "turn" }]
 
 # Befund des Reviews an den Schreibagenten (Nachricht der Kante
 # review --fix--> correction); der Vorlauf überschreibt sie am Übergang.
+# Das flache Schema verlangt template neben context; die Vorlage der Phase
+# ([phase.template] correction) ersetzt den Eintrag. Die Kante
+# decision --correct--> correction verlangt @correction, daher wirkt er
+# nie als Vorgabe.
 [[pattern.review_core.state]]
 local = "correction"
 kind = "correction"
@@ -190,8 +203,7 @@ actions = ["count_round", "count_attempt", "reset_failed_corrections", "authoriz
 hint = "Schreiben nach Entscheidung im Bead fortsetzen (bisherige Sitzung)"
 template = "write-again"
 context = [
-  { use = "feedback_review" }, { use = "human_note" },
-  { use = "next_steps" }, { use = "attempt" },
+  { use = "human_note" }, { use = "next_steps" }, { use = "attempt" },
 ]
 
 [[pattern.review_core.transition]]
@@ -319,7 +331,7 @@ source = "decision"
 event = "correct"
 target = "correction"
 actions = ["count_round", "count_attempt", "reset_failed_corrections"]
-template = "decision-changes"
+template = "@correction"
 context = [
   { use = "decision_bead" }, { use = "next_steps" },
   { use = "control" }, { use = "attempt" },

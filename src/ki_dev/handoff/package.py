@@ -185,6 +185,36 @@ def _check_output_schemas(flow: Flow, ops: PackageOps) -> None:
                 f"{flow.name}.toml: {state.id}: "
                 "Antwortschema ungültig"
             ) from exc
+    _check_question_schemas(flow, schemas)
+
+
+def _check_question_schemas(
+    flow: Flow, schemas: Mapping[str, object]
+) -> None:
+    """Eine Auswahl an Prüffragen (``questions``) steht nur an einem
+    Zustand, dessen Antwort genau diese Fragen verlangt."""
+    for state in flow.states.values():
+        for op in state.operations:
+            if op.questions is not None and not _answers_questions(
+                schemas.get(state.id), op.questions
+            ):
+                raise FlowError(
+                    f"{flow.name}.toml: {op.turn_key or state.id}: "
+                    "questions: Antwort beantwortet keine Prüffragen"
+                )
+
+
+def _answers_questions(
+    schema: object, questions: tuple[str, ...]
+) -> bool:
+    if not isinstance(schema, Mapping):
+        return False
+    answers = dict(schema.get("properties", {})).get("answers")
+    return (
+        "answers" in schema.get("required", ())
+        and isinstance(answers, Mapping)
+        and set(answers.get("required", ())) == set(questions)
+    )
 
 
 def _default_ops(flow: Flow, module: ModuleType) -> PackageOps:

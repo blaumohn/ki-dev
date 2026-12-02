@@ -9,15 +9,25 @@ import os
 from pathlib import Path
 
 import pytest
+from typer import Exit
 
 from ki_dev.cli import main
+from ki_dev.flow.model import load_flow
+from ki_dev.handoff.boundary import guideline_choice
 from ki_dev.ops.checks import preflight_output
+from ki_dev.ops.context.bead_input import BeadInput
+from ki_dev.ops.context.blocks import state_turn
 from ki_dev.ops.context.guidelines import (
     render_guideline_block,
     select_guidelines,
 )
 from ki_dev.ops.context.guidelines_source import load_guidelines
-from tests.guideline_fixtures import SOURCES
+from ki_dev.runner.turns import declared_turns
+from tests.guideline_fixtures import (
+    SOURCES,
+    guideline_data,
+    write_guidelines,
+)
 from tests.test_handoff_golden import _normalized
 from tests.test_runner_cli_package import (
     profile,
@@ -27,6 +37,7 @@ from tests.test_runner_cli_package import (
     project as project_fixture,
 )
 
+REPO = Path(__file__).resolve().parents[1]
 GOLDEN = Path(__file__).parent / "golden" / "runner"
 # Gemessene Fixture-Blöcke: worker 1043, review 1377; + 10 %.
 FIXTURE_BLOCK_MAX_CHARS = {"worker": 1148, "review": 1515}
@@ -153,20 +164,23 @@ def test_repository_blocks_match_step_selection_within_limits(
         assert len(block) < BLOCK_MAX_CHARS[role]
 
 
-@pytest.mark.parametrize("role", ["write", "review"])
-@pytest.mark.parametrize("missing", [False, True])
-def test_empty_declared_guidelines_fail_before_agent(
-    tmp_path, project, monkeypatch, missing, role, capsys,
-):
+def _edit_sources(project, edit):
     for source in SOURCES:
         path = project / source.path
         data = json.loads(path.read_text())
         data["common"] = []
-        if missing:
-            del data["roles"][f"implement.{role}"]
-        else:
-            data["roles"][f"implement.{role}"]["sections"] = []
+        edit(data)
         path.write_text(json.dumps(data), encoding="utf-8")
+
+
+@pytest.mark.parametrize("role", ["write", "review"])
+def test_empty_declared_guidelines_fail_before_agent(
+    tmp_path, project, monkeypatch, role, capsys,
+):
+    def empty(data):
+        data["roles"][f"implement.{role}"]["sections"] = []
+
+    _edit_sources(project, empty)
     calls = writing_mock(monkeypatch)
     code, out, err = _start(
         tmp_path, profile(tmp_path, project), capsys
@@ -184,6 +198,124 @@ def test_empty_declared_guidelines_fail_before_agent(
     assert len(calls) == expected_calls
 
 
+@pytest.mark.parametrize("role", ["write", "review"])
+def test_missing_guideline_entry_fails_at_start_before_agent(
+    tmp_path, project, monkeypatch, role, capsys,
+):
+    _edit_sources(
+        project, lambda data: data["roles"].pop(f"implement.{role}")
+    )
+    calls = writing_mock(monkeypatch)
+    code, out, err = _start(
+        tmp_path, profile(tmp_path, project), capsys
+    )
+    assert code == 2, out + err
+    assert "Leitlinienquelle ungültig" in err
+    assert str(SOURCES[0].path) in err
+    assert f"roles.implement.{role}: Eintrag fehlt" in err
+    assert calls == []
+
+
 def _block(prompt):
     start = prompt.index("\nLEITLINIEN (mitgeliefert;")
     return prompt[start:].split("\nVersuch:", 1)[0] + "\n"
+
+
+def _write_sources(root, edit):
+    """Fixture-Quellen schreiben; ``edit(index, data)`` ändert sie."""
+    write_guidelines(root)
+    for index, source in enumerate(SOURCES):
+        data = guideline_data(f"Q{index}")
+        edit(index, data)
+        (root / source.path).write_text(json.dumps(data))
+
+
+def _without_review(index, data):
+    del data["roles"]["implement.review"]
+    data["sections"][0]["text"] = "GEHEIMER REGELTEXT"
+
+
+@pytest.mark.parametrize("only", [None, 1])
+def test_missing_entry_at_the_guideline_boundary(
+    tmp_path, monkeypatch, capsys, only
+):
+    _write_sources(
+        tmp_path,
+        lambda index, data: (
+            _without_review(index, data)
+            if only in (None, index) else None
+        ),
+    )
+    monkeypatch.chdir(tmp_path)
+    with pytest.raises(Exit) as caught:
+        guideline_choice(load_flow("implement"), BeadInput())
+    assert caught.value.exit_code == 2
+    err = capsys.readouterr().err
+    broken = SOURCES[0 if only is None else only]
+    assert str(broken.path) in err
+    assert "roles.implement.review: Eintrag fehlt" in err
+    assert "roles.implement.write" not in err
+    assert "GEHEIMER" not in err
+
+
+def test_explicitly_empty_entry_counts_as_present(
+    tmp_path, monkeypatch
+):
+    def empty(index, data):
+        data["roles"]["implement.review"] = {
+            "common": [], "sections": [],
+        }
+
+    _write_sources(tmp_path, empty)
+    monkeypatch.chdir(tmp_path)
+    choose = guideline_choice(load_flow("implement"), BeadInput())
+    turn = state_turn(load_flow("implement"), "implement.review")
+    assert choose(turn, BeadInput()) == ()
+
+
+def test_turn_without_guidelines_needs_no_entry(tmp_path, monkeypatch):
+    flow = load_flow("implement")
+    guided = {
+        turn.key for turn in declared_turns(flow)
+        if "guidelines" in turn.context
+    }
+    unguided = {
+        turn.key for turn in declared_turns(flow)
+        if turn.key and "guidelines" not in turn.context
+    }
+    assert unguided and not unguided & guided
+
+    def drop(index, data):
+        for key in unguided:
+            data["roles"].pop(key, None)
+
+    _write_sources(tmp_path, drop)
+    monkeypatch.chdir(tmp_path)
+    guideline_choice(flow, BeadInput())
+
+
+def test_no_sources_keeps_the_empty_block(tmp_path, monkeypatch):
+    config = tmp_path / ".ki-dev/config.toml"
+    config.parent.mkdir(parents=True)
+    config.write_text("[guidelines]\nsources = []\n")
+    monkeypatch.chdir(tmp_path)
+    flow = load_flow("implement")
+    choose = guideline_choice(flow, BeadInput())
+    chosen = choose(state_turn(flow, "implement.review"), BeadInput())
+    assert chosen == ()
+    assert render_guideline_block(chosen).strip() == (
+        "LEITLINIEN: keine (Repo deklariert keine Quellen)"
+    )
+
+
+FLOWS = sorted(
+    p.stem for p in (REPO / "src/ki_dev/flow").glob("*.toml")
+)
+
+
+@pytest.mark.parametrize("name", FLOWS)
+def test_shipped_flows_load_with_repository_guidelines(
+    name, monkeypatch
+):
+    monkeypatch.chdir(REPO)
+    guideline_choice(load_flow(name), BeadInput())

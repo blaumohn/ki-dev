@@ -35,7 +35,8 @@ def _runner(tmp_path, answers):
         ))
         subject = OPS.subject(
             TurnInput(
-                call.issue, IMPLEMENT, handoff.state,
+                call.issue, IMPLEMENT, handoff.state, relay=True,
+                subagents_locked=False,
                 checks=TEST_CHECKS,
             ),
             handoff.data, (),

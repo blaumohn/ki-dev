@@ -15,8 +15,24 @@ _OPS = rf"^({_LOCAL}|[a-z_]+(\.[a-z_]+)*)$"
 _ID = {"type": "string", "pattern": r"^[a-z_]+(\.[a-z_]+)?$"}
 _NAME = {"type": "string", "pattern": r"^[A-Za-z_]+$"}
 _NAMES = {"type": "array", "uniqueItems": True, "items": _NAME}
+# Prüffrage-ID: eine Regel für die Schlüssel von ``[review_question]``
+# und die Einträge der Auswahl; ob eine gewählte ID im Katalog steht,
+# prüft validation.
+_QUESTION_ID = {"type": "string", "pattern": r"^[A-Za-z0-9_]+$"}
+_QUESTION_IDS = {
+    "type": "array",
+    "minItems": 1,
+    "uniqueItems": True,
+    "items": _QUESTION_ID,
+}
 _TEMPLATE = {"type": "string", "pattern": r"^[a-z]+(-[a-z]+)*$"}
-def _input_origin(origin: dict) -> dict:
+def _input_origin(state: dict) -> dict:
+    """Herkunft einer Eingabe: ein Zustand oder eine nicht leere Liste
+    eindeutiger Zustände, kurz oder unter ``from``."""
+    origin = {"oneOf": [state, {
+        "type": "array", "minItems": 1, "uniqueItems": True,
+        "items": state,
+    }]}
     return {"oneOf": [origin, {
         "type": "object", "required": ["from", "optional"],
         "additionalProperties": False,
@@ -69,8 +85,9 @@ _SCHEMA = {
     ],
     "additionalProperties": False,
     "dependentRequired": {
-        "finding_class": ["priority"],
+        "finding_class": ["priority", "pass_effect"],
         "priority": ["finding_class"],
+        "pass_effect": ["finding_class"],
         "review_question": ["finding_class"],
     },
     "properties": {
@@ -119,7 +136,7 @@ _SCHEMA = {
             "minProperties": 1,
             "additionalProperties": {
                 "type": "object",
-                "required": ["verdict", "text"],
+                "required": ["verdict", "text", "effect"],
                 "additionalProperties": False,
                 "properties": {
                     "verdict": {
@@ -130,9 +147,11 @@ _SCHEMA = {
                         ]
                     },
                     "text": _TEXT,
+                    "effect": _TEXT,
                 },
             },
         },
+        "pass_effect": _TEXT,
         "priority": {
             "type": "array",
             "minItems": 1,
@@ -142,6 +161,7 @@ _SCHEMA = {
         "review_question": {
             "type": "object",
             "minProperties": 1,
+            "propertyNames": _QUESTION_ID,
             "additionalProperties": {
                 "type": "object",
                 "required": ["text"],
@@ -184,6 +204,7 @@ _SCHEMA = {
                                 "session": {},
                                 "context": _CONTEXT,
                                 "require": _NAMES,
+                                "questions": _QUESTION_IDS,
                                 "input": _INPUTS,
                                 "role": _NAME,
                                 "repeatable": {"type": "boolean"},
@@ -233,6 +254,16 @@ _SCHEMA = {
 }
 _VALIDATOR = Draft202012Validator(_SCHEMA)
 
+def _missing_key(error) -> str:
+    """Erster fehlender Schlüssel einer dependentRequired-Regel."""
+    for key, needed in error.validator_value.items():
+        if key in error.instance:
+            for name in needed:
+                if name not in error.instance:
+                    return name
+    return "$"
+
+
 def _check_schema(
     raw: object, validator: Draft202012Validator = _VALIDATOR
 ) -> None:
@@ -245,6 +276,8 @@ def _check_schema(
         where = f"{name}.toml" if isinstance(name, str) else "Ablauf"
         path = ".".join(map(str, error.absolute_path)) or "$"
         detail = error.validator
+        if detail == "dependentRequired":
+            path = _missing_key(error)
         if (
             "phase" in error.absolute_path
             and "feedback" in error.absolute_path

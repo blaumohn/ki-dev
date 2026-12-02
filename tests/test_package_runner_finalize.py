@@ -123,7 +123,7 @@ def test_step_stops_before_freeze_without_git_inputs(tmp_path):
     issue = BeadInput(id="x-1", title="Titel", description="D")
     rendering = Rendering(
         lambda: issue, run.flow, ReviewOps(ReviewFlow(run.flow)),
-        lambda _: (),
+        lambda _turn, _issue: (),
     )
     # Wie Package.run: die Wächter am Laufmodell zum Ergebnis.
     guards = held_guards(run.flow, run.model)

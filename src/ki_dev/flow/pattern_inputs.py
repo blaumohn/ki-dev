@@ -56,20 +56,40 @@ def _origins(
     (kein ``@next``: eine Eingabe stammt von weiter vorn)."""
     found = {}
     for name, declaration in dict(cast(Mapping, inputs)).items():
-        origin = (
-            declaration["from"]
-            if isinstance(declaration, dict) else declaration
-        )
-        if origin not in locals_ and origin not in globals_:
-            raise PatternError(f"{label}.{name}: unbekannt {origin}")
-        resolved = _target(
-            phase, origin, locals_, globals_, label, entry
-        )
-        found[name] = (
-            {**declaration, "from": resolved}
-            if isinstance(declaration, dict) else resolved
-        )
+        if isinstance(declaration, dict):
+            found[name] = {
+                **declaration,
+                "from": _origin(
+                    phase, declaration["from"], locals_, globals_,
+                    f"{label}.{name}", entry,
+                ),
+            }
+        else:
+            found[name] = _origin(
+                phase, declaration, locals_, globals_,
+                f"{label}.{name}", entry,
+            )
     return found
+
+
+def _origin(
+    phase: Mapping[str, object],
+    origin: str | list[str],
+    locals_: list[str],
+    globals_: list[str],
+    label: str,
+    entry: str,
+) -> str | list[str]:
+    """Ein Zustand oder eine Liste; jeder Name einzeln aufgelöst."""
+    names = [origin] if isinstance(origin, str) else origin
+    for name in names:
+        if name not in locals_ and name not in globals_:
+            raise PatternError(f"{label}: unbekannt {name}")
+    resolved = [
+        _target(phase, name, locals_, globals_, label, entry)
+        for name in names
+    ]
+    return resolved[0] if isinstance(origin, str) else resolved
 
 
 def _target(

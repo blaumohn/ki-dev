@@ -149,8 +149,8 @@ def test_review_handoff(feature_run):
     text, = run.handoffs("review")
     assert "PRUEFBERICHT vorlauf-start=" in text
     assert "smoke" in text
-    assert "Befundklassen:" in text
-    assert "decision > source > fix" in text
+    assert "Befundklassen, stärkste zuerst:" in text
+    assert "Vorrang" not in text
     assert "requirement_ref: AC1" in text
 
 

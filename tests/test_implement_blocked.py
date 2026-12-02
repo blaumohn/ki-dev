@@ -66,14 +66,17 @@ def make_run(tmp_path, answer, *, phase="implement", changed=False):
     )
     rendering = Rendering(
         lambda: issue, flow, ops,
-        lambda _turn: (GuidelineSection("test", "common", "Regel"),),
+        lambda _turn, _issue: (
+            GuidelineSection("test", "common", "Regel"),
+        ),
         checks=TEST_CHECKS,
     )
     dispatch = Dispatch(
         flow,
         {"worker": worker, "review": reviewer, None: inbox},
         render=lambda h: rendering.text(
-            h.state, h.data, h.path, h.attempt, guards=h.guards,
+            h.state, h.data, h.path, h.attempt,
+            guards=h.guards, relay=True, subagents_locked=False,
         ),
         read=lambda h, raw: ops.read(
             SimpleNamespace(issue=issue), h, raw
@@ -165,12 +168,18 @@ def test_invalid_write_event_is_protocol_halt(tmp_path, answer, state):
     assert reviewer.prompts == checked == []
 
 
-@pytest.mark.parametrize("answer", [{}, {"feedback": "Hinweis"}])
-def test_implicit_done_stays_compatible(answer):
+@pytest.mark.parametrize(
+    ("answer", "update"),
+    [
+        ({}, {"feedback": None}),
+        ({"feedback": "Hinweis"}, {"feedback": "Hinweis"}),
+    ],
+)
+def test_implicit_done_stays_compatible(answer, update):
     ops = ReviewOps(ReviewFlow(load_flow("implement")))
     assert ops.read(
         None, SimpleNamespace(state="implement"), json.dumps(answer)
-    ) == (answer, "done")
+    ) == (update, "done")
 
 
 def test_write_rules_and_outgoing_events_come_from_flow_data():
@@ -324,7 +333,7 @@ def test_new_runner_resumes_blockade_and_returns_to_write(
         "Entscheidung zur gemeldeten Blockade steht im Bead" in prompt
     )
     assert "Empfänger und Befundkontext" in correction_inbox.prompts[-1]
-    assert "Voraussetzung fehlt" in correction_inbox.prompts[-1]
+    assert "Voraussetzung fehlt" not in prompt
     assert ("verdict" in result["data"]) == correction
     again, worker, review, checked, _ = make_run(
         tmp_path, BLOCKED, phase=phase,

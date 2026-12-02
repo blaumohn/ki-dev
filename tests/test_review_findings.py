@@ -9,7 +9,7 @@ import pytest
 from jsonschema import Draft202012Validator
 
 from ki_dev.flow.model import FlowError, load_flow, parse_flow
-from ki_dev.flow.review_flow import ReviewFlow
+from ki_dev.flow.review_flow import ReviewFlow, review_flow_files
 from ki_dev.flow_ops.review.answers import ReviewOps
 from ki_dev.handoff.package import AnswerError, Call
 from ki_dev.handoff.turn import require_valid
@@ -18,9 +18,7 @@ from ki_dev.ops.context.bead_input import (
     BeadInputInvalidError,
 )
 from ki_dev.ops.context.beads_reader import (
-    BeadsReadError,
     read_issue,
-    read_issue_with_notes,
 )
 from ki_dev.review_decision import (
     DEFAULT_REVIEW_DETAIL_MAX_CHARS as LIMIT,
@@ -39,9 +37,7 @@ IMPLEMENT = load_flow("implement")
 MAP = load_flow("map")
 REVIEW = "implement.review"
 OPS = ReviewOps(ReviewFlow(IMPLEMENT))
-QUESTIONS = (
-    "invalid_input", "fake_only", "open_notes", "out_of_scope",
-)
+QUESTIONS = ("invalid_input", "fake_only", "out_of_scope")
 
 
 def _core(**over) -> dict:
@@ -60,9 +56,21 @@ def _read(answer):
     return OPS.read(call, Handoff(REVIEW, "", {}), json.dumps(answer))
 
 
-def test_flow_declares_the_four_questions_and_the_marker():
+def test_flow_declares_the_three_questions_and_the_marker():
     assert tuple(IMPLEMENT.review_questions) == QUESTIONS
     assert IMPLEMENT.criteria_markers == ("error",)
+
+
+def test_answer_to_a_removed_notes_question_is_a_contract_error():
+    value = _core(answers={**_core()["answers"], "open_notes": "x"})
+    with pytest.raises(
+        ReviewContractError,
+        match="answers.open_notes: unbekanntes Feld",
+    ):
+        parse_verdict(
+            value, IMPLEMENT, detail_limit=LIMIT,
+            state="implement.review",
+        )
 
 
 def test_question_without_text_is_a_flow_error():
@@ -73,8 +81,11 @@ def test_question_without_text_is_a_flow_error():
         "vocabulary": {"kinds": ["final"], "events": ["go"]},
         "state": [{"id": "a", "kind": "final"}],
         "transition": [],
-        "finding_class": {"fix": {"verdict": "CHANGES", "text": "t"}},
+        "finding_class": {
+            "fix": {"verdict": "CHANGES", "text": "t", "effect": "e"}
+        },
         "priority": ["fix"],
+        "pass_effect": "p",
         "review_question": {"q": {}},
     }
     with pytest.raises(FlowError, match="review_question"):
@@ -89,6 +100,7 @@ def test_verdict_carries_answers_and_observations():
         _core(observations=["NaN geht durch"]),
         IMPLEMENT,
         detail_limit=LIMIT,
+        state="implement.review",
     )
     assert verdict.observations == ("NaN geht durch",)
     assert set(verdict.answers) == set(QUESTIONS)
@@ -133,7 +145,9 @@ def test_flow_without_questions_does_not_know_the_fields():
     with pytest.raises(
         ReviewContractError, match="observations: unbek"
     ):
-        parse_verdict(value, MAP, detail_limit=LIMIT)
+        parse_verdict(
+            value, MAP, detail_limit=LIMIT, state="map.review"
+        )
 
 
 def test_observation_keeps_the_event():
@@ -184,8 +198,12 @@ def test_cli_schema_leaves_the_field_rules_to_ki_dev():
 
 
 def test_cli_schema_does_not_change_the_contract_schema():
-    assert "allOf" not in cli_schema(IMPLEMENT, LIMIT)
-    assert "allOf" in review_schema(IMPLEMENT, detail_limit=LIMIT)
+    assert "allOf" not in cli_schema(
+        IMPLEMENT, LIMIT, "implement.review"
+    )
+    assert "allOf" in review_schema(
+        IMPLEMENT, detail_limit=LIMIT, state="implement.review"
+    )
 
 
 def _bead(**over) -> dict:
@@ -203,31 +221,8 @@ def _bd(monkeypatch, tmp_path, bead) -> None:
     BdScript(tmp_path, stdout=json.dumps([bead])).install(monkeypatch)
 
 
-def test_notes_are_read_separately_from_the_issue(
-    monkeypatch, tmp_path
-):
-    _bd(monkeypatch, tmp_path, _bead(notes="NaN abweisen"))
-    issue, notes = read_issue_with_notes("x-1", tmp_path)
-    assert issue.design == "E"
-    assert notes == "NaN abweisen"
-    assert not hasattr(issue, "notes")
-
-
-@pytest.mark.parametrize("bead", [{}, {"notes": ""}, {"notes": "  \n"}])
-def test_no_notes_return_none(monkeypatch, tmp_path, bead):
-    _bd(monkeypatch, tmp_path, _bead(**bead))
-    _, notes = read_issue_with_notes("x-1", tmp_path)
-    assert notes is None
-
-
-def test_invalid_notes_are_rejected_not_dropped(monkeypatch, tmp_path):
-    _bd(monkeypatch, tmp_path, _bead(notes=7))
-    with pytest.raises(BeadsReadError, match="notes"):
-        read_issue_with_notes("x-1", tmp_path)
-
-
 def test_read_issue_excludes_notes(monkeypatch, tmp_path):
-    """Bead-Notizen sind über den separaten Lesezugriff verfügbar."""
+    """Bead-Notizen erreichen den normalisierten Auftrag nicht."""
     _bd(monkeypatch, tmp_path, _bead(notes="GEHEIM"))
     assert "GEHEIM" not in repr(read_issue("x-1", tmp_path))
     assert not hasattr(BeadInput(), "notes")
@@ -279,3 +274,30 @@ def test_task_from_badly_formed_bead_is_refused(
         BeadInputInvalidError, match="acceptance_criteria"
     ):
         require_valid(issue, IMPLEMENT, "implement")
+
+
+# --- Wirkung der Urteile --------------------------------------------
+
+
+def _effect_texts(flow):
+    return [
+        *(item.effect for item in flow.finding_classes.values()),
+        flow.pass_effect,
+    ]
+
+
+@pytest.mark.parametrize(
+    "flow_name", sorted(review_flow_files().values())
+)
+def test_effect_texts_name_no_state_role_or_command(flow_name):
+    flow = load_flow(flow_name)
+    forbidden = {
+        word
+        for state_id in flow.states
+        for word in (state_id, state_id.split(".")[-1])
+    } | set(flow.roles)
+    for text in _effect_texts(flow):
+        assert text
+        assert "`" not in text
+        words = set(re.findall(r"\w+", text))
+        assert not words & forbidden

@@ -10,8 +10,9 @@ from jsonschema import Draft202012Validator
 from plumbum import CommandNotFound, local
 from plumbum.commands.processes import ProcessTimedOut, run_proc
 
-from ki_dev.ops.context.bead_input import BeadInput
+from ki_dev.ops.context.bead_input import BeadInput, GuidelineLevel
 from ki_dev.ops.context.contract import NONEMPTY_TEXT_SCHEMA
+from ki_dev.ops.context.guidelines import ID_SCHEMA
 
 BD_PROGRAM = "bd"
 BD_TIMEOUT_S = 10
@@ -20,16 +21,43 @@ BD_TIMEOUT_S = 10
 _BD_NOT_FOUND = "no issues found matching the provided IDs"
 _BD_NO_DATABASE = b"Error: no beads database found"
 
+# Auswahl der Leitlinien-Einträge: Quelle (YAML-Pfad) -> add/remove.
+_ID_LIST_SCHEMA = {
+    "type": "array",
+    "minItems": 1,
+    "uniqueItems": True,
+    "items": ID_SCHEMA,
+}
+_GUIDELINES_SCHEMA = {
+    "type": "object",
+    "minProperties": 1,
+    "additionalProperties": {
+        "type": "object",
+        "minProperties": 1,
+        "additionalProperties": False,
+        "properties": {
+            "add": _ID_LIST_SCHEMA,
+            "remove": _ID_LIST_SCHEMA,
+        },
+    },
+}
+
 # Metadaten-Vertrag (Technikleitlinie): ``metadata`` und ``handoff``
 # dürfen fehlen, vorhanden müssen es Objekte sein. ``source_refs``
 # prüft validate_bead_input; unbekannte Felder bleiben erlaubt.
-# Die Epic-Leitlinie gilt nur für Epics.
+# Die Epic-Leitlinie gilt nur für Epics; die Leitlinienauswahl
+# gilt für den Bead und jeden Eltern-Bead.
 _METADATA_SCHEMA = {
     "type": "object",
     "properties": {
         "metadata": {
             "type": "object",
-            "properties": {"handoff": {"type": "object"}},
+            "properties": {
+                "handoff": {
+                    "type": "object",
+                    "properties": {"guidelines": _GUIDELINES_SCHEMA},
+                }
+            },
         }
     },
 }
@@ -45,7 +73,8 @@ _EPIC_METADATA_SCHEMA = {
                         "epic_context": {
                             **NONEMPTY_TEXT_SCHEMA,
                             "maxLength": 600,
-                        }
+                        },
+                        "guidelines": _GUIDELINES_SCHEMA,
                     },
                 }
             },
@@ -54,10 +83,7 @@ _EPIC_METADATA_SCHEMA = {
 }
 
 
-_NOTES_SCHEMA = {
-    "type": "object",
-    "properties": {"notes": {"type": "string"}},
-}
+_GUIDELINES_PATH = ("metadata", "handoff", "guidelines")
 
 
 class BeadsReadError(RuntimeError):
@@ -73,22 +99,15 @@ def read_issue(bead_id: str, workdir: Path) -> BeadInput:
     return _issue_of(_read_raw(bead_id, workdir), workdir)
 
 
-def read_issue_with_notes(
-    bead_id: str, workdir: Path
-) -> tuple[BeadInput, str | None]:
-    """Bead und seine Notizen aus demselben Stand, für einen Auftrag
-    des Ablaufs ``implement``. Notizen werden separat zurückgegeben."""
-    raw = _read_raw(bead_id, workdir)
-    _check_metadata(raw, _NOTES_SCHEMA)
-    notes = raw.get("notes", "").strip()
-    return _issue_of(raw, workdir), notes or None
-
-
 def _issue_of(raw: dict, workdir: Path) -> BeadInput:
     _check_metadata(raw, _METADATA_SCHEMA)
-    hints, parents = _parent_context(raw, workdir)
+    hints, parents, levels = _parent_context(raw, workdir)
+    own = _guideline_level(raw)
     return replace(
-        _normalize(raw), epic_context=hints, parent_ids=parents,
+        _normalize(raw),
+        epic_context=hints,
+        parent_ids=parents,
+        guideline_levels=(*levels, *own),
     )
 
 
@@ -102,9 +121,16 @@ def _read_raw(bead_id: str, workdir: Path) -> dict:
 
 def _parent_context(
     raw: dict, workdir: Path
-) -> tuple[tuple[tuple[str, str], ...], tuple[str, ...]]:
+) -> tuple[
+    tuple[tuple[str, str], ...],
+    tuple[str, ...],
+    tuple[GuidelineLevel, ...],
+]:
+    """Epic-Hinweise, Eltern-IDs (nah → fern) und Leitlinienebenen
+    der Eltern (Wurzel → nah)."""
     parents = []
     hints: list[tuple[str, str]] = []
+    levels: list[GuidelineLevel] = []
     seen = {raw["id"]}
     while parent := _parent(raw):
         if parent in seen:
@@ -118,7 +144,32 @@ def _parent_context(
         )
         if is_epic and (hint := _epic_context(raw)) is not None:
             hints.append((parent, hint))
-    return tuple(reversed(hints)), tuple(parents)
+        levels.extend(_guideline_level(raw))
+    return (
+        tuple(reversed(hints)),
+        tuple(parents),
+        tuple(reversed(levels)),
+    )
+
+
+def _guideline_level(raw: dict) -> tuple[GuidelineLevel, ...]:
+    # Form von metadata/handoff ist durch _check_metadata gesichert.
+    handoff = raw.get("metadata", {}).get("handoff", {})
+    chosen = handoff.get("guidelines")
+    if chosen is None:
+        return ()
+    return (
+        GuidelineLevel(
+            raw["id"],
+            {
+                source: (
+                    tuple(entry.get("add", ())),
+                    tuple(entry.get("remove", ())),
+                )
+                for source, entry in chosen.items()
+            },
+        ),
+    )
 
 
 def _epic_context(raw: dict) -> str | None:
@@ -130,7 +181,7 @@ def _epic_context(raw: dict) -> str | None:
 def _check_metadata(raw: dict, schema: dict) -> None:
     """Ungültige Metadaten sichtbar ablehnen, nur mit Feldpfaden."""
     paths = {
-        ".".join(str(part) for part in error.absolute_path)
+        _dotted(tuple(error.absolute_path))
         for error in Draft202012Validator(schema).iter_errors(raw)
     }
     if paths:
@@ -138,6 +189,18 @@ def _check_metadata(raw: dict, schema: dict) -> None:
             f"Ungültige Metadaten in Bead {raw['id']}: "
             + ", ".join(sorted(paths))
         )
+
+
+def _dotted(path: tuple) -> str:
+    """Feldpfad mit Listenindex und Quelle in eckigen Klammern, etwa
+    ``metadata.handoff.guidelines[QUELLE].add[0]``."""
+    text = ""
+    for position, part in enumerate(path):
+        if isinstance(part, int) or path[:position] == _GUIDELINES_PATH:
+            text += f"[{part}]"
+        else:
+            text += f".{part}" if text else str(part)
+    return text
 
 
 def _parent(raw: dict) -> str | None:

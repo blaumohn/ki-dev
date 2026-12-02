@@ -69,18 +69,22 @@ def test_run_and_step_render_through_the_same_function(
     run = _booked_runner(tmp_path, {"worker": worker, "review": review})
     run.turns = replace(
         run.turns,
-        render=lambda h: render_handoff(_issue(), h.state, flow=FLOW),
+        render=lambda h: render_handoff(_issue(), h.state, flow=FLOW,
+            relay=True,
+        ),
     )
     run.effects.turns = run.turns
     result = run.start({})
     assert result["status"] == "finished", result.get("reason")
-    assert render_handoff(_issue(), "implement", flow=FLOW)
+    assert render_handoff(_issue(), "implement", flow=FLOW, relay=True)
     assert seen == ["implement", "implement.review", "implement"]
     assert worker.prompts[0] == render_handoff(
-        _issue(), "implement", flow=FLOW
+        _issue(), "implement", flow=FLOW,
+        relay=True,
     )
     assert review.prompts[0] == render_handoff(
-        _issue(), "implement.review", flow=FLOW
+        _issue(), "implement.review", flow=FLOW,
+        relay=True,
     )
 
 
@@ -178,7 +182,10 @@ def test_any_flow_uses_the_shared_blocks_without_step():
         acceptance_criteria="1. a\n2. b",
         epic_context=(("e-1", "Ziel des Epics"),),
     )
-    subject = TurnInput(issue, flow, "schreiben", attempt="n:1")
+    subject = TurnInput(
+        issue, flow, "schreiben", relay=True,
+        subagents_locked=False, attempt="n:1"
+    )
     text = render_turn(
         flow, state_turn(flow, "schreiben"), subject, plug
     ).text()
@@ -251,7 +258,8 @@ def test_declared_edge_turn_wins_over_the_state_operation():
 
 def test_blocks_render_in_declared_order_and_parts_stay_apart():
     subject = TurnInput(
-        _issue(), FLOW.flow, "implement",
+        _issue(), FLOW.flow, "implement", relay=True,
+        subagents_locked=False,
         checks=TEST_CHECKS,
         guidelines=(GuidelineSection("q.yaml", "regel", "Regel"),),
     )

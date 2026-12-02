@@ -34,13 +34,19 @@ class TurnInput:
     ``state`` und ``events`` wählen die Folgeschritte: die Kanten, die
     aus ``state`` führen, bei ``events`` nur die dieser Ereignisse.
     ``guards`` nennt die geltenden Wächter, nach denen unter mehreren
-    Kanten desselben Ereignisses gewählt wird. ``data`` sind die
+    Kanten desselben Ereignisses gewählt wird. ``relay`` ist wahr, wenn
+    ein Mensch als Bote die Übergabe überbringt (Adapter manual); nur
+    dann gehen die Texte an den Boten mit. ``subagents_locked`` ist
+    wahr, wenn der Executor Unter-Agenten technisch sperrt; dann
+    entfällt die Bitte, keine zu starten. ``data`` sind die
     Laufdaten bei der Übergabe, etwa Felder, die eine Paket-Op neben
     ``event`` zurückgab; eigene Bausteine eines Pakets lesen daraus."""
 
     issue: BeadInput
     flow: Flow
     state: str
+    relay: bool = field(kw_only=True)
+    subagents_locked: bool = field(kw_only=True)
     events: tuple[str, ...] | None = None
     guidelines: Sequence[GuidelineSection] = ()
     reading_hint: str | None = None

@@ -18,20 +18,20 @@ def _handoff():
         id="x-1", title="Test", description="Auftrag", design="Entwurf",
         acceptance_criteria="1. [error] Fehlerfall",
     )
-    return render_base_handoff(issue, "implement.review")
+    return render_base_handoff(issue, "implement.review", relay=True)
 
 
 def test_scope_question_is_transferred_verbatim():
     question = load_flow("implement").review_questions["out_of_scope"]
     assert f"- out_of_scope: {question}" in _handoff()
-    assert "Befundklasse decision, nicht PASS und nicht fix" in question
+    assert "Mit Datei" in question
 
 
 def test_handoff_requires_decision_for_scope_and_unfulfillable():
     handoff = " ".join(_handoff().split())
     assert (
-        "unbeauftragte Umfangserweiterung oder stillschweigende "
-        "Entscheidung"
+        "Eine unbeauftragte Änderung im Diff oder eine "
+        "stillschweigende Entscheidung ist decision, nicht fix."
     ) in handoff
     assert (
         "Verlangt ein Befund eine Änderung außerhalb des Auftrags, "

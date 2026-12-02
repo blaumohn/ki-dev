@@ -6,6 +6,7 @@ from collections.abc import Callable, Collection, Mapping, Sequence
 from dataclasses import dataclass
 
 from ki_dev.flow.model import Flow, Operation, Transition, Turn
+from ki_dev.flow.origins import Origin, origin_text
 from ki_dev.handoff.package import PackageOps
 from ki_dev.handoff.turn import hand_over, require_valid
 from ki_dev.ops.checks.preflight_config import (
@@ -20,8 +21,9 @@ from ki_dev.ops.context.checks import CheckList
 from ki_dev.ops.context.guidelines import GuidelineSection
 from ki_dev.ops.context.turn_input import MissingTurnData, TurnInput
 
-Guidelines = Callable[[Turn], Sequence[GuidelineSection]]
-"""Leitlinien des gerenderten Turns (Zustand oder Kante)."""
+Guidelines = Callable[[Turn, BeadInput], Sequence[GuidelineSection]]
+"""Leitlinien des gerenderten Turns (Zustand oder Kante) für den
+gelesenen Vorgang."""
 
 
 class InputMissingError(ValueError):
@@ -62,11 +64,15 @@ class Rendering:
         attempt: str | None = None,
         *,
         guards: frozenset[str],
-        answered_handoff: bool = True,
+        relay: bool,
+        subagents_locked: bool,
     ) -> str | None:
         """Übergabe in ``state`` nach dem Weg ``path``; ``None``, wenn
         der Ablauf dort keine bestimmt (Ende ohne Nachricht).
-        ``guards`` sind die am Laufmodell geltenden Wächter."""
+        ``guards`` sind die am Laufmodell geltenden Wächter, ``relay``
+        ist wahr, wenn ein Bote (Adapter manual) die Übergabe
+        überbringt, ``subagents_locked``, wenn der Executor
+        Unter-Agenten technisch sperrt."""
         declared = _declared_turn(self.flow, state, path)
         if declared is None:
             return None
@@ -85,9 +91,11 @@ class Rendering:
             issue,
             self.flow,
             state,
+            relay=relay,
+            subagents_locked=subagents_locked,
             attempt=attempt,
             guidelines=(
-                self.guidelines(turn)
+                self.guidelines(turn, issue)
                 if "guidelines" in turn.context
                 else ()
             ),
@@ -96,7 +104,7 @@ class Rendering:
             guards=guards,
         )
         self.subject = self.ops.subject(
-            base, data, path if answered_handoff else ()
+            base, data, path if relay else ()
         )
         try:
             return hand_over(self.flow, turn, self.subject, self.limit)
@@ -145,22 +153,21 @@ def handoff_operation(flow: Flow, state: str) -> Operation | None:
 
 def missing_input(
     where: str,
-    inputs: Sequence[tuple[str, str | dict]],
+    inputs: Sequence[tuple[str, Origin]],
     data: Mapping[str, object],
 ) -> None:
-    """Deklarierte Eingaben müssen in den Laufdaten stehen."""
+    """Deklarierte Eingaben müssen in den Laufdaten stehen; bei
+    mehreren Herkünften nennt die Diagnose alle."""
     for name, origin in inputs:
-        if isinstance(origin, dict):
-            if origin["optional"]:
-                continue
-            origin = origin["from"]
+        if isinstance(origin, dict) and origin["optional"]:
+            continue
         if name not in data:
-            raise InputMissingError(where, name, origin)
+            raise InputMissingError(where, name, origin_text(origin))
 
 
 def _declared_turn(
     flow: Flow, state: str, path: Sequence[Transition]
-) -> tuple[Turn, Sequence[tuple[str, str | dict]]] | None:
+) -> tuple[Turn, Sequence[tuple[str, Origin]]] | None:
     """Die Übergabe laut Ablauf mit ihren Eingaben: die der letzten
     Kante des Weges, die eine bestimmt, sonst die der Operation des
     Zustands."""
