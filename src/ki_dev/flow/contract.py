@@ -8,6 +8,7 @@ from enum import StrEnum
 from importlib.resources.abc import Traversable
 
 from ki_dev.flow.binding import Binding
+from ki_dev.flow.origins import Origin
 from ki_dev.flow.templates import SHIPPED
 
 HISTORY = "@history"
@@ -71,7 +72,7 @@ class Operation:
     role: str | None = None
     """Rolle, die die Übergabe bearbeitet; welcher Executor das ist,
     sagt das Profil (Rolle → Executor), nicht der Ablauf."""
-    inputs: tuple[tuple[str, str | dict], ...] = ()
+    inputs: tuple[tuple[str, Origin], ...] = ()
     """Laufdaten, die die Übergabe braucht, je mit dem Zustand, der
     sie liefert (TOML ``input = { report = "work" }``); prüft der
     Aufrufer."""
@@ -118,7 +119,7 @@ class Transition:
     turn: Turn | None = None
     """Nachricht am Übergang: Vorlage und Kontext, wenn diese Kante die
     Übergabe bestimmt (statt der Operation des Zielzustands)."""
-    inputs: tuple[tuple[str, str | dict], ...] = ()
+    inputs: tuple[tuple[str, Origin], ...] = ()
     """Laufdaten, die die Kante braucht (Wächter, Nachricht), je mit
     dem Zustand, der sie liefert; prüft der Aufrufer."""
 

@@ -6,6 +6,7 @@ from collections.abc import Callable, Collection, Mapping, Sequence
 from dataclasses import dataclass
 
 from ki_dev.flow.model import Flow, Operation, Transition, Turn
+from ki_dev.flow.origins import Origin, origin_text
 from ki_dev.handoff.package import PackageOps
 from ki_dev.handoff.turn import hand_over, require_valid
 from ki_dev.ops.checks.preflight_config import (
@@ -151,22 +152,21 @@ def handoff_operation(flow: Flow, state: str) -> Operation | None:
 
 def missing_input(
     where: str,
-    inputs: Sequence[tuple[str, str | dict]],
+    inputs: Sequence[tuple[str, Origin]],
     data: Mapping[str, object],
 ) -> None:
-    """Deklarierte Eingaben müssen in den Laufdaten stehen."""
+    """Deklarierte Eingaben müssen in den Laufdaten stehen; bei
+    mehreren Herkünften nennt die Diagnose alle."""
     for name, origin in inputs:
-        if isinstance(origin, dict):
-            if origin["optional"]:
-                continue
-            origin = origin["from"]
+        if isinstance(origin, dict) and origin["optional"]:
+            continue
         if name not in data:
-            raise InputMissingError(where, name, origin)
+            raise InputMissingError(where, name, origin_text(origin))
 
 
 def _declared_turn(
     flow: Flow, state: str, path: Sequence[Transition]
-) -> tuple[Turn, Sequence[tuple[str, str | dict]]] | None:
+) -> tuple[Turn, Sequence[tuple[str, Origin]]] | None:
     """Die Übergabe laut Ablauf mit ihren Eingaben: die der letzten
     Kante des Weges, die eine bestimmt, sonst die der Operation des
     Zustands."""

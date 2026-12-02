@@ -33,6 +33,7 @@ from ki_dev.flow.contract import (
     Vocabulary,
 )
 from ki_dev.flow.feedback import load_phase_feedback
+from ki_dev.flow.origins import inputs_of
 from ki_dev.flow.pattern import expand
 from ki_dev.flow.pattern_inputs import PatternError
 from ki_dev.flow.pattern_schema import (
@@ -40,9 +41,7 @@ from ki_dev.flow.pattern_schema import (
     _PATTERN_VALIDATOR,
 )
 from ki_dev.flow.roles import resolve_role
-from ki_dev.flow.schema import (
-    _check_schema,
-)
+from ki_dev.flow.schema import _check_schema
 from ki_dev.flow.statechart import (
     StatechartError,
     chart_of,
@@ -357,7 +356,7 @@ def _operation(item: dict, roles: dict, where: str) -> Operation:
         item.get("repeatable", False), item.get("failure"),
         tuple(item.get("require", ())),
         resolve_role(item.get("role"), roles, where),
-        tuple(item.get("input", {}).items()),
+        inputs_of(item),
         item.get("turn_key"), item.get("session"),
         None if "questions" not in item else tuple(item["questions"]),
     )
@@ -384,7 +383,7 @@ def _transition(item: dict, source: str) -> Transition:
         escalation=item.get("escalation"),
         hint=item.get("hint"),
         turn=_edge_turn(item),
-        inputs=tuple(item.get("input", {}).items()),
+        inputs=inputs_of(item),
     )
 
 

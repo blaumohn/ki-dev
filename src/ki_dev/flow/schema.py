@@ -26,7 +26,13 @@ _QUESTION_IDS = {
     "items": _QUESTION_ID,
 }
 _TEMPLATE = {"type": "string", "pattern": r"^[a-z]+(-[a-z]+)*$"}
-def _input_origin(origin: dict) -> dict:
+def _input_origin(state: dict) -> dict:
+    """Herkunft einer Eingabe: ein Zustand oder eine nicht leere Liste
+    eindeutiger Zustände, kurz oder unter ``from``."""
+    origin = {"oneOf": [state, {
+        "type": "array", "minItems": 1, "uniqueItems": True,
+        "items": state,
+    }]}
     return {"oneOf": [origin, {
         "type": "object", "required": ["from", "optional"],
         "additionalProperties": False,
