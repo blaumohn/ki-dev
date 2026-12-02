@@ -258,8 +258,10 @@ def select_guidelines(
     """Common und Abschnitte der Rolle in Quellenreihenfolge wählen.
 
     Rollen-common ersetzt das gemeinsame common der Quelle. Jede ID
-    erscheint je Quelle einmal; eine Quelle ohne Rolle trägt nichts
-    bei. Welche Turns ein Ablauf deklariert, prüft die Ladegrenze.
+    erscheint je Quelle einmal; ein leerer Eintrag trägt nichts bei.
+    Fehlt der Eintrag einer Rolle, trägt die Quelle ebenfalls nichts
+    bei; dass Turns mit Leitlinien einen Eintrag haben, prüft die
+    Ladegrenze (validate_guideline_entries).
     """
     if not documents:
         return NoGuidelineSources()
@@ -286,6 +288,21 @@ def validate_guideline_roles(
             f"roles.{role}: nicht deklarierter Turn"
             for role in document.roles
             if role.rpartition(".")[0] in known and role not in roles
+        )
+        if problems:
+            raise GuidelineContractError(document.source.path, problems)
+
+
+def validate_guideline_entries(
+    documents: tuple[GuidelineDocument, ...],
+    keys: set[str],
+) -> None:
+    """Jede Quelle braucht für jeden Turn mit Leitlinien einen Eintrag;
+    ein ausdrücklich leerer Eintrag gilt als vorhanden."""
+    for document in documents:
+        problems = tuple(
+            f"roles.{key}: Eintrag fehlt"
+            for key in sorted(keys - set(document.roles))
         )
         if problems:
             raise GuidelineContractError(document.source.path, problems)

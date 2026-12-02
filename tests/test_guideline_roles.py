@@ -226,6 +226,7 @@ def test_roles_follow_each_phase_and_template_key(
             "alpha.write": {"sections": ["graph-task"]},
             "alpha.review": {"common": [], "sections": []},
             "beta.write": {"sections": ["map-task"]},
+            "beta.review": {"common": [], "sections": []},
         }
         (tmp_path / source.path).write_text(json.dumps(data))
     monkeypatch.chdir(tmp_path)

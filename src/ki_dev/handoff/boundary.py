@@ -36,6 +36,7 @@ from ki_dev.ops.context.guidelines import (
     GuidelineDocument,
     GuidelineSection,
     select_guidelines,
+    validate_guideline_entries,
     validate_guideline_roles,
 )
 from ki_dev.ops.context.guidelines_source import (
@@ -87,8 +88,14 @@ def guideline_choice(
         return lambda _turn: ()
     documents = guideline_documents()
     keys = {turn.key for turn in turns if turn.key is not None}
+    guided = {
+        turn.key
+        for turn in turns
+        if turn.key is not None and "guidelines" in turn.context
+    }
     try:
         validate_guideline_roles(documents, keys, flow.phases)
+        validate_guideline_entries(documents, guided)
         chosen = {
             turn.key: selected_guidelines(documents, turn.key)
             for turn in turns
