@@ -54,6 +54,7 @@ packages = ["src/ki_dev"]
 testpaths = ["tests"]
 pythonpath = ["src"]
 markers = [
+  "real_setup: Start mit echter Einrichtungsprüfung statt Leerfunktion",
   "mock_worker: echtes Live-Review mit schreibendem Mock-Worker",
   "hostile_review: Live-Review erhält einen Schreibauftrag",
   "live: echter Agentenaufruf; KI_DEV_LIVE=1, CLI-Login, Kontingent",

@@ -98,6 +98,7 @@ def test_guideline_boundary_missing_config_exits_1(
     assert "[guidelines]\nsources = []" in err
 
 
+@pytest.mark.real_setup
 @pytest.mark.parametrize("text", [None, "[other]\nx = 1\n"])
 def test_runner_missing_config_prevents_agent(
     tmp_path, project, monkeypatch, capsys, text,

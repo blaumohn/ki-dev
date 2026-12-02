@@ -32,7 +32,10 @@ git -C "$DEMO/ziel" commit -q -m start
 git -C "$DEMO/ziel" worktree add -q -b arbeit "$DEMO/arbeit"
 echo "[demo] Beads initialisieren: $DEMO/arbeit" >&2
 (cd "$DEMO/arbeit" && bd init --quiet --prefix demo --skip-agents --skip-hooks \
-  --stealth --non-interactive)
+  --stealth --non-interactive &&
+  for feld in description design acceptance_criteria notes; do
+    bd config set "lint.max-chars.$feld" 4000 >/dev/null
+  done)
 
 echo "[demo] Bead erstellen" >&2
 BEAD="$(cd "$DEMO/arbeit" && bd create "MOCK.md je Runde ergänzen" \

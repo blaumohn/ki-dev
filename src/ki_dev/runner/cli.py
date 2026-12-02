@@ -20,7 +20,7 @@ from rich.console import Console
 from rich.text import Text
 
 from ki_dev.adapter import manual
-from ki_dev.adapter.executors import Access, TurnStatus
+from ki_dev.adapter.executors import Access
 from ki_dev.adapter.registry import executor_specs
 from ki_dev.deltas import (
     DeltaCommandError,
@@ -32,6 +32,7 @@ from ki_dev.flow.binding import BindingError
 from ki_dev.flow.model import Flow, FlowError
 from ki_dev.flow_ops.review import package_ops as package_ops
 from ki_dev.handoff.boundary import guideline_choice, handoff_checks
+from ki_dev.handoff.container_check import container_check
 from ki_dev.handoff.executor_text import handoff_text
 from ki_dev.handoff.options import (
     PreflightRequest,
@@ -41,6 +42,7 @@ from ki_dev.handoff.options import (
 from ki_dev.handoff.package import Call, PackageOps
 from ki_dev.handoff.projection import Package
 from ki_dev.handoff.rendering import Rendering
+from ki_dev.handoff.setup_check import check_lengths, check_setup
 from ki_dev.handoff.turn import bind_package
 from ki_dev.handoff_limit_config import load_base_max_chars
 from ki_dev.ops.checks import PREFLIGHT
@@ -54,10 +56,8 @@ from ki_dev.ops.checks.preflight import (
 )
 from ki_dev.ops.checks.preflight_config import (
     DEFAULT_STAGE,
-    CommandResult,
     PreflightConfigMissing,
 )
-from ki_dev.ops.checks.preflight_output import _exit_detail
 from ki_dev.ops.checks.recheck import RECHECK, Recheck
 from ki_dev.ops.checks.source import resolve_preflight
 from ki_dev.ops.context.bead_input import BeadInputInvalidError
@@ -232,7 +232,9 @@ def start_run(
     saved_profile = snapshot(profile)
     with chdir(profile.workdir.resolve()):
         copy_ignored_files(profile.ignored_files, Path.cwd())
+        check_setup(flow, Path.cwd(), bool(profile.tests))
         issue = read_issue(bead_id, Path.cwd())
+        check_lengths(flow, bead_id, Path.cwd())
         runner = _runner(
             flow, apply(profile, overrides), store, issue,
             ops=ops, image=image, rejected=rejected,
@@ -285,7 +287,8 @@ def _runner(
     process = container_process(profile.container, image)
     call = Call(
         issue, preflight=preflight,
-        command_runner=(partial(_check, process) if process else None),
+        command_runner=(
+            partial(container_check, process) if process else None),
         recheck=Recheck.from_profile(
             profile.recheck, Path.cwd(), process),
         checks=tuple(
@@ -350,23 +353,6 @@ def _rendered(call: Call, rendering: Rendering) -> Call:
     if rendering.subject is None:
         raise RuntimeError("Antwort ohne gerenderte Übergabe")
     return replace(call, issue=rendering.subject.issue)
-
-
-def _check(process, root: Path, spec: CommandSpec) -> CommandResult:
-    """Container-Ergebnis in den Vorlaufbericht übersetzen."""
-    result = process(
-        list(spec.argv), stdin="", cwd=root, timeout_s=spec.timeout_s,
-    )
-    code = result.exit_code
-    detail = _exit_detail(
-        code if code is not None else -1,
-        result.stdout + result.stderr + (result.error or ""),
-    )
-    return CommandResult(
-        spec.name, spec.argv,
-        "pass" if result.status is TurnStatus.OK else "fail",
-        code, detail, omitted=False, added=spec.added,
-    )
 
 
 def _finalizer(values: dict) -> RepositoryFinalizer:

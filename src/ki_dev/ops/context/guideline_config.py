@@ -8,7 +8,7 @@ from jsonschema import Draft202012Validator
 from ki_dev.ops.context.guidelines import GuidelineSource
 
 CONFIG_FILE = Path(".ki-dev/config.toml")
-_EXAMPLE = '[guidelines]\nsources = []'
+EXAMPLE = '[guidelines]\nsources = []'
 _PATH_SCHEMA = {"type": "string", "minLength": 1, "pattern": r"\S"}
 _SOURCE_SCHEMA = {
     "type": "object",
@@ -37,6 +37,16 @@ class GuidelineConfigError(ValueError):
 
 
 def load_guideline_sources(root: Path) -> tuple[GuidelineSource, ...]:
+    return guideline_sources_from(_read_document(root))
+
+
+def declares_guidelines(root: Path) -> bool:
+    """Ob die Repo-Parameter die Tabelle ``[guidelines]`` nennen; ihr
+    Inhalt wird nicht geprüft."""
+    return "guidelines" in _read_document(root)
+
+
+def _read_document(root: Path) -> dict:
     path = root / CONFIG_FILE
     try:
         raw = path.read_text(encoding="utf-8")
@@ -47,10 +57,9 @@ def load_guideline_sources(root: Path) -> tuple[GuidelineSource, ...]:
     except UnicodeDecodeError:
         raise _error("guidelines", "kein gültiges UTF-8") from None
     try:
-        document = tomllib.loads(raw)
+        return tomllib.loads(raw)
     except tomllib.TOMLDecodeError:
         raise _error("guidelines", "kein gültiges TOML") from None
-    return guideline_sources_from(document)
 
 
 def guideline_sources_from(
@@ -79,5 +88,5 @@ def guideline_sources_from(
 def _error(field: str, reason: str) -> GuidelineConfigError:
     return GuidelineConfigError(
         f"{CONFIG_FILE}: {field}: {reason}\n"
-        f"Beispiel (keine Leitlinien im Repo):\n{_EXAMPLE}"
+        f"Beispiel (keine Leitlinien im Repo):\n{EXAMPLE}"
     )

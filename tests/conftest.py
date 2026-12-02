@@ -47,6 +47,18 @@ def scaffold_flows_only(monkeypatch):
     monkeypatch.delenv("KI_DEV_FLOW_PATH", raising=False)
 
 
+@pytest.fixture(autouse=True)
+def setup_check_off(request, monkeypatch):
+    """Einrichtungsprüfung des Starts nur mit Marker ``real_setup``:
+    Viele Tests ersetzen den gelesenen Vorgang und haben kein bd."""
+    if request.node.get_closest_marker("real_setup"):
+        return
+    for name in ("check_setup", "check_lengths"):
+        monkeypatch.setattr(
+            f"ki_dev.runner.cli.{name}", lambda *_: None
+        )
+
+
 @pytest.fixture
 def image_present(monkeypatch):
     """Startprüfung des Agent-Images besteht; Tests mit Launcher-Doubles

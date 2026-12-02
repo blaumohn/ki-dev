@@ -234,6 +234,20 @@ def check_bead_id(bead_id: str) -> None:
 
 
 def _run_bd(args: list[str], workdir: Path, bead_id: str) -> str:
+    code, text, stderr = run_bd(args, workdir)
+    if code != 0:
+        raise BeadsReadError(
+            _failure_message(code, text, stderr, bead_id)
+        )
+    return text
+
+
+def run_bd(args: list[str], workdir: Path) -> tuple[int, str, bytes]:
+    """bd ausführen: Exitcode, stdout als UTF-8 und rohes stderr.
+
+    Start-, Zeit- und Dekodierfehler sind ``BeadsReadError``; den
+    Exitcode deutet der Aufrufer.
+    """
     try:
         command = local[BD_PROGRAM][tuple(args)]
     except CommandNotFound:
@@ -251,11 +265,7 @@ def _run_bd(args: list[str], workdir: Path, bead_id: str) -> str:
         raise BeadsReadError(
             f"bd konnte nicht gelesen werden ({type(exc).__name__})"
         ) from None
-    if code != 0:
-        raise BeadsReadError(
-            _failure_message(code, text, stderr, bead_id)
-        )
-    return text
+    return code, text, stderr
 
 
 def _run_bytes(command, workdir: Path) -> tuple[int, bytes, bytes]:

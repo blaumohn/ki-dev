@@ -50,6 +50,9 @@ def live_project(live_paths, live_env, live_cli, live_task, live_files):
     run("git", "commit", "-q", "-m", "Start")
     run("bd", "init", "--quiet", "--prefix", "live",
         "--skip-agents", "--skip-hooks", "--non-interactive")
+    for field in ("description", "design", "acceptance_criteria",
+                  "notes"):
+        run("bd", "config", "set", f"lint.max-chars.{field}", "4000")
     write_guideline_config(target)
     for source in SOURCES:
         for path in (source.path, source.document):

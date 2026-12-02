@@ -98,6 +98,12 @@ def _implement(
          "--skip-hooks", "--stealth"],
         cwd=work,
     )
+    for field in ("description", "design", "acceptance_criteria",
+                  "notes"):
+        sandbox.prepare(
+            ["bd", "config", "set", f"lint.max-chars.{field}", "4000"],
+            cwd=work,
+        )
     bead = sandbox.prepare(
         ["bd", "create", "add korrigieren",
          "--description", "add() soll addieren",
