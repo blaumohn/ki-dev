@@ -22,12 +22,14 @@ def write_guideline_config(root: Path) -> None:
     target.write_bytes((REPO / ".ki-dev/config.toml").read_bytes())
 
 
-def guideline_data(prefix: str) -> dict:
+def guideline_data(
+    prefix: str, phases: tuple[str, ...] = PHASES
+) -> dict:
     """Je Schritt ein task- und ein review-Abschnitt plus common;
     ``shared`` steht mehrfach in Listen und muss einmal erscheinen."""
     ids = ["common", "shared"] + [
         f"{phase}-{kind}"
-        for phase in PHASES
+        for phase in phases
         for kind in ("task", "review")
     ]
     return {
@@ -39,7 +41,7 @@ def guideline_data(prefix: str) -> dict:
                 "sections": [f"{phase}-task", "shared"]
                 + ([f"{phase}-review"] if turn != "write" else []),
             }
-            for phase in PHASES
+            for phase in phases
             for turn in ("write", "review", "again")
         },
         "sections": [
@@ -59,14 +61,18 @@ def guideline_data(prefix: str) -> dict:
     }
 
 
-def write_guidelines(root: Path) -> None:
+def write_guidelines(
+    root: Path, phases: tuple[str, ...] = PHASES
+) -> None:
     """Gültige Fixture-Quellen relativ zu ``root`` ablegen (JSON ist
-    gültiges YAML)."""
+    gültiges YAML); ``phases`` nennt die Abläufe mit Rollen."""
     write_guideline_config(root)
     for index, source in enumerate(SOURCES):
         target = root / source.path
         target.parent.mkdir(parents=True, exist_ok=True)
         target.write_text(
-            json.dumps(guideline_data(f"Q{index}"), ensure_ascii=False),
+            json.dumps(
+                guideline_data(f"Q{index}", phases), ensure_ascii=False
+            ),
             encoding="utf-8",
         )

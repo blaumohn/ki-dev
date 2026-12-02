@@ -11,6 +11,9 @@
 #   P.correction  Schreibagent behebt Befunde der Klasse fix
 #   P.decision    der Mensch entscheidet über einen Review-Befund
 #   P.blocked     Entscheidung über ein gemeldetes Schreibhindernis
+# Parameter einer Phase: next, again (Vorlage des erneuten Reviews) und
+# correction (Vorlage der Korrekturübergabe); jede Phase nennt sie
+# ausdrücklich unter [phase.template].
 # Die Korrekturschleife ist nur eine Rückkante
 # (P.review --fix--> P.correction --done--> P.review), keine eigene
 # Ebene. Ein Review endet mit PASS oder mit der stärksten Befundklasse
@@ -145,6 +148,10 @@ operation = [{ do = "turn" }]
 
 # Befund des Reviews an den Schreibagenten (Nachricht der Kante
 # review --fix--> correction); der Vorlauf überschreibt sie am Übergang.
+# Das flache Schema verlangt template neben context; die Vorlage der Phase
+# ([phase.template] correction) ersetzt den Eintrag. Die Kante
+# decision --correct--> correction verlangt @correction, daher wirkt er
+# nie als Vorgabe.
 [[pattern.review_core.state]]
 local = "correction"
 kind = "correction"
@@ -319,7 +326,7 @@ source = "decision"
 event = "correct"
 target = "correction"
 actions = ["count_round", "count_attempt", "reset_failed_corrections"]
-template = "decision-changes"
+template = "@correction"
 context = [
   { use = "decision_bead" }, { use = "next_steps" },
   { use = "control" }, { use = "attempt" },

@@ -15,7 +15,5 @@ Trenne belegte Befunde, Vermutungen und offene Fragen. Korrigiere frühere
 Vorbefunde ausdrücklich mit Begründung und Fundstelle. Schlage nötige
 Folge-Beads mit Titel, Anlass und Abnahmekriterien als Text vor.
 Ändere weder Code noch Belege oder Beads; lege keine Folge-Beads an.
-Auch nach Korrekturen gehört der vollständige, aktuelle Befund samt
-Vorschlägen in deine Antwort.
 
 Zum Schluss genau ein JSON-Objekt: {"feedback": "vollständiger Befund und Vorschläge"} (done); bei fehlender Voraussetzung {"event": "blocked", "feedback": "konkrete fehlende Voraussetzung"}. Das Feld feedback ist hier das Untersuchungsergebnis, auch wenn es keinen Diff gibt.${relay_answer}

@@ -5,12 +5,14 @@ from __future__ import annotations
 
 import copy
 import re
+from pathlib import Path
 
 import pytest
 
 from ki_dev.flow.model import (
     FlowError,
     load_flow,
+    load_flow_file,
     parse_flow,
     read_raw,
     with_pattern_catalog,
@@ -95,6 +97,56 @@ def test_phase_actors_default_and_override():
 def test_parameter_typos_are_visible(change, message):
     with pytest.raises(FlowError, match=re.escape(message)):
         parse_flow(_mutated(change))
+
+
+REPO = Path(__file__).resolve().parents[1]
+REAL_FLOWS = [
+    *(
+        (path.stem, load_flow)
+        for path in sorted((REPO / "src/ki_dev/flow").glob("*.toml"))
+    ),
+    *(
+        (str(path.relative_to(REPO)), load_flow_file)
+        for path in sorted((REPO / "workflows").glob("*/*.toml"))
+    ),
+]
+
+
+def _correction_templates(flow) -> dict[str, tuple[str, str]]:
+    """Je Korrekturzustand: Vorlage der Operation und der Kante
+    decision --correct--> correction."""
+    result = {}
+    for state in flow.states.values():
+        if state.kind != "correction":
+            continue
+        (operation,) = state.operations
+        decision = state.id.removesuffix(".correction") + ".decision"
+        (edge,) = flow.candidates(decision, "correct")
+        result[state.id] = (operation.template, edge.turn.template)
+    return result
+
+
+@pytest.mark.parametrize(
+    ("name", "loader"), REAL_FLOWS, ids=[n for n, _ in REAL_FLOWS]
+)
+def test_correction_state_and_decision_edge_share_the_template(
+    name, loader
+):
+    flow = loader(name if loader is load_flow else REPO / name)
+    expected = (
+        "correction-investigate" if name == "investigate"
+        else "decision-changes"
+    )
+    for state, templates in _correction_templates(flow).items():
+        assert templates == (expected, expected), state
+
+
+def test_phase_without_correction_template_fails_to_load():
+    raw = _mutated(
+        lambda r: r["phase"][0]["template"].pop("correction")
+    )
+    with pytest.raises(FlowError, match="template.correction fehlt"):
+        parse_flow(raw)
 
 
 def test_phase_needs_patterns():

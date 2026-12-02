@@ -1,0 +1,17 @@
+exit: 0
+--- stdout ---
+Empfänger: Untersuchungsrolle (bisherige Sitzung)
+Bead: x-1 - Titel [red]rot[/red]
+Starte keine Unter-Agenten.
+
+Review-Befund (decision, NEEDS_DECISION, None): Umfang?
+Bitte beheben. Auch nach Korrekturen gehört der vollständige, aktuelle Befund samt Vorschlägen in deine Antwort.
+
+Zum Schluss genau ein JSON-Objekt: {"feedback": "vollständiger Befund und Vorschläge"} (done); bei fehlender Voraussetzung {"event": "blocked", "feedback": "konkrete fehlende Voraussetzung"}. Der Mensch gibt es als Antwort dieses Zustands an ki-dev weiter.
+
+Die Entscheidung des Menschen steht im Bead; lies dessen aktuellen Stand vor der Korrektur.
+
+Hinweis für den Menschen: Zustand investigate.correction; Folgeschritte laut investigate.toml (Adapter manual, du trägst sie weiter):
+- blocked → investigate.blocked: Fehlende Voraussetzung oder Auftragswiderspruch: Entscheidung erforderlich
+- done → investigate.review: Bei manuellem Halt mit `ki-dev -f investigate resume RUN --answer ANTWORT_JSON` fortsetzen.
+--- stderr ---

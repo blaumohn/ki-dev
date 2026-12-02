@@ -42,6 +42,7 @@ next = "finished"
 write = "write"
 review = "review"
 again = "review"
+correction = "decision-changes"
 
 [phase.role]
 write = "worker"

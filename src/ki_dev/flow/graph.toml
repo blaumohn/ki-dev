@@ -29,6 +29,7 @@ next = "finished"
 write = "role-graph"
 review = "review-graph"
 again = "again-graph"
+correction = "decision-changes"
 
 [phase.context]
 write = [

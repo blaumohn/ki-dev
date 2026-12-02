@@ -1,0 +1,5 @@
+Empfänger: Review-Agent (bisherige, vom Schreibagenten getrennte Sitzung)
+Reviewziel: investigate
+Bead: ${bead}${no_subagents}
+
+Erneute Prüfung nach Korrekturen: Prüfe bei erneutem Review den vollständigen korrigierten Befund auch auf neue Abweichungen. ${rules} ${output} ${answer}

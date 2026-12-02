@@ -10,9 +10,8 @@ Abnahmekriterien des Beads und die referenzierten Belege. Lies Repo und
 Belege ausschließlich schreibgeschützt; ändere keine Beads. Prüfe
 Vollständigkeit, genaue Fundstellen, die Trennung von
 belegt und vermutet, ausdrücklich begründete Korrekturen von Vorbefunden
-sowie nachvollziehbare Vorschläge für Folge-Beads. Prüfe bei erneutem
-Review den vollständigen korrigierten Befund auch auf neue Abweichungen.
-Fehlt das Untersuchungsergebnis, benenne dies als Befund.
+sowie nachvollziehbare Vorschläge für Folge-Beads. Fehlt das
+Untersuchungsergebnis, benenne dies als Befund.
 ${rules}
 ${output}
 ${answer}

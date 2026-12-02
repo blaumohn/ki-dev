@@ -29,6 +29,7 @@ next = "finished"
 write = "role-map"
 review = "review-map"
 again = "again-map"
+correction = "decision-changes"
 
 [phase.context]
 write = [

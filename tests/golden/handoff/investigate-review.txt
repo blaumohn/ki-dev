@@ -1,0 +1,106 @@
+exit: 0
+--- stdout ---
+Schritt: review
+Reviewziel: investigate
+Bead: x-1 - Titel [red]rot[/red]
+Starte keine Unter-Agenten.
+
+Die Beads-ID ist im gemeinsamen Arbeitsbaum die Übergabe. Lies
+den Bead (`bd show BEAD_ID`), den Auftrag und
+den Arbeitsstand gezielt. Melde fehlende
+Voraussetzungen, statt zu raten.
+
+Rolle: Review-Agent in frischer, von der Untersuchungsrolle getrennter Sitzung.
+Prüfe den Befund aus der übergebenen Antwort gegen die Fragen und
+Abnahmekriterien des Beads und die referenzierten Belege. Lies Repo und
+Belege ausschließlich schreibgeschützt; ändere keine Beads. Prüfe
+Vollständigkeit, genaue Fundstellen, die Trennung von
+belegt und vermutet, ausdrücklich begründete Korrekturen von Vorbefunden
+sowie nachvollziehbare Vorschläge für Folge-Beads. Fehlt das
+Untersuchungsergebnis, benenne dies als Befund.
+Starte selbst keine Prüfwerkzeuge oder Folgemodelle; du hast keine automatische Autorität gegenüber dem Schreibagenten und schließt nichts automatisch.
+Ausgabe: PASS oder die stärkste Befundklasse.
+Am Ende als Antwort dieses Zustands genau ein JSON-Objekt: event ist das Urteil; requirement_ref ist immer vorhanden, bei fix "AC<n>", sonst null; detail ≤ 2000 Zeichen, sonst source (zuerst Kartierung) oder decision (Teilung) mit kurzem Urteil zum Laufzuschnitt.
+Befundklassen: decision = nur der Mensch kann entscheiden (NEEDS_DECISION); source = offene Frage, braucht eine neue Quelle (NEEDS_DECISION); fix = aus vorhandenen Quellen korrigierbar (CHANGES).
+Vorrang: decision > source > fix. Nenne je Befund seine Klasse.
+
+Rückmeldung des Schreibagenten (unbestätigte Aussage, nicht geprüft; kein Beleg, erst nach eigenem Urteil heranziehen):
+| Befund: A ist belegt (a.txt:1).
+
+Quellenreferenzen (unaufgelöst):
+- a.md#L1-L2
+- bd:k
+
+requirement_ref: AC1 (nummerierte Zeilen „N.“ in acceptance_criteria; ohne Nummerierung das ganze Feld).
+
+Hinweis für den Menschen: Zustand investigate.review; Folgeschritte laut investigate.toml (Adapter manual, du trägst sie weiter):
+- fix → investigate.correction: Befunde an die Untersuchungsrolle (bisherige Sitzung); vollständigen Befund in feedback zurückgeben
+- source → source: offene Fragen in einer Planungssitzung klären
+- decision → investigate.decision: du entscheidest: accept, correct oder source
+- PASS → finished: Befund und Vorschläge aus der Antwort auswerten; Folge-Beads legt der Mensch an
+
+LEITLINIEN (mitgeliefert; gesonderter Block nach der Übergabe)
+Diese Regeltexte gelten für diesen Schritt. Wende sie direkt
+an; lies ihre Quelldokumente dafür nicht erneut vollständig.
+Jeder Abschnitt nennt YAML-Quelle und Abschnitts-ID.
+
+--- .ki-dev/leitlinien/programmierleitlinie.de.yaml#common ---
+## Q0 common
+
+- Q0:common
+
+--- .ki-dev/leitlinien/programmierleitlinie.de.yaml#shared ---
+## Q0 shared
+
+- Q0:shared
+
+--- .ki-dev/leitlinien/programmierleitlinie.de.yaml#investigate-task ---
+## Q0 investigate-task
+
+- Q0:investigate-task
+
+--- .ki-dev/leitlinien/programmierleitlinie.de.yaml#investigate-review ---
+## Q0 investigate-review
+
+- Q0:investigate-review
+
+--- .ki-dev/leitlinien/technikleitlinie.de.yaml#common ---
+## Q1 common
+
+- Q1:common
+
+--- .ki-dev/leitlinien/technikleitlinie.de.yaml#shared ---
+## Q1 shared
+
+- Q1:shared
+
+--- .ki-dev/leitlinien/technikleitlinie.de.yaml#investigate-task ---
+## Q1 investigate-task
+
+- Q1:investigate-task
+
+--- .ki-dev/leitlinien/technikleitlinie.de.yaml#investigate-review ---
+## Q1 investigate-review
+
+- Q1:investigate-review
+
+--- .ki-dev/leitlinien/arbeitsregeln.de.yaml#common ---
+## Q2 common
+
+- Q2:common
+
+--- .ki-dev/leitlinien/arbeitsregeln.de.yaml#shared ---
+## Q2 shared
+
+- Q2:shared
+
+--- .ki-dev/leitlinien/arbeitsregeln.de.yaml#investigate-task ---
+## Q2 investigate-task
+
+- Q2:investigate-task
+
+--- .ki-dev/leitlinien/arbeitsregeln.de.yaml#investigate-review ---
+## Q2 investigate-review
+
+- Q2:investigate-review
+--- stderr ---

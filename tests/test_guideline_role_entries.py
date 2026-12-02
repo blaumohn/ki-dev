@@ -73,6 +73,16 @@ def _turn_keys(phase):
     return sorted(keys - {None})
 
 
+def _guideline_turn_keys(phase):
+    """Turns mit Leitlinien im Kontext (Regel von guideline_choice)."""
+    keys = {
+        t.key
+        for t in declared_turns(load_flow(phase))
+        if "guidelines" in t.context
+    }
+    return sorted(keys - {None})
+
+
 def _selected_ids(turn):
     selected = select_guidelines(load_guidelines(REPO), turn)
     return tuple(
@@ -83,7 +93,7 @@ def _selected_ids(turn):
 
 @pytest.mark.parametrize(
     ("phase", "turn"),
-    [(p, t) for p in _EXPECTED for t in _turn_keys(p)],
+    [(p, t) for p in _EXPECTED for t in _guideline_turn_keys(p)],
 )
 def test_turn_selects_exactly_its_entries(phase, turn):
     assert turn.startswith(f"{phase}.")
@@ -95,7 +105,8 @@ def test_turn_selects_exactly_its_entries(phase, turn):
 def test_every_phase_declares_write_review_and_again():
     for phase in ("graph", "materialize", "implement"):
         assert _turn_keys(phase) == [
-            f"{phase}.again", f"{phase}.review", f"{phase}.write",
+            f"{phase}.again", f"{phase}.correction",
+            f"{phase}.review", f"{phase}.write",
         ]
 
 
@@ -119,7 +130,7 @@ def test_examples_and_unassigned_entries_reach_no_planning_turn():
 
 @pytest.mark.parametrize(
     ("phase", "turn"),
-    [(p, t) for p in FLOWS for t in _turn_keys(p)],
+    [(p, t) for p in FLOWS for t in _guideline_turn_keys(p)],
 )
 def test_block_has_no_page_markup(phase, turn):
     selected = select_guidelines(load_guidelines(REPO), turn)

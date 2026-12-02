@@ -1,0 +1,7 @@
+Empfänger: Untersuchungsrolle (bisherige Sitzung)
+Bead: ${bead}${no_subagents}
+
+Review-Befund (${event}, ${judgement}, ${ref}): ${detail}
+Bitte beheben. Auch nach Korrekturen gehört der vollständige, aktuelle Befund samt Vorschlägen in deine Antwort.
+
+Zum Schluss genau ein JSON-Objekt: {"feedback": "vollständiger Befund und Vorschläge"} (done); bei fehlender Voraussetzung {"event": "blocked", "feedback": "konkrete fehlende Voraussetzung"}.${relay_answer}
