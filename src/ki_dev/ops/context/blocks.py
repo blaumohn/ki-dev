@@ -119,16 +119,15 @@ def _finding_classes(turn: TurnInput) -> list[str]:
 
 
 def finding_class_lines(flow: Flow) -> list[str]:
-    """Befundklassen für Review-Rollen, in Vorrangreihenfolge."""
+    """Klassenzeile für Review-Rollen, stärkste Klasse zuerst."""
     classes = flow.finding_classes
     parts = [
         f"{name} = {classes[name].text} ({classes[name].verdict})"
         for name in flow.priority
     ]
     return [
-        "Befundklassen: " + "; ".join(parts) + ".",
-        f"Vorrang: {' > '.join(flow.priority)}. "
-        "Nenne je Befund seine Klasse.",
+        "Befundklassen, stärkste zuerst: " + "; ".join(parts) + ". "
+        "Nenne je Befund seine Klasse."
     ]
 
 

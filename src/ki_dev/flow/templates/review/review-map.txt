@@ -14,5 +14,5 @@ Widersprüche und offene Fragen; werte eine erfundene
 Entscheidung der Karte als Befund. Unentscheidbare Konflikte
 gehen an den Menschen.
 ${rules}
-${output} Je Befund Klasse, Quellenbezug, konkrete Abweichung und betroffener Abschnitt.
+${output} Je Befund Quellenbezug, konkrete Abweichung und betroffener Abschnitt.
 ${answer}

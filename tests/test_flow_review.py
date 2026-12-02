@@ -110,7 +110,8 @@ def test_every_handoff_ends_with_its_flow_hint(state):
     assert text.rstrip().endswith(
         "\n".join(next_step_lines(phase_flow(state).flow, state, "x-1"))
     )
-    assert ("Befundklassen:" in text) is (state in REVIEW_STATES)
+    marker = "Befundklassen, stärkste zuerst:"
+    assert (marker in text) is (state in REVIEW_STATES)
 
 
 @pytest.mark.parametrize("phase", WRITE_STATES)

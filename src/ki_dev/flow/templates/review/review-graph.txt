@@ -15,5 +15,5 @@ unbeauftragte Umfangserweiterung oder stillschweigende
 Entscheidung vorliegt. Unentscheidbare Konflikte gehen an den
 Menschen.
 ${rules}
-${output} Je Befund Klasse, Quellenbezug, konkrete Abweichung und betroffener Vorgang.
+${output} Je Befund Quellenbezug, konkrete Abweichung und betroffener Vorgang.
 ${answer}

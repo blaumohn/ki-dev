@@ -88,4 +88,5 @@ def test_declared_order_drives_the_rendered_order():
     text = render_handoff(issue, "implement.review", flow=other,
         relay=True,
     )
-    assert text.index("requirement_ref:") < text.index("Befundklassen:")
+    marker = "Befundklassen, stärkste zuerst:"
+    assert text.index("requirement_ref:") < text.index(marker)

@@ -92,3 +92,35 @@ def test_partial_run_offers_no_pass():
     assert VERDICT not in handoff
     assert "PASS oder" not in handoff
     assert handoff.count("stärkste Befundklasse") == 1
+
+
+@pytest.mark.parametrize(("flow_name", "state"), REVIEW_STATES, ids=IDS)
+def test_class_order_stands_once_in_class_line(flow_name, state):
+    handoff = render_base_handoff(ISSUE, state, relay=False)
+    flow = load_flow(flow_name)
+    assert "Vorrang" not in handoff
+    assert " > ".join(flow.priority) not in handoff
+    assert handoff.count("stärkste zuerst") == 1
+    (line,) = [
+        line for line in handoff.splitlines()
+        if line.startswith("Befundklassen, stärkste zuerst:")
+    ]
+    positions = [line.index(f"{name} = ") for name in flow.priority]
+    assert positions == sorted(positions)
+    for name in flow.priority:
+        assert line.count(f"{name} = ") == 1
+
+
+@pytest.mark.parametrize(("_flow", "state"), REVIEW_STATES, ids=IDS)
+def test_verdict_wording_only_in_verdict_rule(_flow, state):
+    handoff = render_base_handoff(ISSUE, state, relay=False)
+    rest = _outside(handoff, VERDICT)
+    assert "PASS oder" not in rest
+    assert "Vorrang" not in rest
+
+
+@pytest.mark.parametrize(("_flow", "state"), REVIEW_STATES, ids=IDS)
+def test_class_duty_per_finding_stands_once(_flow, state):
+    handoff = render_base_handoff(ISSUE, state, relay=False)
+    assert handoff.count("Nenne je Befund seine Klasse") == 1
+    assert "Je Befund Klasse" not in handoff
