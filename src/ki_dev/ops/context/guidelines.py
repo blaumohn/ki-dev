@@ -75,8 +75,8 @@ _SINGLE_LINE_SCHEMA = {
     "type": "string",
     "pattern": r"^[^\r\n]*\S[^\r\n]*$",
 }
-_ID_SCHEMA = {"type": "string", "pattern": r"^[a-z0-9][a-z0-9-]*$"}
-_ID_LIST_SCHEMA = {"type": "array", "items": _ID_SCHEMA}
+ID_SCHEMA = {"type": "string", "pattern": r"^[a-z0-9][a-z0-9-]*$"}
+_ID_LIST_SCHEMA = {"type": "array", "items": ID_SCHEMA}
 _PAGE_CLASS_SCHEMA = {"type": "string", "pattern": r"^[a-z][a-z0-9-]*$"}
 _ROLE_NAME_SCHEMA = {
     "type": "string", "pattern": r"^[a-z_]+\.[a-z_]+$"
@@ -95,7 +95,7 @@ _SECTION_SCHEMA = {
     "additionalProperties": False,
     "required": ["id", "text"],
     "properties": {
-        "id": _ID_SCHEMA,
+        "id": ID_SCHEMA,
         "text": NONEMPTY_TEXT_SCHEMA,
         "page_class": _PAGE_CLASS_SCHEMA,
     },
@@ -192,7 +192,7 @@ def _reason(error: ValidationError) -> str:
         return f"Pflichtfeld {', '.join(missing)} fehlt"
     if error.validator == "additionalProperties":
         return "unbekanntes Feld"
-    if error.schema is _ID_SCHEMA:
+    if error.schema is ID_SCHEMA:
         return "ungültige Abschnitts-ID (erlaubt: a-z, 0-9, -)"
     if error.schema is _PAGE_CLASS_SCHEMA:
         return "ungültige Seitenklasse (erlaubt: a-z, 0-9, -)"

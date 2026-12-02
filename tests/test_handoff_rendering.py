@@ -105,7 +105,8 @@ def _review_rendering(*issues, criteria_checks=None):
     section = GuidelineSection("q.yaml", "regel", "Regel")
     return Rendering(
         lambda: next(reads), flow, load_package_ops(flow),
-        lambda _: (section,), criteria_checks=criteria_checks,
+        lambda _turn, _issue: (section,),
+        criteria_checks=criteria_checks,
         checks=CheckList("Profil", ()),
     )
 

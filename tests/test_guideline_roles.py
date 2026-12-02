@@ -10,6 +10,7 @@ from typer import Exit
 from ki_dev.flow.model import load_flow, parse_flow, read_raw
 from ki_dev.flow.templates import lines as lines_of
 from ki_dev.handoff.boundary import guideline_choice
+from ki_dev.ops.context.bead_input import BeadInput
 from ki_dev.ops.context.blocks import state_turn
 from ki_dev.ops.context.contract import TEXTS
 from ki_dev.ops.context.guidelines import (
@@ -109,7 +110,9 @@ def test_implement_roles_select_fixed_ids(
 ):
     monkeypatch.chdir(REPO)
     flow = load_flow("implement")
-    selected = guideline_choice(flow)(state_turn(flow, state))
+    selected = guideline_choice(flow, BeadInput())(
+        state_turn(flow, state), BeadInput()
+    )
     assert selected == select_guidelines(load_guidelines(REPO), role)
     assert selected
 
@@ -184,7 +187,7 @@ def test_unknown_turn_at_the_guideline_boundary(
     (tmp_path / SOURCE.path).write_text(json.dumps(data))
     monkeypatch.chdir(tmp_path)
     with pytest.raises(Exit) as caught:
-        guideline_choice(load_flow("implement"))
+        guideline_choice(load_flow("implement"), BeadInput())
     assert caught.value.exit_code == 2
     err = capsys.readouterr().err
     assert str(SOURCE.path) in err
@@ -231,15 +234,15 @@ def test_roles_follow_each_phase_and_template_key(
         (tmp_path / source.path).write_text(json.dumps(data))
     monkeypatch.chdir(tmp_path)
     # Der Start ändert die Zuordnung anderer Zustände nicht.
-    choose = guideline_choice(replace(flow, start="beta"))
-    assert _ids(choose(state_turn(flow, "alpha"))) == [
+    choose = guideline_choice(replace(flow, start="beta"), BeadInput())
+    assert _ids(choose(state_turn(flow, "alpha"), BeadInput())) == [
         "common", "shared", "graph-task",
     ]
-    assert choose(state_turn(flow, "alpha.review")) == ()
-    assert _ids(choose(state_turn(flow, "beta"))) == [
+    assert choose(state_turn(flow, "alpha.review"), BeadInput()) == ()
+    assert _ids(choose(state_turn(flow, "beta"), BeadInput())) == [
         "common", "shared", "map-task",
     ]
-    assert choose(state_turn(flow, "beta.review")) == ()
+    assert choose(state_turn(flow, "beta.review"), BeadInput()) == ()
 
 
 @pytest.mark.parametrize("review", [False, True])
@@ -320,7 +323,7 @@ def test_edge_turn_selects_its_own_role(tmp_path, monkeypatch):
     )
     rendering = Rendering(
         lambda: issue, flow, load_package_ops(flow),
-        guideline_choice(flow),
+        guideline_choice(flow, BeadInput()),
     )
     text = rendering.text(
         edge.target, {}, [edge], guards=frozenset(), relay=True,
@@ -364,7 +367,7 @@ def test_again_handoff_ends_with_again_block(
     )
     rendering = Rendering(
         lambda: issue, flow, load_package_ops(flow),
-        guideline_choice(flow),
+        guideline_choice(flow, BeadInput()),
     )
     text = rendering.text(
         f"{phase}.review", {}, [edge], guards=frozenset(), relay=True,

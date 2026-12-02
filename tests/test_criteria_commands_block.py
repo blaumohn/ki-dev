@@ -67,7 +67,7 @@ def _rendering(*issues, checks=PROFILE, limit=None) -> Rendering:
     section = GuidelineSection("q.yaml", "regel", "Regel")
     return Rendering(
         lambda: next(reads), flow, load_package_ops(flow),
-        lambda _: (section,), limit, checks=checks,
+        lambda _turn, _issue: (section,), limit, checks=checks,
     )
 
 

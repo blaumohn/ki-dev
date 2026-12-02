@@ -245,7 +245,8 @@ def project_turn(
     flow = load_flow_file(path)
     return step_output(
         Request(bead, state, answers, preflight),
-        flow, load_package_ops(flow), guideline_choice(flow),
+        flow, load_package_ops(flow),
+        guideline_choice(flow, BeadInput()),
     )
 
 

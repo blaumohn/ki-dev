@@ -8,6 +8,7 @@ from typer import Exit
 
 from ki_dev.flow.model import load_flow
 from ki_dev.handoff.boundary import guideline_choice
+from ki_dev.ops.context.bead_input import BeadInput
 from ki_dev.ops.context.guideline_config import (
     GuidelineConfigError,
     guideline_sources_from,
@@ -90,7 +91,7 @@ def test_guideline_boundary_missing_config_exits_1(
         _config(tmp_path, text)
     monkeypatch.chdir(tmp_path)
     with pytest.raises(Exit) as caught:
-        guideline_choice(load_flow("implement"))
+        guideline_choice(load_flow("implement"), BeadInput())
     assert caught.value.exit_code == 1
     err = capsys.readouterr().err
     assert ".ki-dev/config.toml" in err
@@ -151,6 +152,9 @@ def test_without_guideline_block_does_not_read_config(
     assert all("guidelines" not in turn.context
                for turn in declared_turns(flow))
     monkeypatch.chdir(tmp_path)
-    choice = guideline_choice(flow)
+    choice = guideline_choice(flow, BeadInput())
     assert not (tmp_path / ".ki-dev/config.toml").exists()
-    assert all(choice(turn) == () for turn in declared_turns(flow))
+    assert all(
+        choice(turn, BeadInput()) == ()
+        for turn in declared_turns(flow)
+    )

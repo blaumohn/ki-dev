@@ -66,7 +66,9 @@ def make_run(tmp_path, answer, *, phase="implement", changed=False):
     )
     rendering = Rendering(
         lambda: issue, flow, ops,
-        lambda _turn: (GuidelineSection("test", "common", "Regel"),),
+        lambda _turn, _issue: (
+            GuidelineSection("test", "common", "Regel"),
+        ),
         checks=TEST_CHECKS,
     )
     dispatch = Dispatch(

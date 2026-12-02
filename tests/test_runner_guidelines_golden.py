@@ -15,6 +15,7 @@ from ki_dev.cli import main
 from ki_dev.flow.model import load_flow
 from ki_dev.handoff.boundary import guideline_choice
 from ki_dev.ops.checks import preflight_output
+from ki_dev.ops.context.bead_input import BeadInput
 from ki_dev.ops.context.blocks import state_turn
 from ki_dev.ops.context.guidelines import (
     render_guideline_block,
@@ -247,7 +248,7 @@ def test_missing_entry_at_the_guideline_boundary(
     )
     monkeypatch.chdir(tmp_path)
     with pytest.raises(Exit) as caught:
-        guideline_choice(load_flow("implement"))
+        guideline_choice(load_flow("implement"), BeadInput())
     assert caught.value.exit_code == 2
     err = capsys.readouterr().err
     broken = SOURCES[0 if only is None else only]
@@ -267,9 +268,9 @@ def test_explicitly_empty_entry_counts_as_present(
 
     _write_sources(tmp_path, empty)
     monkeypatch.chdir(tmp_path)
-    choose = guideline_choice(load_flow("implement"))
+    choose = guideline_choice(load_flow("implement"), BeadInput())
     turn = state_turn(load_flow("implement"), "implement.review")
-    assert choose(turn) == ()
+    assert choose(turn, BeadInput()) == ()
 
 
 def test_turn_without_guidelines_needs_no_entry(tmp_path, monkeypatch):
@@ -290,7 +291,7 @@ def test_turn_without_guidelines_needs_no_entry(tmp_path, monkeypatch):
 
     _write_sources(tmp_path, drop)
     monkeypatch.chdir(tmp_path)
-    guideline_choice(flow)
+    guideline_choice(flow, BeadInput())
 
 
 def test_no_sources_keeps_the_empty_block(tmp_path, monkeypatch):
@@ -299,8 +300,8 @@ def test_no_sources_keeps_the_empty_block(tmp_path, monkeypatch):
     config.write_text("[guidelines]\nsources = []\n")
     monkeypatch.chdir(tmp_path)
     flow = load_flow("implement")
-    choose = guideline_choice(flow)
-    chosen = choose(state_turn(flow, "implement.review"))
+    choose = guideline_choice(flow, BeadInput())
+    chosen = choose(state_turn(flow, "implement.review"), BeadInput())
     assert chosen == ()
     assert render_guideline_block(chosen).strip() == (
         "LEITLINIEN: keine (Repo deklariert keine Quellen)"
@@ -317,4 +318,4 @@ def test_shipped_flows_load_with_repository_guidelines(
     name, monkeypatch
 ):
     monkeypatch.chdir(REPO)
-    guideline_choice(load_flow(name))
+    guideline_choice(load_flow(name), BeadInput())

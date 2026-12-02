@@ -21,8 +21,9 @@ from ki_dev.ops.context.checks import CheckList
 from ki_dev.ops.context.guidelines import GuidelineSection
 from ki_dev.ops.context.turn_input import MissingTurnData, TurnInput
 
-Guidelines = Callable[[Turn], Sequence[GuidelineSection]]
-"""Leitlinien des gerenderten Turns (Zustand oder Kante)."""
+Guidelines = Callable[[Turn, BeadInput], Sequence[GuidelineSection]]
+"""Leitlinien des gerenderten Turns (Zustand oder Kante) für den
+gelesenen Vorgang."""
 
 
 class InputMissingError(ValueError):
@@ -94,7 +95,7 @@ class Rendering:
             subagents_locked=subagents_locked,
             attempt=attempt,
             guidelines=(
-                self.guidelines(turn)
+                self.guidelines(turn, issue)
                 if "guidelines" in turn.context
                 else ()
             ),

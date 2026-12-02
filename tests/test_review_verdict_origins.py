@@ -142,7 +142,7 @@ def _run(tmp_path, answers):
     ops = package_ops(flow)
     rendering = Rendering(
         lambda: ISSUE, flow, load_package_ops(flow),
-        lambda _: (), checks=CheckList("Profil", ()),
+        lambda _turn, _issue: (), checks=CheckList("Profil", ()),
     )
     handed = {}
 

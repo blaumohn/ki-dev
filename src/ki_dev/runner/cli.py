@@ -304,7 +304,7 @@ def _runner(
     package = Package.create(flow, ops, call, params=profile.params)
     rendering = Rendering(
         partial(read_issue, issue.id, Path.cwd()), flow, ops,
-        guideline_choice(flow),
+        guideline_choice(flow, issue),
         load_base_max_chars(Path.cwd()),
         criteria_checks=criteria_checks(
             flow, lambda: resolve_checks().config.checks,

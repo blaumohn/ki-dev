@@ -8,7 +8,7 @@ bei den Aufrufern.
 
 from __future__ import annotations
 
-from collections.abc import Collection, Iterable
+from collections.abc import Collection, Iterable, Mapping
 from dataclasses import dataclass
 from functools import cache
 
@@ -25,6 +25,15 @@ from ki_dev.review_decision import (
 
 
 @dataclass(frozen=True)
+class GuidelineLevel:
+    """Leitlinienauswahl eines Beads je Quelle: ``choice`` bildet den
+    YAML-Pfad der Quelle auf ``(add, remove)`` ab."""
+
+    bead_id: str
+    choice: Mapping[str, tuple[tuple[str, ...], tuple[str, ...]]]
+
+
+@dataclass(frozen=True)
 class BeadInput:
     """Normalisierte Bead-Rohwerte; Typen prüft validate_bead_input."""
 
@@ -36,6 +45,7 @@ class BeadInput:
     source_refs: object = None
     epic_context: tuple[tuple[str, str], ...] = ()
     parent_ids: tuple[str, ...] = ()
+    guideline_levels: tuple[GuidelineLevel, ...] = ()
 
 
 class BeadInputInvalidError(ValueError):
