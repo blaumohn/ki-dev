@@ -67,7 +67,10 @@ def test_answer_to_a_removed_notes_question_is_a_contract_error():
         ReviewContractError,
         match="answers.open_notes: unbekanntes Feld",
     ):
-        parse_verdict(value, IMPLEMENT, detail_limit=LIMIT)
+        parse_verdict(
+            value, IMPLEMENT, detail_limit=LIMIT,
+            state="implement.review",
+        )
 
 
 def test_question_without_text_is_a_flow_error():
@@ -97,6 +100,7 @@ def test_verdict_carries_answers_and_observations():
         _core(observations=["NaN geht durch"]),
         IMPLEMENT,
         detail_limit=LIMIT,
+        state="implement.review",
     )
     assert verdict.observations == ("NaN geht durch",)
     assert set(verdict.answers) == set(QUESTIONS)
@@ -141,7 +145,9 @@ def test_flow_without_questions_does_not_know_the_fields():
     with pytest.raises(
         ReviewContractError, match="observations: unbek"
     ):
-        parse_verdict(value, MAP, detail_limit=LIMIT)
+        parse_verdict(
+            value, MAP, detail_limit=LIMIT, state="map.review"
+        )
 
 
 def test_observation_keeps_the_event():
@@ -192,8 +198,12 @@ def test_cli_schema_leaves_the_field_rules_to_ki_dev():
 
 
 def test_cli_schema_does_not_change_the_contract_schema():
-    assert "allOf" not in cli_schema(IMPLEMENT, LIMIT)
-    assert "allOf" in review_schema(IMPLEMENT, detail_limit=LIMIT)
+    assert "allOf" not in cli_schema(
+        IMPLEMENT, LIMIT, "implement.review"
+    )
+    assert "allOf" in review_schema(
+        IMPLEMENT, detail_limit=LIMIT, state="implement.review"
+    )
 
 
 def _bead(**over) -> dict:

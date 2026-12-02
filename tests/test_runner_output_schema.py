@@ -80,7 +80,7 @@ def test_package_passes_schema_and_access_to_executor(
     assert writing.output_schema == schemas["implement"]
     assert reviewing.access == Access.READ
     assert reviewing.output_schema == cli_schema(
-        flow, LIMIT
+        flow, LIMIT, "implement.review"
     )
     assert reviewing.session_id == "recorded"
     assert writing.workdir == reviewing.workdir == project

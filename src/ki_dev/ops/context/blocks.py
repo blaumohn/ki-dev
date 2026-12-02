@@ -100,11 +100,11 @@ FIELDS: dict[str, Callable[[TurnInput], object]] = {
     "detail": _detail,
     "reason": lambda turn: _detail(turn) or "ohne Begründung",
     "answers_form": lambda turn: ", ".join(
-        f'"{name}": "…"' for name in turn.flow.review_questions
+        f'"{name}": "…"' for name in turn.flow.questions_for(turn.state)
     ),
     "questions": lambda turn: "\n".join(
-        f"- {name}: {question}"
-        for name, question in turn.flow.review_questions.items()
+        f"- {n}: {q}"
+        for n, q in turn.flow.questions_for(turn.state).items()
     ),
 }
 """Platzhalter der Vorlagen, je Name aus der Vorlage."""

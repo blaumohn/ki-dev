@@ -25,7 +25,7 @@ FINDINGS = {
 def _parse(raw):
     return parse_planning_answer(
         raw, FLOW, ["AC1", "AC2"], CONTROL_SCHEMA, lambda *_: None,
-        detail_limit=LIMIT,
+        detail_limit=LIMIT, state="implement.review",
     ).verdict
 
 

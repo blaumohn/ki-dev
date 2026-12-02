@@ -83,6 +83,10 @@ class Operation:
     """``"fresh"``: jeder Aufruf beginnt eine neue Sitzung der Rolle;
     ohne Angabe gilt eine Sitzung je Rolle und Lauf."""
 
+    questions: tuple[str, ...] | None = None
+    """Auswahl aus ``Flow.review_questions`` für die Übergabe dieses
+    Zustands; ``None`` = keine Angabe, es gelten alle Fragen."""
+
     @property
     def turn(self) -> Turn | None:
         """Die Übergabe dieser Operation (``None`` ohne Vorlage)."""
@@ -154,9 +158,10 @@ class Flow:
     """Wirkung von PASS für den Reviewer; nur Abläufe mit
     Befundklassen tragen sie."""
     review_questions: Mapping[str, str] = field(default_factory=dict)
-    """Prüffragen des Reviews (id → Text): jede Antwort beantwortet
-    alle (Feld ``answers``), dazu ``observations``; ohne Einträge
-    kennt der Vertrag beide Felder nicht."""
+    """Katalog der Prüffragen (id → Text); welche Fragen eine Übergabe
+    stellt und ihre Antwort beantwortet (Feld ``answers``, dazu
+    ``observations``), sagt :meth:`questions_for`; ohne Fragen kennt
+    der Vertrag beide Felder nicht."""
     criteria_markers: tuple[str, ...] = ()
     """Marken (``[error]``), von denen die Abnahmekriterien eines
     Auftrags beim Lesen des Beads je mindestens eine tragen müssen."""
@@ -234,6 +239,19 @@ class Flow:
             raise FlowError(
                 f"unbekannter Zustand: {state}"
             ) from None
+
+    def questions_for(self, state: str) -> Mapping[str, str]:
+        """Prüffragen der Übergabe von ``state`` in Katalogreihenfolge;
+        ohne Auswahl an der Operation der ganze Katalog. Die einzige
+        Ableitung „Fragen eines Zustands“."""
+        for operation in self.state(state).operations:
+            if operation.questions is not None:
+                return {
+                    name: text
+                    for name, text in self.review_questions.items()
+                    if name in operation.questions
+                }
+        return self.review_questions
 
     # --- Review-Vokabular: PASS und die Befundklassen ---------------
 

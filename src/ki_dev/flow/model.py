@@ -354,12 +354,12 @@ def _operation(item: dict, roles: dict, where: str) -> Operation:
         tuple(item.get("cond", ())),
         item.get("template"),
         tuple(use["use"] for use in item.get("context", ())),
-        item.get("repeatable", False),
-        item.get("failure"),
+        item.get("repeatable", False), item.get("failure"),
         tuple(item.get("require", ())),
         resolve_role(item.get("role"), roles, where),
         tuple(item.get("input", {}).items()),
         item.get("turn_key"), item.get("session"),
+        None if "questions" not in item else tuple(item["questions"]),
     )
 
 

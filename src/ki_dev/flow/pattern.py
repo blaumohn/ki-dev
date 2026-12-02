@@ -17,9 +17,10 @@ Namensregeln, ohne Ausdrücke in Strings:
   Ereignis) für die Kanten ohne eigenen Hinweis im Muster (so behält
   eine zweite Kante desselben Ereignisses, etwa PASS bei geändertem
   Stand, ihren Hinweis).
-- ``template``, ``context``, ``require``, ``input`` und ``role`` der
-  Phase setzen je lokalem Zustand Rollenvorlage, Kontextbausteine,
-  benötigte Bead-Felder, benötigte Laufdaten mit Herkunft und Rolle
+- ``template``, ``context``, ``require``, ``questions``, ``input`` und
+  ``role`` der Phase setzen je lokalem Zustand Rollenvorlage,
+  Kontextbausteine, benötigte Bead-Felder, gewählte Prüffragen (IDs aus
+  ``[review_question]``), benötigte Laufdaten mit Herkunft und Rolle
   seiner einzigen Operation (der Übergabe); so trägt jede Phase ihre
   Übergabe als Daten. Die Herkunft einer Eingabe (``input`` der Phase
   oder einer Kante) nennt einen lokalen oder globalen Zustand.
@@ -162,6 +163,9 @@ def _instantiate(
     for local in operations:
         if local not in locals_:
             raise PatternError(f"{label}: operation.{local}: unbekannt")
+    for local in phase.get("questions", {}):
+        if local not in locals_:
+            raise PatternError(f"{label}: questions.{local}: unbekannt")
     for local in turns:
         if local not in locals_ and local not in referenced:
             raise PatternError(
@@ -211,9 +215,10 @@ def _turns(
     entry: str,
 ) -> dict[str, dict[str, object]]:
     """Übergabe-Parameter je lokalem Zustand (template, context,
-    require, input, role); die Herkunft der Eingaben aufgelöst."""
+    require, questions, input, role); die Herkunft der Eingaben
+    aufgelöst."""
     turns: dict[str, dict[str, object]] = {}
-    for key in ("template", "context", "require", "role"):
+    for key in ("template", "context", "require", "questions", "role"):
         for local, value in dict(phase.get(key, {})).items():
             if key == "role":
                 resolve_role(

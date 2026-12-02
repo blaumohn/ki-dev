@@ -15,6 +15,16 @@ _OPS = rf"^({_LOCAL}|[a-z_]+(\.[a-z_]+)*)$"
 _ID = {"type": "string", "pattern": r"^[a-z_]+(\.[a-z_]+)?$"}
 _NAME = {"type": "string", "pattern": r"^[A-Za-z_]+$"}
 _NAMES = {"type": "array", "uniqueItems": True, "items": _NAME}
+# Prüffrage-ID: eine Regel für die Schlüssel von ``[review_question]``
+# und die Einträge der Auswahl; ob eine gewählte ID im Katalog steht,
+# prüft validation.
+_QUESTION_ID = {"type": "string", "pattern": r"^[A-Za-z0-9_]+$"}
+_QUESTION_IDS = {
+    "type": "array",
+    "minItems": 1,
+    "uniqueItems": True,
+    "items": _QUESTION_ID,
+}
 _TEMPLATE = {"type": "string", "pattern": r"^[a-z]+(-[a-z]+)*$"}
 def _input_origin(origin: dict) -> dict:
     return {"oneOf": [origin, {
@@ -145,6 +155,7 @@ _SCHEMA = {
         "review_question": {
             "type": "object",
             "minProperties": 1,
+            "propertyNames": _QUESTION_ID,
             "additionalProperties": {
                 "type": "object",
                 "required": ["text"],
@@ -187,6 +198,7 @@ _SCHEMA = {
                                 "session": {},
                                 "context": _CONTEXT,
                                 "require": _NAMES,
+                                "questions": _QUESTION_IDS,
                                 "input": _INPUTS,
                                 "role": _NAME,
                                 "repeatable": {"type": "boolean"},

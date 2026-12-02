@@ -149,7 +149,7 @@ def test_real_claude_answer_passes_the_contract(name, observations):
     value["answers"] = dict.fromkeys(FLOW.review_questions, "geprüft")
     answer = parse_planning_answer(
         json.dumps(value), FLOW, ["AC1"], CONTROL_SCHEMA,
-        lambda *_: None, detail_limit=LIMIT,
+        lambda *_: None, detail_limit=LIMIT, state="implement.review",
     )
     assert answer.verdict.event == "PASS"
     assert tuple(answer.extras["observations"]) == observations
@@ -168,7 +168,7 @@ def test_real_codex_answer_passes_the_contract(name, observations):
     value["answers"] = dict.fromkeys(FLOW.review_questions, "geprüft")
     answer = parse_planning_answer(
         json.dumps(value), FLOW, ["AC1"], CONTROL_SCHEMA,
-        lambda *_: None, detail_limit=LIMIT,
+        lambda *_: None, detail_limit=LIMIT, state="implement.review",
     )
     assert answer.verdict.event == "PASS"
     assert tuple(answer.extras["observations"]) == observations

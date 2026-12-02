@@ -11,6 +11,7 @@ from ki_dev.flow.contract import (
     WAIT_KIND,
     Flow,
     FlowError,
+    Operation,
     State,
     Transition,
 )
@@ -126,6 +127,7 @@ def _check_operations(flow: Flow, where: str) -> None:
             )
             if op.template is not None:
                 _require_template(flow, op.template, label)
+            _check_questions(flow, op, label)
             for name, origin in op.inputs:
                 if isinstance(origin, dict):
                     origin = origin["from"]
@@ -143,6 +145,15 @@ def _check_operations(flow: Flow, where: str) -> None:
                 raise FlowError(
                     f"{label}: ohne cond nur als letzte Operation"
                 )
+
+
+def _check_questions(flow: Flow, op: Operation, label: str) -> None:
+    """Jede gewählte Prüffrage steht im Katalog ``review_question``."""
+    for index, name in enumerate(op.questions or ()):
+        if name not in flow.review_questions:
+            raise FlowError(
+                f"{label}.questions.{index}: Prüffrage {name} unbekannt"
+            )
 
 
 def _check_answer_schema(flow: Flow, state: State, where: str) -> None:

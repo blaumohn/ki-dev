@@ -10,6 +10,7 @@ from ki_dev.flow.schema import (
     _INPUTS,
     _NAME,
     _NAMES,
+    _QUESTION_IDS,
     _SCHEMA,
     _TEMPLATE,
     _TEXT,
@@ -105,6 +106,10 @@ _PATTERN_SCHEMA = {
                     "require": {
                         "type": "object",
                         "additionalProperties": _NAMES,
+                    },
+                    "questions": {
+                        "type": "object",
+                        "additionalProperties": _QUESTION_IDS,
                     },
                     "input": {
                         "type": "object",
