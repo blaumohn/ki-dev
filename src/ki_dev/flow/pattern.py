@@ -294,12 +294,43 @@ def _transition(
     template = str(item.get("template", ""))
     if template.startswith(REFERENCE):
         name = template.removeprefix(REFERENCE)
+        _template_inputs(
+            transition, item, phase, name, locals_, globals_, label,
+            entry,
+        )
         named = dict(phase.get("template", {}))
         if name not in named:
             raise PatternError(f"{label}: template.{name} fehlt")
         transition["template"] = named[name]
         transition["turn_key"] = f"{phase_id}.{name}"
     return transition
+
+
+def _template_inputs(
+    transition: dict,
+    item: Mapping,
+    phase: Mapping[str, object],
+    name: str,
+    locals_: list[str],
+    globals_: list[str],
+    label: str,
+    entry: str,
+) -> None:
+    """``[phase.input] NAME`` für eine Kantenvorlage, die kein lokaler
+    Zustand ist (``@again``): Eingaben der Kante. Eine Kante mit
+    eigenen ``input`` hat keinen stillen Vorrang."""
+    declared = dict(phase.get("input", {})).get(name)
+    if declared is None or name in locals_:
+        return
+    if "input" in item:
+        raise PatternError(
+            f"{label}: input.{name} und input der Kante "
+            f"{item['source']} --{item['event']}-->"
+        )
+    transition["input"] = _origins(
+        phase, declared, locals_, globals_, f"{label}: input.{name}",
+        entry,
+    )
 
 
 def _check_overrides(

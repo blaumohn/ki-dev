@@ -38,8 +38,8 @@ def test_all_implement_turn_schemas_are_strict(package):
 
 @pytest.mark.parametrize("state", ["implement", "implement.correction"])
 @pytest.mark.parametrize("answer, update", [
-    ({}, {}),
-    ({"feedback": None}, {}),
+    ({}, {"feedback": None}),
+    ({"feedback": None}, {"feedback": None}),
     ({"feedback": "x"}, {"feedback": "x"}),
 ])
 def test_worker_feedback_keeps_internal_form(

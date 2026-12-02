@@ -103,7 +103,7 @@ def test_answer_without_proof_is_accepted_in_start_failed(
     assert resumed.exit_code == 0, resumed.output
     # Freigegeben; den begonnenen Aufruf ohne Messung hält danach die
     # Verbrauchsgrenze an.
-    assert store.load_record()["data"]["feedback"] == ANSWER
+    assert "feedback" not in store.load_record()["data"]
     events = [row["event"] for row in store.load_events()]
     assert events.count("retry_authorized") == 1
 

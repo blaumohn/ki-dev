@@ -197,8 +197,7 @@ actions = ["count_round", "count_attempt", "reset_failed_corrections", "authoriz
 hint = "Schreiben nach Entscheidung im Bead fortsetzen (bisherige Sitzung)"
 template = "write-again"
 context = [
-  { use = "feedback_review" }, { use = "human_note" },
-  { use = "next_steps" }, { use = "attempt" },
+  { use = "human_note" }, { use = "next_steps" }, { use = "attempt" },
 ]
 
 [[pattern.review_core.transition]]

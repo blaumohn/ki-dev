@@ -30,6 +30,7 @@ correction = "correction-investigate"
 
 [phase.input]
 review = { feedback = "write" }
+again = { feedback = "correction" }
 
 [phase.require]
 write = ["source_refs"]

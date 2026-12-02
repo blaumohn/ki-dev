@@ -166,12 +166,18 @@ def test_invalid_write_event_is_protocol_halt(tmp_path, answer, state):
     assert reviewer.prompts == checked == []
 
 
-@pytest.mark.parametrize("answer", [{}, {"feedback": "Hinweis"}])
-def test_implicit_done_stays_compatible(answer):
+@pytest.mark.parametrize(
+    ("answer", "update"),
+    [
+        ({}, {"feedback": None}),
+        ({"feedback": "Hinweis"}, {"feedback": "Hinweis"}),
+    ],
+)
+def test_implicit_done_stays_compatible(answer, update):
     ops = ReviewOps(ReviewFlow(load_flow("implement")))
     assert ops.read(
         None, SimpleNamespace(state="implement"), json.dumps(answer)
-    ) == (answer, "done")
+    ) == (update, "done")
 
 
 def test_write_rules_and_outgoing_events_come_from_flow_data():
@@ -325,7 +331,7 @@ def test_new_runner_resumes_blockade_and_returns_to_write(
         "Entscheidung zur gemeldeten Blockade steht im Bead" in prompt
     )
     assert "Empfänger und Befundkontext" in correction_inbox.prompts[-1]
-    assert "Voraussetzung fehlt" in correction_inbox.prompts[-1]
+    assert "Voraussetzung fehlt" not in prompt
     assert ("verdict" in result["data"]) == correction
     again, worker, review, checked, _ = make_run(
         tmp_path, BLOCKED, phase=phase,

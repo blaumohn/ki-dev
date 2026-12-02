@@ -285,8 +285,6 @@ def resume_run(
             current.data["preflight"] = {
                 "extra": dict(extra), "skip": dict(skip),
             }
-            if answer is not None:
-                current.data["feedback"] = answer
             if (changes or beads is not None or answer is not None
                     or profile_name is not None
                     or extra or skip):

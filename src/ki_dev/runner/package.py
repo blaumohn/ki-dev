@@ -18,6 +18,7 @@ from contextlib import AbstractContextManager, nullcontext
 
 from ki_dev.flow.binding import BindingError, OperationFailure, validate
 from ki_dev.flow.model import Flow, Transition
+from ki_dev.flow.run_data import apply_turn_update
 from ki_dev.fsm import Durable, bind
 from ki_dev.run_store import RunStore, RunStoreError
 from ki_dev.runner.bound import BoundOperations
@@ -371,12 +372,9 @@ class PackageRunner(PackageStore):
             artifact = artifact["result"]
         update, event = self._accept(pending, artifact)
         self._send("artifact_saved")
-        self.data.update(update)
-        by = (
-            MACHINE
-            if pending["kind"] in self.operations.bindings
-            else answered_by(artifact)
-        )
+        bound = pending["kind"] in self.operations.bindings
+        apply_turn_update(self.data, update, keep_none=bound)
+        by = MACHINE if bound else answered_by(artifact)
         # Wie recorded_turn_path: Die Antwort begrenzt frühere Kanten;
         # ihre eigene Kantenübergabe gilt für den nächsten Turn.
         if by != MACHINE:
