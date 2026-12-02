@@ -18,9 +18,7 @@ from ki_dev.ops.context.bead_input import (
     BeadInputInvalidError,
 )
 from ki_dev.ops.context.beads_reader import (
-    BeadsReadError,
     read_issue,
-    read_issue_with_notes,
 )
 from ki_dev.review_decision import (
     DEFAULT_REVIEW_DETAIL_MAX_CHARS as LIMIT,
@@ -39,9 +37,7 @@ IMPLEMENT = load_flow("implement")
 MAP = load_flow("map")
 REVIEW = "implement.review"
 OPS = ReviewOps(ReviewFlow(IMPLEMENT))
-QUESTIONS = (
-    "invalid_input", "fake_only", "open_notes", "out_of_scope",
-)
+QUESTIONS = ("invalid_input", "fake_only", "out_of_scope")
 
 
 def _core(**over) -> dict:
@@ -60,9 +56,18 @@ def _read(answer):
     return OPS.read(call, Handoff(REVIEW, "", {}), json.dumps(answer))
 
 
-def test_flow_declares_the_four_questions_and_the_marker():
+def test_flow_declares_the_three_questions_and_the_marker():
     assert tuple(IMPLEMENT.review_questions) == QUESTIONS
     assert IMPLEMENT.criteria_markers == ("error",)
+
+
+def test_answer_to_a_removed_notes_question_is_a_contract_error():
+    value = _core(answers={**_core()["answers"], "open_notes": "x"})
+    with pytest.raises(
+        ReviewContractError,
+        match="answers.open_notes: unbekanntes Feld",
+    ):
+        parse_verdict(value, IMPLEMENT, detail_limit=LIMIT)
 
 
 def test_question_without_text_is_a_flow_error():
@@ -206,31 +211,8 @@ def _bd(monkeypatch, tmp_path, bead) -> None:
     BdScript(tmp_path, stdout=json.dumps([bead])).install(monkeypatch)
 
 
-def test_notes_are_read_separately_from_the_issue(
-    monkeypatch, tmp_path
-):
-    _bd(monkeypatch, tmp_path, _bead(notes="NaN abweisen"))
-    issue, notes = read_issue_with_notes("x-1", tmp_path)
-    assert issue.design == "E"
-    assert notes == "NaN abweisen"
-    assert not hasattr(issue, "notes")
-
-
-@pytest.mark.parametrize("bead", [{}, {"notes": ""}, {"notes": "  \n"}])
-def test_no_notes_return_none(monkeypatch, tmp_path, bead):
-    _bd(monkeypatch, tmp_path, _bead(**bead))
-    _, notes = read_issue_with_notes("x-1", tmp_path)
-    assert notes is None
-
-
-def test_invalid_notes_are_rejected_not_dropped(monkeypatch, tmp_path):
-    _bd(monkeypatch, tmp_path, _bead(notes=7))
-    with pytest.raises(BeadsReadError, match="notes"):
-        read_issue_with_notes("x-1", tmp_path)
-
-
 def test_read_issue_excludes_notes(monkeypatch, tmp_path):
-    """Bead-Notizen sind über den separaten Lesezugriff verfügbar."""
+    """Bead-Notizen erreichen den normalisierten Auftrag nicht."""
     _bd(monkeypatch, tmp_path, _bead(notes="GEHEIM"))
     assert "GEHEIM" not in repr(read_issue("x-1", tmp_path))
     assert not hasattr(BeadInput(), "notes")

@@ -18,9 +18,8 @@ Ausgabe: PASS oder die stärkste Befundklasse. Je Befund Anforderungs- oder Code
 Am Ende als Antwort dieses Zustands genau ein JSON-Objekt: event ist das Urteil; requirement_ref ist immer vorhanden, bei fix "AC<n>", sonst null; detail ≤ 2000 Zeichen, sonst source (zuerst Kartierung) oder decision (Teilung) mit kurzem Urteil zum Laufzuschnitt.
 - invalid_input: Ungültige Eingabe je Eingabegrenze (NaN, negativ, fehlende Felder, auch Altfunktionen): Halt, stille Annahme, Ausnahme?
 - fake_only: Welcher neue Code wird nur mit Fakes getestet, nie mit der echten Klasse?
-- open_notes: Was aus den Notizen des Auftrags fehlt?
 - out_of_scope: Welche Diff-Änderungen außerhalb von description/design (Produktionscode in Test-Aufgaben, Ablaufkanten, Verträge, Doku)? Mit Datei.
-"answers": {"invalid_input": "…", "fake_only": "…", "open_notes": "…", "out_of_scope": "…"}
+"answers": {"invalid_input": "…", "fake_only": "…", "out_of_scope": "…"}
 "observations": Mängel ohne Kriterium mit Fundstelle, sonst []; ändern das Ereignis nicht.
 "preflight_args", "preflight_skip": [{"name": "NAME", "value": "ARGS bzw. Grund"}], sonst []; nur nächste Runde; bei PASS wirkungslos.
 Befundklassen, stärkste zuerst: decision = weder Quellen noch Auftrag entscheiden es (NEEDS_DECISION; der Lauf hält, der Mensch entscheidet); source = offene Frage, braucht eine neue Quelle (NEEDS_DECISION; der Lauf hält zur Klärung in einer Planungssitzung); fix = aus vorhandenen Quellen korrigierbar (CHANGES; die Schreibsitzung korrigiert, danach neues Review). PASS: der Lauf geht zum nächsten Schritt. Nenne je Befund seine Klasse.

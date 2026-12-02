@@ -101,7 +101,7 @@ ins Beads-Journal aus. Abgeschlossen wird nur per
 Das Kommentar-Journal nur per Befehl ändern.
 
 Verbindliches gehört in die Abnahmekriterien, nie in `notes`: Eine Notiz ist
-nur ein Hinweis, `ki-dev -f implement` gibt sie als solchen weiter.
+nur ein Hinweis außerhalb des Laufs; ki-dev-Übergaben geben sie nicht weiter.
 Kriterien sind nummeriert, und mindestens
 eines beginnt mit `[error]` (Fehlerfall oder `[error] entfällt: Grund`);
 sonst startet `-f implement` nicht.

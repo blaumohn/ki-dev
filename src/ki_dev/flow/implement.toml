@@ -20,8 +20,6 @@ auch Altfunktionen): Halt, stille Annahme, Ausnahme?"""
 text = """\
 Welcher neue Code wird nur mit Fakes getestet, nie mit der echten \
 Klasse?"""
-[review_question.open_notes]
-text = "Was aus den Notizen des Auftrags fehlt?"
 [review_question.out_of_scope]
 text = """\
 Welche Diff-Änderungen außerhalb von description/design \
