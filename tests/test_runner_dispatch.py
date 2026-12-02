@@ -15,9 +15,7 @@ import pytest
 
 from ki_dev.adapter.contract import AnswerPending
 from ki_dev.adapter.executors import Effort
-from ki_dev.adapter.executors.contract import (
-    TurnStatus,
-)
+from ki_dev.adapter.executors.contract import TurnStatus
 from ki_dev.adapter.executors.quota_contract import (
     QuotaMeasurement,
     QuotaStatus,
@@ -96,6 +94,7 @@ class Inbox:
     """Bote: gibt aus, antwortet erst, wenn eine Antwort vorliegt."""
 
     spec = LOCAL
+    locks_subagents = False
 
     def __init__(self):
         self.answers = {}

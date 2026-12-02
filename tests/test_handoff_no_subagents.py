@@ -1,9 +1,11 @@
-"""Jede Übergabe an einen Agenten verbietet Unter-Agenten.
+"""Jede Übergabe an einen Executor ohne Sperre verbietet Unter-Agenten.
 
 Der Wortlaut steht einmal in ``turns/no-subagents.txt``; jede
-Agentenvorlage bindet ihn als eigene Zeile direkt unter der Bead-Zeile
-ein. Übergaben an den Menschen (erste Zeile „Empfänger: Mensch“)
-erhalten ihn nicht.
+Agentenvorlage bindet ihn am Ende der Bead-Zeile ein
+(``Bead: ${bead}${no_subagents}``), sodass er bei einer technischen
+Sperre samt Zeilenumbruch entfällt. Übergaben an den Menschen (erste
+Zeile „Empfänger: Mensch“) und an Claude (``*-claude.txt``) erhalten
+ihn nicht.
 """
 
 from __future__ import annotations
@@ -24,6 +26,7 @@ from tests.turn_helpers import project_turn
 LINE = "Starte keine Unter-Agenten."
 PLACEHOLDER = "${no_subagents}"
 TEMPLATE_BEAD = "Bead: ${bead}"
+TEMPLATE_LINE = TEMPLATE_BEAD + PLACEHOLDER
 HUMAN = "Empfänger: Mensch"
 FLOWS = ("map", "graph", "materialize", "implement", "investigate")
 """Mitgelieferte Abläufe."""
@@ -35,6 +38,8 @@ GOLDEN_FILES = sorted(
         *(GOLDEN / "runner").glob("*.txt"),
     ]
 )
+LOCKED_GOLDENS = [p for p in GOLDEN_FILES if p.stem.endswith("-claude")]
+UNLOCKED_GOLDENS = [p for p in GOLDEN_FILES if p not in LOCKED_GOLDENS]
 STDOUT = "--- stdout ---"
 
 
@@ -71,6 +76,19 @@ def _bead_line(lines: list[str]) -> str:
     return bead
 
 
+def _template_error(lines: list[str]) -> str | None:
+    """Abweichung von „Platzhalter genau einmal, am Ende der
+    Bead-Zeile“."""
+    holders = [line for line in lines if PLACEHOLDER in line]
+    if not holders:
+        return "fehlt"
+    if len(holders) > 1:
+        return f"Anzahl {len(holders)} statt 1"
+    if holders[0] != TEMPLATE_LINE:
+        return f"Lage: nicht am Ende von „{TEMPLATE_BEAD}“"
+    return None
+
+
 def _template_errors(flow_names: tuple[str, ...]) -> list[str]:
     """Abweichungen aller Agentenvorlagen, je mit Ablauf und Vorlage."""
     errors = []
@@ -82,7 +100,7 @@ def _template_errors(flow_names: tuple[str, ...]) -> list[str]:
             lines = source.split("\n")
             if _goes_to_human(lines):
                 continue
-            error = _placement_error(lines, PLACEHOLDER, TEMPLATE_BEAD)
+            error = _template_error(lines)
             if error:
                 errors.append(f"{name}: {template}: {error}")
     return errors
@@ -95,7 +113,9 @@ def test_goldens_exist():
     assert len(GOLDEN_FILES) >= 20
 
 
-@pytest.mark.parametrize("path", GOLDEN_FILES, ids=lambda p: p.name)
+@pytest.mark.parametrize(
+    "path", UNLOCKED_GOLDENS, ids=lambda p: p.name
+)
 def test_golden_agent_handoff_forbids_subagents_once(path):
     lines = _handoff_lines(path)
     if _goes_to_human(lines):
@@ -103,6 +123,21 @@ def test_golden_agent_handoff_forbids_subagents_once(path):
         return
     error = _placement_error(lines, LINE, _bead_line(lines))
     assert error is None, f"{path.name}: {error}"
+
+
+@pytest.mark.parametrize("path", LOCKED_GOLDENS, ids=lambda p: p.name)
+def test_golden_handoff_to_locking_executor_has_no_line(path):
+    lines = _handoff_lines(path)
+    assert not _goes_to_human(lines)
+    assert LINE not in lines, path.name
+    after = lines[lines.index(_bead_line(lines)) + 1 :]
+    assert after[0] == "" and after[1] != ""
+
+
+def test_locking_golden_exists():
+    assert [p.name for p in LOCKED_GOLDENS] == [
+        "implement-worker-claude.txt"
+    ]
 
 
 def test_human_goldens_are_covered():
@@ -137,27 +172,43 @@ def test_shipped_flows_declare_agent_and_human_templates():
         (["Schritt: x", TEMPLATE_BEAD, "", "Text"], "fehlt"),
         (
             ["Schritt: x", TEMPLATE_BEAD, "", PLACEHOLDER],
-            "Lage: Zeile 4 nicht direkt unter „Bead: ${bead}“",
-        ),
-        ([PLACEHOLDER, TEMPLATE_BEAD], "Lage: Zeile 1"),
-        (
-            ["Schritt: x", TEMPLATE_BEAD, PLACEHOLDER, PLACEHOLDER],
-            "Anzahl 2 statt 1",
+            "Lage: nicht am Ende von „Bead: ${bead}“",
         ),
         (
             ["Schritt: x", TEMPLATE_BEAD + " " + PLACEHOLDER],
-            "fehlt",
+            "Lage",
+        ),
+        (
+            [PLACEHOLDER, TEMPLATE_LINE],
+            "Anzahl 2 statt 1",
         ),
     ],
 )
+def test_template_error_names_the_deviation(lines, expected):
+    error = _template_error(lines)
+    assert error is not None and error.startswith(expected)
+
+
+def test_template_accepts_placeholder_at_end_of_bead_line():
+    assert _template_error(["Schritt: x", TEMPLATE_LINE, ""]) is None
+
+
+@pytest.mark.parametrize(
+    ("lines", "expected"),
+    [
+        (["Schritt: x", TEMPLATE_BEAD, "Text"], "fehlt"),
+        (["Schritt: x", TEMPLATE_BEAD, "", LINE], "Lage"),
+        (["Schritt: x", TEMPLATE_BEAD, LINE, LINE], "Anzahl 2 statt 1"),
+    ],
+)
 def test_placement_error_names_the_deviation(lines, expected):
-    error = _placement_error(lines, PLACEHOLDER, TEMPLATE_BEAD)
+    error = _placement_error(lines, LINE, TEMPLATE_BEAD)
     assert error is not None and error.startswith(expected)
 
 
 def test_placement_accepts_own_line_under_bead():
-    lines = ["Schritt: x", TEMPLATE_BEAD, PLACEHOLDER, ""]
-    assert _placement_error(lines, PLACEHOLDER, TEMPLATE_BEAD) is None
+    lines = ["Schritt: x", TEMPLATE_BEAD, LINE, ""]
+    assert _placement_error(lines, LINE, TEMPLATE_BEAD) is None
 
 
 def test_template_errors_name_flow_and_template(monkeypatch):

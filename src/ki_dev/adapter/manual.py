@@ -147,6 +147,7 @@ class ManualRelay:
     transport: Transport
     role: str
     spec: ExecutorSpec
+    locks_subagents = False
 
     def ask(self, request: TurnPrompt) -> str:
         return self._ask(request.key, request.prompt)

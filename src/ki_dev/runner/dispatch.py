@@ -32,7 +32,6 @@ from ki_dev.adapter.executors.contract import (
     TurnResult,
     TurnStatus,
 )
-from ki_dev.adapter.manual import ManualRelay
 from ki_dev.flow.model import Flow
 from ki_dev.run_store import RunStore, RunStoreError
 from ki_dev.runner.beads import BeadsMount
@@ -383,17 +382,3 @@ def role_of(flow: Flow, state: str) -> str | None:
         if operation.turn is not None:
             return operation.role
     return None
-
-
-def relayed(
-    executors: Mapping[str | None, TurnExecutor], flow: Flow, state: str
-) -> bool:
-    """Ein Bote (``ManualRelay``, Adapter manual) überbringt die
-    Übergabe in ``state``. Ohne Rolle (Entscheidung des Menschen) ist
-    der Mensch der Bote; eine Rolle ohne Executor ist ein Fehler."""
-    role = role_of(flow, state)
-    if role is not None and role not in executors:
-        raise RunStoreError(
-            f"{state}: kein Executor für die Rolle {role}"
-        )
-    return role is None or isinstance(executors[role], ManualRelay)

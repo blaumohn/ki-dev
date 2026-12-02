@@ -92,5 +92,8 @@ class TurnExecutor(Protocol):
     Text; fehlt sie noch (Bote), meldet er :class:`AnswerPending`."""
 
     spec: ExecutorSpec
+    locks_subagents: bool
+    """Der Transport sperrt Unter-Agenten technisch; nur dann
+    verzichtet die Übergabe auf die Bitte, keine zu starten."""
 
     def ask(self, request: TurnPrompt) -> str: ...

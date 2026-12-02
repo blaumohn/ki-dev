@@ -27,6 +27,8 @@ from tests.test_runner_cli_package import project as project
 
 
 class RecordingExecutor:
+    locks_subagents = False
+
     def __init__(self, flow):
         self.requests = []
         self.flow = flow

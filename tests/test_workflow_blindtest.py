@@ -269,6 +269,8 @@ def test_review_rejection_halts_and_accept_finishes(capsys, blindtest):
 class _RecordingAgent:
     """Hält jede Anfrage im Speicher und antwortet der Reihe nach."""
 
+    locks_subagents = False
+
     def __init__(self, answers):
         self.requests = []
         self.answers = iter(answers)

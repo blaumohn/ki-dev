@@ -259,6 +259,7 @@ class Package:
             return rendering.text(
                 handoff.state, handoff.data, handoff.path,
                 guards=handoff.guards, relay=True,
+                subagents_locked=False,
             ) or ""
 
         def read(handoff: Handoff, raw: str) -> tuple[dict, str]:
@@ -323,7 +324,8 @@ def _output(
         data = cast(Mapping[str, object], result["data"])
         guards = cast(frozenset[str], result["guards"])
         text = rendering.text(
-            state, data, path, guards=guards, relay=True
+            state, data, path, guards=guards, relay=True,
+            subagents_locked=False,
         ) or (
             f"Ende: {state} (keine weitere Übergabe)\n"
         )

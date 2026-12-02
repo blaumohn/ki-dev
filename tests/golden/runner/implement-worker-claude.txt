@@ -1,0 +1,83 @@
+Schritt: implement
+Bead: x-1 - Auftrag
+
+Die Beads-ID ist im gemeinsamen Arbeitsbaum die Übergabe. Lies
+den Bead (`bd show BEAD_ID`), den Auftrag und
+den Arbeitsstand gezielt. Melde fehlende
+Voraussetzungen, statt zu raten.
+
+Rolle: Umsetzer.
+Setze genau diesen materialisierten Bead um (description,
+design, acceptance_criteria), führe gezielte
+Entwicklungstests aus, schreibe Tests, soweit die Kriterien Testdateien nicht festlegen oder
+ausschließen, und untersuche Fehler.
+Kein pauschales Test-, Typprüfer- oder Werkzeugverbot.
+Vor done selbst ausführen und grün machen: den Linter des Repos und die
+Tests, die die Kriterien nennen. Danach führt ki-dev den deterministischen
+Vorlauf aus. Jede rote Prüfung geht an dich zurück und kostet eine weitere Runde.
+Der Vorlauf prüft ausschließlich die in dieser Übergabe aufgeführten Befehle.
+Prüfungen außerhalb der Liste gehören nicht zu diesem Lauf, auch wenn sie
+in pyproject.toml oder in der Doku stehen.
+Befehle der Stufe final führt ki-dev erst im Schlussvorlauf aus. Du musst
+sie nicht innerhalb der Zeitgrenze eines eigenen Werkzeugs nachstellen.
+Melde kurz Ergebnis, Prüfungen und Blocker. Durchsuche
+keine allgemeinen ADR-Sammlungen, um den Auftrag zu
+rekonstruieren; melde konkrete Vertragslücken zurück.
+
+Verlangt die Lösung Änderungen, die der Auftrag (description, design, acceptance_criteria) nicht nennt (Produktionscode in Test-Aufgaben, Ablaufkanten, Verträge) oder fehlt eine Voraussetzung: nicht selbst ändern, {"event": "blocked", "feedback": "…"} melden und aufhören.
+
+Zum Schluss genau ein JSON-Objekt: {} oder {"feedback": "…"} (done); bei fehlender Voraussetzung oder nötigen Änderungen, die der Auftrag nicht nennt: {"event": "blocked", "feedback": "…"} melden und aufhören. feedback nur, was aus Diff und Prüfergebnissen nicht hervorgeht (offene Entscheidungen, Hindernisse); sonst {}.
+
+Prüfbefehle dieses Laufs aus `[[tests]]` im Profil:
+- profile-unit: <PY> -c 'print(2)' [round (je Runde), Zeitgrenze 360.0 s]
+
+LEITLINIEN (mitgeliefert; gesonderter Block nach der Übergabe)
+Diese Regeltexte gelten für diesen Schritt. Wende sie direkt
+an; lies ihre Quelldokumente dafür nicht erneut vollständig.
+Jeder Abschnitt nennt YAML-Quelle und Abschnitts-ID.
+
+--- .ki-dev/leitlinien/programmierleitlinie.de.yaml#common ---
+## Q0 common
+
+- Q0:common
+
+--- .ki-dev/leitlinien/programmierleitlinie.de.yaml#shared ---
+## Q0 shared
+
+- Q0:shared
+
+--- .ki-dev/leitlinien/programmierleitlinie.de.yaml#implement-task ---
+## Q0 implement-task
+
+- Q0:implement-task
+
+--- .ki-dev/leitlinien/technikleitlinie.de.yaml#common ---
+## Q1 common
+
+- Q1:common
+
+--- .ki-dev/leitlinien/technikleitlinie.de.yaml#shared ---
+## Q1 shared
+
+- Q1:shared
+
+--- .ki-dev/leitlinien/technikleitlinie.de.yaml#implement-task ---
+## Q1 implement-task
+
+- Q1:implement-task
+
+--- .ki-dev/leitlinien/arbeitsregeln.de.yaml#common ---
+## Q2 common
+
+- Q2:common
+
+--- .ki-dev/leitlinien/arbeitsregeln.de.yaml#shared ---
+## Q2 shared
+
+- Q2:shared
+
+--- .ki-dev/leitlinien/arbeitsregeln.de.yaml#implement-task ---
+## Q2 implement-task
+
+- Q2:implement-task
+Versuch: r7:1 (eine Antwort trägt diese Kennung als "attempt"; sie gilt nur für diesen Versuch)

@@ -165,6 +165,8 @@ def _changes(before: dict, after: dict, prefix="") -> list[str]:
 class _Answer:
     """Eine mitgegebene Boten-Antwort, danach wieder der Executor."""
 
+    locks_subagents = False
+
     def __init__(self, answer, executors, role):
         self.answer = answer
         self.executors, self.role = executors, role

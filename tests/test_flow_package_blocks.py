@@ -177,7 +177,8 @@ def test_plug_of_the_ops_module_renders_own_field_and_block(package):
     flow = load_flow_file(package / "citations.toml")
     bind_flow(flow)
     subject = TurnInput(
-        ISSUE, flow, "read", relay=True, data={"quotes": ["Eins."]}
+        ISSUE, flow, "read", relay=True,
+        subagents_locked=False, data={"quotes": ["Eins."]}
     )
     assert hand_over(flow, state_turn(flow, "read"), subject) == (
         "Auftrag x-1 - Zitate, 1 Zitate\n\nZitate:\n> Eins.\n"

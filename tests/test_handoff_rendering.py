@@ -84,6 +84,7 @@ def test_implement_template_rejects_missing_check_data():
     flow = load_flow("implement")
     subject = TurnInput(
         BeadInput(id="x-1"), flow, "implement", relay=True,
+        subagents_locked=False,
         guidelines=(GuidelineSection("q.yaml", "regel", "Regel"),),
     )
 
@@ -126,7 +127,8 @@ def test_rendering_rereads_issue_but_vets_criteria_once():
         _review_rendering(
             _stand("Stand", UNCOVERED), criteria_checks=()
         ).text(
-            "materialize.review", {}, [], guards=frozenset(), relay=True
+            "materialize.review", {}, [], guards=frozenset(),
+            relay=True, subagents_locked=False,
         )
 
     rendering = _review_rendering(
@@ -136,7 +138,9 @@ def test_rendering_rereads_issue_but_vets_criteria_once():
     )
     review = "materialize.review"
     no = frozenset()
-    first = rendering.text(review, {}, [], guards=no, relay=True)
-    second = rendering.text(review, {}, [], guards=no, relay=True)
+    first = rendering.text(review, {}, [], guards=no, relay=True,
+    subagents_locked=False)
+    second = rendering.text(review, {}, [], guards=no, relay=True,
+    subagents_locked=False)
     assert "Erster Stand" in first
     assert "Zweiter Stand" in second

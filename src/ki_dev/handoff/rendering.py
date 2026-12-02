@@ -63,12 +63,14 @@ class Rendering:
         *,
         guards: frozenset[str],
         relay: bool,
+        subagents_locked: bool,
     ) -> str | None:
         """Übergabe in ``state`` nach dem Weg ``path``; ``None``, wenn
         der Ablauf dort keine bestimmt (Ende ohne Nachricht).
         ``guards`` sind die am Laufmodell geltenden Wächter, ``relay``
         ist wahr, wenn ein Bote (Adapter manual) die Übergabe
-        überbringt."""
+        überbringt, ``subagents_locked``, wenn der Executor
+        Unter-Agenten technisch sperrt."""
         declared = _declared_turn(self.flow, state, path)
         if declared is None:
             return None
@@ -88,6 +90,7 @@ class Rendering:
             self.flow,
             state,
             relay=relay,
+            subagents_locked=subagents_locked,
             attempt=attempt,
             guidelines=(
                 self.guidelines(turn)

@@ -33,6 +33,11 @@ from ki_dev.ops.context.checks import check_lines
 from ki_dev.ops.context.contract import TEXTS, one_line
 from ki_dev.ops.context.criteria_commands import criteria_command_lines
 from ki_dev.ops.context.guidelines import guideline_lines
+from ki_dev.ops.context.recipient_fields import (
+    answer_done,
+    no_subagents,
+    relay_answer,
+)
 from ki_dev.ops.context.turn_input import MissingTurnData, TurnInput
 from ki_dev.review_decision import ReviewVerdict
 
@@ -79,26 +84,15 @@ def _detail(turn: TurnInput) -> str:
     return one_line(_verdict(turn).detail)
 
 
-def _relay_answer(turn: TurnInput) -> str:
-    """Satz an den Boten mit Leerzeichen; ohne ``relay`` leer."""
-    if not turn.relay:
-        return ""
-    return f" {text(TEXTS, 'relay-answer')}"
-
-
-def _answer_done(turn: TurnInput) -> str:
-    return text(TEXTS, "answer-done") + _relay_answer(turn)
-
-
 FIELDS: dict[str, Callable[[TurnInput], object]] = {
     "bead": _bead,
     "common": lambda _turn: text(TEXTS, "common"),
-    "no_subagents": lambda _turn: text(TEXTS, "no-subagents"),
+    "no_subagents": no_subagents,
     "rules": lambda _turn: text(TEXTS, "review-rules"),
     "output": _output,
     "answer": _answer,
-    "answer_done": _answer_done,
-    "relay_answer": _relay_answer,
+    "answer_done": answer_done,
+    "relay_answer": relay_answer,
     "limit": lambda turn: turn.feedback_limit,
     "event": lambda turn: _verdict(turn).event,
     "judgement": _judgement,

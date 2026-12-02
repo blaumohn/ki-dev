@@ -24,7 +24,8 @@ from ki_dev.ops.context.guidelines import GuidelineSection
 from ki_dev.ops.context.turn_input import TurnInput
 from ki_dev.review_decision import ReviewVerdict
 from ki_dev.run_store import RunStoreError
-from ki_dev.runner.dispatch import relayed, role_of
+from ki_dev.runner.dispatch import role_of
+from ki_dev.runner.recipient import relayed
 from tests.turn_helpers import TEST_CHECKS
 
 FLOWS = ("map", "graph", "materialize", "investigate", "implement")
@@ -91,7 +92,7 @@ def _render(
         ISSUE,
         flow,
         state,
-        relay=relay,
+        relay=relay, subagents_locked=False,
         checks=TEST_CHECKS,
         guidelines=(GuidelineSection("q.yaml", "regel", "Regel"),),
         feedback="Rückmeldung",

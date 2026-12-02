@@ -183,7 +183,8 @@ def test_any_flow_uses_the_shared_blocks_without_step():
         epic_context=(("e-1", "Ziel des Epics"),),
     )
     subject = TurnInput(
-        issue, flow, "schreiben", relay=True, attempt="n:1"
+        issue, flow, "schreiben", relay=True,
+        subagents_locked=False, attempt="n:1"
     )
     text = render_turn(
         flow, state_turn(flow, "schreiben"), subject, plug
@@ -258,6 +259,7 @@ def test_declared_edge_turn_wins_over_the_state_operation():
 def test_blocks_render_in_declared_order_and_parts_stay_apart():
     subject = TurnInput(
         _issue(), FLOW.flow, "implement", relay=True,
+        subagents_locked=False,
         checks=TEST_CHECKS,
         guidelines=(GuidelineSection("q.yaml", "regel", "Regel"),),
     )

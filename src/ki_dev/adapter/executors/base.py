@@ -66,6 +66,9 @@ class CliAdapter(ABC):
 
     name: str = "cli"
     capabilities: frozenset[Measure] = frozenset({Measure.BUDGET})
+    # Sperrt der Transport Unter-Agenten? Dieselbe Eigenschaft steuert
+    # das argv (ClaudeCliAdapter) und die Übergabe.
+    locks_subagents: bool = False
     # Geprüfte Version (tool-versions.json); nur mit ihr startet ein
     # budgetierter Turn.
     cli_version_pin: str

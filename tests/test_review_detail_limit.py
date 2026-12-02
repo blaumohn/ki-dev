@@ -151,7 +151,8 @@ def test_detail_at_the_limit_fits_every_followup(materialize, index):
     assert chosen == event
     subject = _ops(materialize).subject(
         TurnInput(
-            ISSUE, materialize, state, relay=True, attempt="a-2"
+            ISSUE, materialize, state, relay=True,
+            subagents_locked=False, attempt="a-2"
         ),
         update,
         path,
@@ -259,7 +260,8 @@ def test_review_handoffs_name_limit_and_cut_instruction(
     assert review_states
     for state in review_states:
         subject = ops.subject(
-            TurnInput(ISSUE, flow, state, relay=True), {}, ()
+            TurnInput(ISSUE, flow, state, relay=True,
+            subagents_locked=False), {}, ()
         )
         answer = FIELDS["answer"](subject)
         assert "detail ≤ 2000 Zeichen, " in answer
@@ -318,7 +320,8 @@ def test_other_handoffs_lack_the_instruction(
         if ops.review(state):
             continue
         subject = ops.subject(
-            TurnInput(ISSUE, flow, state, relay=True), {}, ()
+            TurnInput(ISSUE, flow, state, relay=True,
+            subagents_locked=False), {}, ()
         )
         with pytest.raises(MissingTurnData, match="detail_limit"):
             FIELDS["answer"](subject)

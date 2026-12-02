@@ -300,6 +300,7 @@ class Executor(Protocol):
 
     name: str
     capabilities: frozenset[Measure]
+    locks_subagents: bool
 
     def send_turn(self, request: TurnRequest) -> TurnResult: ...
 

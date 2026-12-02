@@ -32,6 +32,7 @@ from ki_dev.flow.binding import BindingError
 from ki_dev.flow.model import Flow, FlowError
 from ki_dev.flow_ops.review import package_ops as package_ops
 from ki_dev.handoff.boundary import guideline_choice, handoff_checks
+from ki_dev.handoff.executor_text import handoff_text
 from ki_dev.handoff.options import (
     PreflightRequest,
     PreflightValues,
@@ -73,7 +74,7 @@ from ki_dev.runner.beads import BeadsMount
 from ki_dev.runner.beads_base import BeadsBase
 from ki_dev.runner.call_ledger import CallLedger
 from ki_dev.runner.container import agent_image, container_process
-from ki_dev.runner.dispatch import Dispatch, relayed
+from ki_dev.runner.dispatch import Dispatch
 from ki_dev.runner.history import run_history, status_document
 from ki_dev.runner.ignored_files import copy_ignored_files
 from ki_dev.runner.input_exit import InputRejections
@@ -97,7 +98,6 @@ from ki_dev.runner.resume import (
     snapshot,
 )
 from ki_dev.runner.start_checks import criteria_checks, missing_recheck
-from ki_dev.runner.turns import recorded_turn_path
 from ki_dev.runner.worktree_base import WorktreeBase
 
 RUNS = Annotated[Path | None, typer.Option("--runs-dir")]
@@ -323,12 +323,8 @@ def _runner(
     rejected = rejected or InputRejections(_REJECTED_INPUT)
     dispatch = Dispatch(
         flow, agents,
-        render=rejected.watch(lambda h: rendering.text(
-            h.state, h.data,
-            h.path or recorded_turn_path(flow, store.load_events()),
-            h.attempt, guards=h.guards,
-            relay=relayed(agents, flow, h.state),
-        ) or ""),
+        render=rejected.watch(
+            partial(handoff_text, rendering, agents, flow, store)),
         read=lambda h, raw: ops.read(
             _rendered(call, rendering), h, raw
         ),

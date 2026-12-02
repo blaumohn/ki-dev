@@ -1,7 +1,6 @@
 Schritt: review
 Reviewziel: implement
-Bead: ${bead}
-${no_subagents}
+Bead: ${bead}${no_subagents}
 
 ${common}
 
