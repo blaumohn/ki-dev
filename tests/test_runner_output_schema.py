@@ -113,10 +113,13 @@ def test_missing_schema_stops_cli_before_executor(
 
     monkeypatch.setattr(cli, "executors", forbidden)
     path = profile(tmp_path, project)
-    result = invoke(
-        tmp_path, "start", "x-1", "--profile", str(path),
-        "--run-id", "missing-schema",
-    )
-    assert result.exit_code == 2, result.output
-    assert "implement.review: Antwortschema fehlt" in result.output
+    # Das Paket scheitert schon beim Aufbau der Befehle; ``run_flow``
+    # meldet das als „Ablauffehler:“ mit Exit 2.
+    with pytest.raises(
+        FlowError, match="implement.review: Antwortschema fehlt"
+    ):
+        invoke(
+            tmp_path, "start", "x-1", "--profile", str(path),
+            "--run-id", "missing-schema",
+        )
     assert not (tmp_path / "runs").exists()

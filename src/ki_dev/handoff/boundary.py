@@ -15,8 +15,8 @@ from ki_dev.flow.model import Flow, FlowError, Turn
 from ki_dev.flow.review_flow import load_review_flow
 from ki_dev.handoff.exits import fail
 from ki_dev.handoff.options import PreflightRequest
-from ki_dev.handoff.package import PackageOps, load_package_ops
-from ki_dev.handoff.turn import bind_flow
+from ki_dev.handoff.package import PackageOps
+from ki_dev.handoff.turn import bind_package
 from ki_dev.handoff_limit_config import (
     LimitConfigInvalidError,
     LimitConfigReadError,
@@ -53,8 +53,7 @@ def bound_flow(name: str) -> tuple[Flow, PackageOps]:
     (Exit 1)."""
     try:
         flow = load_review_flow(name).flow
-        bind_flow(flow)
-        return flow, load_package_ops(flow)
+        return flow, bind_package(flow)
     except FlowError as exc:
         fail(f"Ablauf {name} ungültig: {exc}", code=1)
 

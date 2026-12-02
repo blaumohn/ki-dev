@@ -38,10 +38,10 @@ from ki_dev.handoff.options import (
     PreflightValues,
     preflight_request,
 )
-from ki_dev.handoff.package import Call, load_package_ops
+from ki_dev.handoff.package import Call, PackageOps
 from ki_dev.handoff.projection import Package
 from ki_dev.handoff.rendering import Rendering
-from ki_dev.handoff.turn import bind_flow
+from ki_dev.handoff.turn import bind_package
 from ki_dev.handoff_limit_config import load_base_max_chars
 from ki_dev.ops.checks import PREFLIGHT
 from ki_dev.ops.checks.options import (
@@ -108,7 +108,8 @@ _REJECTED_INPUT = (BeadInputInvalidError, PreflightConfigError)
 
 
 def commands(flow: Flow, path: Path) -> typer.Typer:
-    """Start, Status und Verlauf für einen Ablauf mit Profil."""
+    """Start, Status, Verlauf; das Paket wird zuerst geladen."""
+    ops = bind_package(flow)
     app = typer.Typer(
         help=f"Ablauf {flow.name} ({path}) mit Profil fahren.",
         no_args_is_help=True, add_completion=False,
@@ -126,7 +127,7 @@ def commands(flow: Flow, path: Path) -> typer.Typer:
     ) -> None:
         """Neuen Lauf für BEAD starten."""
         _execute(lambda rejected: start_run(
-            flow, bead_id, profile, run_id,
+            flow, ops, bead_id, profile, run_id,
             runs_dir or default_runs_dir(), adapter=adapter,
             rejected=rejected,
         ))
@@ -174,7 +175,8 @@ def commands(flow: Flow, path: Path) -> typer.Typer:
                 flow, RunStore(
                     (runs_dir or default_runs_dir()).resolve(), run_id
                 ), profile, answer, accept_beads, reconcile_result,
-                build=partial(_runner, vet=False, rejected=rejected),
+                build=partial(_runner, ops=ops, vet=False,
+                              rejected=rejected),
                 adapter=adapter, abandon=abandon_interrupted,
                 read_issue=read_issue, next_step_lines=next_step_lines,
                 extra=preflight.extra, skip=preflight.skip,
@@ -205,7 +207,7 @@ def commands(flow: Flow, path: Path) -> typer.Typer:
 
 
 def start_run(
-    flow: Flow, bead_id: str, profile_name: str,
+    flow: Flow, ops: PackageOps, bead_id: str, profile_name: str,
     run_id: str | None, runs_dir: Path,
     *, adapter: list[str] | None = None,
     rejected: InputRejections | None = None,
@@ -233,7 +235,7 @@ def start_run(
         issue = read_issue(bead_id, Path.cwd())
         runner = _runner(
             flow, apply(profile, overrides), store, issue,
-            image=image, rejected=rejected,
+            ops=ops, image=image, rejected=rejected,
         )
         prepare_run(store, process, profile.prepare, Path.cwd())
         data = {
@@ -270,7 +272,7 @@ def start_run(
 
 def _runner(
     flow: Flow, profile: Profile, store: RunStore, issue,
-    *, image: str | None,
+    *, ops: PackageOps, image: str | None,
     extra: Mapping[str, tuple[str, ...]] | None = None,
     skip: Mapping[str, str] | None = None, vet: bool = True,
     rejected: InputRejections | None = None,
@@ -281,8 +283,6 @@ def _runner(
     Laufs, ohne Container-Tabelle ``None``."""
     preflight = PreflightRequest(dict(extra or {}), dict(skip or {}))
     process = container_process(profile.container, image)
-    ops = load_package_ops(flow)
-    bind_flow(flow)
     call = Call(
         issue, preflight=preflight,
         command_runner=(partial(_check, process) if process else None),

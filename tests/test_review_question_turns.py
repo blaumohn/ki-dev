@@ -313,6 +313,7 @@ def test_start_aborts_with_exit_2_before_any_run(
         ])
     assert raised.value.code == 2
     message = re.sub(r"\s+", " ", capsys.readouterr().err)
+    assert "Ablauffehler:" in message
     for part in parts:
         assert part in message
     assert not runs.exists()

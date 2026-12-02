@@ -5,6 +5,7 @@ from dataclasses import replace
 
 from ki_dev.adapter.mock import MockAnswers
 from ki_dev.flow_ops.review.model import FinalizationModel
+from ki_dev.handoff.turn import bind_package
 from ki_dev.ops.context.bead_input import BeadInput
 from ki_dev.run_store import RunStore
 from ki_dev.runner import cli
@@ -102,7 +103,8 @@ class Ref:
 
 def start_profile(tmp_path, path, run_id="run-a"):
     return cli.start_run(
-        FLOW, BINDING["bead_id"], str(path), run_id, tmp_path / "runs"
+        FLOW, bind_package(FLOW), BINDING["bead_id"], str(path),
+        run_id, tmp_path / "runs",
     )
 
 
