@@ -18,7 +18,8 @@
 #
 # Grenzen: der Adapter misst, `measured` trägt die Messung; der
 # Wächter `within_limits` vergleicht sie mit den Grenzwerten des Laufs
-# (Regel 4). Eine Überschreitung hält an (`stopped`); `resume` setzt
+# (Regel 4). Eine Überschreitung hält an (`stopped`), allein die der
+# Kontextgrenze zunächst als Pause (`context_paused`); `resume` setzt
 # am selben Zustand fort.
 #
 # Fortsetzen ist `resume` (ohne Antwort) oder `answer` (mit Antwort des
@@ -138,6 +139,12 @@ event = "resume"
 
 [[statechart.states.lauf.states.halt.states.running.transitions]]
 event = "measured"
+cond = "context_pause_due"
+target = "context_paused"
+on = "note_context_pause"
+
+[[statechart.states.lauf.states.halt.states.running.transitions]]
+event = "measured"
 unless = "within_limits"
 target = "stopped"
 on = "note_stop"
@@ -213,6 +220,13 @@ transitions = [{ event = "resume", target = "running" }]
 
 # Schutzhalt: eine Grenze ist erreicht (Grund: `halt_reason`).
 [statechart.states.lauf.states.halt.states.stopped]
+transitions = [
+  { event = "resume", target = "running", on = "reset_error_counts" },
+]
+
+# Fortsetzbare Pause: allein die Kontextgrenze einer Rolle ist
+# erreicht; `resume` setzt in einer frischen Sitzung der Rolle fort.
+[statechart.states.lauf.states.halt.states.context_paused]
 transitions = [
   { event = "resume", target = "running", on = "reset_error_counts" },
 ]

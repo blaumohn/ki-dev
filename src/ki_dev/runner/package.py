@@ -44,7 +44,7 @@ from ki_dev.runner.protocol import (
     compose,
 )
 from ki_dev.runner.record_contract import ARTIFACT_SCHEMA
-from ki_dev.runner.session_handoff import held_guards
+from ki_dev.runner.session_handoff import RESUMABLE
 
 Prepare = Callable[["PackageRunner"], None] | None
 """Vorbereitung unter der Schreibsperre, vor dem ersten Ereignis."""
@@ -87,7 +87,7 @@ class PackageRunner(PackageStore):
         self.resources = resources
         self.turns = turns
         self.effects = Effects(
-            operations, turns, lambda: held_guards(flow, self.model)
+            operations, turns, flow, lambda: self.model
         )
         self.model_type = model
         self.input_errors = input_errors
@@ -183,7 +183,7 @@ class PackageRunner(PackageStore):
             self.path = []
             if prepare is not None:
                 prepare(self)
-            if self.status in {"running", "awaiting_input", "stopped"}:
+            if self.status in RESUMABLE:
                 self._send("resume")
                 self._save()
             return self._drive()

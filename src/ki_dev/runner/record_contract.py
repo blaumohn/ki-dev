@@ -111,6 +111,19 @@ RECORD_SCHEMA = {
         "line": {"type": "integer", "minimum": 0},
         "attempts": {"type": "integer", "minimum": 0},
         "max_steps": COUNT,  # Ablageformat der Altläufe
+        # fehlt in Altläufen
+        "context_pauses": {
+            "type": "object",
+            "additionalProperties": {
+                "type": "object",
+                "additionalProperties": False,
+                "required": ["count", "session"],
+                "properties": {
+                    "count": COUNT,
+                    "session": {"type": "string", "minLength": 1},
+                },
+            },
+        },
     },
 }
 

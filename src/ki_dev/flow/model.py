@@ -359,6 +359,7 @@ def _operation(item: dict, roles: dict, where: str) -> Operation:
         inputs_of(item),
         item.get("turn_key"), item.get("session"),
         None if "questions" not in item else tuple(item["questions"]),
+        item.get("assignment"),
     )
 
 

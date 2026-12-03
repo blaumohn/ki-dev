@@ -129,6 +129,7 @@ def _check_operations(flow: Flow, where: str) -> None:
             if op.template is not None:
                 _require_template(flow, op.template, label)
             _check_questions(flow, op, label)
+            _check_assignment(flow, op, f"{label}.assignment")
             for name, origin in op.inputs:
                 _require_origin(flow, origin, f"{label}.input.{name}")
             if op.failure is not None and not any(
@@ -153,6 +154,30 @@ def _check_questions(flow: Flow, op: Operation, label: str) -> None:
             raise FlowError(
                 f"{label}.questions.{index}: Prüffrage {name} unbekannt"
             )
+
+
+def _check_assignment(
+    flow: Flow, op: Operation, label: str
+) -> None:
+    """Der Auftrag steht an einem Zustand mit Übergabe derselben
+    Rolle, der selbst nicht weiterverweist."""
+    if op.assignment is None:
+        return
+    _require_state(flow, op.assignment, label)
+    turns = [
+        other for other in flow.state(op.assignment).operations
+        if other.turn is not None and other.do not in flow.bindings
+    ]
+    if not turns or turns[0].role != op.role:
+        raise FlowError(
+            f"{label}: {op.assignment} hat keine Übergabe "
+            "derselben Rolle"
+        )
+    if turns[0].assignment is not None:
+        raise FlowError(
+            f"{label}: {op.assignment} verweist selbst "
+            "auf einen Auftrag"
+        )
 
 
 def _check_answer_schema(flow: Flow, state: State, where: str) -> None:

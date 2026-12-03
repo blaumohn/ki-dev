@@ -2,22 +2,25 @@
 
 from collections.abc import Callable, Mapping, Sequence
 
-from ki_dev.flow.model import Transition
+from ki_dev.flow.model import Flow, Transition
 from ki_dev.run_store import RunStoreError
 from ki_dev.runner.bound import BoundOperations
 from ki_dev.runner.handoff import Handoff, TurnRun
+from ki_dev.runner.protocol import RunModel
+from ki_dev.runner.session_handoff import held_guards, renewed_keys
 
 
 class Effects:
     def __init__(
         self, operations: BoundOperations, turns: TurnRun | None,
-        guards: Callable[[], frozenset[str]],
+        flow: Flow, model: Callable[[], RunModel],
     ) -> None:
-        """``guards`` liefert die am Laufmodell geltenden Wächter zum
-        Zeitpunkt der Übergabe."""
+        """``model`` liefert das Laufmodell zum Zeitpunkt der Übergabe:
+        seine geltenden Wächter und erneuerten Sitzungen."""
         self.operations = operations
         self.turns = turns
-        self.guards = guards
+        self.flow = flow
+        self.model = model
 
     def execute(
         self,
@@ -47,7 +50,8 @@ class Effects:
             tuple(path),
             operation=str(pending["id"]),
             call_id=pending.get("call_id"),  # type: ignore[arg-type]
-            guards=self.guards(),
+            guards=held_guards(self.flow, self.model()),
+            renewals=renewed_keys(self.model()),
         )
 
     def turn_starting(

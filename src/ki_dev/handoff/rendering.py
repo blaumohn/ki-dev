@@ -3,11 +3,13 @@
 from __future__ import annotations
 
 from collections.abc import Callable, Collection, Mapping, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
+from functools import partial
 
 from ki_dev.flow.model import Flow, Operation, Transition, Turn
 from ki_dev.flow.origins import Origin, origin_text
 from ki_dev.handoff.package import PackageOps
+from ki_dev.handoff.renewal import renewed_text
 from ki_dev.handoff.turn import hand_over, require_valid
 from ki_dev.ops.checks.preflight_config import (
     CONFIG_FILE,
@@ -66,13 +68,15 @@ class Rendering:
         guards: frozenset[str],
         relay: bool,
         subagents_locked: bool,
+        renewed: bool = False,
     ) -> str | None:
         """Übergabe in ``state`` nach dem Weg ``path``; ``None``, wenn
         der Ablauf dort keine bestimmt (Ende ohne Nachricht).
         ``guards`` sind die am Laufmodell geltenden Wächter, ``relay``
         ist wahr, wenn ein Bote (Adapter manual) die Übergabe
         überbringt, ``subagents_locked``, wenn der Executor
-        Unter-Agenten technisch sperrt."""
+        Unter-Agenten technisch sperrt, ``renewed``, wenn die Sitzung
+        nach einer Pause neu ist (:mod:`ki_dev.handoff.renewal`)."""
         declared = _declared_turn(self.flow, state, path)
         if declared is None:
             return None
@@ -87,31 +91,72 @@ class Rendering:
             )
             self.criteria_checks = None  # nur die erste Übergabe
             self.missing_recheck = False
-        base = TurnInput(
-            issue,
-            self.flow,
-            state,
-            relay=relay,
-            subagents_locked=subagents_locked,
-            attempt=attempt,
-            guidelines=(
-                self.guidelines(turn, issue)
-                if "guidelines" in turn.context
-                else ()
-            ),
-            checks=checks,
-            data=dict(data),
-            guards=guards,
+        base = partial(
+            TurnInput, issue, self.flow, relay=relay,
+            subagents_locked=subagents_locked, attempt=attempt,
+            data=dict(data), guards=guards,
         )
-        self.subject = self.ops.subject(
-            base, data, path if relay else ()
+        self.subject = self._subject(
+            base(state, checks=checks), turn, data,
+            path if relay else (),
         )
+        rendered = self._hand_over(state, turn, self.subject)
+        if not renewed:
+            return rendered
+
+        def assignment(target: str, operation: Operation) -> str:
+            assigned = operation.turn
+            assert assigned is not None
+            missing_input(
+                f"Übergabe in {target}", operation.inputs, data
+            )
+            checks = turn_checks(assigned.context, self.checks)
+            subject = self._subject(
+                base(target, checks=checks), assigned, data, ()
+            )
+            return self._hand_over(target, assigned, subject)
+
+        return renewed_text(
+            self.flow, _assigned_operations(self.flow, state), turn,
+            rendered, self.subject, assignment,
+        )
+
+    def _subject(
+        self,
+        base: TurnInput,
+        turn: Turn,
+        data: Mapping[str, object],
+        path: Sequence[Transition],
+    ) -> TurnInput:
+        """Eingaben der Übergabe ``turn`` samt ihren Leitlinien."""
+        if "guidelines" in turn.context:
+            base = replace(
+                base, guidelines=self.guidelines(turn, base.issue)
+            )
+        return self.ops.subject(base, data, path)
+
+    def _hand_over(
+        self, state: str, turn: Turn, subject: TurnInput
+    ) -> str:
         try:
-            return hand_over(self.flow, turn, self.subject, self.limit)
+            return hand_over(self.flow, turn, subject, self.limit)
         except MissingTurnData as exc:
             raise InputMissingError(
                 f"Übergabe in {state}", exc.name, None
             ) from exc
+
+
+def _assigned_operations(
+    flow: Flow, state: str
+) -> tuple[tuple[str, Operation], tuple[str, Operation]]:
+    """Operation der Runde und die, die den Auftrag der Rolle trägt."""
+    own = handoff_operation(flow, state)
+    assert own is not None
+    if own.assignment is None:
+        return (state, own), (state, own)
+    assigned = handoff_operation(flow, own.assignment)
+    assert assigned is not None
+    return (state, own), (own.assignment, assigned)
 
 
 def turn_checks(

@@ -156,12 +156,17 @@ def test_context_stop_writes_halt_note(tmp_path):
         RunStore(tmp_path, "context"),
         turns=turns,
     )
-    assert run.start({"bead_id": "x-1"})["status"] == "stopped"
+    # Der Test setzt zweimal fort; die Rolle darf weiter pausieren.
+    result = run.start(
+        {"bead_id": "x-1"},
+        limits={"role": {"test": {"max_context_pauses": 5}}},
+    )
+    assert result["status"] == "context_paused"
     # Auch ein geänderter Grund ersetzt bei gleicher Revision nichts.
     turns.context = 90_000
     _assert_halt_note(
         run,
-        "stopped",
+        "context_paused",
         reason=(
             "Kontextgrenze erreicht für test: gemessen 85000 "
             ">= Grenze 80000"

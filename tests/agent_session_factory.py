@@ -2,9 +2,9 @@
 
 from ki_dev.adapter.agent import AgentSession
 from ki_dev.adapter.executors.contract import TurnBudget
-from ki_dev.runner.limits import ROLE_DEFAULTS
+from ki_dev.runner.limits import CALL_DEFAULTS
 
-_BUDGET = TurnBudget(**ROLE_DEFAULTS)
+_BUDGET = TurnBudget(**CALL_DEFAULTS)
 
 
 def agent_session(*args, budget=_BUDGET, **kwargs):

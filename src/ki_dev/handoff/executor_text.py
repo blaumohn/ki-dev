@@ -28,5 +28,5 @@ def handoff_text(
         handoff.state, handoff.data,
         handoff.path or recorded_turn_path(flow, store.load_events()),
         handoff.attempt, guards=handoff.guards,
-        relay=relay, subagents_locked=locked,
+        relay=relay, subagents_locked=locked, renewed=handoff.renewed,
     ) or ""

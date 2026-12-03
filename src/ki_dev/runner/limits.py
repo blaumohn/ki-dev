@@ -30,12 +30,14 @@ RUN_DEFAULTS = {
     # Aufruf ohne Kontingentmesswert: "run" (mit Vermerk) oder "halt"
     "unmeasured_quota": "run",
 }
-ROLE_DEFAULTS = {
+CALL_DEFAULTS = {
     "max_turns": 12,
     "max_budget_usd": 1.0,
     "max_context_tokens": 80_000,
     "max_usage_delta_percentage_points": 20.0,
 }
+"""Grenzwerte, die jeder Aufruf eines Executors erhält."""
+ROLE_DEFAULTS = {**CALL_DEFAULTS, "max_context_pauses": 2}
 EMPTY_FLOW_SCHEMA = {"type": "object", "additionalProperties": False}
 """Schema der Ablaufgrenzen eines Pakets ohne eigene Grenzen."""
 
@@ -67,6 +69,7 @@ ROLE_SCHEMA = {
         "max_turns": COUNT,
         "max_budget_usd": POSITIVE,
         "max_context_tokens": COUNT,
+        "max_context_pauses": {"type": "integer", "minimum": 0},
         # wie TurnBudget: in (0, 100] Prozentpunkten
         "max_usage_delta_percentage_points": {
             "type": "number",
@@ -188,18 +191,13 @@ def limit_reasons(measurement: Mapping, limits: Mapping) -> list[str]:
     role = measurement["role"]
     # Rolle ohne eigene Grenzen (nicht im Ablauf): Standardwerte
     own = limits["role"].get(role, ROLE_DEFAULTS)
-    context = measurement.get("context")
     left = measurement.get("quota_left")
     delta = measurement.get("quota_delta")
     calls = measurement.get("calls")
     tokens = measurement.get("tokens")
     cost = measurement.get("cost_usd")
-    reasons = []
-    if context is not None and context >= own["max_context_tokens"]:
-        reasons.append(
-            f"Kontextgrenze erreicht für {role}: gemessen {context} "
-            f">= Grenze {own['max_context_tokens']}"
-        )
+    context = context_reason(measurement, limits)
+    reasons = [] if context is None else [context]
     unmeasured = quota_unmeasured(measurement, run)
     if unmeasured and run["unmeasured_quota"] == "halt":
         reasons.append(
@@ -235,6 +233,21 @@ def limit_reasons(measurement: Mapping, limits: Mapping) -> list[str]:
     )
     reasons.extend(measurement.get("gaps") or ())
     return reasons
+
+
+def context_reason(
+    measurement: Mapping, limits: Mapping
+) -> str | None:
+    """Grund der erreichten Kontextgrenze, sonst ``None``. Rein."""
+    role = measurement["role"]
+    own = limits["role"].get(role, ROLE_DEFAULTS)
+    context = measurement.get("context")
+    if context is None or context < own["max_context_tokens"]:
+        return None
+    return (
+        f"Kontextgrenze erreicht für {role}: gemessen {context} "
+        f">= Grenze {own['max_context_tokens']}"
+    )
 
 
 def quota_notes(measurement: Mapping, limits: Mapping) -> list[str]:

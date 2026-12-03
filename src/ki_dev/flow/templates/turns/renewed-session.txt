@@ -1,0 +1,3 @@
+Neue Sitzung: Die bisherige Sitzung deiner Rolle hat die Kontextgrenze erreicht. Angaben zur bisherigen Sitzung gelten nicht.
+Der bisherige Stand liegt im Arbeitsbaum. Lies den Bead samt den dort festgehaltenen Entscheidungen, bevor du weiterarbeitest.
+Es folgen der Auftrag deiner Rolle und, was die laufende Runde verlangt.

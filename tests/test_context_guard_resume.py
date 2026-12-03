@@ -26,7 +26,7 @@ def test_resume_rechecks_context_instead_of_reusing_old_measurement(
 
     review.context = ContextMeasurement(ContextStatus.MEASURED, 80_000)
     result = answer_decision(tmp_path, run)
-    assert result["status"] == "stopped"
+    assert result["status"] == "context_paused"
     assert "Kontextgrenze erreicht für review" in result["reason"]
     assert len(review.prompts) == 1
     assert review.context_calls == 2

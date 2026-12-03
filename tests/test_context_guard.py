@@ -27,7 +27,10 @@ def test_context_at_limit_blocks_call_and_writes_structured_handoff(
     worker.context = ContextMeasurement(ContextStatus.MEASURED, 80_000)
     review = MeasuringBooked(["PASS"])
     run = _booked_runner(tmp_path, {"worker": worker, "review": review})
-    result = run.start({})
+    # Ohne Pausen hält schon die erste Überschreitung im Schutzhalt.
+    result = run.start(
+        {}, limits={"role": {"worker": {"max_context_pauses": 0}}}
+    )
 
     assert_guard_stop(
         run, result,

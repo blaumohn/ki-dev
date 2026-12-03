@@ -88,6 +88,10 @@ class Operation:
     """Auswahl aus ``Flow.review_questions`` für die Übergabe dieses
     Zustands; ``None`` = keine Angabe, es gelten alle Fragen."""
 
+    assignment: str | None = None
+    """Zustand, dessen Übergabe den Auftrag der Rolle trägt; ohne
+    Angabe der eigene (Übergabe in frischer Sitzung nach Pause)."""
+
     @property
     def turn(self) -> Turn | None:
         """Die Übergabe dieser Operation (``None`` ohne Vorlage)."""

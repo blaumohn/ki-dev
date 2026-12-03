@@ -9,6 +9,8 @@ from importlib.resources import files
 
 from ki_dev.runner.limits import (
     EMPTY_FLOW_SCHEMA,
+    ROLE_DEFAULTS,
+    context_reason,
     limit_reasons,
 )
 
@@ -78,6 +80,9 @@ class RunModel:
         self.data = {} if data is None else data
         self.limits = {} if limits is None else dict(limits)
         self.halt_reason: str | None = None
+        self.context_pauses: dict[str, dict[str, object]] = {}
+        """Je Rolle ``count`` Pausen an der Kontextgrenze und
+        ``session``, der Schlüssel der seither geltenden Sitzung."""
 
     def is_running(self, machine: object) -> bool:
         """Region halt fährt (kein Halt)."""
@@ -103,11 +108,48 @@ class RunModel:
         berechnet in :mod:`ki_dev.runner.pre_turn`."""
         return not_started
 
+    def context_pause_due(self, measurement: Mapping) -> bool:
+        """Allein die Kontextgrenze ist erreicht, und die Rolle darf
+        noch pausieren."""
+        reason = context_reason(measurement, self.limits)
+        if reason is None:
+            return False
+        if limit_reasons(measurement, self.limits) != [reason]:
+            return False
+        role = measurement["role"]
+        return self._pauses_used(role) < self._pauses_allowed(role)
+
+    def note_context_pause(self, measurement: Mapping) -> None:
+        """Pause zählen; die nächste Sitzung der Rolle ist neu."""
+        role = measurement["role"]
+        count = self._pauses_used(role) + 1
+        # Die Operationskennung bleibt auch bei ``again`` eindeutig.
+        self.context_pauses[role] = {
+            "count": count,
+            "session": f"{self.pending['id']}-{count}",
+        }
+        self.halt_reason = context_reason(measurement, self.limits)
+
+    def _pauses_used(self, role: str) -> int:
+        return self.context_pauses.get(role, {}).get("count", 0)
+
+    def _pauses_allowed(self, role: str) -> int:
+        # Rolle ohne eigene Grenzen (nicht im Ablauf): Standardwerte
+        own = self.limits["role"].get(role, ROLE_DEFAULTS)
+        return own["max_context_pauses"]
+
     def note_stop(self, measurement: Mapping) -> None:
         """Alle erreichten Grenzen als Grund des Schutzhalts ablegen."""
-        self.halt_reason = "; ".join(
-            limit_reasons(measurement, self.limits)
-        )
+        reasons = limit_reasons(measurement, self.limits)
+        used = self._pauses_used(measurement["role"])
+        allowed = self._pauses_allowed(measurement["role"])
+        context = context_reason(measurement, self.limits)
+        if context is not None and used >= allowed:
+            reasons.append(
+                f"Pausen verbraucht: {used} von {allowed} "
+                "(max_context_pauses)"
+            )
+        self.halt_reason = "; ".join(reasons)
 
     def hold_operation(self, operation: Operation) -> None:
         self.pending = {**operation, "call_id": None}

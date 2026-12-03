@@ -166,7 +166,7 @@ def test_run_pauses_for_context_only_without_fresh(
         assert result["status"] == "finished"
         assert inner.requests == [None, None]
     else:
-        assert result["status"] == "stopped"
+        assert result["status"] == "context_paused"
         assert "Kontextgrenze erreicht" in result["reason"]
         assert inner.requests == [None]
 

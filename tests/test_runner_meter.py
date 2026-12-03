@@ -149,7 +149,7 @@ def test_resume_measures_again(tmp_path):
     )
     review = MockAnswers(LOCAL, [_answer("PASS")])
     run = _runner(tmp_path, {"worker": worker, "review": review})
-    assert run.start({})["status"] == "stopped"
+    assert run.start({})["status"] == "context_paused"
     worker.context = 1_000
     assert run.resume()["state"] == "finished"
     assert len(_rows(run, "measured")) == 2

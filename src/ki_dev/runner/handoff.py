@@ -1,7 +1,7 @@
 """Daten und Bearbeiterschnittstelle einer Übergabe."""
 
 from collections.abc import Callable, Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
 from ki_dev.flow.model import Transition
 from ki_dev.runner.events import MACHINE
@@ -23,6 +23,11 @@ class Handoff:
     """Budgetreservierung vor ``start`` (``None``: nicht gebucht)."""
     guards: frozenset[str] = frozenset()
     """Wächter, die bei der Übergabe am Laufmodell gelten."""
+    renewals: Mapping[str, str] = field(default_factory=dict)
+    """Rolle → Schlüssel der Sitzung, die nach einer Pause an der
+    Kontextgrenze gilt."""
+    renewed: bool = False
+    """Die Sitzung ist neu und hat noch nicht geantwortet."""
 
 
 TurnRun = Callable[[Handoff], Mapping[str, object]]

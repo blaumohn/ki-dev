@@ -14,7 +14,6 @@ from __future__ import annotations
 import uuid
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field, replace
-from functools import partial
 from pathlib import Path
 
 from ki_dev.adapter.agent import AgentSession
@@ -37,7 +36,13 @@ from ki_dev.run_store import RunStore, RunStoreError
 from ki_dev.runner.beads import BeadsMount
 from ki_dev.runner.beads_base import BeadsBase
 from ki_dev.runner.call_ledger import CallLedger
-from ki_dev.runner.call_sessions import CallSessions
+from ki_dev.runner.call_sessions import (
+    CallSessions,
+    note_answer,
+    placement,
+    quota_session,
+    starts_renewal,
+)
 from ki_dev.runner.handoff import Handoff
 from ki_dev.runner.meter import Meter
 from ki_dev.runner.protocol import (
@@ -97,23 +102,10 @@ class Dispatch:
         if executor is None:
             return self.meter.measure(role)
         call = self._executor(handoff)
-        return self.meter.measure(
-            role, call, self._quota_session(role, executor, call)
+        quota = quota_session(
+            self.store, role, executor, call, role in handoff.renewals
         )
-
-    def _quota_session(
-        self, role: str, agent: TurnExecutor, call: TurnExecutor
-    ) -> TurnExecutor:
-        """Das Kontingent gilt kontoweit, sein Messwert liegt aber an
-        einer Sitzung, die schon geantwortet hat: bei ``fresh`` die
-        zuletzt angelegte der Rolle, sonst die der Rolle."""
-        if call is agent or not isinstance(agent, AgentSession):
-            return agent
-        sessions = CallSessions(self.store, role, agent.spec.name)
-        latest = sessions.latest()
-        if latest is None:
-            return agent
-        return replace(agent, session_id=latest)
+        return self.meter.measure(role, call, quota)
 
     def turn_starting(self, handoff: Handoff) -> None:
         """Arbeitsbaum-Basis vor ``start`` (Wirkung); eine Übergabe
@@ -165,7 +157,8 @@ class Dispatch:
         try:
             if handoff.operation is None:
                 raise RunStoreError("Übergabe ohne Operationskennung")
-            prompt = self._prompt(handoff)
+            renewed = starts_renewal(executor, self._placement(handoff))
+            prompt = self._prompt(replace(handoff, renewed=renewed))
             self.store.write_turn_handoff(
                 handoff.operation,
                 role_of(self.flow, handoff.state), prompt,
@@ -213,6 +206,8 @@ class Dispatch:
             self._book(handoff, executor, reason)
             raise TurnFailed(reason) from exc
         self._book(handoff, executor, None)
+        role = role_of(self.flow, handoff.state)
+        note_answer(self.store, role, executor)
         try:
             update, event = self.read(handoff, answer)
         except ValueError as exc:
@@ -280,30 +275,26 @@ class Dispatch:
             )
         # Nur Agentensitzungen haben eine Kennung; Bote und Mock
         # bleiben auch bei ``fresh``, wie sie sind.
-        if isinstance(executor, AgentSession) and self._fresh(handoff):
-            return self._fresh_session(handoff, executor)
-        return executor
+        if not isinstance(executor, AgentSession):
+            return executor
+        place = self._placement(handoff)
+        if place is None:
+            return executor
+        kind, key = place
+        sessions = CallSessions(
+            self.store, str(role), executor.spec.name, kind
+        )
+        return sessions.session(executor, key)
 
-    def _fresh(self, handoff: Handoff) -> bool:
-        return any(
+    def _placement(self, handoff: Handoff) -> tuple[str, str] | None:
+        """Sitzung neben der Rollensitzung, auch für Wiederholungen."""
+        role = role_of(self.flow, handoff.state)
+        fresh = any(
             op.turn is not None and op.session == "fresh"
             for op in self.flow.state(handoff.state).operations
         )
-
-    def _fresh_session(
-        self, handoff: Handoff, agent: AgentSession
-    ) -> AgentSession:
-        """Sitzung dieser Operation (auch für ihre Wiederholungen);
-        die ``session_id`` der Rolle gilt hier nicht."""
-        operation = handoff.operation
-        if operation is None:
-            raise RunStoreError("Übergabe ohne Operationskennung")
-        sessions = CallSessions(
-            self.store, str(role_of(self.flow, handoff.state)),
-            agent.spec.name,
-        )
-        return agent.for_call(
-            sessions.load(operation), partial(sessions.save, operation)
+        return placement(
+            handoff.renewals.get(str(role)), handoff.operation, fresh
         )
 
     def _book(

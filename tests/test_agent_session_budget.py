@@ -13,7 +13,7 @@ from ki_dev.adapter.executors.contract import (
     TurnStatus,
 )
 from ki_dev.run_store import RunStore
-from ki_dev.runner.limits import ROLE_DEFAULTS
+from ki_dev.runner.limits import CALL_DEFAULTS
 from ki_dev.runner.profile import ProfileError, executors, load_profile
 from tests.executor_specs import LOCAL
 from tests.test_runner_profile import BASE
@@ -58,12 +58,14 @@ def test_runner_passes_profile_budget_to_each_role(
         actor = actors[role]
         assert isinstance(actor, AgentSession)
         own = profile.limits["role"][role]
-        assert actor.budget == TurnBudget(**own)
+        assert actor.budget == TurnBudget(
+            **{name: own[name] for name in CALL_DEFAULTS}
+        )
         assert own["max_turns"] == (
-            27 if custom else ROLE_DEFAULTS["max_turns"]
+            27 if custom else CALL_DEFAULTS["max_turns"]
         )
         assert own["max_budget_usd"] == (
-            4.5 if custom else ROLE_DEFAULTS["max_budget_usd"]
+            4.5 if custom else CALL_DEFAULTS["max_budget_usd"]
         )
         requests = []
 

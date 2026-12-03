@@ -40,6 +40,7 @@ from ki_dev.runner.ignored_files import (
     check_paths,
 )
 from ki_dev.runner.limits import (
+    CALL_DEFAULTS,
     COUNT,
     ROLE_DEFAULTS,
     RUN_DEFAULTS,
@@ -358,7 +359,7 @@ def _executor(
         effort=Effort(value["effort"]),
         budget=TurnBudget(**{
             name: value[name]
-            for name in (*ROLE_DEFAULTS, "timeout_s")
+            for name in (*CALL_DEFAULTS, "timeout_s")
         }),
         spec=spec,
         on_session=None if session else partial(

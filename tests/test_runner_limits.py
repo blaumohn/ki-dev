@@ -307,11 +307,6 @@ def _prepared(tmp_path):
     ("change", "text"),
     [
         (
-            {"context": 85_000},
-            "Kontextgrenze erreicht für review: gemessen 85000 "
-            ">= Grenze 80000",
-        ),
-        (
             {"quota_left": 8.0},
             "Kontingentreserve unterschritten für review: 8 % < 10 %",
         ),
@@ -374,7 +369,7 @@ def test_resume_continues_at_the_same_state(tmp_path):
     run._save()
     again = runner(tmp_path)
     again._load()
-    assert again.status == "stopped"
+    assert again.status == "context_paused"
     assert again.model.halt_reason.startswith("Kontextgrenze")
     result = again.resume()
     assert result["status"] == "finished"
@@ -383,7 +378,7 @@ def test_resume_continues_at_the_same_state(tmp_path):
 
 def test_stopped_resume_keeps_operation_prepared(tmp_path):
     run = _prepared(tmp_path)
-    run._send("measured", measurement={**MEASURED, "context": 85_000})
+    run._send("measured", measurement={**MEASURED, "quota_left": 8.0})
     run._send("resume")
     assert run.status == "running"
     assert "prepared" in run.machine.configuration

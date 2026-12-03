@@ -1,0 +1,1 @@
+Offener Einwand (${event}, ${judgement}, ${ref}): ${detail}

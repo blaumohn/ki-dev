@@ -214,6 +214,7 @@ class PackageStore:
                 "revision": self.revision,
                 "line": self.line,
                 "attempts": self.attempts,
+                "context_pauses": self.model.context_pauses,
             }
         )
 
@@ -227,6 +228,7 @@ class PackageStore:
             record["pending"], self.data, record_limits(record)
         )
         self.model.halt_reason = record["halt_reason"]
+        self.model.context_pauses = record.get("context_pauses", {})
         self.machine = Durable(
             self.chart, self.model, record["machine"]
         )

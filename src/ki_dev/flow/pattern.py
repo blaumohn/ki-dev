@@ -203,7 +203,26 @@ def _instantiate(
         )
         for item in pattern["transition"]
     ]
+    states = _assigned(states, phase_id, locals_, entry)
     return states, transitions
+
+
+def _assigned(
+    states: list[dict], phase_id: str, locals_: list[str], entry: str
+) -> list[dict]:
+    """``assignment`` mit lokalem Namen als Zustand der Phase."""
+
+    def resolved(op: dict) -> dict:
+        name = op.get("assignment")
+        if name not in locals_:
+            return op
+        return {**op, "assignment": _state_id(phase_id, name, entry)}
+
+    return [
+        {**state, "operation": list(map(resolved, state["operation"]))}
+        if "operation" in state else state
+        for state in states
+    ]
 
 
 def _turns(

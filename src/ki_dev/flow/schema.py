@@ -202,6 +202,7 @@ _SCHEMA = {
                                 "turn_key": _ID,
                                 # Wert prüft validation (mit Zustand)
                                 "session": {},
+                                "assignment": _ID,
                                 "context": _CONTEXT,
                                 "require": _NAMES,
                                 "questions": _QUESTION_IDS,

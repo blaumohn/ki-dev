@@ -17,14 +17,14 @@ from ki_dev.adapter.executors.contract import (
 from ki_dev.run_store import RunStore
 from ki_dev.runner.call_ledger import CallLedger
 from ki_dev.runner.call_proof import unstarted_blocker
-from ki_dev.runner.limits import ROLE_DEFAULTS
+from ki_dev.runner.limits import CALL_DEFAULTS
 
 
 def _request(tmp_path, timeout_s=60.0):
     return TurnRequest(
         session_id=None, model="m", effort=Effort.LOW, message="x",
         workdir=tmp_path, env={},
-        budget=TurnBudget(**{**ROLE_DEFAULTS, "timeout_s": timeout_s}),
+        budget=TurnBudget(**{**CALL_DEFAULTS, "timeout_s": timeout_s}),
     )
 
 

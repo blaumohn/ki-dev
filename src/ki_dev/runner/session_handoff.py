@@ -135,6 +135,11 @@ def _check_answer_guards(
     )
 
 
+RESUMABLE = frozenset(
+    {"running", "awaiting_input", "stopped", "context_paused"}
+)
+"""Zustände der Region ``halt``, in denen ``resume`` sie sendet."""
+
 _UNCHANGED = {"uncertain": " --abandon-interrupted"}
 """Fortsetzung ohne Ergebnisdatei, wenn der Aufruf nichts änderte."""
 
@@ -153,6 +158,7 @@ def next_command(
         return command
     suffix = _UNCHANGED[status] if unchanged else {
         "stopped": "",
+        "context_paused": "",
         "aborted": "",
         "awaiting_input": " --answer ANTWORT_JSON",
         "uncertain": " --reconcile-result DATEI",
@@ -174,6 +180,14 @@ def held_guards(flow: Flow, model) -> frozenset[str]:
     return frozenset(
         name for name in names if bool(getattr(model, name)())
     )
+
+
+def renewed_keys(model) -> dict[str, str]:
+    """Rolle → Schlüssel der seit ihrer Pause geltenden Sitzung."""
+    return {
+        role: str(pause["session"])
+        for role, pause in model.context_pauses.items()
+    }
 
 
 def answer_effects(
