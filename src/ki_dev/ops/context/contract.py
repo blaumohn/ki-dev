@@ -17,6 +17,14 @@ NONEMPTY_TEXT_SCHEMA = {
     "pattern": r"\S",
 }
 
+PARENT_CONTEXT_MAX_CHARS = 200
+"""Grenze von ``metadata.handoff.parent_context`` je Eltern-Vorgang."""
+
+PARENT_CONTEXT_SCHEMA = {
+    **NONEMPTY_TEXT_SCHEMA,
+    "maxLength": PARENT_CONTEXT_MAX_CHARS,
+}
+
 
 def one_line(value: object) -> str:
     """Einzeilig ohne Steuerzeichen (auch ANSI-Escapes)."""

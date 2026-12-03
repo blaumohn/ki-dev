@@ -13,14 +13,14 @@ HANDOFF = Path(__file__).parent.parent / "src" / "ki_dev" / "handoff"
 
 def test_missing_placeholder_value_is_an_error():
     with pytest.raises(KeyError, match="context"):
-        templates.render("turns", "epic-hint", id="e-1")
+        templates.render("turns", "parent-section", id="e-1")
 
 
 def test_render_fills_every_placeholder():
     text = templates.render(
-        "turns", "epic-hint", id="e-1", context="Ziel"
+        "turns", "parent-section", id="e-1", context="Ziel"
     )
-    assert text == "Epic-Hinweis (e-1):\nZiel"
+    assert text == "Eltern-Abschnitt (e-1):\nZiel"
 
 
 def test_role_texts_are_not_python_constants():

@@ -17,6 +17,7 @@ from ki_dev.handoff_limit_config import (
     load_base_max_chars,
 )
 from ki_dev.ops.context.bead_input import BeadInput
+from ki_dev.ops.context.contract import PARENT_CONTEXT_MAX_CHARS
 from ki_dev.ops.context.guidelines import GuidelineSection
 from tests.turn_helpers import (
     HANDOFF_STATES,
@@ -26,7 +27,7 @@ from tests.turn_helpers import (
 
 SECRET = "GEHEIMER-ROHWERT"
 
-def _issue(title="Titel", epic=(), refs=("a.md#L1",)) -> BeadInput:
+def _issue(title="Titel", parents=(), refs=("a.md#L1",)) -> BeadInput:
     return BeadInput(
         id="x-1",
         title=title,
@@ -34,7 +35,7 @@ def _issue(title="Titel", epic=(), refs=("a.md#L1",)) -> BeadInput:
         design="Design",
         acceptance_criteria="1. AC\n2. [error] Fehlerfall",
         source_refs=list(refs),
-        epic_context=tuple(epic),
+        parent_context=tuple(parents),
     )
 
 
@@ -75,12 +76,12 @@ def test_newlines_and_spaces_count():
 
 
 def test_diagnosis_names_actual_limit_and_shares_without_values():
-    fields = [("title", 12), ("epic_context[0]", 600)]
+    fields = [("title", 12), ("parent_context[0]", 600)]
     error = HandoffBaseTooLongError(5321, 5000, fields)
     text = str(error)
     assert "5321" in text and "5000" in text
     assert "base_max_chars" in text
-    assert text.index("epic_context[0] 600") < text.index("title 12")
+    assert text.index("parent_context[0] 600") < text.index("title 12")
     assert len(text) <= MAX_DIAGNOSIS_CHARS
 
 
@@ -122,10 +123,12 @@ def test_rendered_base_boundary_for_every_step(state, size, allowed):
         )
 
 
-def test_default_limit_is_5000_and_fits_every_step_with_one_epic():
-    epic = [("ep", "E" * 600)]
+def test_default_limit_is_5000_and_fits_every_step_with_three_parents():
+    parents = [
+        (name, "E" * PARENT_CONTEXT_MAX_CHARS) for name in "abc"
+    ]
     for state in HANDOFF_STATES:
-        text = _base(state, epic=epic)
+        text = _base(state, parents=parents)
         assert len(text) <= DEFAULT_BASE_MAX_CHARS, state
 
 
@@ -155,17 +158,21 @@ def test_guidelines_are_not_counted():
     assert "Regel " * 3000 in text
 
 
-def test_epic_context_and_source_refs_count_to_the_base():
+def test_parent_context_and_source_refs_count_to_the_base():
     step = "materialize"
     size = len(_base(step))
     with pytest.raises(HandoffBaseTooLongError) as error:
         render_handoff(
-            _issue(epic=[("ep", SECRET)]),
+            _issue(parents=[("ep", SECRET), ("p2", None)]),
             step,
             base_max_chars=size,
             relay=True,
         )
-    assert "epic_context[0]" in str(error.value)
+    missing = "Eltern-Abschnitt (p2): fehlt. Ziel und Idee dort lesen"
+    missing += " (bd show p2)."
+    assert f"parent_context[0] {len('ep' + SECRET)}" in str(error.value)
+    assert f"parent_context[1] {len(missing)}" in str(error.value)
+    assert SECRET not in str(error.value)
     with pytest.raises(HandoffBaseTooLongError) as error:
         render_handoff(
             _issue(refs=["a.md", SECRET + "x"]),

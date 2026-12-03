@@ -12,6 +12,9 @@ comments oder früheren Reviews. Prüfe Quellenabdeckung,
 genaue Fundstellen sowie bewahrte Einschränkungen,
 Widersprüche und offene Fragen; werte eine erfundene
 Entscheidung der Karte als Befund.
+${parent_context_rule}
+Fehlt dieser Abschnitt an einem Vorgang, der im Auftrag
+Kinder bekam: Befund der Klasse fix.
 ${rules}
 ${output} Je Befund Quellenbezug, konkrete Abweichung und betroffener Abschnitt.
 ${answer}

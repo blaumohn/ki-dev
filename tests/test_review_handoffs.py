@@ -192,42 +192,41 @@ def test_build_may_test_review_may_not():
 
 
 @pytest.mark.parametrize("step", HANDOFF_STATES)
-def test_every_step_includes_epic_context_with_origin(step):
+def test_every_step_includes_parent_context_with_origin(step):
     context = (
         "Wir erproben manuelle Übergaben vor der Automatisierung. "
         "Der Mensch startet die Sitzungen."
     )
-    issue = _issue(
-        epic_context=(("epic-1", context),)
-    )
+    issue = _issue(parent_context=(("p-1", context),))
     text = render_relayed(issue, step)
-    assert f"Epic-Hinweis (epic-1):\n{context}" in text
+    assert f"Eltern-Abschnitt (p-1):\n{context}" in text
     normalized = " ".join(text.split())
     assert (
         "Ziel, Zusammenhang und begründende Entscheidungen"
         in normalized
     )
     assert "Melde Widersprüche zum konkreten Auftrag." in normalized
+    assert "fehlender Abschnitt ist kein Befund" in normalized
 
 
-def test_epic_context_instruction_appears_once_before_ordered_hints():
+def test_parent_instruction_appears_once_before_ordered_sections():
     issue = _issue(
-        epic_context=(("outer", "Ziel"), ("inner", "Beitrag"))
+        parent_context=(("outer", "Ziel"), ("inner", None))
     )
     text = render_relayed(issue, "implement")
-    instruction = "Die Epic-Hinweise vermitteln"
+    instruction = "Die Eltern-Abschnitte vermitteln"
     assert text.count(instruction) == 1
-    assert text.index(instruction) < text.index("Epic-Hinweis (outer)")
-    assert text.index("Epic-Hinweis (outer)") < text.index(
-        "Epic-Hinweis (inner)"
-    )
+    outer = text.index("Eltern-Abschnitt (outer)")
+    inner = text.index("Eltern-Abschnitt (inner): fehlt.")
+    assert text.index(instruction) < outer < inner
+    assert "(bd show inner)." in text
 
 
 @pytest.mark.parametrize("step", HANDOFF_STATES)
-def test_no_epic_context_adds_no_instruction(step):
+def test_no_parent_adds_no_instruction(step):
     text = render_relayed(_issue(), step)
-    assert "Die Epic-Hinweise vermitteln" not in text
-    assert "Epic-Hinweis (" not in text
+    assert "Die Eltern-Abschnitte vermitteln" not in text
+    assert "Eltern-Abschnitt (" not in text
 
 
 # --- Review-Zustände der Abläufe --------------------------------------

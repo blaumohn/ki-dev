@@ -19,7 +19,7 @@ anwenden, ohne die Quelldokumente erneut vollständig zu lesen. Die
 nicht mitliefert (Architektur in Planung und Materialisierung,
 Programmierung in Umsetzung und Review, Docstrings), stehen in den
 verlinkten Seiten und werden vor Arbeiten an diesen Bereichen dort gelesen. Die Regeln gelten unabhängig
-von Epic-Zugehörigkeit und Handoff-Schritt; Epic-Hinweise ergänzen
+von Eltern-Abschnitten und Handoff-Schritt; Eltern-Abschnitte ergänzen
 bereichsspezifische Anforderungen.
 
 Projektweite Regeln in `.ki-dev/leitlinien/*.de.yaml` pflegen (die verlinkten

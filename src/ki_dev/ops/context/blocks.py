@@ -21,7 +21,6 @@ from typing import cast
 
 from ki_dev.flow.answer_choice import answer_effect, choose_answer
 from ki_dev.flow.model import Flow, FlowError, Transition, Turn
-from ki_dev.flow.templates import lines as lines_of
 from ki_dev.flow.templates import render, text
 from ki_dev.ops.checks.options import ARGS_OPTION, SKIP_OPTION
 from ki_dev.ops.checks.preflight import (
@@ -33,6 +32,11 @@ from ki_dev.ops.context.checks import check_lines
 from ki_dev.ops.context.contract import TEXTS, one_line
 from ki_dev.ops.context.criteria_commands import criteria_command_lines
 from ki_dev.ops.context.guidelines import guideline_lines
+from ki_dev.ops.context.parent_sections import (
+    parent_context_rule,
+    parent_section_sizes,
+    parent_sections,
+)
 from ki_dev.ops.context.recipient_fields import (
     answer_done,
     no_subagents,
@@ -93,6 +97,7 @@ FIELDS: dict[str, Callable[[TurnInput], object]] = {
     "answer": _answer,
     "answer_done": answer_done,
     "relay_answer": relay_answer,
+    "parent_context_rule": parent_context_rule,
     "limit": lambda turn: turn.feedback_limit,
     "event": lambda turn: _verdict(turn).event,
     "judgement": _judgement,
@@ -134,23 +139,6 @@ def finding_class_lines(flow: Flow, *, pass_allowed: bool) -> list[str]:
         "Befundklassen, stärkste zuerst: " + "; ".join(parts) + "."
         + passing + " Nenne je Befund seine Klasse."
     ]
-
-
-def _epic_sections(turn: TurnInput) -> list[str]:
-    if not turn.issue.epic_context:
-        return []
-    lines = ["", *lines_of(TEXTS, "epic-intro")]
-    for epic_id, epic_context in turn.issue.epic_context:
-        lines += [
-            "",
-            render(
-                TEXTS,
-                "epic-hint",
-                id=one_line(epic_id),
-                context=one_line(epic_context),
-            ),
-        ]
-    return lines
 
 
 def _source_refs(turn: TurnInput) -> list[str]:
@@ -336,7 +324,7 @@ def _control(turn: TurnInput) -> list[str]:
 
 BLOCKS: dict[str, Callable[[TurnInput], Sequence[str]]] = {
     "finding_classes": _finding_classes,
-    "epic_sections": _epic_sections,
+    "parent_sections": parent_sections,
     "source_refs": _source_refs,
     "criteria": _criteria,
     "checks": _checks,
@@ -383,9 +371,7 @@ def base_fields(
         ("id", len(one_line(issue.id))),
         ("title", len(one_line(issue.title))),
     ]
-    for index, (epic_id, epic) in enumerate(issue.epic_context):
-        size = len(one_line(epic_id)) + len(one_line(epic))
-        fields.append((f"epic_context[{index}]", size))
+    fields += parent_section_sizes(issue)
     if "source_refs" in context:
         for index, ref in enumerate(issue.source_refs):
             fields.append((f"source_refs[{index}]", len(one_line(ref))))

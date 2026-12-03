@@ -178,7 +178,7 @@ sections:
     text: |-
       **Beispiel – optionale Angaben:** `metadata.handoff` ist ein optionales
       Mapping. Fehlt es, ist das erlaubt; der vorhandene Wert `7` ist ein Typfehler.
-      Ein vorhandenes `epic_context` muss nichtleerer Text innerhalb der definierten
+      Ein vorhandenes `parent_context` muss nichtleerer Text innerhalb der definierten
       Längengrenze sein. Ein falscher Typ darf nicht als „Angabe fehlt“ weiterlaufen.
   - id: fehlerbehandlung
     page_class: policy-subtitle

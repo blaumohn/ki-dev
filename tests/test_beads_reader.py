@@ -9,6 +9,7 @@ from ki_dev.ops.context.beads_reader import (
     InvalidBeadIdError,
     read_issue,
 )
+from ki_dev.ops.context.contract import PARENT_CONTEXT_MAX_CHARS
 from tests.fake_bd_command import BdScript
 
 
@@ -242,31 +243,32 @@ def _install_graph(monkeypatch, tmp_path, graph):
     return _install(monkeypatch, tmp_path, graph=graph)
 
 
-def _node(key, parent=None, kind="task", hint=None):
+def _node(key, parent=None, kind="task", context=None):
     node = _bead(id=key, issue_type=kind)
     if parent:
         node["dependencies"] = [
             {"id": parent, "dependency_type": "parent-child"}
         ]
-    if hint is not None:
-        node["metadata"] = {"handoff": {"epic_context": hint}}
+    if context is not None:
+        node["metadata"] = {"handoff": {"parent_context": context}}
     return node
 
 
-def test_epic_context_inherits_through_tasks_in_root_order(
+def test_parent_context_inherits_through_tasks_in_root_order(
     monkeypatch, tmp_path
 ):
     graph = {
         "x-1": _node("x-1", "middle"),
-        "middle": _node("middle", "inner", hint="not an epic"),
+        "middle": _node("middle", "inner", context="Task"),
         "inner": _node("inner", "outer", "epic", "Specific"),
-        "outer": _node("outer", kind="epic", hint="General"),
+        "outer": _node("outer", kind="epic", context="General"),
     }
     fake = _install_graph(monkeypatch, tmp_path, graph)
     issue = read_issue("x-1", tmp_path)
-    assert issue.epic_context == (
+    assert issue.parent_context == (
         ("outer", "General"),
         ("inner", "Specific"),
+        ("middle", "Task"),
     )
     assert [call[3] for call in fake.calls] == [
         "x-1",
@@ -276,7 +278,7 @@ def test_epic_context_inherits_through_tasks_in_root_order(
     ]
 
 
-def test_blockers_and_origin_do_not_supply_epic_context(
+def test_blockers_and_origin_do_not_supply_parent_context(
     monkeypatch, tmp_path
 ):
     node = _node("x-1")
@@ -285,57 +287,44 @@ def test_blockers_and_origin_do_not_supply_epic_context(
         for kind in ("blocks", "discovered-from")
     ]
     fake = _install_graph(monkeypatch, tmp_path, {"x-1": node})
-    assert read_issue("x-1", tmp_path).epic_context == ()
+    assert read_issue("x-1", tmp_path).parent_context == ()
     assert [call[3] for call in fake.calls] == ["x-1"]
 
 
-@pytest.mark.parametrize("hint", ["", " ", 7, "x" * 601])
-def test_invalid_epic_hint_is_visible_error(
-    monkeypatch, tmp_path, hint
+@pytest.mark.parametrize(
+    ("target", "kind"),
+    [("x-1", "task"), ("p", "task"), ("p", "epic"), ("p", "feature")],
+)
+@pytest.mark.parametrize(
+    "value", ["", " \n", None, 7, "x" * (PARENT_CONTEXT_MAX_CHARS + 1)]
+)
+def test_invalid_parent_context_is_visible_error(
+    monkeypatch, tmp_path, target, kind, value
 ):
-    _install_graph(
-        monkeypatch,
-        tmp_path,
-        {
-            "x-1": _node("x-1", "epic"),
-            "epic": _node("epic", kind="epic", hint=hint),
-        },
-    )
+    graph = {"x-1": _node("x-1", "p"), "p": _node("p", kind=kind)}
+    graph[target]["metadata"] = {"handoff": {"parent_context": value}}
+    _install_graph(monkeypatch, tmp_path, graph)
     with pytest.raises(BeadsReadError) as info:
         read_issue("x-1", tmp_path)
     assert str(info.value) == (
-        "Ungültige Metadaten in Bead epic: "
-        "metadata.handoff.epic_context"
+        f"Ungültige Metadaten in Bead {target}: "
+        "metadata.handoff.parent_context"
     )
-
-
-def test_null_epic_hint_is_visible_error(monkeypatch, tmp_path):
-    epic = _node("epic", kind="epic")
-    epic["metadata"] = {"handoff": {"epic_context": None}}
-    _install_graph(
-        monkeypatch,
-        tmp_path,
-        {"x-1": _node("x-1", "epic"), "epic": epic},
-    )
-    with pytest.raises(BeadsReadError, match="handoff.epic_context"):
-        read_issue("x-1", tmp_path)
 
 
 @pytest.mark.parametrize("handoff", [7, None, "text", []])
-def test_invalid_epic_handoff_is_not_treated_as_missing(
+def test_invalid_parent_handoff_is_not_treated_as_missing(
     monkeypatch, tmp_path, handoff
 ):
-    epic = _node("epic", kind="epic")
-    epic["metadata"] = {"handoff": handoff}
+    parent = _node("p")
+    parent["metadata"] = {"handoff": handoff}
     _install_graph(
-        monkeypatch,
-        tmp_path,
-        {"x-1": _node("x-1", "epic"), "epic": epic},
+        monkeypatch, tmp_path, {"x-1": _node("x-1", "p"), "p": parent}
     )
     with pytest.raises(BeadsReadError) as info:
         read_issue("x-1", tmp_path)
     assert str(info.value) == (
-        "Ungültige Metadaten in Bead epic: metadata.handoff"
+        "Ungültige Metadaten in Bead p: metadata.handoff"
     )
 
 
@@ -352,17 +341,23 @@ def test_invalid_metadata_on_ancestors_is_rejected(
         read_issue("x-1", tmp_path)
 
 
-def test_epic_without_handoff_gives_no_epic_context(
-    monkeypatch, tmp_path
+@pytest.mark.parametrize(
+    "metadata",
+    [
+        {"other": 1},
+        # Das alte Feld wird nicht gelesen, auch nicht auf seine Länge.
+        {"handoff": {"epic_context": "x" * 469}},
+    ],
+)
+def test_parent_without_parent_context_is_listed_as_missing(
+    monkeypatch, tmp_path, metadata
 ):
-    epic = _node("epic", kind="epic")
-    epic["metadata"] = {"other": 1}
+    parent = _node("p", kind="epic")
+    parent["metadata"] = metadata
     _install_graph(
-        monkeypatch,
-        tmp_path,
-        {"x-1": _node("x-1", "epic"), "epic": epic},
+        monkeypatch, tmp_path, {"x-1": _node("x-1", "p"), "p": parent}
     )
-    assert read_issue("x-1", tmp_path).epic_context == ()
+    assert read_issue("x-1", tmp_path).parent_context == (("p", None),)
 
 
 def test_parent_cycle_is_visible_error(monkeypatch, tmp_path):
@@ -371,7 +366,7 @@ def test_parent_cycle_is_visible_error(monkeypatch, tmp_path):
         tmp_path,
         {
             "x-1": _node("x-1", "epic"),
-            "epic": _node("epic", "x-1", "epic", "hint"),
+            "epic": _node("epic", "x-1", "epic", "Ziel"),
         },
     )
     with pytest.raises(BeadsReadError, match="Zyklus"):

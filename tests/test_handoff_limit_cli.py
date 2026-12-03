@@ -127,13 +127,13 @@ def test_default_5000_applies_without_configured_limit(bd, project):
         _handoff("implement")
 
 
-def test_epic_hint_counts_and_is_named_by_index(bd, project):
+def test_parent_context_counts_and_is_named_by_index(bd, project):
     epic = {
         "id": "ep",
         "title": "E",
         "description": "D",
         "issue_type": "epic",
-        "metadata": {"handoff": {"epic_context": "Epic-Text " * 50}},
+        "metadata": {"handoff": {"parent_context": "Ziel-Text " * 20}},
     }
     child = FULL | {
         "dependencies": [
@@ -145,8 +145,8 @@ def test_epic_hint_counts_and_is_named_by_index(bd, project):
     _limit(project, 1)
     with pytest.raises(HandoffBaseTooLongError) as caught:
         _handoff("implement")
-    assert "epic_context[0]" in str(caught.value)
-    assert "Epic-Text" not in str(caught.value)
+    assert "parent_context[0]" in str(caught.value)
+    assert "Ziel-Text" not in str(caught.value)
 
 
 @pytest.mark.parametrize(

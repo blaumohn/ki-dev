@@ -1,0 +1,4 @@
+Bekommt ein Vorgang Kinder, steht in seinem
+metadata.handoff.parent_context Ziel und Idee, nicht leer,
+höchstens ${limit} Zeichen, nur was im Vorgang steht;
+vorhandene Metadaten erhalten.

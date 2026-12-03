@@ -43,7 +43,9 @@ class BeadInput:
     design: object = None
     acceptance_criteria: object = None
     source_refs: object = None
-    epic_context: tuple[tuple[str, str], ...] = ()
+    parent_context: tuple[tuple[str, str | None], ...] = ()
+    """Je Eltern-Vorgang (Wurzel → nah) ID und Abschnitt; ``None``:
+    Feld fehlt."""
     parent_ids: tuple[str, ...] = ()
     guideline_levels: tuple[GuidelineLevel, ...] = ()
 

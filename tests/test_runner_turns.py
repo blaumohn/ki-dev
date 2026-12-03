@@ -146,7 +146,7 @@ def test_any_flow_uses_the_shared_blocks_without_step():
                 "kinds": ["write", "final"],
                 "events": ["done"],
                 "operations": ["turn"],
-                "context": ["epic_sections", "criteria", "attempt"],
+                "context": ["parent_sections", "criteria", "attempt"],
             },
             "state": [
                 {
@@ -157,7 +157,7 @@ def test_any_flow_uses_the_shared_blocks_without_step():
                             "do": "turn",
                             "template": "role-implement",
                             "context": [
-                                {"use": "epic_sections"},
+                                {"use": "parent_sections"},
                                 {"use": "criteria"},
                                 {"use": "attempt"},
                             ],
@@ -180,7 +180,7 @@ def test_any_flow_uses_the_shared_blocks_without_step():
     issue = replace(
         _issue(),
         acceptance_criteria="1. a\n2. b",
-        epic_context=(("e-1", "Ziel des Epics"),),
+        parent_context=(("e-1", "Ziel des Epics"),),
     )
     subject = TurnInput(
         issue, flow, "schreiben", relay=True,

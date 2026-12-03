@@ -76,9 +76,10 @@ sections:
   - id: validierung-beispiel-1
     text: |-
       **Beispiel:** Ein optionales `handoff` erhält `type: object`; ein enthaltenes
-      `epic_context` erhält `type: string`, `minLength: 1`, `maxLength: 600` und
+      `parent_context` erhält `type: string`, `minLength: 1`, ein `maxLength` und
       das Muster `\S` (mindestens ein Nicht-Leerraumzeichen). Die Grenze wird
-      einmal im zuständigen Vertrag definiert. `{}` ist als fehlende optionale
+      einmal im zuständigen Vertrag definiert
+      (`src/ki_dev/ops/context/contract.py`). `{}` ist als fehlende optionale
       Angabe erlaubt, `{"handoff": 7}` wird am Feld `handoff` abgelehnt.
   - id: validierung-beziehungen
     text: |-

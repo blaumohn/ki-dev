@@ -4,13 +4,13 @@ from ki_dev.handoff_limit import HandoffBaseTooLongError
 
 
 def test_fixed_text_is_ranked_with_fields():
-    fields = [("epic_context[0]", 405), ("acceptance_criteria", 124),
+    fields = [("parent_context[0]", 405), ("acceptance_criteria", 124),
               ("title", 106), ("id", 18)]
 
     diagnosis = str(HandoffBaseTooLongError(5458, 5000, fields))
 
     assert (
-        "Anteile (Zeichen): fester Text 4805, epic_context[0] 405"
+        "Anteile (Zeichen): fester Text 4805, parent_context[0] 405"
         in diagnosis
     )
 

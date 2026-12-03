@@ -11,7 +11,7 @@ from plumbum import CommandNotFound, local
 from plumbum.commands.processes import ProcessTimedOut, run_proc
 
 from ki_dev.ops.context.bead_input import BeadInput, GuidelineLevel
-from ki_dev.ops.context.contract import NONEMPTY_TEXT_SCHEMA
+from ki_dev.ops.context.contract import PARENT_CONTEXT_SCHEMA
 from ki_dev.ops.context.guidelines import ID_SCHEMA
 
 BD_PROGRAM = "bd"
@@ -42,11 +42,10 @@ _GUIDELINES_SCHEMA = {
     },
 }
 
-# Metadaten-Vertrag (Technikleitlinie): ``metadata`` und ``handoff``
-# dürfen fehlen, vorhanden müssen es Objekte sein. ``source_refs``
-# prüft validate_bead_input; unbekannte Felder bleiben erlaubt.
-# Die Epic-Leitlinie gilt nur für Epics; die Leitlinienauswahl
-# gilt für den Bead und jeden Eltern-Bead.
+# Metadaten-Vertrag (Technikleitlinie) für jeden gelesenen Vorgang,
+# eigenen wie Eltern: ``metadata`` und ``handoff`` dürfen fehlen,
+# vorhanden müssen es Objekte sein. ``source_refs`` prüft
+# validate_bead_input; unbekannte Felder bleiben erlaubt.
 _METADATA_SCHEMA = {
     "type": "object",
     "properties": {
@@ -55,25 +54,8 @@ _METADATA_SCHEMA = {
             "properties": {
                 "handoff": {
                     "type": "object",
-                    "properties": {"guidelines": _GUIDELINES_SCHEMA},
-                }
-            },
-        }
-    },
-}
-_EPIC_METADATA_SCHEMA = {
-    "type": "object",
-    "properties": {
-        "metadata": {
-            "type": "object",
-            "properties": {
-                "handoff": {
-                    "type": "object",
                     "properties": {
-                        "epic_context": {
-                            **NONEMPTY_TEXT_SCHEMA,
-                            "maxLength": 600,
-                        },
+                        "parent_context": PARENT_CONTEXT_SCHEMA,
                         "guidelines": _GUIDELINES_SCHEMA,
                     },
                 }
@@ -119,11 +101,11 @@ def bead_exists(bead_id: str, workdir: Path) -> bool:
 
 def _issue_of(raw: dict, workdir: Path) -> BeadInput:
     _check_metadata(raw, _METADATA_SCHEMA)
-    hints, parents, levels = _parent_context(raw, workdir)
+    sections, parents, levels = _parent_chain(raw, workdir)
     own = _guideline_level(raw)
     return replace(
         _normalize(raw),
-        epic_context=hints,
+        parent_context=sections,
         parent_ids=parents,
         guideline_levels=(*levels, *own),
     )
@@ -140,34 +122,30 @@ def _show(bead_id: str, workdir: Path) -> str:
     )
 
 
-def _parent_context(
+def _parent_chain(
     raw: dict, workdir: Path
 ) -> tuple[
-    tuple[tuple[str, str], ...],
+    tuple[tuple[str, str | None], ...],
     tuple[str, ...],
     tuple[GuidelineLevel, ...],
 ]:
-    """Epic-Hinweise, Eltern-IDs (nah → fern) und Leitlinienebenen
-    der Eltern (Wurzel → nah)."""
+    """Eltern-Abschnitte (Wurzel → nah), Eltern-IDs (nah → fern) und
+    Leitlinienebenen der Eltern (Wurzel → nah)."""
     parents = []
-    hints: list[tuple[str, str]] = []
+    sections: list[tuple[str, str | None]] = []
     levels: list[GuidelineLevel] = []
     seen = {raw["id"]}
     while parent := _parent(raw):
         if parent in seen:
-            raise BeadsReadError("Zyklus in der Epic-Elternkette")
+            raise BeadsReadError("Zyklus in der Elternkette")
         seen.add(parent)
         parents.append(parent)
         raw = _read_raw(parent, workdir)
-        is_epic = raw.get("issue_type") == "epic"
-        _check_metadata(
-            raw, _EPIC_METADATA_SCHEMA if is_epic else _METADATA_SCHEMA
-        )
-        if is_epic and (hint := _epic_context(raw)) is not None:
-            hints.append((parent, hint))
+        _check_metadata(raw, _METADATA_SCHEMA)
+        sections.append((parent, _own_parent_context(raw)))
         levels.extend(_guideline_level(raw))
     return (
-        tuple(reversed(hints)),
+        tuple(reversed(sections)),
         tuple(parents),
         tuple(reversed(levels)),
     )
@@ -193,10 +171,10 @@ def _guideline_level(raw: dict) -> tuple[GuidelineLevel, ...]:
     )
 
 
-def _epic_context(raw: dict) -> str | None:
-    return (
-        raw.get("metadata", {}).get("handoff", {}).get("epic_context")
-    )
+def _own_parent_context(raw: dict) -> str | None:
+    """Abschnitt, den dieser Vorgang seinen Kindern mitgibt."""
+    handoff = raw.get("metadata", {}).get("handoff", {})
+    return handoff.get("parent_context")
 
 
 def _check_metadata(raw: dict, schema: dict) -> None:

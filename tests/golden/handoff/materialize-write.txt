@@ -27,6 +27,11 @@ Der Block „Befehle in den Abnahmekriterien“ zeigt die Befunde der
 Startprüfung für den aktuellen Stand; behebe sie vor `done`.
 Speichere alle drei Felder im Bead, bevor du mit `done` antwortest.
 Gib zu große Vorgänge als begründeten Teilungsvorschlag zurück.
+Ein Teilungsvorschlag nennt den Wortlaut des Eltern-Abschnitts.
+Bekommt ein Vorgang Kinder, steht in seinem
+metadata.handoff.parent_context Ziel und Idee, nicht leer,
+höchstens 200 Zeichen, nur was im Vorgang steht;
+vorhandene Metadaten erhalten.
 Schreibe keine Historie als Nachtragsstapel in die
 Beschreibung.
 

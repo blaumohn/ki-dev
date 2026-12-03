@@ -21,6 +21,8 @@ Der Block „Befehle in den Abnahmekriterien“ zeigt die Befunde der
 Startprüfung für den aktuellen Stand; behebe sie vor `done`.
 Speichere alle drei Felder im Bead, bevor du mit `done` antwortest.
 Gib zu große Vorgänge als begründeten Teilungsvorschlag zurück.
+Ein Teilungsvorschlag nennt den Wortlaut des Eltern-Abschnitts.
+${parent_context_rule}
 Schreibe keine Historie als Nachtragsstapel in die
 Beschreibung.
 

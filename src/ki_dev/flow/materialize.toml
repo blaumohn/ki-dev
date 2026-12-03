@@ -33,13 +33,13 @@ correction = "decision-changes"
 
 [phase.context]
 write = [
-  { use = "epic_sections" }, { use = "source_refs" },
+  { use = "parent_sections" }, { use = "source_refs" },
   { use = "criteria_commands" },
   { use = "next_steps" }, { use = "guidelines" }, { use = "attempt" },
 ]
 review = [
   { use = "finding_classes" },
-  { use = "epic_sections" },
+  { use = "parent_sections" },
   { use = "source_refs" },
   { use = "criteria_commands" },
   { use = "next_steps" },

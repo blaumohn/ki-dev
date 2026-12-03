@@ -38,13 +38,13 @@ review = ["source_refs"]
 
 [phase.context]
 write = [
-  { use = "epic_sections" }, { use = "source_refs" },
+  { use = "parent_sections" }, { use = "source_refs" },
   { use = "criteria" }, { use = "next_steps" },
   { use = "guidelines" }, { use = "attempt" },
 ]
 review = [
   { use = "finding_classes" }, { use = "feedback_review" },
-  { use = "epic_sections" }, { use = "source_refs" },
+  { use = "parent_sections" }, { use = "source_refs" },
   { use = "criteria" }, { use = "next_steps" },
   { use = "guidelines" }, { use = "attempt" },
 ]
