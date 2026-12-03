@@ -70,7 +70,8 @@ def _store(work, *, limits=FIELDS, design="Design"):
     return _bd(
         work, "create", "Auftrag", "--description", "Beschreibung",
         "--design", design, "--acceptance", "1. [error] Ergebnis",
-        "--metadata", '{"handoff":{"source_refs":["bd:t-1"]}}',
+        "--metadata",
+        '{"handoff":{"source_refs":["Notiz im Auftrag"]}}',
         "--silent",
     ).strip()
 

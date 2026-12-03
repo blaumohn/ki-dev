@@ -90,6 +90,10 @@ class BeadsReadError(RuntimeError):
     """bd lieferte keinen brauchbaren Bead (Adapterfehler)."""
 
 
+class BeadNotFoundError(BeadsReadError):
+    """bd kennt keinen Bead zur ID."""
+
+
 class InvalidBeadIdError(BeadsReadError):
     """Bead-ID ist leer oder sieht wie eine Option aus."""
 
@@ -97,6 +101,20 @@ class InvalidBeadIdError(BeadsReadError):
 def read_issue(bead_id: str, workdir: Path) -> BeadInput:
     """Einen Bead lesen und zu normalisierten Rohwerten machen."""
     return _issue_of(_read_raw(bead_id, workdir), workdir)
+
+
+def bead_exists(bead_id: str, workdir: Path) -> bool:
+    """Ob bd einen Bead mit genau dieser vollen ID liefert; bd löst
+    auch Abkürzungen auf. Jeder andere Fehler als „nicht gefunden“
+    bleibt :class:`BeadsReadError`."""
+    try:
+        stdout = _show(bead_id, workdir)
+    except BeadNotFoundError:
+        return False
+    found = _only_object(stdout).get("id")
+    if not isinstance(found, str):
+        raise BeadsReadError("bd lieferte einen Bead ohne id")
+    return found == bead_id
 
 
 def _issue_of(raw: dict, workdir: Path) -> BeadInput:
@@ -112,11 +130,14 @@ def _issue_of(raw: dict, workdir: Path) -> BeadInput:
 
 
 def _read_raw(bead_id: str, workdir: Path) -> dict:
+    return _single_object(_show(bead_id, workdir), bead_id)
+
+
+def _show(bead_id: str, workdir: Path) -> str:
     check_bead_id(bead_id)
-    stdout = _run_bd(
+    return _run_bd(
         ["--readonly", "show", bead_id, "--json"], workdir, bead_id
     )
-    return _single_object(stdout, bead_id)
 
 
 def _parent_context(
@@ -236,9 +257,9 @@ def check_bead_id(bead_id: str) -> None:
 def _run_bd(args: list[str], workdir: Path, bead_id: str) -> str:
     code, text, stderr = run_bd(args, workdir)
     if code != 0:
-        raise BeadsReadError(
-            _failure_message(code, text, stderr, bead_id)
-        )
+        missing = _is_not_found(text)
+        error = BeadNotFoundError if missing else BeadsReadError
+        raise error(_failure_message(code, text, stderr, bead_id))
     return text
 
 
@@ -303,6 +324,15 @@ def _is_not_found(stdout: str) -> bool:
 
 
 def _single_object(stdout: str, bead_id: str) -> dict:
+    found = _only_object(stdout)
+    if found.get("id") != bead_id:
+        raise BeadsReadError(
+            "bd lieferte einen Bead mit abweichender id"
+        )
+    return found
+
+
+def _only_object(stdout: str) -> dict:
     try:
         data = json.loads(stdout)
     except json.JSONDecodeError as exc:
@@ -314,10 +344,6 @@ def _single_object(stdout: str, bead_id: str) -> dict:
     ):
         raise BeadsReadError(
             "bd-Antwort ist keine Liste mit genau einem Objekt"
-        )
-    if data[0].get("id") != bead_id:
-        raise BeadsReadError(
-            "bd lieferte einen Bead mit abweichender id"
         )
     return data[0]
 

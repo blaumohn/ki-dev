@@ -94,6 +94,16 @@ class _StdinFileError(ValueError):
     """Die für stdin konfigurierte Datei kann nicht verwendet werden."""
 
 
+def stdin_problem(check: Recheck) -> str | None:
+    """Verletzte Regel für ``stdin_file`` mit der Meldung der Prüfung,
+    sonst ``None``; liest nur."""
+    try:
+        _read_stdin(check)
+    except _StdinFileError as exc:
+        return str(exc)
+    return None
+
+
 def _execute(check: Recheck | None) -> dict[str, object]:
     if check is None:
         return _wrong("Profiltabelle [recheck] fehlt")

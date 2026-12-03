@@ -43,6 +43,7 @@ from ki_dev.handoff.package import Call, PackageOps
 from ki_dev.handoff.projection import Package
 from ki_dev.handoff.rendering import Rendering
 from ki_dev.handoff.setup_check import check_lengths, check_setup
+from ki_dev.handoff.start_inputs import check_inputs
 from ki_dev.handoff.turn import bind_package
 from ki_dev.handoff_limit_config import load_base_max_chars
 from ki_dev.ops.checks import PREFLIGHT
@@ -280,9 +281,9 @@ def _runner(
     rejected: InputRejections | None = None,
 ) -> PackageRunner:
     """Gemeinsame Zusammenstellung für Start und Fortsetzung; die
-    Fortsetzung übergibt ``vet=False``: nur der Start prüft die
-    Befehle der Kriterien. ``image`` ist der festgehaltene Tag des
-    Laufs, ohne Container-Tabelle ``None``."""
+    Fortsetzung übergibt ``vet=False``: nur der Start prüft Eingaben
+    und die Befehle der Kriterien. ``image`` ist der festgehaltene
+    Tag des Laufs, ohne Container-Tabelle ``None``."""
     preflight = PreflightRequest(dict(extra or {}), dict(skip or {}))
     process = container_process(profile.container, image)
     call = Call(
@@ -299,6 +300,8 @@ def _runner(
         ) if profile.tests else None,
     )
     resolve_checks = partial(resolve_preflight, Path.cwd(), call.checks)
+    if vet:
+        check_inputs(flow, issue, call, resolve_checks, Path.cwd())
     if preflight.extra or preflight.skip:
         apply_preflight_options(
             resolve_checks().config, preflight.extra, preflight.skip,
