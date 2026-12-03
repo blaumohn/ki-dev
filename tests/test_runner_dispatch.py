@@ -26,7 +26,8 @@ from ki_dev.flow.model import parse_flow, read_raw
 from ki_dev.flow_ops.review.model import FinalizationModel
 from ki_dev.run_store import RunStore, RunStoreError
 from ki_dev.runner.bound import BoundOperations
-from ki_dev.runner.dispatch import Dispatch, role_of
+from ki_dev.runner.call_schema import role_of
+from ki_dev.runner.dispatch import Dispatch
 from ki_dev.runner.events import check_conformance
 from ki_dev.runner.package import PackageRunner
 from ki_dev.runner.protocol import RUN_DOC

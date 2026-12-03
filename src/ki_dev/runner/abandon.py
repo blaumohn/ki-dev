@@ -22,7 +22,7 @@ from ki_dev.flow.binding import validate
 from ki_dev.run_store import RunStoreError
 from ki_dev.runner.beads import beads_access
 from ki_dev.runner.beads_base import data_base, load_beads_turn
-from ki_dev.runner.dispatch import role_of
+from ki_dev.runner.call_schema import role_of
 from ki_dev.runner.worktree_base import WorktreeBase
 
 _RECONCILE = "Ergebnis abgleichen mit --reconcile-result DATEI"

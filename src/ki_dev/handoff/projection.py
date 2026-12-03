@@ -44,7 +44,8 @@ from ki_dev.ops.checks.source import resolve_preflight
 from ki_dev.ops.context.beads_reader import read_issue
 from ki_dev.run_store import RunStore
 from ki_dev.runner.bound import BoundOperations
-from ki_dev.runner.dispatch import Dispatch, role_of
+from ki_dev.runner.call_schema import role_of
+from ki_dev.runner.dispatch import Dispatch
 from ki_dev.runner.handoff import Handoff
 from ki_dev.runner.package import PackageRunner
 from ki_dev.runner.session_handoff import held_guards

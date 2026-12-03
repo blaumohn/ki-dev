@@ -24,7 +24,7 @@ from ki_dev.ops.context.guidelines import GuidelineSection
 from ki_dev.ops.context.turn_input import TurnInput
 from ki_dev.review_decision import ReviewVerdict
 from ki_dev.run_store import RunStoreError
-from ki_dev.runner.dispatch import role_of
+from ki_dev.runner.call_schema import role_of
 from ki_dev.runner.recipient import relayed
 from tests.turn_helpers import TEST_CHECKS
 

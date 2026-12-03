@@ -9,7 +9,7 @@ from ki_dev.adapter.contract import TurnExecutor
 from ki_dev.adapter.manual import ManualRelay
 from ki_dev.flow.model import Flow
 from ki_dev.run_store import RunStoreError
-from ki_dev.runner.dispatch import role_of
+from ki_dev.runner.call_schema import role_of
 
 
 def relayed(

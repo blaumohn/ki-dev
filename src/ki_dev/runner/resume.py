@@ -26,8 +26,8 @@ from ki_dev.runner.abandon import abandon_interrupted
 from ki_dev.runner.adapter_option import apply
 from ki_dev.runner.adapter_option import resolve as resolve_adapter
 from ki_dev.runner.beads_base import beads_drift
+from ki_dev.runner.call_schema import role_of
 from ki_dev.runner.container import agent_image
-from ki_dev.runner.dispatch import role_of
 from ki_dev.runner.history import status_document
 from ki_dev.runner.limits import ROLE_DEFAULTS, resolve
 from ki_dev.runner.pre_turn import retry_blocker

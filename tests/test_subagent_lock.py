@@ -22,7 +22,7 @@ from ki_dev.adapter.mock import MockAnswers
 from ki_dev.flow.model import load_flow
 from ki_dev.handoff.executor_text import handoff_text
 from ki_dev.run_store import RunStore, RunStoreError
-from ki_dev.runner.dispatch import role_of
+from ki_dev.runner.call_schema import role_of
 from ki_dev.runner.handoff import Handoff
 from ki_dev.runner.profile import executors, load_profile
 from ki_dev.runner.recipient import relayed, subagents_locked

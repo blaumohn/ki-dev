@@ -36,6 +36,7 @@ from ki_dev.run_store import RunStore, RunStoreError
 from ki_dev.runner.beads import BeadsMount
 from ki_dev.runner.beads_base import BeadsBase
 from ki_dev.runner.call_ledger import CallLedger
+from ki_dev.runner.call_schema import call_schema, role_of
 from ki_dev.runner.call_sessions import (
     CallSessions,
     note_answer,
@@ -167,7 +168,9 @@ class Dispatch:
                 self.beads_base.turn_started(self.flow, handoff)
             request = TurnPrompt(
                 handoff.attempt, prompt, self.workdir, self.env,
-                output_schema=self.output_schemas.get(handoff.state),
+                output_schema=call_schema(
+                    self.flow, self.output_schemas, handoff.state
+                ),
                 process=self._process(handoff),
                 access=self._access(handoff),
             )
@@ -364,12 +367,3 @@ def _quota_reason(role: str | None, resets: str | None) -> str:
         f"Kontingentreserve erschöpft für {role}: Kontolimit des "
         f"Executors erreicht; Zurücksetzung {resets or 'unbekannt'}"
     )
-
-
-def role_of(flow: Flow, state: str) -> str | None:
-    """Rolle der Übergabe in ``state`` (``None``: keine Rolle, etwa
-    eine Entscheidung des Menschen)."""
-    for operation in flow.state(state).operations:
-        if operation.turn is not None:
-            return operation.role
-    return None
