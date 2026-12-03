@@ -165,9 +165,26 @@ melde {"event": "blocked", "feedback": "…"} mit dem Widerspruch.
   That is why [`AGENTS.md`](AGENTS.md) and [`CLAUDE.md`](CLAUDE.md)
   are empty.
 
+**Guideline choice in the bead:** under `metadata.handoff.guidelines`, a
+bead lists section IDs per source (YAML path) in `add` and `remove`,
+which act on the selection by role: `add` adds sections, `remove` drops
+them. The levels apply from the root of the parent chain down to the bead
+itself, and the nearer level wins. In workflows with guidelines (at least
+one turn with the `guidelines` building block), an unknown source or
+section ID aborts start and resume with exit 2, and the message names
+bead ID and field path. A bead's metadata then looks like this, for
+example:
+
+```json
+{"handoff": {"guidelines": {
+  ".ki-dev/leitlinien/programmierleitlinie.de.yaml":
+    {"add": ["ressourcen"], "remove": ["tests-sicherheit"]}}}}
+```
+
 **Evidence:**
 [The workflow defines the handoff's structure](tests/test_handoff_context.py#L70) ·
-[Guideline selection per step](tests/test_guideline_roles.py#L47)
+[Guideline selection per step](tests/test_guideline_roles.py#L47) ·
+[Choice in the bead and in parent beads](tests/test_guideline_levels.py#L99)
 
 <p align="right"><a href="#contents">↑ Back to contents</a></p>
 

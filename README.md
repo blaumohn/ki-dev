@@ -166,9 +166,26 @@ melde {"event": "blocked", "feedback": "…"} mit dem Widerspruch.
   [`AGENTS.md`](AGENTS.md) und [`CLAUDE.md`](CLAUDE.md) sind deshalb
   leer.
 
+**Leitlinienauswahl im Bead:** Unter `metadata.handoff.guidelines` nennt
+ein Bead je Quelle (YAML-Pfad) mit `add` und `remove` Abschnitts-IDs, die
+auf die Auswahl nach Rolle wirken: `add` fügt Abschnitte hinzu, `remove`
+entfernt sie. Die Ebenen gelten von der Wurzel der Elternkette bis zum
+Bead selbst, und die nähere Ebene gewinnt. In Abläufen mit Leitlinien
+(mindestens ein Turn mit dem Baustein `guidelines`) brechen eine
+unbekannte Quelle oder Abschnitts-ID Start und Fortsetzen mit Exit 2 ab;
+die Meldung nennt Bead-ID und Feldpfad. Die Metadaten eines Beads sehen
+dann etwa so aus:
+
+```json
+{"handoff": {"guidelines": {
+  ".ki-dev/leitlinien/programmierleitlinie.de.yaml":
+    {"add": ["ressourcen"], "remove": ["tests-sicherheit"]}}}}
+```
+
 **Belege:**
 [Der Ablauf bestimmt den Aufbau der Übergabe](tests/test_handoff_context.py#L70) ·
-[Auswahl der Leitlinien je Schritt](tests/test_guideline_roles.py#L47)
+[Auswahl der Leitlinien je Schritt](tests/test_guideline_roles.py#L47) ·
+[Auswahl im Bead und in Eltern-Beads](tests/test_guideline_levels.py#L99)
 
 <p align="right"><a href="#inhalt">↑ Zum Inhalt</a></p>
 
