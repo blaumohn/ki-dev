@@ -143,7 +143,10 @@ Lauf rounding-2: finished nach 2 Runden
 Regeln und Verlauf wachsen zu einem Gesamttext, in dem das Wichtige
 untergeht, und jeder Aufruf bezahlt jedes mitgeschickte Wort. ki-dev
 setzt deshalb je Aufruf eine Übergabe zusammen: aus Auftrag, Rolle,
-Schritt des Ablaufs und bisherigem Lauf.
+Schritt des Ablaufs und bisherigem Lauf. In dieser parametrisierten
+Übergabe entscheidet das Projekt, was hineinkommt: Der Ablauf legt je
+Rolle die Bausteine und ihre Reihenfolge fest; der Vorgang und seine
+Eltern-Vorgänge liefern Inhalte dafür.
 
 Aufnahme [rounding-1](docs/beispiele/README.md#rounding): Die ganze
 [Übergabe an den Umsetzer](docs/beispiele/rounding/laeufe/rounding-1/handoff-worker.md)
@@ -161,20 +164,27 @@ melde {"event": "blocked", "feedback": "…"} mit dem Widerspruch.
   [seine eigene Übergabe](docs/beispiele/rounding/laeufe/rounding-1/handoff-review.md).
 - **Begrenzt:** Die Basis einer Übergabe hat höchstens 5000 Zeichen
   ([`base_max_chars`](pyproject.toml#L63-L65)).
+- **Kontext aus dem Eltern-Vorgang:** Jeder Eltern-Vorgang bis hinauf
+  zur Wurzel gibt seinen Kindern einen knappen Abschnitt mit Ziel und
+  Idee in die Übergabe mit (`metadata.handoff.parent_context`, im Ablauf
+  der Baustein `parent_sections`). Das beugt Fehldeutungen vor, auch
+  beim Umsetzer. So wird der Umfang eines Vorgangs zum Filter: Vorgänge
+  mit gleichem Umfang, etwa Modul, Doku oder Sicherheit, hängen unter
+  einem Eltern-Vorgang, dessen Abschnitt und Leitlinienauswahl für alle
+  Kinder gelten.
 - **Regeln als Daten:** Aus den [Leitlinien](.ki-dev/leitlinien/) des
   Repos bekommt jeder Schritt nur seine Abschnitte.
   [`AGENTS.md`](AGENTS.md) und [`CLAUDE.md`](CLAUDE.md) sind deshalb
   leer.
 
-**Leitlinienauswahl im Bead:** Unter `metadata.handoff.guidelines` nennt
-ein Bead je Quelle (YAML-Pfad) mit `add` und `remove` Abschnitts-IDs, die
-auf die Auswahl nach Rolle wirken: `add` fügt Abschnitte hinzu, `remove`
-entfernt sie. Die Ebenen gelten von der Wurzel der Elternkette bis zum
-Bead selbst, und die nähere Ebene gewinnt. In Abläufen mit Leitlinien
-(mindestens ein Turn mit dem Baustein `guidelines`) brechen eine
-unbekannte Quelle oder Abschnitts-ID Start und Fortsetzen mit Exit 2 ab;
-die Meldung nennt Bead-ID und Feldpfad. Die Metadaten eines Beads sehen
-dann etwa so aus:
+**Leitlinien je Vorgang:** Eine Technik der parametrisierten Übergabe
+ist `metadata.handoff.guidelines`: Je Quelle (YAML-Pfad) nennt `add`
+zusätzliche und `remove` entfallende Abschnitts-IDs, ausgehend von der
+Auswahl nach Rolle. Das gilt auch an Eltern-Vorgängen, und die nähere
+Ebene gewinnt. In Abläufen mit Leitlinien (mindestens ein Turn mit dem
+Baustein `guidelines`) brechen unbekannte Quellen oder Abschnitts-IDs
+Start und Fortsetzen mit Exit 2 ab; die Meldung nennt Bead-ID und
+Feldpfad. Die Metadaten eines Vorgangs sehen dann etwa so aus:
 
 ```json
 {"handoff": {"guidelines": {
@@ -185,7 +195,8 @@ dann etwa so aus:
 **Belege:**
 [Der Ablauf bestimmt den Aufbau der Übergabe](tests/test_handoff_context.py#L70) ·
 [Auswahl der Leitlinien je Schritt](tests/test_guideline_roles.py#L47) ·
-[Auswahl im Bead und in Eltern-Beads](tests/test_guideline_levels.py#L99)
+[Auswahl im Bead und in Eltern-Beads](tests/test_guideline_levels.py#L99) ·
+[Eltern-Abschnitte über drei Ebenen](tests/test_parent_sections.py#L43)
 
 <p align="right"><a href="#inhalt">↑ Zum Inhalt</a></p>
 

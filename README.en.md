@@ -141,7 +141,9 @@ Lauf rounding-2: finished nach 2 Runden
 Rules and history grow into one big text in which what matters
 drowns, and every call pays for every word sent along. So ki-dev
 assembles a handoff per call: from task, role, workflow step, and the
-run so far.
+run so far. In this parameterized handoff, the project decides what goes
+in: the workflow defines the building blocks and their order per role;
+the task and its parent tasks supply content for them.
 
 Recording [rounding-1](docs/beispiele/README.en.md#rounding): the
 whole
@@ -160,20 +162,27 @@ melde {"event": "blocked", "feedback": "…"} mit dem Widerspruch.
   [its own handoff](docs/beispiele/rounding/laeufe/rounding-1/handoff-review.md).
 - **Capped:** the base of a handoff has at most 5000 characters
   ([`base_max_chars`](pyproject.toml#L63-L65)).
+- **Context from the parent task:** every parent task up to the root
+  passes a short section with goal and idea into the handoff of its
+  children (`metadata.handoff.parent_context`, in the workflow the
+  `parent_sections` building block). This guards against
+  misinterpretation, by the worker too. That turns a task's scope into a
+  filter: tasks with the same scope, such as module, docs, or security,
+  sit under one parent task whose section and guideline choice apply to
+  all children.
 - **Rules as data:** from the repository's
   [guidelines](.ki-dev/leitlinien/), each step gets only its sections.
   That is why [`AGENTS.md`](AGENTS.md) and [`CLAUDE.md`](CLAUDE.md)
   are empty.
 
-**Guideline choice in the bead:** under `metadata.handoff.guidelines`, a
-bead lists section IDs per source (YAML path) in `add` and `remove`,
-which act on the selection by role: `add` adds sections, `remove` drops
-them. The levels apply from the root of the parent chain down to the bead
-itself, and the nearer level wins. In workflows with guidelines (at least
-one turn with the `guidelines` building block), an unknown source or
-section ID aborts start and resume with exit 2, and the message names
-bead ID and field path. A bead's metadata then looks like this, for
-example:
+**Guidelines per task:** one technique of the parameterized handoff is
+`metadata.handoff.guidelines`: per source (YAML path), `add` lists extra
+and `remove` dropped section IDs, starting from the selection by role.
+This also applies on parent tasks, and the nearer level wins. In
+workflows with guidelines (at least one turn with the `guidelines`
+building block), unknown sources or section IDs abort start and resume
+with exit 2; the message names bead ID and field path. A task's metadata
+then looks like this, for example:
 
 ```json
 {"handoff": {"guidelines": {
@@ -184,7 +193,8 @@ example:
 **Evidence:**
 [The workflow defines the handoff's structure](tests/test_handoff_context.py#L70) ·
 [Guideline selection per step](tests/test_guideline_roles.py#L47) ·
-[Choice in the bead and in parent beads](tests/test_guideline_levels.py#L99)
+[Choice in the bead and in parent beads](tests/test_guideline_levels.py#L99) ·
+[Parent sections across three levels](tests/test_parent_sections.py#L43)
 
 <p align="right"><a href="#contents">↑ Back to contents</a></p>
 
