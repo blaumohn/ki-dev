@@ -4,5 +4,6 @@ Bead: ${bead}${no_subagents}
 Bitte die gemeldeten Fehler beheben. Melde anschließend nur zurück, was aus Diff und Prüfergebnissen nicht hervorgeht, etwa offene Entscheidungen oder Hindernisse. Die Rückmeldung darf höchstens ${limit} Zeichen lang sein.
 
 Verlangt die Lösung Änderungen, die der Auftrag (description, design, acceptance_criteria) nicht nennt (Produktionscode in Test-Aufgaben, Ablaufkanten, Verträge) oder fehlt eine Voraussetzung: nicht selbst ändern, {"event": "blocked", "feedback": "…"} melden und aufhören.
+Ist ein Abnahmekriterium mehrdeutig, nur durch Auslegung oder wörtlich nur außerhalb des Umfangs erfüllbar: nicht auslegen, sondern blocked mit konkreter Frage im feedback melden und aufhören.
 
 ${answer_done}

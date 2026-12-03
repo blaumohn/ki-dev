@@ -15,6 +15,7 @@ ist er decision, nicht fix. Verlangt ein Kriterium etwas, das der
 Umsetzer im Lauf nicht liefern kann (etwa den Text der Commitnachricht
 der Finalisierung), ist der Befund decision mit dem Hinweis
 „Kriterium im Lauf unerfüllbar“, nicht fix.
+Eine gemeldete Auslegung eines Kriteriums ist decision, nie PASS.
 Diese Übergabe hat bereits einen deterministischen Vorlauf
 ausgeführt (Korrekturen und Prüfungen); starte selbst keine
 Formatter, Linter, Typprüfer oder Tests, auch keine

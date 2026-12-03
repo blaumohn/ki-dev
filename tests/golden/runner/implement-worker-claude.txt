@@ -25,6 +25,7 @@ keine allgemeinen ADR-Sammlungen, um den Auftrag zu
 rekonstruieren; melde konkrete Vertragslücken zurück.
 
 Verlangt die Lösung Änderungen, die der Auftrag (description, design, acceptance_criteria) nicht nennt (Produktionscode in Test-Aufgaben, Ablaufkanten, Verträge) oder fehlt eine Voraussetzung: nicht selbst ändern, {"event": "blocked", "feedback": "…"} melden und aufhören.
+Ist ein Abnahmekriterium mehrdeutig, nur durch Auslegung oder wörtlich nur außerhalb des Umfangs erfüllbar: nicht auslegen, sondern blocked mit konkreter Frage im feedback melden und aufhören.
 
 Zum Schluss genau ein JSON-Objekt: {} oder {"feedback": "…"} (done); bei fehlender Voraussetzung oder nötigen Änderungen, die der Auftrag nicht nennt: {"event": "blocked", "feedback": "…"} melden und aufhören. feedback nur, was aus Diff und Prüfergebnissen nicht hervorgeht (offene Entscheidungen, Hindernisse); sonst {}.
 
