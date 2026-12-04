@@ -1,5 +1,5 @@
-"""Claude-Ergebnisstrom: Zerlegung und Verbrauch des letzten
-``result``-Ereignisses."""
+"""Claude-Ergebnisstrom: Zerlegung und Verbrauch über alle
+``result``-Ereignisse."""
 
 from __future__ import annotations
 
@@ -16,13 +16,20 @@ from ki_dev.adapter.executors import (
     TurnResult,
     TurnStatus,
 )
-from ki_dev.adapter.executors.claude_usage import claude_stream
+from ki_dev.adapter.executors.claude_usage import (
+    _claude_usage,
+    claude_stream,
+)
 from ki_dev.adapter.executors.contract import TurnBudget
 from ki_dev.adapter.executors.metering import claude_result
 from ki_dev.adapter.executors.quota_contract import QuotaStatus
 
 from .conftest import FakeRunner
-from .usage_fakes import claude_rate_limit_event, claude_result_event
+from .usage_fakes import (
+    claude_rate_limit_event,
+    claude_result_event,
+    three_rounds,
+)
 
 FIXTURES = Path(__file__).parent.parent / "golden" / "executors"
 SESSION = "b3f1c0de-0000-4000-8000-000000000002"
@@ -99,14 +106,144 @@ def test_stream_without_result_event_keeps_stdout():
     assert stream.results == ()
 
 
-def test_usage_comes_from_the_last_result_event():
+def test_usage_is_the_sum_of_all_result_events():
     result = _claude_turn(_two_rounds())
     assert result.ok
     assert result.usage == {
-        **LAST["usage"],
-        "num_turns": 2,
+        "input_tokens": 110,
+        "output_tokens": 112,
+        "cache_read_input_tokens": 114,
+        "cache_creation_input_tokens": 116,
+        "num_turns": 9,
         "cost_usd": 0.5,
     }
+
+
+def test_three_rounds_sum_all_models_and_keep_the_last_cost():
+    stdout = _lines(*three_rounds("letzte"))
+    result = _claude_turn(stdout)
+    assert result.ok
+    assert result.stdout == "letzte"
+    assert result.usage == {
+        "input_tokens": 224406,
+        "output_tokens": 65738,
+        "cache_read_input_tokens": 2965317,
+        "cache_creation_input_tokens": 143985,
+        "num_turns": 6,
+        "cost_usd": 0.75,
+    }
+    tokens = result.usage_event.tokens
+    assert (tokens.fresh_input, tokens.output) == (224406, 65738)
+
+
+def test_earlier_error_does_not_fail_a_successful_last_event():
+    first = {**FIRST, "is_error": True, "subtype": "error_max_turns"}
+    result = _claude_turn(_lines(first, LAST))
+    assert result.ok
+    assert result.stdout == "letzte"
+    assert result.usage["num_turns"] == 9
+
+
+def test_new_session_id_comes_from_the_last_result_event():
+    earlier = "b3f1c0de-0000-4000-8000-000000000001"
+    first = {**FIRST, "session_id": earlier}
+    runner = FakeRunner(_result(_lines(first, LAST)))
+    request = replace(_request(), session_id=None)
+    result = ClaudeCliAdapter(runner=runner).send_turn(request)
+    assert result.ok
+    assert result.session_id == SESSION
+
+
+def test_empty_model_usage_counts_zero():
+    result = _claude_turn(_claude(model_usage_since_last_result={}))
+    assert result.ok
+    assert result.usage["input_tokens"] == 0
+    assert result.usage["output_tokens"] == 0
+    assert result.usage["cache_read_input_tokens"] == 0
+    assert result.usage["cache_creation_input_tokens"] == 0
+
+
+def _without_model_usage(**last) -> str:
+    """Drei Ereignisse, im mittleren fehlt das Feld."""
+    middle = _result_event(1, "mitte", 5, 1)
+    del middle["model_usage_since_last_result"]
+    final = _result_event(2, "letzte", 10, 2, **last)
+    return _lines(FIRST, middle, final)
+
+
+def test_missing_model_usage_in_one_event_is_a_stop():
+    result = _claude_turn(_without_model_usage())
+    assert result.status is TurnStatus.NONZERO_EXIT
+    assert result.usage is None
+    assert result.usage_event is None
+    assert result.error == (
+        "Verbrauchsnachweis fehlt/ungueltig: "
+        "results[1].model_usage_since_last_result fehlt/ungueltig"
+    )
+
+
+def test_failed_turn_without_model_usage_keeps_the_cli_message():
+    result = _claude_turn(_without_model_usage(is_error=True))
+    assert result.status is TurnStatus.NONZERO_EXIT
+    assert result.usage is None
+    assert result.usage_event is None
+    assert result.error == "letzte"
+
+
+@pytest.mark.parametrize("value", [-987, True, 1.0])
+def test_invalid_counter_in_an_earlier_event_names_its_path(value):
+    counters = dict.fromkeys(
+        (
+            "inputTokens",
+            "outputTokens",
+            "cacheReadInputTokens",
+            "cacheCreationInputTokens",
+        ),
+        3,
+    )
+    broken = _result_event(
+        1,
+        "mitte",
+        5,
+        1,
+        model_usage_since_last_result={
+            "claude-opus": {**counters, "inputTokens": value}
+        },
+    )
+    later = _result_event(2, "letzte", 10, 2)
+    result = _claude_turn(_lines(FIRST, broken, later))
+    assert result.status is TurnStatus.NONZERO_EXIT
+    assert result.usage is None
+    assert result.error == (
+        "Verbrauchsnachweis fehlt/ungueltig: results[1]."
+        "model_usage_since_last_result.claude-opus.inputTokens "
+        "fehlt/ungueltig"
+    )
+
+
+def test_the_first_invalid_event_in_stream_order_is_named():
+    result = _claude_turn(
+        _lines({**FIRST, "num_turns": -1}, {**LAST, "num_turns": -1})
+    )
+    assert "results[0].num_turns" in result.error
+
+
+@pytest.mark.parametrize(
+    ("changes", "path"),
+    [
+        (
+            {"model_usage_since_last_result": {"m": {}}},
+            "model_usage_since_last_result.m.",
+        ),
+        ({"num_turns": 1.0}, "num_turns"),
+        ({"total_cost_usd": float("inf")}, "total_cost_usd"),
+        ({"total_cost_usd": -0.5}, "total_cost_usd"),
+    ],
+)
+def test_invalid_field_in_an_earlier_event_is_a_stop(changes, path):
+    result = _claude_turn(_lines({**FIRST, **changes}, LAST))
+    assert result.usage is None
+    assert f"results[0].{path}" in result.error
 
 
 @pytest.mark.parametrize(
@@ -198,13 +335,22 @@ def test_claude_expired_quota_window_is_pending_again():
     assert measurement.status is QuotaStatus.PENDING
 
 
-@pytest.mark.parametrize("usage", [None, {"input_tokens": -1}])
-def test_invalid_usage_in_last_result_event_is_a_stop(usage):
-    broken = _result_event(1, "letzte", 10, 2, usage=usage)
+@pytest.mark.parametrize(
+    "model_usage", [None, {"m": {"inputTokens": -1}}]
+)
+def test_invalid_usage_in_last_result_event_is_a_stop(model_usage):
+    broken = _result_event(
+        1, "letzte", 10, 2, model_usage_since_last_result=model_usage
+    )
     result = _claude_turn(_lines(FIRST, broken))
     assert result.status is TurnStatus.NONZERO_EXIT
     assert result.error.startswith("Verbrauchsnachweis fehlt/ungueltig")
     assert result.usage is None
+
+
+def test_usage_of_no_result_event_is_an_error_not_zero():
+    with pytest.raises(ValueError, match="results"):
+        _claude_usage(())
 
 
 def test_stream_without_result_event_fails_without_usage():

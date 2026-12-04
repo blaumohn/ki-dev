@@ -47,8 +47,8 @@ __all__ = [
 ]
 
 
-# --- Claude: CLI-Turnergebnis (``claude -p --output-format json``,
-# das "result"-Ereignis; flache Felder, siehe
+# --- Claude: CLI-Turnergebnis (``claude -p``, Summe über alle
+# "result"-Ereignisse; flache Felder, siehe
 # executors/claude_usage.py:_claude_usage). ---
 
 
@@ -60,9 +60,9 @@ def normalize_claude_cli_result(
     session_id: str | None = None,
     observed_at: float | None = None,
 ) -> UsageEvent:
-    # Ein CLI-Aufruf kann intern mehrere Modell-Requests umfassen
-    # (z. B. Werkzeugnutzung); das "result"-Ereignis ist deren
-    # Gesamtsumme, kein Einzel-Request (siehe CounterScope-Docstring).
+    # Ein CLI-Aufruf kann intern mehrere Runden und Modell-Requests
+    # umfassen; ``usage`` ist die Summe über alle "result"-Ereignisse,
+    # kein Einzel-Request (siehe CounterScope-Docstring).
     scope = CounterScope.CALL_TOTAL
     if not isinstance(usage, dict):
         return unavailable(

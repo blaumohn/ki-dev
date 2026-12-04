@@ -112,7 +112,7 @@ def test_failure_detail_names_subtype_errors_and_denials():
     [
         "fertig",
         "[]",
-        _claude(usage=None),
+        _claude(model_usage_since_last_result=None),
         _claude(total_cost_usd=float("nan")),
         _claude(num_turns=True),
     ],
@@ -122,8 +122,8 @@ def test_missing_or_invalid_claude_usage_is_a_stop(stdout):
 
 
 def test_claude_without_usage_names_missing_proof():
-    result = _claude_turn(_result(_claude(usage=None)))
-    assert not result.ok
+    stdout = _claude(model_usage_since_last_result=None)
+    result = _claude_turn(_result(stdout))
     assert result.error.startswith("Verbrauchsnachweis fehlt/ungueltig")
 
 

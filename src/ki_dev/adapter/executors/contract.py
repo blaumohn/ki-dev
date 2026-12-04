@@ -84,6 +84,11 @@ class TurnStatus(StrEnum):
 class TurnBudget:
     """Grenzen eines CLI-Aufrufs.
 
+    ``max_turns`` gilt je Runde der CLI, die in einem Prozess mehrere
+    Runden starten kann; ``TurnResult.usage["num_turns"]`` ist die
+    Summe aller Runden und kann darüber liegen. ``max_budget_usd``
+    gilt für den ganzen Prozess.
+
     ``max_usage_delta_percentage_points`` ist die einzige Ausnahme:
     das erlaubte Wachstum des beobachteten Fuenfstundenkontingents
     dieser Rolle seit ihrer Baseline

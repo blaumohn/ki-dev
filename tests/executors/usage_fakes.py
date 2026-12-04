@@ -94,6 +94,46 @@ def _model_usage(usage: object) -> dict:
     return {"claude-test": counters}
 
 
+def three_rounds(answer: str) -> list[dict]:
+    """Drei Runden eines Aufrufs mit Sonnet und Opus (Advisor), Zahlen
+    nach ki-dev-ablauf-c7f1; ``answer`` ist die letzte Antwort."""
+    rounds = (
+        (
+            {
+                "claude-sonnet": (30, 30000, 2000000, 100000),
+                "claude-opus": (200000, 20000, 0, 0),
+            },
+            2,
+        ),
+        (
+            {
+                "claude-sonnet": (22, 9137, 668161, 43158),
+                "claude-opus": (24348, 6337, 0, 0),
+            },
+            1,
+        ),
+        ({"claude-sonnet": (6, 264, 297156, 827)}, 3),
+    )
+    return [
+        claude_result_event(
+            index,
+            result=answer if index == len(rounds) - 1 else "offen",
+            num_turns=turns,
+            total_cost_usd=0.25 * (index + 1),
+            model_usage_since_last_result={
+                model: {
+                    name: value
+                    for (name, _), value in zip(
+                        _COUNTERS.values(), values, strict=True
+                    )
+                }
+                for model, values in models.items()
+            },
+        )
+        for index, (models, turns) in enumerate(rounds)
+    ]
+
+
 def claude_rate_limit_event(
     utilization: float = 0.14, resets_at: int = 9_999_999_999
 ) -> dict:

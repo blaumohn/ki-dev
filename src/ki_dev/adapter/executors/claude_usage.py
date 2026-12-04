@@ -6,10 +6,46 @@ import json
 import math
 from dataclasses import dataclass
 
+from jsonschema import Draft202012Validator
+
 from ki_dev.usage import normalize_claude_cli_result
 
 from .claude_quota import five_hour_window
-from .counts import count
+
+# Schlüssel in ``TurnResult.usage`` und in
+# ``model_usage_since_last_result`` je Modell.
+_TOKEN_COUNTERS = {
+    "input_tokens": "inputTokens",
+    "output_tokens": "outputTokens",
+    "cache_read_input_tokens": "cacheReadInputTokens",
+    "cache_creation_input_tokens": "cacheCreationInputTokens",
+}
+_COUNT_SCHEMA = {"type": "integer", "minimum": 0}
+# Weitere Felder, auch je Modell, sind erlaubt.
+_RESULT_VALIDATOR = Draft202012Validator(
+    {
+        "type": "object",
+        "required": [
+            "model_usage_since_last_result",
+            "num_turns",
+            "total_cost_usd",
+        ],
+        "properties": {
+            "model_usage_since_last_result": {
+                "type": "object",
+                "additionalProperties": {
+                    "type": "object",
+                    "required": list(_TOKEN_COUNTERS.values()),
+                    "properties": dict.fromkeys(
+                        _TOKEN_COUNTERS.values(), _COUNT_SCHEMA
+                    ),
+                },
+            },
+            "num_turns": _COUNT_SCHEMA,
+            "total_cost_usd": {"type": "number", "minimum": 0},
+        },
+    }
+)
 
 
 @dataclass(frozen=True)
@@ -51,29 +87,65 @@ def claude_stream(stdout: str) -> ClaudeStream:
     return ClaudeStream(result_line, quota, tuple(results))
 
 
-def _claude_usage(value: dict) -> dict[str, int | float]:
-    source = value.get("usage")
-    if not isinstance(source, dict):
-        raise ValueError("Claude-usage fehlt")
+def _claude_usage(results: tuple[dict, ...]) -> dict[str, int | float]:
+    """Verbrauch eines Aufrufs: Tokens und ``num_turns`` sind die
+    Summe über alle ``result``-Ereignisse (je Runde der CLI eines) und
+    Modelle, ``cost_usd`` ist die laufende Summe des letzten.
+    ``ValueError`` mit Feldpfad, sobald ein Ereignis ungültig ist."""
+    if not results:
+        raise ValueError("results fehlt")
+    for index, event in enumerate(results):
+        _check_result_event(event, f"results[{index}]")
     usage = {
-        key: count(source, key)
-        for key in (
-            "input_tokens",
-            "output_tokens",
-            "cache_read_input_tokens",
-            "cache_creation_input_tokens",
+        key: sum(
+            model[name]
+            for event in results
+            for model in event["model_usage_since_last_result"].values()
         )
+        for key, name in _TOKEN_COUNTERS.items()
     }
-    usage["num_turns"] = count(value, "num_turns")
-    cost = value.get("total_cost_usd")
-    if (
-        type(cost) not in (float, int)
-        or not math.isfinite(cost)
-        or cost < 0
-    ):
-        raise ValueError("Claude-total_cost_usd fehlt/ungueltig")
-    usage["cost_usd"] = cost
+    usage["num_turns"] = sum(event["num_turns"] for event in results)
+    usage["cost_usd"] = results[-1]["total_cost_usd"]
     return usage
+
+
+def _check_result_event(event: dict, path: str) -> None:
+    """Meldet den ersten Verstoß eines Ereignisses, ohne dessen Wert."""
+    errors = sorted(
+        _RESULT_VALIDATOR.iter_errors(event),
+        key=lambda error: error.json_path,
+    )
+    if errors:
+        field = list(errors[0].absolute_path)
+        if errors[0].validator == "required":
+            field.append(
+                next(
+                    name
+                    for name in errors[0].validator_value
+                    if name not in errors[0].instance
+                )
+            )
+        raise ValueError(
+            ".".join([path, *map(str, field)]) + " fehlt/ungueltig"
+        )
+    _check_numbers(event, path)
+
+
+def _check_numbers(event: dict, path: str) -> None:
+    """Was das Schema durchlässt: ``1.0`` gilt dort als Ganzzahl,
+    ``NaN`` und Unendlich als Zahl ab 0."""
+    models = event["model_usage_since_last_result"]
+    for model, counters in models.items():
+        for name in _TOKEN_COUNTERS.values():
+            if type(counters[name]) is not int:
+                raise ValueError(
+                    f"{path}.model_usage_since_last_result."
+                    f"{model}.{name} fehlt/ungueltig"
+                )
+    if type(event["num_turns"]) is not int:
+        raise ValueError(f"{path}.num_turns fehlt/ungueltig")
+    if not math.isfinite(event["total_cost_usd"]):
+        raise ValueError(f"{path}.total_cost_usd fehlt/ungueltig")
 
 
 def _claude_usage_event(

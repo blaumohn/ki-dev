@@ -122,8 +122,8 @@ class TestUsageEvent:
 
 
 class TestClaudeCliResult:
-    """Flacher Vertrag von ``claude -p --output-format json``, das
-    "result"-Ereignis (siehe
+    """Flacher Vertrag von ``claude -p``, Summe über alle
+    "result"-Ereignisse (siehe
     executors/claude_usage.py:_claude_usage)."""
 
     def _usage(self, **overrides):
@@ -146,7 +146,7 @@ class TestClaudeCliResult:
         assert event.provider == "claude"
         assert event.source == "cli_result"
         # Ein CLI-Aufruf kann intern mehrere Modell-Requests umfassen
-        # (Werkzeugnutzung); das result-Ereignis ist deren Summe.
+        # (Werkzeugnutzung); usage ist deren Summe.
         assert event.counter_scope is CounterScope.CALL_TOTAL
         assert event.tokens == TokenCounts(10, 500, 30, 20)
         assert event.cli_version == CLAUDE_CLI_VERSION

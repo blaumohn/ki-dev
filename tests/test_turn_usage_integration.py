@@ -28,12 +28,14 @@ from ki_dev.adapter.executors.quota_contract import (
 from ki_dev.adapter.mock import MockAnswers
 from ki_dev.run_store import RunStore
 from ki_dev.runner.call_ledger import CallLedger
+from ki_dev.runner.limits import limit_reasons
 from ki_dev.runner.safety import SafetyLimits, SafetyStop
 from ki_dev.usage import CounterScope, TokenCounts, UsageStatus
 from tests.agent_session_factory import agent_session
 from tests.executor_specs import LOCAL, spec_for
 from tests.executors.usage_fakes import (
     claude_result_event,
+    three_rounds,
     write_usage_cli,
 )
 from tests.test_runner_dispatch import _answer
@@ -93,23 +95,7 @@ def test_cli_turn_records_usage_once_through_agent_and_ledger(
         exit_code=7 if failed else 0,
     )
     adapter = adapter_type(executable=str(executable))
-    # Kein Zugriff auf echte Sitzungsdateien oder Kontingente.
-    monkeypatch.setattr(
-        adapter,
-        "measure_context",
-        lambda _session: ContextMeasurement(
-            ContextStatus.MEASURED, tokens=0
-        ),
-    )
-    monkeypatch.setattr(
-        adapter,
-        "measure_quota",
-        lambda _session: QuotaMeasurement(
-            QuotaStatus.MEASURED,
-            used_percent=0.0,
-            resets_at=9_999_999_999,
-        ),
-    )
+    _stub_measurements(monkeypatch, adapter)
     agent = agent_session(
         adapter, role, "model", Effort.LOW, spec=spec_for(adapter)
     )
@@ -194,3 +180,78 @@ def test_cli_turn_records_usage_once_through_agent_and_ledger(
             )
     else:
         reopened.reserve("after-turn", role, True, adapter.name)
+
+
+def _stub_measurements(monkeypatch, adapter):
+    """Kein Zugriff auf echte Sitzungsdateien oder Kontingente."""
+    monkeypatch.setattr(
+        adapter,
+        "measure_context",
+        lambda _session: ContextMeasurement(
+            ContextStatus.MEASURED, tokens=0
+        ),
+    )
+    monkeypatch.setattr(
+        adapter,
+        "measure_quota",
+        lambda _session: QuotaMeasurement(
+            QuotaStatus.MEASURED,
+            used_percent=0.0,
+            resets_at=9_999_999_999,
+        ),
+    )
+
+
+def test_all_rounds_of_a_claude_call_reach_the_totals(
+    tmp_path, monkeypatch
+):
+    rounds = three_rounds(
+        json.dumps({"attempt": "b:1", "event": "done"})
+    )
+    executable, _ = write_usage_cli(
+        tmp_path,
+        "claude",
+        ClaudeCliAdapter.cli_version_pin,
+        "\n".join(json.dumps(event) for event in rounds),
+    )
+    adapter = ClaudeCliAdapter(executable=str(executable))
+    _stub_measurements(monkeypatch, adapter)
+    agents = {
+        "worker": agent_session(
+            adapter,
+            "worker",
+            "model",
+            Effort.LOW,
+            spec=spec_for(adapter),
+        ),
+        "review": MockAnswers(LOCAL, [_answer("PASS")]),
+    }
+    result = _booked_runner(tmp_path, agents).start({})
+    assert result["status"] == "finished", result.get("reason")
+
+    totals = CallLedger(RunStore(tmp_path, "b")).totals()
+    assert totals["tokens"] == 434129
+    assert totals["gaps"] == []
+
+    last = rounds[-1]["model_usage_since_last_result"]["claude-sonnet"]
+    last_fresh = sum(
+        last[name]
+        for name in (
+            "inputTokens",
+            "outputTokens",
+            "cacheCreationInputTokens",
+        )
+    )
+    limit = 400_000
+    assert last_fresh == 1097 < limit < totals["tokens"]
+    assert limit_reasons(
+        {"role": "worker", "tokens": totals["tokens"]},
+        {
+            "run": {
+                "max_agent_calls": 100,
+                "max_fresh_tokens": limit,
+                "max_claude_cost_usd": 100.0,
+            },
+            "role": {},
+        },
+    ) == ["Token-Grenze erreicht: 434129"]

@@ -33,8 +33,9 @@ def claude_result(
     Abbruch, nie ein fehlender Verbrauchsnachweis. Ein Limitfehler im
     Text ``result`` eines Abbruchs setzt ``quota_exhausted`` (mit
     ``stream.quota``, dem 5h-Wert des Turns, fuer die Zuruecksetzung).
-    ``stream`` muss aus ``result.stdout`` stammen; ausgewertet wird
-    seine ``result``-Zeile."""
+    ``stream`` muss aus ``result.stdout`` stammen; Antwort und Status
+    kommen aus seiner ``result``-Zeile, der Verbrauch aus allen
+    ``result``-Ereignissen."""
     result = replace(result, stdout=stream.result_line)
     if not result.stdout.strip():
         return missing_result(result)
@@ -57,7 +58,7 @@ def claude_result(
         )
         if failed:
             try:
-                usage = _claude_usage(value)
+                usage = _claude_usage(stream.results)
             except (ValueError, TypeError):
                 usage = None
             detail = _claude_failure(value, text, denied, invalid)
@@ -75,7 +76,7 @@ def claude_result(
                 quota_exhausted=exhausted,
                 quota_resets=resets,
             )
-        usage = _claude_usage(value)
+        usage = _claude_usage(stream.results)
         return replace(
             result,
             stdout=_claude_answer(value, text),
