@@ -22,6 +22,7 @@ from ki_dev.adapter.executors.contract import (
 from ki_dev.adapter.executors.quota_contract import (
     QuotaStatus,
 )
+from tests.executors.usage_fakes import claude_result_event
 
 RESETS_AT = 4_000_000_000
 RESETS_ISO = datetime.fromtimestamp(RESETS_AT, tz=UTC).isoformat()
@@ -41,22 +42,16 @@ def five_hour(utilization=0.25, resets_at=RESETS_AT):
 
 
 def result_event(text="ok", *, error=False, session_id="session-1"):
-    event = {
-        "type": "result",
-        "subtype": "success",
-        "is_error": error,
-        "result": text,
-        "num_turns": 1,
-        "total_cost_usd": 0.01,
-        "usage": {
+    fields = {} if session_id is None else {"session_id": session_id}
+    return json.dumps(claude_result_event(
+        result=text, is_error=error, num_turns=1, total_cost_usd=0.01,
+        usage={
             "input_tokens": 10, "output_tokens": 2,
             "cache_read_input_tokens": 0,
             "cache_creation_input_tokens": 0,
         },
-    }
-    if session_id is not None:
-        event["session_id"] = session_id
-    return json.dumps(event)
+        **fields,
+    ))
 
 
 def limit_failure(text=LIMIT, *lines):

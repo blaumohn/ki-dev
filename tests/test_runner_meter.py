@@ -36,6 +36,7 @@ from ki_dev.runner.package import PackageRunner
 from ki_dev.runner.safety import SafetyLimits, SafetyStop
 from tests.agent_session_factory import agent_session
 from tests.executor_specs import LOCAL
+from tests.executors import usage_fakes as fakes
 from tests.test_runner_dispatch import FLOW, _answer, _catalog, _read
 
 ALL = ExecutorSpec(
@@ -288,17 +289,16 @@ def test_agent_session_measures_through_real_adapter_and_fake_cli(
         executable="fake-claude",
         quota_dir=tmp_path / "quota",
         runner=lambda _argv, **_kwargs: TurnResult(
-            TurnStatus.OK, 0,
-                '{"type":"rate_limit_event","rate_limit_info":'
-                '{"unifiedWindows":{"five_hour":{"utilization":'
-                '0.25,"resetsAt":4000000000}}}}\n'
-                '{"type":"result","subtype":"success",'
-                '"is_error":false,"result":"ok","num_turns":1,'
-                '"session_id":"session-1",'
-            '"total_cost_usd":0.01,"usage":{"input_tokens":10,'
-            '"output_tokens":2,"cache_read_input_tokens":0,'
-                    '"cache_creation_input_tokens":0}}',
-            "", (), 0.01,
+            TurnStatus.OK, 0, json.dumps(
+                fakes.claude_rate_limit_event(0.25, 4_000_000_000)
+            ) + "\n" + json.dumps(fakes.claude_result_event(
+                result="ok", num_turns=1, total_cost_usd=0.01,
+                session_id="session-1", usage={
+                    "input_tokens": 10, "output_tokens": 2,
+                    "cache_read_input_tokens": 0,
+                    "cache_creation_input_tokens": 0,
+                },
+            )), "", (), 0.01,
         ),
     )
     adapter.probe_executed_version = (

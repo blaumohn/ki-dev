@@ -32,7 +32,10 @@ from ki_dev.runner.safety import SafetyLimits, SafetyStop
 from ki_dev.usage import CounterScope, TokenCounts, UsageStatus
 from tests.agent_session_factory import agent_session
 from tests.executor_specs import LOCAL, spec_for
-from tests.executors.usage_fakes import write_usage_cli
+from tests.executors.usage_fakes import (
+    claude_result_event,
+    write_usage_cli,
+)
 from tests.test_runner_dispatch import _answer
 from tests.test_runner_dispatch_budget import _booked_runner
 
@@ -62,21 +65,11 @@ def test_cli_turn_records_usage_once_through_agent_and_ledger(
         "event": "done" if role == "worker" else "PASS",
     })
     if provider == "claude":
-        output = json.dumps({
-            "type": "result",
-            "subtype": "error_max_turns" if failed else "success",
-            "is_error": failed,
-            "result": answer,
-            "num_turns": 3,
-            "total_cost_usd": 0.2,
-            "permission_denials": [],
-            "usage": {
-                "input_tokens": 10,
-                "cache_read_input_tokens": 500,
-                "cache_creation_input_tokens": 30,
-                "output_tokens": 20,
-            },
-        })
+        output = json.dumps(claude_result_event(
+            subtype="error_max_turns" if failed else "success",
+            is_error=failed,
+            result=answer,
+        ))
     else:
         output = "\n".join(json.dumps(event) for event in [
             {

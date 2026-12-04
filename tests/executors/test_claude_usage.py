@@ -22,6 +22,7 @@ from ki_dev.adapter.executors.metering import claude_result
 from ki_dev.adapter.executors.quota_contract import QuotaStatus
 
 from .conftest import FakeRunner
+from .usage_fakes import claude_rate_limit_event, claude_result_event
 
 FIXTURES = Path(__file__).parent.parent / "golden" / "executors"
 SESSION = "b3f1c0de-0000-4000-8000-000000000002"
@@ -35,53 +36,27 @@ def _result(stdout, **kwargs):
 
 
 def _claude(**kwargs):
-    value = {
-        "type": "result",
-        "subtype": "success",
-        "is_error": False,
-        "result": "fertig",
-        "num_turns": 3,
-        "total_cost_usd": 0.2,
-        "usage": {
-            "input_tokens": 10,
-            "output_tokens": 20,
-            "cache_read_input_tokens": 500,
-            "cache_creation_input_tokens": 30,
-        },
-        "permission_denials": [],
+    return json.dumps(claude_result_event(**kwargs))
+
+
+def _result_event(
+    index: int, answer: str, tokens: int, turns: int, **over
+) -> dict:
+    usage = {
+        "input_tokens": tokens,
+        "output_tokens": tokens + 1,
+        "cache_read_input_tokens": tokens + 2,
+        "cache_creation_input_tokens": tokens + 3,
     }
-    value.update(kwargs)
-    return json.dumps(value)
-
-
-def _result_event(answer: str, tokens: int, turns: int, **over) -> dict:
-    return {
-        "type": "result",
-        "subtype": "success",
-        "is_error": False,
+    fields = {
         "result": answer,
         "num_turns": turns,
         "total_cost_usd": 0.5,
         "session_id": SESSION,
-        "usage": {
-            "input_tokens": tokens,
-            "output_tokens": tokens + 1,
-            "cache_read_input_tokens": tokens + 2,
-            "cache_creation_input_tokens": tokens + 3,
-        },
+        "usage": usage,
         **over,
     }
-
-
-def _rate_limit(utilization: float) -> dict:
-    window = {"utilization": utilization, "resetsAt": 5_000}
-    return {
-        "type": "rate_limit_event",
-        "rate_limit_info": {
-            "rateLimitType": "five_hour",
-            "unifiedWindows": {"five_hour": window},
-        },
-    }
+    return claude_result_event(index, **fields)
 
 
 def _lines(*events: dict | str) -> str:
@@ -91,13 +66,17 @@ def _lines(*events: dict | str) -> str:
     )
 
 
-FIRST = _result_event("erste", 100, 7)
-LAST = _result_event("letzte", 10, 2)
+FIRST = _result_event(0, "erste", 100, 7)
+LAST = _result_event(1, "letzte", 10, 2)
 
 
 def _two_rounds() -> str:
     return _lines(
-        _rate_limit(0.5), FIRST, "{unlesbar", _rate_limit(0.25), LAST
+        claude_rate_limit_event(0.5, resets_at=5_000),
+        FIRST,
+        "{unlesbar",
+        claude_rate_limit_event(0.25, resets_at=5_000),
+        LAST,
     )
 
 
@@ -177,27 +156,9 @@ def test_real_adapter_takes_answer_and_quota_from_stream(tmp_path):
     assert quota.resets_at == 5_000
 
 
-def _rate_limit_event(utilization=0.14, resets_at=9_999_999_999):
-    return json.dumps(
-        {
-            "type": "rate_limit_event",
-            "rate_limit_info": {
-                "rateLimitType": "five_hour",
-                "unifiedWindows": {
-                    "five_hour": {
-                        "utilization": utilization,
-                        "resetsAt": resets_at,
-                    },
-                    "seven_day": {"utilization": 0.59, "resetsAt": 1},
-                },
-            },
-        }
-    )
-
-
 def test_claude_stream_turn_stores_five_hour_quota():
-    stdout = "\n".join(
-        [json.dumps({"type": "system"}), _rate_limit_event(), _claude()]
+    stdout = _lines(
+        {"type": "system"}, claude_rate_limit_event(), _claude()
     )
     adapter = ClaudeCliAdapter(runner=FakeRunner(_result(stdout)))
     result = adapter.send_turn(_request())
@@ -212,7 +173,7 @@ def test_claude_stream_turn_stores_five_hour_quota():
 def test_claude_turn_without_rate_limit_event_keeps_last_value():
     """Abbruch oder Fehler ohne Ereignis darf den Messwert nicht
     verlieren und nichts dauerhaft blockieren."""
-    first = "\n".join([_rate_limit_event(), _claude()])
+    first = _lines(claude_rate_limit_event(), _claude())
     adapter = ClaudeCliAdapter(runner=FakeRunner(_result(first)))
     adapter.send_turn(_request())
     adapter = ClaudeCliAdapter(runner=FakeRunner(_result(_claude())))
@@ -230,7 +191,7 @@ def test_claude_first_turn_without_event_stays_pending():
 
 
 def test_claude_expired_quota_window_is_pending_again():
-    stdout = "\n".join([_rate_limit_event(resets_at=1), _claude()])
+    stdout = _lines(claude_rate_limit_event(resets_at=1), _claude())
     adapter = ClaudeCliAdapter(runner=FakeRunner(_result(stdout)))
     adapter.send_turn(_request())
     measurement = adapter.measure_quota(_request().session_id)
@@ -239,7 +200,7 @@ def test_claude_expired_quota_window_is_pending_again():
 
 @pytest.mark.parametrize("usage", [None, {"input_tokens": -1}])
 def test_invalid_usage_in_last_result_event_is_a_stop(usage):
-    broken = _result_event("letzte", 10, 2, usage=usage)
+    broken = _result_event(1, "letzte", 10, 2, usage=usage)
     result = _claude_turn(_lines(FIRST, broken))
     assert result.status is TurnStatus.NONZERO_EXIT
     assert result.error.startswith("Verbrauchsnachweis fehlt/ungueltig")
@@ -247,6 +208,7 @@ def test_invalid_usage_in_last_result_event_is_a_stop(usage):
 
 
 def test_stream_without_result_event_fails_without_usage():
-    result = _claude_turn(_lines({"type": "system"}, _rate_limit(0.5)))
+    quota = claude_rate_limit_event(0.5, resets_at=5_000)
+    result = _claude_turn(_lines({"type": "system"}, quota))
     assert result.status is TurnStatus.NONZERO_EXIT
     assert result.usage is None

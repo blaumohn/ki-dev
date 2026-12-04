@@ -24,6 +24,7 @@ from ki_dev.adapter.executors.contract import (
     TurnStatus,
 )
 from ki_dev.adapter.executors.quota_contract import QuotaStatus
+from tests.executors.usage_fakes import claude_result_event
 
 KEY = "sk-ant-api03-test"
 RESETS_AT = 4_000_000_000
@@ -83,16 +84,15 @@ def init_event(source):
 
 
 def result_event():
-    return json.dumps({
-        "type": "result", "subtype": "success", "is_error": False,
-        "result": "ok", "num_turns": 1, "total_cost_usd": 0.01,
-        "session_id": "session-1",
-        "usage": {
+    return json.dumps(claude_result_event(
+        result="ok", num_turns=1, total_cost_usd=0.01,
+        session_id="session-1",
+        usage={
             "input_tokens": 10, "output_tokens": 2,
             "cache_read_input_tokens": 0,
             "cache_creation_input_tokens": 0,
         },
-    })
+    ))
 
 
 def five_hour():

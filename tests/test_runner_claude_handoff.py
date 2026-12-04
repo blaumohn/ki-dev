@@ -25,22 +25,21 @@ from ki_dev.adapter.executors.quota_contract import (
 )
 from ki_dev.cli import main
 from ki_dev.ops.checks import preflight_output
+from tests.executors.usage_fakes import claude_result_event
 from tests.test_handoff_golden import _normalized
 from tests.test_runner_cli_package import profile
 from tests.test_runner_cli_package import project as project_fixture
 
 GOLDEN = Path(__file__).parent / "golden" / "runner"
 LINE = "Starte keine Unter-Agenten."
-RESULT = json.dumps({
-    "type": "result", "subtype": "success", "is_error": False,
-    "result": "{}", "num_turns": 1, "total_cost_usd": 0.01,
-    "session_id": "5d1b6e7a-0c3f-4a9e-8f2b-7c1d9e4a6b20",
-    "permission_denials": [],
-    "usage": {
+RESULT = json.dumps(claude_result_event(
+    result="{}", num_turns=1, total_cost_usd=0.01,
+    session_id="5d1b6e7a-0c3f-4a9e-8f2b-7c1d9e4a6b20",
+    usage={
         "input_tokens": 10, "cache_read_input_tokens": 0,
         "cache_creation_input_tokens": 0, "output_tokens": 2,
     },
-})
+))
 
 
 @pytest.fixture

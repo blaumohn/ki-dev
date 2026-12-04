@@ -18,6 +18,7 @@ from tests.bead_field_limits import (
     check_field_limits,
     path_without_pyyaml,
 )
+from tests.executors.usage_fakes import claude_result_event
 
 ROOT = Path(__file__).resolve().parents[1]
 SCRIPT = ROOT / "examples/anlegen.sh"
@@ -214,6 +215,16 @@ def launcher_trace(tmp_path, monkeypatch):
     trace = tmp_path / "worker.json"
     version = ClaudeCliAdapter().cli_version_pin
     bd_commit = load_tool_versions()["BD_COMMIT"]
+    answer = json.dumps({"event": "blocked", "feedback": "Testhalt"})
+    line = json.dumps(claude_result_event(
+        result=answer, num_turns=1, total_cost_usd=0.01,
+        session_id="019a0000-0000-7000-8000-000000000001",
+        usage={
+            "input_tokens": 10, "output_tokens": 5,
+            "cache_read_input_tokens": 0,
+            "cache_creation_input_tokens": 0,
+        },
+    ))
     binary.write_text(f"""#!{sys.executable}
 import json
 import os
@@ -236,19 +247,7 @@ elif command[:1] == ["claude"]:
         "KI_DEV_CLAUDE_STATE",
     ) if name in os.environ}}
     Path({str(trace)!r}).write_text(json.dumps([args, env]))
-    answer = json.dumps({{"event": "blocked", "feedback": "Testhalt"}})
-    print(json.dumps({{
-        "type": "result", "subtype": "success", "is_error": False,
-        "result": answer,
-        "session_id": "019a0000-0000-7000-8000-000000000001",
-        "num_turns": 1, "total_cost_usd": 0.01,
-        "usage": {{
-            "input_tokens": 10, "output_tokens": 5,
-            "cache_read_input_tokens": 0,
-            "cache_creation_input_tokens": 0,
-        }},
-        "permission_denials": [],
-    }}))
+    print({line!r})
 else:
     sys.exit("Unerwarteter Docker-Aufruf")
 """, encoding="utf-8")

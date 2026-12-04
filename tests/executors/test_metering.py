@@ -34,7 +34,7 @@ from ki_dev.adapter.executors.quota_contract import QuotaStatus
 from ki_dev.usage import CounterScope, TokenCounts, UsageStatus
 
 from .conftest import FakeRunner
-from .usage_fakes import write_usage_cli
+from .usage_fakes import claude_result_event, write_usage_cli
 
 
 def _result(stdout, **kwargs):
@@ -48,23 +48,7 @@ def _claude_turn(turn):
 
 
 def _claude(**kwargs):
-    value = {
-        "type": "result",
-        "subtype": "success",
-        "is_error": False,
-        "result": "fertig",
-        "num_turns": 3,
-        "total_cost_usd": 0.2,
-        "usage": {
-            "input_tokens": 10,
-            "output_tokens": 20,
-            "cache_read_input_tokens": 500,
-            "cache_creation_input_tokens": 30,
-        },
-        "permission_denials": [],
-    }
-    value.update(kwargs)
-    return json.dumps(value)
+    return json.dumps(claude_result_event(**kwargs))
 
 
 def test_claude_usage_and_answer_are_separate():
@@ -135,6 +119,12 @@ def test_failure_detail_names_subtype_errors_and_denials():
 )
 def test_missing_or_invalid_claude_usage_is_a_stop(stdout):
     assert not _claude_turn(_result(stdout)).ok
+
+
+def test_claude_without_usage_names_missing_proof():
+    result = _claude_turn(_result(_claude(usage=None)))
+    assert not result.ok
+    assert result.error.startswith("Verbrauchsnachweis fehlt/ungueltig")
 
 
 def test_provider_failure_preserves_diagnostic():

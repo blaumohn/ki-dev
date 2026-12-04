@@ -16,6 +16,7 @@ from ki_dev.run_store import RunStore
 from ki_dev.runner.limits import CALL_DEFAULTS
 from ki_dev.runner.profile import ProfileError, executors, load_profile
 from tests.executor_specs import LOCAL
+from tests.executors.usage_fakes import claude_result_event
 from tests.test_runner_profile import BASE
 
 
@@ -102,21 +103,18 @@ def test_real_claude_session_sends_role_limits_and_collects_usage(
             output = f"{ClaudeCliAdapter.cli_version_pin} (Claude Code)"
         else:
             output = json.dumps(
-                {
-                    "type": "result",
-                    "subtype": "success",
-                    "is_error": False,
-                    "result": "ok",
-                    "session_id": "budgeted",
-                    "num_turns": 1,
-                    "total_cost_usd": 0.1,
-                    "usage": {
+                claude_result_event(
+                    result="ok",
+                    session_id="budgeted",
+                    num_turns=1,
+                    total_cost_usd=0.1,
+                    usage={
                         "input_tokens": 10,
                         "output_tokens": 2,
                         "cache_read_input_tokens": 0,
                         "cache_creation_input_tokens": 0,
                     },
-                }
+                )
             )
         return TurnResult(TurnStatus.OK, 0, output, "", argv, 0)
 

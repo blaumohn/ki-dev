@@ -40,7 +40,10 @@ from ki_dev.usage import (
 )
 from tests.agent_session_factory import agent_session
 from tests.executor_specs import BOOKED, LOCAL, spec_for
-from tests.executors.usage_fakes import write_usage_cli
+from tests.executors.usage_fakes import (
+    claude_result_event,
+    write_usage_cli,
+)
 from tests.test_runner_dispatch import (
     FLOW,
     _answer,
@@ -302,22 +305,11 @@ def test_real_adapter_books_the_usage_from_the_cli_output(
     """AC6: echter Adapter mit Fake-CLI, ohne Fake-Executor: der
     Verbrauch kommt aus der Ausgabe der CLI und wird gebucht."""
     answer = json.dumps({"attempt": "b:1", "event": "done"})
-    output = json.dumps({
-        "type": "result",
-        "subtype": "success",
-        "is_error": False,
-        "result": answer,
-        "session_id": "5d1b6e7a-0c3f-4a9e-8f2b-7c1d9e4a6b20",
-        "num_turns": 1,
-        "total_cost_usd": 0.2,
-        "permission_denials": [],
-        "usage": {
-            "input_tokens": 10,
-            "cache_read_input_tokens": 500,
-            "cache_creation_input_tokens": 30,
-            "output_tokens": 20,
-        },
-    })
+    output = json.dumps(claude_result_event(
+        result=answer,
+        session_id="5d1b6e7a-0c3f-4a9e-8f2b-7c1d9e4a6b20",
+        num_turns=1,
+    ))
     executable, trace = write_usage_cli(
         tmp_path,
         "claude",

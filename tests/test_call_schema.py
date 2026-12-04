@@ -21,6 +21,7 @@ from ki_dev.runner.call_schema import call_schema
 from tests.agent_session_factory import agent_session
 from tests.executor_specs import LOCAL
 from tests.executors.conftest import FakeRunner
+from tests.executors.usage_fakes import claude_result_event
 from tests.handoff_fixtures import bd as bd
 from tests.test_implement_blocked import make_run
 from tests.test_runner_cli_package import invoke, profile
@@ -50,23 +51,19 @@ class ScriptedClaude(FakeRunner):
             f"Ergebnis {len(self.turns)}\n"
         )
         flag = "--resume" if "--resume" in argv else "--session-id"
-        line = {
-            "type": "result",
-            "subtype": "success",
-            "is_error": False,
-            "result": "",
-            "structured_output": self.answers.pop(0),
-            "session_id": argv[argv.index(flag) + 1],
-            "num_turns": 1,
-            "total_cost_usd": 0.1,
-            "usage": {
+        line = claude_result_event(
+            result="",
+            structured_output=self.answers.pop(0),
+            session_id=argv[argv.index(flag) + 1],
+            num_turns=1,
+            total_cost_usd=0.1,
+            usage={
                 "input_tokens": 1,
                 "output_tokens": 1,
                 "cache_read_input_tokens": 0,
                 "cache_creation_input_tokens": 0,
             },
-            "permission_denials": [],
-        }
+        )
         return TurnResult(
             TurnStatus.OK, 0, json.dumps(line), "", tuple(argv), 0.0
         )

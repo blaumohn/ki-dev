@@ -37,6 +37,7 @@ from ki_dev.run_store import RunStore
 from ki_dev.runner.call_ledger import CallLedger
 
 from .conftest import FakeRunner
+from .usage_fakes import claude_result_event
 
 THREAD = "019a0000-0000-7000-8000-000000000001"
 
@@ -83,11 +84,7 @@ def _claude_turn(turn: TurnResult) -> TurnResult:
 
 
 def _claude_result(**over: object) -> str:
-    value = {
-        "type": "result",
-        "subtype": "success",
-        "is_error": False,
-        "result": "fertig",
+    fields = {
         "num_turns": 1,
         "total_cost_usd": 0.01,
         "usage": {
@@ -96,11 +93,10 @@ def _claude_result(**over: object) -> str:
             "cache_read_input_tokens": 0,
             "cache_creation_input_tokens": 0,
         },
-        "permission_denials": [],
         "session_id": "b3f1c0de-0000-4000-8000-000000000002",
+        **over,
     }
-    value.update(over)
-    return json.dumps(value)
+    return json.dumps(claude_result_event(**fields))
 
 
 def test_codex_new_session_runs_exec_without_resume():
