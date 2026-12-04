@@ -19,7 +19,12 @@ from ki_dev.deltas import HOST_GIT, run_command
 def default_runs_dir(cwd: Path | None = None) -> Path:
     project = _project_root((cwd or Path.cwd()).resolve())
     digest = hashlib.sha256(str(project).encode()).hexdigest()[:8]
-    return _state_home() / "ki-dev/runs" / f"{project.name}-{digest}"
+    return runs_root() / f"{project.name}-{digest}"
+
+
+def runs_root() -> Path:
+    """Wurzel der Laufdaten aller Repos."""
+    return _state_home() / "ki-dev/runs"
 
 
 def _state_home() -> Path:
