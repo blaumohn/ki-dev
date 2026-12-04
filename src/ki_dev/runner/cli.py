@@ -99,6 +99,7 @@ from ki_dev.runner.resume import (
     snapshot,
 )
 from ki_dev.runner.start_checks import criteria_checks, missing_recheck
+from ki_dev.runner.status_wait import WAIT, wait_until_released
 from ki_dev.runner.worktree_base import WorktreeBase
 
 RUNS = Annotated[Path | None, typer.Option("--runs-dir")]
@@ -186,11 +187,17 @@ def commands(flow: Flow, path: Path) -> typer.Typer:
         _execute(continue_run)
 
     @app.command()
-    def status(run_id: str, runs_dir: RUNS = None) -> None:
-        """Status und Verbrauch lesen, ohne Executor-Aufruf."""
-        _execute(lambda _: status_document(
-            RunStore(runs_dir or default_runs_dir(), run_id)
-        ))
+    def status(run_id: str, runs_dir: RUNS = None, wait: WAIT = None):
+        """Status und Verbrauch lesen, ohne Executor-Aufruf.
+
+        Mit --wait erst bei Halt, Abbruch oder Ende des Laufs; Exit 0
+        auch nach Ablauf der Sekunden, status bleibt dann running."""
+        def read(_):
+            store = RunStore(runs_dir or default_runs_dir(), run_id)
+            if wait is not None:
+                wait_until_released(store, wait)
+            return status_document(store)
+        _execute(read)
 
     @app.command()
     def history(run_id: str, runs_dir: RUNS = None) -> None:
