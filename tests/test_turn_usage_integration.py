@@ -202,12 +202,9 @@ def _stub_measurements(monkeypatch, adapter):
     )
 
 
-def test_all_rounds_of_a_claude_call_reach_the_totals(
-    tmp_path, monkeypatch
-):
-    rounds = three_rounds(
-        json.dumps({"attempt": "b:1", "event": "done"})
-    )
+def _run_claude_call(tmp_path, monkeypatch, rounds):
+    """Lauf, dessen Worker die ``result``-Ereignisse ``rounds`` über
+    eine Fake-CLI und den echten Adapter liefert."""
     executable, _ = write_usage_cli(
         tmp_path,
         "claude",
@@ -227,9 +224,21 @@ def test_all_rounds_of_a_claude_call_reach_the_totals(
         "review": MockAnswers(LOCAL, [_answer("PASS")]),
     }
     result = _booked_runner(tmp_path, agents).start({})
-    assert result["status"] == "finished", result.get("reason")
+    return result, CallLedger(RunStore(tmp_path, "b")).totals()
 
-    totals = CallLedger(RunStore(tmp_path, "b")).totals()
+
+def _three_done_rounds():
+    return three_rounds(
+        json.dumps({"attempt": "b:1", "event": "done"})
+    )
+
+
+def test_all_rounds_of_a_claude_call_reach_the_totals(
+    tmp_path, monkeypatch
+):
+    rounds = _three_done_rounds()
+    result, totals = _run_claude_call(tmp_path, monkeypatch, rounds)
+    assert result["status"] == "finished", result.get("reason")
     assert totals["tokens"] == 434129
     assert totals["gaps"] == []
 
@@ -255,3 +264,14 @@ def test_all_rounds_of_a_claude_call_reach_the_totals(
             "role": {},
         },
     ) == ["Token-Grenze erreicht: 434129"]
+
+
+def test_a_lost_result_event_is_a_gap_in_the_totals(
+    tmp_path, monkeypatch
+):
+    first, _, last = _three_done_rounds()
+    result, totals = _run_claude_call(
+        tmp_path, monkeypatch, [first, last]
+    )
+    assert result["status"] != "finished"
+    assert totals["gaps"] != []

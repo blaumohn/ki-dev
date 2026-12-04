@@ -29,6 +29,7 @@ _RESULT_VALIDATOR = Draft202012Validator(
             "model_usage_since_last_result",
             "num_turns",
             "total_cost_usd",
+            "result_index",
         ],
         "properties": {
             "model_usage_since_last_result": {
@@ -43,6 +44,7 @@ _RESULT_VALIDATOR = Draft202012Validator(
             },
             "num_turns": _COUNT_SCHEMA,
             "total_cost_usd": {"type": "number", "minimum": 0},
+            "result_index": _COUNT_SCHEMA,
         },
     }
 )
@@ -52,7 +54,9 @@ _RESULT_VALIDATOR = Draft202012Validator(
 class ClaudeStream:
     """``result_line`` ist die letzte ``result``-Zeile, ``results``
     sind alle lesbaren ``result``-Ereignisse in Stromfolge, ``quota``
-    ist der 5h-Kontingentwert."""
+    ist der 5h-Kontingentwert. War eine ``result``-Zeile unlesbar,
+    fehlt ihr Ereignis in ``results``; die Nummernprüfung des
+    Verbrauchs deckt die Lücke auf, sofern danach noch eines folgt."""
 
     result_line: str
     quota: tuple[float, int] | None
@@ -91,11 +95,13 @@ def _claude_usage(results: tuple[dict, ...]) -> dict[str, int | float]:
     """Verbrauch eines Aufrufs: Tokens und ``num_turns`` sind die
     Summe über alle ``result``-Ereignisse (je Runde der CLI eines) und
     Modelle, ``cost_usd`` ist die laufende Summe des letzten.
-    ``ValueError`` mit Feldpfad, sobald ein Ereignis ungültig ist."""
+    ``ValueError`` mit Feldpfad, sobald ein Ereignis ungültig ist oder
+    die ``result_index``-Nummern nicht lückenlos ab 0 zählen."""
     if not results:
         raise ValueError("results fehlt")
     for index, event in enumerate(results):
         _check_result_event(event, f"results[{index}]")
+    _check_result_order(results)
     usage = {
         key: sum(
             model[name]
@@ -142,10 +148,21 @@ def _check_numbers(event: dict, path: str) -> None:
                     f"{path}.model_usage_since_last_result."
                     f"{model}.{name} fehlt/ungueltig"
                 )
-    if type(event["num_turns"]) is not int:
-        raise ValueError(f"{path}.num_turns fehlt/ungueltig")
+    for name in ("num_turns", "result_index"):
+        if type(event[name]) is not int:
+            raise ValueError(f"{path}.{name} fehlt/ungueltig")
     if not math.isfinite(event["total_cost_usd"]):
         raise ValueError(f"{path}.total_cost_usd fehlt/ungueltig")
+
+
+def _check_result_order(results: tuple[dict, ...]) -> None:
+    """Die CLI zählt ``result_index`` je Prozess ab 0; eine Abweichung
+    zeigt ein verlorenes oder doppeltes Ereignis."""
+    for index, event in enumerate(results):
+        if event["result_index"] != index:
+            raise ValueError(
+                f"results[{index}].result_index fehlt/ungueltig"
+            )
 
 
 def _claude_usage_event(
