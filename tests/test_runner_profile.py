@@ -166,6 +166,9 @@ def test_omitted_flow_limits_use_package_defaults(tmp_path):
         (BASE + "[recheck]\nargv = []\n", "recheck.argv", None),
         (BASE + '[container]\nimage = ""\n', "container.image", None),
         (BASE + '[container]\nimage = 7\n', "container.image", "7"),
+        (BASE + '[[tests]]\nname = "unit"\nargv = ["true"]\n'
+         'base_check = "secret-flag"\n',
+         "tests.0.base_check", "secret-flag"),
     ],
 )
 def test_invalid_profile_reports_path_without_value(

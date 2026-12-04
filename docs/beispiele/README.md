@@ -184,6 +184,8 @@ effort = "low"
 [[tests]]                       # Tests des Repos; der Ablauf ruft sie
 name = "tests"
 argv = ["python3", "tests.py"]
+base_check = false              # Standard true; false, wenn der Auftrag
+                                # die Prüfung erst grün machen soll
 
   # Optional [[prepare]] mit argv = ["npm", "ci"]: Bau-Vorbereitung im
   # Container vor dem ersten Agentenaufruf. Verlangt [container], läuft
@@ -386,6 +388,7 @@ cat >>.ki-dev/profiles/default.toml <<'EOF'
 [[tests]]
 name = "test_palindrome"
 argv = ["python3", "test_palindrome.py"]
+base_check = false
 EOF
 BEAD2="$(bd create "shortest_palindrome_with_prefix() is missing" \
   --description "palindrome.py raises NotImplementedError" \

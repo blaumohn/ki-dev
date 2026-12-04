@@ -34,6 +34,8 @@ effort = "low"
 [[tests]]                       # the repo's tests; the flow runs them
 name = "tests"
 argv = ["python3", "tests.py"]
+base_check = false              # default true; false if the task
+                                # is to turn the check green
 
   # Optional [[prepare]] with argv = ["npm", "ci"]: build preparation in
   # the container before the first agent call. Requires [container], runs

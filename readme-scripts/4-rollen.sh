@@ -34,6 +34,8 @@ effort = "low"
 [[tests]]                       # Tests des Repos; der Ablauf ruft sie
 name = "tests"
 argv = ["python3", "tests.py"]
+base_check = false              # Standard true; false, wenn der Auftrag
+                                # die Prüfung erst grün machen soll
 
   # Optional [[prepare]] mit argv = ["npm", "ci"]: Bau-Vorbereitung im
   # Container vor dem ersten Agentenaufruf. Verlangt [container], läuft

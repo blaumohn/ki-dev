@@ -16,6 +16,7 @@ effort = "low"
 [[tests]]                       # Tor: die Tests des Repos
 name = "test_rounding"
 argv = ["python3", "test_rounding.py"]
+base_check = false              # der Auftrag macht den Test erst grün
 
 [recheck]
 argv = ["python3", "-"]

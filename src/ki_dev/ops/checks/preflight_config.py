@@ -67,7 +67,8 @@ class CommandSpec:
     angehängten Argumente (bereits in ``argv`` enthalten); leer ohne
     Ergänzung. ``skip_reason`` ist der Grund aus ``--preflight-skip``;
     eine Prüfung mit Grund startet nicht. ``stage`` ``final`` stellt
-    die Prüfung im gewöhnlichen Vorlauf zurück.
+    die Prüfung im gewöhnlichen Vorlauf zurück. ``base_check``
+    ``False`` nimmt sie von der Basisprüfung des Starts aus.
     """
 
     name: str
@@ -76,6 +77,7 @@ class CommandSpec:
     added: tuple[str, ...] = ()
     skip_reason: str | None = None
     stage: Stage = DEFAULT_STAGE
+    base_check: bool = True
 
 
 @dataclass(frozen=True)

@@ -16,6 +16,7 @@ effort = "low"
 [[tests]]                       # Schicht 1: Tests des Repos
 name = "test_slug"
 argv = ["python3", "test_slug.py"]
+base_check = false              # der Auftrag macht den Test erst grün
 
 [flow_limits]
 changes_rounds = 2              # höchstens zwei Korrekturrunden, dann Halt

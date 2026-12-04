@@ -107,7 +107,8 @@ _CHECK = {
     "type": "object",
     "additionalProperties": False,
     "required": ["name", "argv"],
-    "properties": {"name": TEXT, **_COMMAND_FIELDS, "stage": _STAGE},
+    "properties": {"name": TEXT, **_COMMAND_FIELDS, "stage": _STAGE,
+                   "base_check": {"type": "boolean"}},
 }
 _RECHECK = {
     "type": "object",
