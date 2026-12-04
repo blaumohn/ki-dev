@@ -158,6 +158,29 @@ class TestClaudeCliResult:
         assert event.tokens == TokenCounts(10, 500, 30, 20)
         assert "cli_version" in event.detail
 
+    @pytest.mark.parametrize(
+        "cli_version", [CLAUDE_CLI_VERSION, None]
+    )
+    def test_incomplete_is_partial_with_detail(self, cli_version):
+        event = normalize_claude_cli_result(
+            self._usage(),
+            cli_version=cli_version,
+            incomplete="nur ein Teil",
+        )
+        assert event.status is UsageStatus.PARTIAL
+        assert event.tokens == TokenCounts(10, 500, 30, 20)
+        if cli_version:
+            assert event.detail == "nur ein Teil"
+        else:
+            assert event.detail.startswith("nur ein Teil; ")
+            assert "cli_version" in event.detail
+
+    def test_incomplete_keeps_invalid_usage_unavailable(self):
+        event = normalize_claude_cli_result(
+            None, incomplete="nur ein Teil"
+        )
+        assert event.status is UsageStatus.UNAVAILABLE
+
     def test_missing_usage_is_unavailable(self):
         event = normalize_claude_cli_result(None)
         assert event.status is UsageStatus.UNAVAILABLE

@@ -56,11 +56,14 @@ class ClaudeStream:
     sind alle lesbaren ``result``-Ereignisse in Stromfolge, ``quota``
     ist der 5h-Kontingentwert. War eine ``result``-Zeile unlesbar,
     fehlt ihr Ereignis in ``results``; die Nummernprüfung des
-    Verbrauchs deckt die Lücke auf, sofern danach noch eines folgt."""
+    Verbrauchs deckt die Lücke auf, sofern danach noch eines folgt.
+    ``open_round``: Nach dem letzten lesbaren ``result``-Ereignis
+    begann eine weitere Runde, die ohne eigenes ``result`` endete."""
 
     result_line: str
     quota: tuple[float, int] | None
     results: tuple[dict, ...]
+    open_round: bool
 
 
 def claude_stream(stdout: str) -> ClaudeStream:
@@ -70,11 +73,14 @@ def claude_stream(stdout: str) -> ClaudeStream:
     (``five_hour_window``); ein ungueltiges letztes Ereignis ergibt
     keinen Wert. Ohne ``result``-Zeile ist ``result_line`` das
     unveraenderte ``stdout``, damit ``claude_result`` den Fehler
-    meldet.
+    meldet. ``open_round`` gilt, wenn nach einem ``result``-Ereignis
+    ein ``assistant``-Ereignis oder ``system`` mit ``subtype`` ``init``
+    folgt; andere Ereignisse öffnen keine Runde.
     """
     result_line = stdout
     results = []
     last_event = None
+    open_round = False
     for line in stdout.splitlines():
         try:
             event = json.loads(line)
@@ -85,10 +91,33 @@ def claude_stream(stdout: str) -> ClaudeStream:
         if event.get("type") == "result":
             result_line = line
             results.append(event)
+            open_round = False
         elif event.get("type") == "rate_limit_event":
             last_event = event
+        elif results and _starts_round(event):
+            open_round = True
     quota = None if last_event is None else five_hour_window(last_event)
-    return ClaudeStream(result_line, quota, tuple(results))
+    return ClaudeStream(result_line, quota, tuple(results), open_round)
+
+
+def _starts_round(event: dict) -> bool:
+    """``system/init`` steht am Anfang jeder Runde vor der ersten
+    Modellanfrage."""
+    if event.get("type") == "assistant":
+        return True
+    return (
+        event.get("type") == "system" and event.get("subtype") == "init"
+    )
+
+
+def partial_note(stream: ClaudeStream) -> str | None:
+    """Hinweis zum Teilverbrauch bei offener Runde, sonst ``None``."""
+    if not stream.open_round:
+        return None
+    return (
+        "Verbrauch nur teilweise bekannt: Abbruch nach "
+        f"{len(stream.results)} fertigen Runden"
+    )
 
 
 def _claude_usage(results: tuple[dict, ...]) -> dict[str, int | float]:
@@ -166,10 +195,16 @@ def _check_result_order(results: tuple[dict, ...]) -> None:
 
 
 def _claude_usage_event(
-    usage, session_id: str | None, cli_version: str | None
+    usage,
+    session_id: str | None,
+    cli_version: str | None,
+    incomplete: str | None = None,
 ):
     if usage is None:
         return None
     return normalize_claude_cli_result(
-        usage, cli_version=cli_version, session_id=session_id
+        usage,
+        cli_version=cli_version,
+        session_id=session_id,
+        incomplete=incomplete,
     )

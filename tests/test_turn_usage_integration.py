@@ -34,6 +34,8 @@ from ki_dev.usage import CounterScope, TokenCounts, UsageStatus
 from tests.agent_session_factory import agent_session
 from tests.executor_specs import LOCAL, spec_for
 from tests.executors.usage_fakes import (
+    claude_assistant_event,
+    claude_init_event,
     claude_result_event,
     three_rounds,
     write_usage_cli,
@@ -202,14 +204,15 @@ def _stub_measurements(monkeypatch, adapter):
     )
 
 
-def _run_claude_call(tmp_path, monkeypatch, rounds):
-    """Lauf, dessen Worker die ``result``-Ereignisse ``rounds`` über
-    eine Fake-CLI und den echten Adapter liefert."""
+def _run_claude_call(tmp_path, monkeypatch, events, *, exit_code=0):
+    """Lauf, dessen Worker den Strom ``events`` über eine Fake-CLI und
+    den echten Adapter liefert."""
     executable, _ = write_usage_cli(
         tmp_path,
         "claude",
         ClaudeCliAdapter.cli_version_pin,
-        "\n".join(json.dumps(event) for event in rounds),
+        "\n".join(json.dumps(event) for event in events),
+        exit_code=exit_code,
     )
     adapter = ClaudeCliAdapter(executable=str(executable))
     _stub_measurements(monkeypatch, adapter)
@@ -275,3 +278,25 @@ def test_a_lost_result_event_is_a_gap_in_the_totals(
     )
     assert result["status"] != "finished"
     assert totals["gaps"] != []
+
+
+@pytest.mark.parametrize("exit_code", [0, 7])
+@pytest.mark.parametrize(
+    "opening",
+    [claude_assistant_event, claude_init_event],
+    ids=["assistant", "init-only"],
+)
+def test_an_open_round_is_a_gap_in_the_totals(
+    tmp_path, monkeypatch, opening, exit_code
+):
+    result, totals = _run_claude_call(
+        tmp_path,
+        monkeypatch,
+        [*_three_done_rounds(), opening()],
+        exit_code=exit_code,
+    )
+    assert result["status"] != "finished"
+    assert totals["tokens"] == 434129
+    assert totals["gaps"] == [
+        "Verbrauchsabgleich unvollstaendig: measurement_incomplete"
+    ]

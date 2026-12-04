@@ -134,6 +134,24 @@ def three_rounds(answer: str) -> list[dict]:
     ]
 
 
+def claude_init_event() -> dict:
+    """``system/init`` am Anfang jeder Runde."""
+    return {"type": "system", "subtype": "init"}
+
+
+def claude_task_notification_event() -> dict:
+    """Meldung zu einem Hintergrundbefehl; öffnet keine Runde."""
+    return {"type": "system", "subtype": "task_notification"}
+
+
+def claude_assistant_event() -> dict:
+    """Antwortteil des Modells innerhalb einer Runde."""
+    return {
+        "type": "assistant",
+        "message": {"role": "assistant", "content": []},
+    }
+
+
 def claude_rate_limit_event(
     utilization: float = 0.14, resets_at: int = 9_999_999_999
 ) -> dict:

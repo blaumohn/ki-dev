@@ -15,6 +15,7 @@ from .claude_usage import (
     ClaudeStream,
     _claude_usage,
     _claude_usage_event,
+    partial_note,
 )
 from .contract import TurnResult, TurnStatus
 from .counts import count
@@ -35,7 +36,9 @@ def claude_result(
     ``stream.quota``, dem 5h-Wert des Turns, fuer die Zuruecksetzung).
     ``stream`` muss aus ``result.stdout`` stammen; Antwort und Status
     kommen aus seiner ``result``-Zeile, der Verbrauch aus allen
-    ``result``-Ereignissen."""
+    ``result``-Ereignissen. Eine offene Runde (``stream.open_round``)
+    ist immer ein Abbruch; der Verbrauch der fertigen Runden bleibt als
+    Teilwert erhalten."""
     result = replace(result, stdout=stream.result_line)
     if not result.stdout.strip():
         return missing_result(result)
@@ -56,11 +59,8 @@ def claude_result(
             or value.get("subtype") != "success"
             or invalid is not None
         )
-        if failed:
-            try:
-                usage = _claude_usage(stream.results)
-            except (ValueError, TypeError):
-                usage = None
+        if failed or stream.open_round:
+            usage, note = _failed_usage(stream, failed)
             detail = _claude_failure(value, text, denied, invalid)
             exhausted, resets = account_limit(text, stream.quota)
             return replace(
@@ -69,9 +69,9 @@ def claude_result(
                 stdout=text,
                 usage=usage,
                 usage_event=_claude_usage_event(
-                    usage, session_id, cli_version
+                    usage, session_id, cli_version, note
                 ),
-                error=detail[:2000],
+                error="; ".join(filter(None, (detail[:2000], note))),
                 denied_tools=denied,
                 quota_exhausted=exhausted,
                 quota_resets=resets,
@@ -88,6 +88,23 @@ def claude_result(
         )
     except (ValueError, TypeError) as exc:
         return missing_result(result, str(exc))
+
+
+def _failed_usage(
+    stream: ClaudeStream, failed: bool
+) -> tuple[dict[str, int | float] | None, str | None]:
+    """Verbrauch eines Abbruchs und, bei offener Runde, der Hinweis zum
+    Teilwert. ``failed``: Der Aufruf ist auch ohne offene Runde ein
+    Fehlschlag; dann ergeben ungültige Ereignisse unbekannten Verbrauch.
+    Sonst geht ihr ``ValueError``/``TypeError`` an den Aufrufer, der den
+    fehlenden Nachweis meldet."""
+    try:
+        usage = _claude_usage(stream.results)
+    except (ValueError, TypeError):
+        if not failed:
+            raise
+        return None, None
+    return usage, partial_note(stream)
 
 
 def _claude_failure(

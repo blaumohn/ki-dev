@@ -59,7 +59,10 @@ def normalize_claude_cli_result(
     requested_model: str | None = None,
     session_id: str | None = None,
     observed_at: float | None = None,
+    incomplete: str | None = None,
 ) -> UsageEvent:
+    """``incomplete`` nennt, warum ``usage`` nur einen Teil des Aufrufs
+    erfasst; gültige Zähler sind dann ``PARTIAL``."""
     # Ein CLI-Aufruf kann intern mehrere Runden und Modell-Requests
     # umfassen; ``usage`` ist die Summe über alle "result"-Ereignisse,
     # kein Einzel-Request (siehe CounterScope-Docstring).
@@ -104,6 +107,9 @@ def normalize_claude_cli_result(
     status, note = measured_or_partial(
         "claude", cli_version, "cli_version"
     )
+    if incomplete is not None:
+        status = UsageStatus.PARTIAL
+        note = "; ".join(filter(None, (incomplete, note)))
     return UsageEvent(
         status,
         "claude",
