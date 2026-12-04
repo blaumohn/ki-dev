@@ -49,7 +49,7 @@ __all__ = [
 
 # --- Claude: CLI-Turnergebnis (``claude -p --output-format json``,
 # das "result"-Ereignis; flache Felder, siehe
-# executors/metering.py:_claude_usage). ---
+# executors/claude_usage.py:_claude_usage). ---
 
 
 def normalize_claude_cli_result(

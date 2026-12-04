@@ -32,6 +32,7 @@ from .claude_quota import (
     read_quota,
     store_quota,
 )
+from .claude_usage import claude_stream
 from .contract import (
     Access,
     ContextMeasurement,
@@ -44,7 +45,6 @@ from .contract import (
 from .metering import (
     claude_context_tokens,
     claude_result,
-    claude_stream,
     missing_result,
 )
 from .quota_contract import (
@@ -208,20 +208,20 @@ class ClaudeCliAdapter(CliAdapter):
         cli_version, result, turn_ran = self.send_metered_turn(request)
         if not turn_ran:
             return result
-        result_line, quota = claude_stream(result.stdout)
+        stream = claude_stream(result.stdout)
         # Die Ablage gilt der angefragten oder der hier gewaehlten
         # Sitzung, auch wenn das result-Ereignis keine ID nennt.
         self._store_quota(
-            request.session_id or request.new_session_id, quota
+            request.session_id or request.new_session_id, stream.quota
         )
         session_id = request.session_id or _reported_session(
-            result_line
+            stream.result_line
         )
         turn = claude_result(
-            replace(result, stdout=result_line),
+            result,
+            stream,
             session_id=session_id,
             cli_version=cli_version,
-            quota=quota,
         )
         if session_id is None and turn.ok:
             return missing_result(

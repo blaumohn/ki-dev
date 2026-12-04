@@ -123,7 +123,8 @@ class TestUsageEvent:
 
 class TestClaudeCliResult:
     """Flacher Vertrag von ``claude -p --output-format json``, das
-    "result"-Ereignis (siehe executors/metering.py:_claude_usage)."""
+    "result"-Ereignis (siehe
+    executors/claude_usage.py:_claude_usage)."""
 
     def _usage(self, **overrides):
         value = {

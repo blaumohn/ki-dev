@@ -3,34 +3,39 @@
 from __future__ import annotations
 
 import json
-import math
 from dataclasses import replace
 from pathlib import Path
 
-from ki_dev.usage import (
-    normalize_claude_cli_result,
-    normalize_codex_turn_usage,
-)
+from ki_dev.usage import normalize_codex_turn_usage
 
 from .claude_denials import denied_tools
-from .claude_quota import account_limit, five_hour_window
+from .claude_quota import account_limit
 from .claude_sessions import find_claude_sessions
+from .claude_usage import (
+    ClaudeStream,
+    _claude_usage,
+    _claude_usage_event,
+)
 from .contract import TurnResult, TurnStatus
+from .counts import count
 
 
 def claude_result(
     result: TurnResult,
+    stream: ClaudeStream,
     *,
     session_id: str | None = None,
     cli_version: str | None = None,
-    quota: tuple[float, int] | None = None,
 ) -> TurnResult:
     """Budgetabbrueche trotz Exitcode 0 erkennen. Verweigerte
     Werkzeuge entwerten keine gueltige Antwort; sie stehen als Hinweis
     in ``denied_tools``. Ein ungueltiges ``permission_denials`` ist ein
     Abbruch, nie ein fehlender Verbrauchsnachweis. Ein Limitfehler im
     Text ``result`` eines Abbruchs setzt ``quota_exhausted`` (mit
-    ``quota``, dem 5h-Wert des Turns, fuer die Zuruecksetzung)."""
+    ``stream.quota``, dem 5h-Wert des Turns, fuer die Zuruecksetzung).
+    ``stream`` muss aus ``result.stdout`` stammen; ausgewertet wird
+    seine ``result``-Zeile."""
+    result = replace(result, stdout=stream.result_line)
     if not result.stdout.strip():
         return missing_result(result)
     try:
@@ -56,7 +61,7 @@ def claude_result(
             except (ValueError, TypeError):
                 usage = None
             detail = _claude_failure(value, text, denied, invalid)
-            exhausted, resets = account_limit(text, quota)
+            exhausted, resets = account_limit(text, stream.quota)
             return replace(
                 result,
                 status=TurnStatus.NONZERO_EXIT,
@@ -109,45 +114,6 @@ def _claude_answer(value: dict, text: str) -> str:
     if structured is None:
         return text
     return json.dumps(structured, ensure_ascii=False)
-
-
-def claude_stream(
-    stdout: str,
-) -> tuple[str, tuple[float, int] | None]:
-    """Zerlegt ``--output-format stream-json --verbose``.
-
-    Liefert die rohe ``result``-Zeile (fuer ``claude_result``) und den
-    5h-Kontingentwert aus dem letzten ``rate_limit_event``
-    (``five_hour_window``); ein ungueltiges letztes Ereignis ergibt
-    keinen Wert. Ohne ``result``-Zeile bleibt ``stdout`` unveraendert,
-    damit ``claude_result`` den Fehler meldet.
-    """
-    result_line = stdout
-    last_event = None
-    for line in stdout.splitlines():
-        try:
-            event = json.loads(line)
-        except ValueError:
-            continue
-        if not isinstance(event, dict):
-            continue
-        if event.get("type") == "result":
-            result_line = line
-        elif event.get("type") == "rate_limit_event":
-            last_event = event
-    if last_event is None:
-        return result_line, None
-    return result_line, five_hour_window(last_event)
-
-
-def _claude_usage_event(
-    usage, session_id: str | None, cli_version: str | None
-):
-    if usage is None:
-        return None
-    return normalize_claude_cli_result(
-        usage, cli_version=cli_version, session_id=session_id
-    )
 
 
 def codex_result(
@@ -211,15 +177,15 @@ def codex_result(
 
 
 def _codex_usage_from_source(source: dict) -> dict[str, int]:
-    input_tokens = _count(source, "input_tokens")
-    cached = _count(source, "cached_input_tokens")
+    input_tokens = count(source, "input_tokens")
+    cached = count(source, "cached_input_tokens")
     if cached > input_tokens:
         raise ValueError("Cache-Tokens groesser als Input")
     return {
         "input_tokens": input_tokens - cached,
         "cache_read_input_tokens": cached,
         "cache_creation_input_tokens": 0,
-        "output_tokens": _count(source, "output_tokens"),
+        "output_tokens": count(source, "output_tokens"),
     }
 
 
@@ -319,7 +285,7 @@ def claude_context_tokens(session_id: str, root: Path) -> int:
                         "Claude-Sitzungsverbrauch ungueltig"
                     )
                 latest = sum(
-                    _count(source, key)
+                    count(source, key)
                     for key in (
                         "input_tokens",
                         "cache_read_input_tokens",
@@ -352,35 +318,3 @@ def missing_result(result: TurnResult, detail: str = "") -> TurnResult:
         status=TurnStatus.NONZERO_EXIT,
         error=f"Verbrauchsnachweis fehlt/ungueltig: {detail}",
     )
-
-
-def _claude_usage(value: dict) -> dict[str, int | float]:
-    source = value.get("usage")
-    if not isinstance(source, dict):
-        raise ValueError("Claude-usage fehlt")
-    usage = {
-        key: _count(source, key)
-        for key in (
-            "input_tokens",
-            "output_tokens",
-            "cache_read_input_tokens",
-            "cache_creation_input_tokens",
-        )
-    }
-    usage["num_turns"] = _count(value, "num_turns")
-    cost = value.get("total_cost_usd")
-    if (
-        type(cost) not in (float, int)
-        or not math.isfinite(cost)
-        or cost < 0
-    ):
-        raise ValueError("Claude-total_cost_usd fehlt/ungueltig")
-    usage["cost_usd"] = cost
-    return usage
-
-
-def _count(value: dict, key: str) -> int:
-    count = value.get(key)
-    if type(count) is not int or count < 0:
-        raise ValueError(f"{key} fehlt/ungueltig")
-    return count

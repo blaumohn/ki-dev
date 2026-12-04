@@ -25,6 +25,7 @@ from ki_dev.adapter.executors import (
     TurnStatus,
 )
 from ki_dev.adapter.executors.claude_denials import denied_tools
+from ki_dev.adapter.executors.claude_usage import claude_stream
 from ki_dev.adapter.executors.contract import (
     TurnBudget,
 )
@@ -75,6 +76,10 @@ def _codex_events(*, started: bool = True) -> str:
     ]
     shown = events if started else events[1:]
     return "\n".join(json.dumps(event) for event in shown)
+
+
+def _claude_turn(turn: TurnResult) -> TurnResult:
+    return claude_result(turn, claude_stream(turn.stdout))
 
 
 def _claude_result(**over: object) -> str:
@@ -249,7 +254,7 @@ def _denials(*names: str) -> list[dict[str, object]]:
 )
 def test_valid_answer_with_denied_tools_is_ok(over, answer):
     raw = _claude_result(permission_denials=_denials("Bash"), **over)
-    result = claude_result(_ok(raw))
+    result = _claude_turn(_ok(raw))
     assert result.status is TurnStatus.OK
     assert result.stdout == answer
     assert result.denied_tools == ("Bash",)
@@ -269,7 +274,7 @@ def test_denied_tools_are_unique_in_first_order(denials, names):
     if denials is None:
         del value["permission_denials"]
     assert denied_tools(value) == names
-    assert claude_result(_ok(json.dumps(value))).denied_tools == names
+    assert _claude_turn(_ok(json.dumps(value))).denied_tools == names
 
 
 @pytest.mark.parametrize("denials", [_denials("Read", "Bash"), []])
@@ -281,7 +286,7 @@ def test_failed_turn_names_denied_tools(over, denials):
     raw = _claude_result(
         result="Abbruch", permission_denials=denials, **over
     )
-    result = claude_result(_ok(raw))
+    result = _claude_turn(_ok(raw))
     assert result.status is TurnStatus.NONZERO_EXIT
     names = tuple(entry["tool_name"] for entry in denials)
     assert result.denied_tools == names
@@ -321,7 +326,7 @@ def test_invalid_denials_stop_without_raw_values(
     denials, path, status, exit_code, is_error
 ):
     raw = _claude_result(permission_denials=denials, is_error=is_error)
-    result = claude_result(
+    result = _claude_turn(
         replace(_ok(raw), status=status, exit_code=exit_code)
     )
     assert result.status is TurnStatus.NONZERO_EXIT

@@ -17,9 +17,9 @@ from ki_dev.adapter.executors import (
     TurnResult,
     TurnStatus,
 )
+from ki_dev.adapter.executors.claude_usage import claude_stream
 from ki_dev.adapter.executors.metering import (
     claude_result,
-    claude_stream,
     codex_result,
 )
 from ki_dev.flow.review_flow import load_review_flow
@@ -140,9 +140,9 @@ def test_output_schema_must_be_a_mapping():
 )
 def test_real_claude_answer_passes_the_contract(name, observations):
     raw = (FIXTURES / f"{name}-structured.jsonl").read_text()
-    line, _quota = claude_stream(raw)
-    assert json.loads(line)["structured_output"]
-    result = claude_result(_turn(line))
+    stream = claude_stream(raw)
+    assert json.loads(stream.result_line)["structured_output"]
+    result = claude_result(_turn(raw), stream)
     assert result.ok
     value = json.loads(result.stdout)
     del value["run_id"], value["round_id"]
@@ -174,6 +174,10 @@ def test_real_codex_answer_passes_the_contract(name, observations):
     assert tuple(answer.extras["observations"]) == observations
 
 
+def _claude_turn(stdout: str) -> TurnResult:
+    return claude_result(_turn(stdout), claude_stream(stdout))
+
+
 def _claude_line() -> str:
     path = FIXTURES / "claude-new-structured.jsonl"
     return path.read_text().strip()
@@ -183,7 +187,7 @@ def test_claude_prefers_the_structured_answer_over_the_model_text():
     """``result`` kann Modelltext sein; maßgeblich ist das Objekt."""
     line = _claude_line()
     event = {**json.loads(line), "result": "Fertig, siehe oben."}
-    result = claude_result(_turn(json.dumps(event)))
+    result = _claude_turn(json.dumps(event))
     assert json.loads(result.stdout) == event["structured_output"]
 
 
@@ -192,7 +196,7 @@ def test_claude_without_schema_keeps_the_text():
     event = json.loads(line)
     del event["structured_output"]
     event["result"] = "freier Text"
-    result = claude_result(_turn(json.dumps(event)))
+    result = _claude_turn(json.dumps(event))
     assert result.stdout == "freier Text"
 
 
@@ -205,6 +209,6 @@ def test_rejected_schema_is_a_visible_failure():
         "result": "API Error: 400 tools.4.custom.input_schema: ...",
     }
     del event["structured_output"]
-    result = claude_result(_turn(json.dumps(event)))
+    result = _claude_turn(json.dumps(event))
     assert not result.ok
     assert "API Error: 400" in result.error

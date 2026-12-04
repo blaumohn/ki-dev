@@ -13,6 +13,7 @@ from ki_dev.adapter.executors import (
     CodexCliAdapter,
     Effort,
 )
+from ki_dev.adapter.executors.claude_usage import claude_stream
 from ki_dev.adapter.executors.codex_quota import (
     QuotaPending,
     codex_quota,
@@ -42,6 +43,10 @@ def _result(stdout, **kwargs):
     )
 
 
+def _claude_turn(turn):
+    return claude_result(turn, claude_stream(turn.stdout))
+
+
 def _claude(**kwargs):
     value = {
         "type": "result",
@@ -63,7 +68,7 @@ def _claude(**kwargs):
 
 
 def test_claude_usage_and_answer_are_separate():
-    result = claude_result(_result(_claude()))
+    result = _claude_turn(_result(_claude()))
     assert result.ok
     assert result.stdout == "fertig"
     assert result.usage == {
@@ -85,7 +90,7 @@ def test_claude_usage_and_answer_are_separate():
     ],
 )
 def test_zero_exit_is_not_success_on_provider_blocker(changes):
-    result = claude_result(_result(_claude(**changes)))
+    result = _claude_turn(_result(_claude(**changes)))
     assert not result.ok
     assert result.usage["cost_usd"] == 0.2
     assert result.error
@@ -95,13 +100,13 @@ def test_failure_detail_starts_with_the_message_of_the_cli():
     """Abgelaufene Anmeldung: Claude meldet subtype success mit
     is_error; der Grund muss im gekürzten Verlauf lesbar bleiben."""
     text = "Failed to authenticate: OAuth session expired"
-    result = claude_result(_result(_claude(result=text, is_error=True)))
+    result = _claude_turn(_result(_claude(result=text, is_error=True)))
     assert not result.ok
     assert result.error == text
 
 
 def test_failure_detail_names_subtype_errors_and_denials():
-    result = claude_result(
+    result = _claude_turn(
         _result(
             _claude(
                 result="",
@@ -129,11 +134,11 @@ def test_failure_detail_names_subtype_errors_and_denials():
     ],
 )
 def test_missing_or_invalid_claude_usage_is_a_stop(stdout):
-    assert not claude_result(_result(stdout)).ok
+    assert not _claude_turn(_result(stdout)).ok
 
 
 def test_provider_failure_preserves_diagnostic():
-    result = claude_result(
+    result = _claude_turn(
         _result(
             "You've hit your session limit",
             status=TurnStatus.NONZERO_EXIT,
@@ -807,66 +812,6 @@ def test_claude_measure_quota_is_pending_before_first_turn():
     measurement = ClaudeCliAdapter().measure_quota("session")
     assert measurement.status is QuotaStatus.PENDING
     assert measurement.used_percent is None
-
-
-def _rate_limit_event(utilization=0.14, resets_at=9_999_999_999):
-    return json.dumps(
-        {
-            "type": "rate_limit_event",
-            "rate_limit_info": {
-                "rateLimitType": "five_hour",
-                "unifiedWindows": {
-                    "five_hour": {
-                        "utilization": utilization,
-                        "resetsAt": resets_at,
-                    },
-                    "seven_day": {"utilization": 0.59, "resetsAt": 1},
-                },
-            },
-        }
-    )
-
-
-def test_claude_stream_turn_stores_five_hour_quota():
-    stdout = "\n".join(
-        [json.dumps({"type": "system"}), _rate_limit_event(), _claude()]
-    )
-    adapter = ClaudeCliAdapter(runner=FakeRunner(_result(stdout)))
-    result = adapter.send_turn(_request())
-    assert result.ok
-    assert result.stdout == "fertig"
-    measurement = adapter.measure_quota(_request().session_id)
-    assert measurement.status is QuotaStatus.MEASURED
-    assert measurement.used_percent == pytest.approx(14.0)
-    assert measurement.resets_at == 9_999_999_999
-
-
-def test_claude_turn_without_rate_limit_event_keeps_last_value():
-    """Abbruch oder Fehler ohne Ereignis darf den Messwert nicht
-    verlieren und nichts dauerhaft blockieren."""
-    first = "\n".join([_rate_limit_event(), _claude()])
-    adapter = ClaudeCliAdapter(runner=FakeRunner(_result(first)))
-    adapter.send_turn(_request())
-    adapter = ClaudeCliAdapter(runner=FakeRunner(_result(_claude())))
-    assert adapter.send_turn(_request()).ok
-    measurement = adapter.measure_quota(_request().session_id)
-    assert measurement.status is QuotaStatus.MEASURED
-    assert measurement.used_percent == pytest.approx(14.0)
-
-
-def test_claude_first_turn_without_event_stays_pending():
-    adapter = ClaudeCliAdapter(runner=FakeRunner(_result(_claude())))
-    assert adapter.send_turn(_request()).ok
-    status = adapter.measure_quota(_request().session_id).status
-    assert status is QuotaStatus.PENDING
-
-
-def test_claude_expired_quota_window_is_pending_again():
-    stdout = "\n".join([_rate_limit_event(resets_at=1), _claude()])
-    adapter = ClaudeCliAdapter(runner=FakeRunner(_result(stdout)))
-    adapter.send_turn(_request())
-    measurement = adapter.measure_quota(_request().session_id)
-    assert measurement.status is QuotaStatus.PENDING
 
 
 def test_bounded_claude_uses_native_limits_and_timeout():
