@@ -3,6 +3,7 @@ Modellzugriff."""
 
 from __future__ import annotations
 
+import json
 import sys
 from pathlib import Path
 
@@ -132,6 +133,17 @@ def three_rounds(answer: str) -> list[dict]:
         )
         for index, (models, turns) in enumerate(rounds)
     ]
+
+
+def rounds_with_unreadable_last(answer: str) -> list[dict | str]:
+    """Strom aus ``three_rounds``, jede Runde mit ``system/init`` und
+    ``assistant`` vor ihrem ``result``; das letzte ``result`` ist eine
+    abgeschnittene Zeile."""
+    stream: list[dict | str] = []
+    for event in three_rounds(answer):
+        stream += [claude_init_event(), claude_assistant_event(), event]
+    stream[-1] = json.dumps(stream[-1])[:40]
+    return stream
 
 
 def claude_init_event() -> dict:

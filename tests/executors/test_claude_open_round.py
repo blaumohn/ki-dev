@@ -20,19 +20,27 @@ from .usage_fakes import (
     claude_assistant_event,
     claude_init_event,
     claude_task_notification_event,
+    rounds_with_unreadable_last,
     three_rounds,
 )
 
 _NOTE = (
     "Verbrauch nur teilweise bekannt: Abbruch nach 3 fertigen Runden"
 )
+_NOTE_TWO_READABLE = (
+    "Verbrauch nur teilweise bekannt: Abbruch nach 2 fertigen Runden"
+)
 
 
-def _stdout(*events: dict) -> str:
-    return "\n".join(json.dumps(event) for event in events)
+def _stdout(*events: dict | str) -> str:
+    """Ein ``str`` steht unverändert als Zeile im Strom."""
+    return "\n".join(
+        event if isinstance(event, str) else json.dumps(event)
+        for event in events
+    )
 
 
-def _claude_turn(*events: dict, exit_code: int = 0) -> TurnResult:
+def _claude_turn(*events: dict | str, exit_code: int = 0) -> TurnResult:
     """Mit unterstützter CLI-Version: ``PARTIAL`` folgt dann nur aus
     dem Strom."""
     stdout = _stdout(*events)
@@ -155,3 +163,69 @@ def test_invalid_event_in_a_failed_open_round_stays_unknown(
     assert result.usage is None
     assert result.usage_event is None
     assert result.error == "Meldung der CLI"
+
+
+def test_unreadable_last_result_leaves_its_round_open():
+    stream = claude_stream(
+        _stdout(*rounds_with_unreadable_last("letzte"))
+    )
+    assert stream.open_round is True
+    assert len(stream.results) == 2
+
+
+@pytest.mark.parametrize("exit_code", [0, 7])
+def test_unreadable_last_result_keeps_the_readable_rounds(exit_code):
+    result = _claude_turn(
+        *rounds_with_unreadable_last("letzte"), exit_code=exit_code
+    )
+    assert result.status is TurnStatus.NONZERO_EXIT
+    assert result.stdout == "offen"
+    assert result.usage == {
+        "input_tokens": 224400,
+        "output_tokens": 65474,
+        "cache_read_input_tokens": 2668161,
+        "cache_creation_input_tokens": 143158,
+        "num_turns": 3,
+        "cost_usd": 0.5,
+    }
+    assert result.usage_event.status is UsageStatus.PARTIAL
+    assert result.usage_event.detail == _NOTE_TWO_READABLE
+    assert result.error.endswith(_NOTE_TWO_READABLE)
+
+
+@pytest.mark.parametrize("exit_code", [0, 7])
+def test_unreadable_only_result_has_no_usage(exit_code):
+    cut_line = rounds_with_unreadable_last("letzte")[-1]
+    events = (claude_init_event(), claude_assistant_event(), cut_line)
+    stdout = _stdout(*events)
+    assert claude_stream(stdout).open_round is False
+    result = _claude_turn(*events, exit_code=exit_code)
+    assert result.status is TurnStatus.NONZERO_EXIT
+    assert result.usage is None
+    assert result.usage_event is None
+    # Ohne ``result``-Ereignis gilt der ganze Strom als unlesbare
+    # Antwort; nach Fehlschlag steht er selbst im Fehlertext.
+    prefix = (
+        f"{stdout}; " if exit_code
+        else "Verbrauchsnachweis fehlt/ungueltig: "
+    )
+    assert result.error.startswith(f"{prefix}Extra data: ")
+    assert "Verbrauch nur teilweise bekannt" not in result.error
+
+
+def test_invalid_event_beats_an_unreadable_last_result():
+    events = rounds_with_unreadable_last("letzte")
+    second = [
+        event
+        for event in events
+        if isinstance(event, dict) and event["type"] == "result"
+    ][1]
+    del second["result_index"]
+    result = _claude_turn(*events)
+    assert result.status is TurnStatus.NONZERO_EXIT
+    assert result.usage is None
+    assert result.usage_event is None
+    assert result.error == (
+        "Verbrauchsnachweis fehlt/ungueltig: "
+        "results[1].result_index fehlt/ungueltig"
+    )

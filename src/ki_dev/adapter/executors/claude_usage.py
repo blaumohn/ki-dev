@@ -57,6 +57,10 @@ class ClaudeStream:
     ist der 5h-Kontingentwert. War eine ``result``-Zeile unlesbar,
     fehlt ihr Ereignis in ``results``; die Nummernprüfung des
     Verbrauchs deckt die Lücke auf, sofern danach noch eines folgt.
+    War die letzte ``result``-Zeile unlesbar, greift ``open_round``
+    über die ``system/init``- und ``assistant``-Ereignisse ihrer Runde;
+    ist die einzige ``result``-Zeile unlesbar, gilt der Strom als ohne
+    ``result``-Ereignis.
     ``open_round``: Nach dem letzten lesbaren ``result``-Ereignis
     begann eine weitere Runde, die ohne eigenes ``result`` endete."""
 
@@ -111,7 +115,8 @@ def _starts_round(event: dict) -> bool:
 
 
 def partial_note(stream: ClaudeStream) -> str | None:
-    """Hinweis zum Teilverbrauch bei offener Runde, sonst ``None``."""
+    """Hinweis zum Teilverbrauch bei offener Runde, sonst ``None``.
+    Seine Rundenzahl zählt nur lesbare ``result``-Ereignisse."""
     if not stream.open_round:
         return None
     return (

@@ -37,6 +37,7 @@ from tests.executors.usage_fakes import (
     claude_assistant_event,
     claude_init_event,
     claude_result_event,
+    rounds_with_unreadable_last,
     three_rounds,
     write_usage_cli,
 )
@@ -206,12 +207,15 @@ def _stub_measurements(monkeypatch, adapter):
 
 def _run_claude_call(tmp_path, monkeypatch, events, *, exit_code=0):
     """Lauf, dessen Worker den Strom ``events`` über eine Fake-CLI und
-    den echten Adapter liefert."""
+    den echten Adapter liefert; ein ``str`` ist eine rohe Zeile."""
     executable, _ = write_usage_cli(
         tmp_path,
         "claude",
         ClaudeCliAdapter.cli_version_pin,
-        "\n".join(json.dumps(event) for event in events),
+        "\n".join(
+            event if isinstance(event, str) else json.dumps(event)
+            for event in events
+        ),
         exit_code=exit_code,
     )
     adapter = ClaudeCliAdapter(executable=str(executable))
@@ -230,10 +234,11 @@ def _run_claude_call(tmp_path, monkeypatch, events, *, exit_code=0):
     return result, CallLedger(RunStore(tmp_path, "b")).totals()
 
 
+_DONE = json.dumps({"attempt": "b:1", "event": "done"})
+
+
 def _three_done_rounds():
-    return three_rounds(
-        json.dumps({"attempt": "b:1", "event": "done"})
-    )
+    return three_rounds(_DONE)
 
 
 def test_all_rounds_of_a_claude_call_reach_the_totals(
@@ -297,6 +302,23 @@ def test_an_open_round_is_a_gap_in_the_totals(
     )
     assert result["status"] != "finished"
     assert totals["tokens"] == 434129
+    assert totals["gaps"] == [
+        "Verbrauchsabgleich unvollstaendig: measurement_incomplete"
+    ]
+
+
+@pytest.mark.parametrize("exit_code", [0, 7])
+def test_an_unreadable_last_result_is_a_gap_in_the_totals(
+    tmp_path, monkeypatch, exit_code
+):
+    result, totals = _run_claude_call(
+        tmp_path,
+        monkeypatch,
+        rounds_with_unreadable_last(_DONE),
+        exit_code=exit_code,
+    )
+    assert result["status"] != "finished"
+    assert totals["tokens"] == 433032
     assert totals["gaps"] == [
         "Verbrauchsabgleich unvollstaendig: measurement_incomplete"
     ]
