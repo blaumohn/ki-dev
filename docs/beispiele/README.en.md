@@ -214,6 +214,10 @@ EOF
 - `executor` can be swapped per role; available are `claude`,
   `codex` (no longer maintained), `openai-http`, `manual`, `inbox`
   and `mock`.
+- Every role of the flow needs a section; `materialize` additionally
+  requires `[cut_review]` (review of the cut, read-only, its own
+  session). Without it the start halts with `cut_review: required`
+  and does not take over `[review]`.
 - `max_agent_calls` limits the agent calls of the whole run,
   including retries after empty or invalid answers. Without a value
   the default is 6 per phase of the flow; a value in the profile

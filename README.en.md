@@ -264,7 +264,7 @@ example investigating or checking texts.
 |---|---|---|
 | [`implement`](src/ki_dev/flow/implement.toml) | implement a change, test, review, integrate | 224 runs on ki-dev itself |
 | [`investigate`](src/ki_dev/flow/investigate.toml) | examine a question and have the finding reviewed, read-only | found the lost checks in the [case below](#in-operation) |
-| [`materialize`](src/ki_dev/flow/materialize.toml) | make a rough task ready to execute | 25 runs on ki-dev itself |
+| [`materialize`](src/ki_dev/flow/materialize.toml) | make a rough task ready to execute and cut it into children when needed | 25 runs on ki-dev itself |
 | [`blindtest`](workflows/blindtest/) | a reader without tools answers questions from a text alone | comprehension test of this README: 14 questions to a local model |
 
 - **Your own package:** a folder on the search path

@@ -149,8 +149,8 @@ def _materialize_profile(tmp_path, project, reviews) -> Path:
 
 
 def _add_cut_review(path: Path) -> Path:
-    """Rolle der Phase cut; erst nach dem Ersetzen der Antworten
-    anhängen, sie besteht immer."""
+    """Pflicht: materialize verlangt im Profil ``[cut_review]``. Erst
+    nach dem Ersetzen der Antworten anhängen; die Rolle besteht."""
     with path.open("a", encoding="utf-8") as profile:
         profile.write(
             '[cut_review]\nexecutor = "mock"\nanswers = '

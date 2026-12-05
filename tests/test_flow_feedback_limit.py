@@ -8,10 +8,15 @@ from ki_dev.adapter.mock import MockAnswers
 from ki_dev.flow.model import FlowError, load_flow, parse_flow, read_raw
 from ki_dev.flow.review_flow import ReviewFlow
 from ki_dev.flow_ops.review.answers import ReviewOps
-from ki_dev.flow_ops.review.write_answer import read_write, write_schema
+from ki_dev.flow_ops.review.write_answer import (
+    read_write,
+    review_detail_limit,
+    write_schema,
+)
 from ki_dev.handoff.package import AnswerError, Call
 from ki_dev.ops.context.bead_input import BeadInput
 from ki_dev.ops.context.turn_input import TurnInput
+from ki_dev.review_decision import DEFAULT_REVIEW_DETAIL_MAX_CHARS
 from ki_dev.run_store import RunStore
 from ki_dev.runner.dispatch import Dispatch
 from ki_dev.runner.handoff import Handoff
@@ -43,6 +48,22 @@ def test_phase_limit_applies_to_write_and_correction(
         payload["feedback"] += "x"
         with pytest.raises(AnswerError, match="feedback: maxLength"):
             read_write(json.dumps(payload), schema)
+
+
+@pytest.mark.parametrize("state", ["cut", "cut.correction"])
+def test_materialize_cut_limits_write_feedback(
+    tmp_path, monkeypatch, state
+):
+    monkeypatch.chdir(tmp_path)
+    schema = write_schema(load_flow("materialize"), state)
+    assert schema["properties"]["feedback"]["maxLength"] == 1000
+
+
+def test_materialize_cut_review_detail_keeps_default():
+    assert (
+        review_detail_limit(load_flow("materialize"), "cut.review")
+        == DEFAULT_REVIEW_DETAIL_MAX_CHARS
+    )
 
 
 def test_missing_phase_limit_uses_project_value(tmp_path, monkeypatch):

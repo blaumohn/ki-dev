@@ -7,6 +7,7 @@ from dataclasses import replace
 from pathlib import Path
 
 import pytest
+from typer.testing import CliRunner
 
 from ki_dev.flow.model import load_flow
 from ki_dev.handoff.boundary import guideline_choice
@@ -16,6 +17,7 @@ from ki_dev.runner.turns import declared_turns
 from tests.test_flow_map_start import (
     PASS,
     _issue,
+    _profile,
     _start_materialize,
     _worker_turns,
 )
@@ -77,6 +79,30 @@ def test_phase_exits_reset_counters(source, event, target):
 def test_cut_review_role_only_reads():
     role = load_flow("materialize").roles["cut_review"]
     assert (role["beads"], role["worktree"]) == ("read", "read")
+
+
+def test_start_without_cut_review_halts_before_effects(
+    tmp_path, project, monkeypatch
+):
+    """[review] wird nicht für die fehlende Rolle übernommen."""
+
+    def forbidden(*_args, **_kwargs):
+        pytest.fail("Ungültiges Profil darf keine Wirkung starten")
+
+    for name in ("read_issue", "_finalizer", "executors"):
+        monkeypatch.setattr(cli, name, forbidden)
+    result = CliRunner().invoke(
+        cli.commands(load_flow("materialize"), tmp_path / "flow.toml"),
+        [
+            "start", "x-1",
+            "--profile", str(_profile(tmp_path, project)),
+            "--run-id", "planung",
+            "--runs-dir", str(tmp_path / "runs"),
+        ],
+    )
+    assert result.exit_code == 2, result.output
+    assert "cut_review: required" in result.output
+    assert not (tmp_path / "runs").exists()
 
 
 def _script(*cut_reviews):

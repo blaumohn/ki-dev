@@ -27,6 +27,7 @@ from ki_dev.run_store import RunStore
 from ki_dev.runner import cli
 from ki_dev.runner.handoff import Handoff
 from tests.handoff_fixtures import _command, _preflight_project
+from tests.test_flow_map_start import _add_cut_review
 
 BASE = 5000
 FLOWS = ("map", "graph", "materialize", "implement", "investigate")
@@ -192,12 +193,12 @@ def _run_materialize(tmp_path, monkeypatch, reviews):
         '[worker]\nexecutor = "mock"\nanswers = ["{}"]\n'
         '[review]\nexecutor = "mock"\nanswers = '
         + json.dumps(reviews)
-        + '\n[cut_review]\nexecutor = "mock"\nanswers = []'
         + "\n[finalization]\n"
         f"target_workdir = {json.dumps(str(work))}\n"
         'target_ref = "HEAD"\ncommit_message = "Zuschnitt"\n',
         encoding="utf-8",
     )
+    _add_cut_review(profile)
     requests = []
     original = MockAnswers.ask
 

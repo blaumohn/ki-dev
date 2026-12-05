@@ -134,6 +134,11 @@ review = [
 review = { feedback = { from = "write", optional = true } }
 again = { feedback = { from = "correction", optional = true } }
 
+# Größer als der Standard: Meldungen von bd mit Hinweis müssen
+# hineinpassen.
+[phase.feedback]
+write = 1000
+
 [phase.require]
 write = ["source_refs", "design", "acceptance_criteria", "model_tier"]
 review = ["source_refs", "design", "acceptance_criteria", "model_tier"]

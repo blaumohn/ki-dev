@@ -217,6 +217,10 @@ EOF
 - `executor` lässt sich je Rolle austauschen; vorhanden sind `claude`,
   `codex` (nicht mehr gewartet), `openai-http`, `manual`, `inbox` und
   `mock`.
+- Jede Rolle des Ablaufs braucht einen Abschnitt; `materialize`
+  verlangt zusätzlich `[cut_review]` (Schnittprüfung, nur lesend,
+  eigene Sitzung). Fehlt er, hält der Start mit
+  `cut_review: required`, ohne `[review]` zu übernehmen.
 - `max_agent_calls` begrenzt die Agentenaufrufe des ganzen Laufs,
   Wiederholungen nach leeren oder ungültigen Antworten eingeschlossen.
   Ohne Angabe gilt der Standard 6 je Phase des Ablaufs; ein
