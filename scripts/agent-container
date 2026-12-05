@@ -148,7 +148,10 @@ names usable with --mount; stop removes a named container. reset removes the hom
 this checkout and the dependency volumes of the repos chosen with --mount.
 prune entfernt Home- und venv-Volumes anderer Checkouts, deren Pfad es
 nicht mehr gibt, nach Rückfrage (--yes: ohne). build entfernt danach
-namenlose Vorgänger des Agent-Images.
+namenlose Vorgänger und andere Tags des Agent-Images, löscht Build-Cache,
+den seit KI_DEV_AGENT_BUILD_CACHE_KEEP (Standard 336h) kein Build nutzte,
+außer Download-Caches (npm, pip, Go-Module), und trimmt unter Colima den
+VM-Datenträger.
 
 Options:
   -m, --mount NAME[,NAME...]  also apply the mount file NAME.yaml;
@@ -214,6 +217,8 @@ build_image() {
   docker buildx build --load "${build_args[@]}" --build-arg "AGENT_UID=$(id -u)" --build-arg "AGENT_GID=$(id -g)" \
     -t "$image_name" -f "$build_context/docker/agent/Dockerfile" "$build_context"
   prune_previous_images
+  prune_build_cache
+  trim_colima_disk
 }
 
 # Each build leaves the previous image untagged (<none>, several GB each).
@@ -222,6 +227,63 @@ build_image() {
 prune_previous_images() {
   if ! docker image prune -f --filter label=ki-dev.image=agent >/dev/null; then
     echo "agent-container: alte Agent-Images nicht entfernt (docker image prune)" >&2
+  fi
+  prune_other_tags
+}
+
+# Ein neuer Tag (v-<hash> aus tool-versions.json) lässt den Vorgänger mit
+# seinem Tag liegen, image prune sieht ihn nicht. Nur dasselbe Repository;
+# docker image rm verweigert Images, die ein Container noch nutzt.
+prune_other_tags() {
+  local repository image listed
+  repository="$(image_repository "$image_name")"
+  if ! listed="$(docker image ls --filter label=ki-dev.image=agent \
+    --format '{{.Repository}}:{{.Tag}}')"; then
+    echo "agent-container: alte Agent-Tags nicht geprüft (docker image ls)" >&2
+    return 0
+  fi
+  while IFS= read -r image; do
+    if [[ -z "$image" || "$image" == "$image_name" ]]; then continue; fi
+    if [[ "$(image_repository "$image")" != "$repository" ]]; then continue; fi
+    if ! docker image rm "$image" >/dev/null 2>&1; then
+      echo "agent-container: altes Agent-Image $image nicht entfernt (in Gebrauch?)" >&2
+    fi
+  done <<< "$listed"
+}
+
+# Repository ohne Tag; ein Doppelpunkt vor dem letzten / gehört zum
+# Registry-Port (host:5000/name), nicht zum Tag.
+image_repository() {
+  local name="$1"
+  if [[ "${name##*/}" == *:* ]]; then name="${name%:*}"; fi
+  printf '%s\n' "$name"
+}
+
+# BuildKit-Cache wächst sonst unbegrenzt. Nach Alter statt Größe: Eine
+# Größengrenze verdrängte Stufen (apt, rustup, dolt, Go) des nächsten
+# Builds, der sie dann neu herunterlädt. Cache-Mounts (npm, pip, Go-Module)
+# bleiben ganz; ein übersprungener Schritt hält ihr Alter nicht frisch.
+prune_build_cache() {
+  local age="${KI_DEV_AGENT_BUILD_CACHE_KEEP:-336h}"
+  if ! docker buildx prune -f --filter "until=$age" \
+    --filter 'type!=exec.cachemount' >/dev/null; then
+    echo "agent-container: Build-Cache nicht gekürzt (docker buildx prune)" >&2
+  fi
+}
+
+# Unter Colima kommt Gelöschtes erst nach fstrim beim Host an; der
+# fstrim.timer der VM läuft nur wöchentlich.
+trim_colima_disk() {
+  local context profile
+  if ! command -v colima >/dev/null; then return 0; fi
+  context="$(docker context show 2>/dev/null)" || return 0
+  case "$context" in
+    colima) profile=default ;;
+    colima-*) profile="${context#colima-}" ;;
+    *) return 0 ;;
+  esac
+  if ! colima ssh --profile "$profile" -- sudo fstrim -a >/dev/null 2>&1; then
+    echo "agent-container: Colima-Datenträger nicht getrimmt (colima ssh fstrim)" >&2
   fi
 }
 

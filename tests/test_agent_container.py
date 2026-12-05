@@ -25,7 +25,19 @@ if [ "$1 $2" = "buildx version" ]; then exit 0; fi
 if [ "$1" = image ]; then
   echo "$*" >> "$FAKE_LOG/image-calls"
   if [ "$2" = inspect ]; then cat "$FAKE_LOG/bd-commit"; fi
+  if [ "$2" = ls ]; then cat "$FAKE_LOG/image-ls" 2>/dev/null; fi
+  if [ "$2" = rm ] && [ -f "$FAKE_LOG/image-rm-exit" ]; then
+    exit "$(cat "$FAKE_LOG/image-rm-exit")"
+  fi
   exit "$(cat "$FAKE_LOG/image-exit" 2>/dev/null || echo 0)"
+fi
+if [ "$1 $2" = "buildx prune" ]; then
+  echo "$*" >> "$FAKE_LOG/builder-calls"
+  exit "$(cat "$FAKE_LOG/builder-exit" 2>/dev/null || echo 0)"
+fi
+if [ "$1 $2" = "context show" ]; then
+  cat "$FAKE_LOG/context-name" 2>/dev/null || echo default
+  exit 0
 fi
 if [ "$1" = ps ]; then
   for arg; do
@@ -502,9 +514,9 @@ def test_build_removes_untagged_agent_images(sandbox):
     fake_python(sandbox, sandbox.repo / ".venv/bin/python", "FROM=venv")
     sandbox.run("build")
     assert sandbox.logged("args")[:2] == ["buildx", "build"]
-    assert sandbox.logged("image-calls") == [
+    assert sandbox.logged("image-calls")[0] == (
         "image prune -f --filter label=ki-dev.image=agent"
-    ]
+    )
 
 
 def test_build_succeeds_when_image_prune_fails(sandbox):
@@ -512,6 +524,112 @@ def test_build_succeeds_when_image_prune_fails(sandbox):
     (sandbox.log / "image-exit").write_text("1")
     _, _, stderr = sandbox.run("build")
     assert "alte Agent-Images nicht entfernt" in stderr
+
+
+def test_build_removes_other_tags_of_the_agent_repository(sandbox):
+    """Neuer Tag aus tool-versions.json ließ den Vorgänger liegen."""
+    fake_python(sandbox, sandbox.repo / ".venv/bin/python", "FROM=venv")
+    (sandbox.log / "image-ls").write_text(
+        "ki-dev-agent:test\nki-dev-agent:v-alt\nanderes-agent:v-alt\n"
+    )
+    sandbox.run("build")
+    assert sandbox.logged("image-calls")[1:] == [
+        "image ls --filter label=ki-dev.image=agent"
+        " --format {{.Repository}}:{{.Tag}}",
+        "image rm ki-dev-agent:v-alt",
+    ]
+
+
+def test_build_keeps_going_when_old_tag_is_in_use(sandbox):
+    fake_python(sandbox, sandbox.repo / ".venv/bin/python", "FROM=venv")
+    (sandbox.log / "image-ls").write_text("ki-dev-agent:v-alt\n")
+    (sandbox.log / "image-rm-exit").write_text("1")
+    _, _, stderr = sandbox.run("build")
+    assert "ki-dev-agent:v-alt nicht entfernt" in stderr
+
+
+@pytest.mark.parametrize(
+    ("image", "repository"),
+    [
+        ("ki-dev-agent:v-1", "ki-dev-agent"),
+        ("ki-dev-agent", "ki-dev-agent"),
+        ("host:5000/ki-dev-agent:v-1", "host:5000/ki-dev-agent"),
+        ("host:5000/ki-dev-agent", "host:5000/ki-dev-agent"),
+    ],
+)
+def test_build_compares_repositories_without_tag(
+    sandbox, image, repository
+):
+    fake_python(sandbox, sandbox.repo / ".venv/bin/python", "FROM=venv")
+    (sandbox.log / "image-ls").write_text(f"{repository}:v-alt\n")
+    sandbox.run("build", env={"KI_DEV_AGENT_IMAGE": image})
+    removed = sandbox.logged("image-calls")[-1]
+    assert removed == f"image rm {repository}:v-alt"
+
+
+def test_build_prunes_only_stale_cache_without_download_caches(sandbox):
+    """Eine Größengrenze ließ den nächsten Build neu herunterladen."""
+    fake_python(sandbox, sandbox.repo / ".venv/bin/python", "FROM=venv")
+    sandbox.run("build")
+    assert sandbox.logged("builder-calls") == [
+        "buildx prune -f --filter until=336h"
+        " --filter type!=exec.cachemount"
+    ]
+    assert sandbox.logged("args")[:2] == ["buildx", "build"]
+
+
+def test_build_cache_age_is_configurable(sandbox):
+    fake_python(sandbox, sandbox.repo / ".venv/bin/python", "FROM=venv")
+    sandbox.run("build", env={"KI_DEV_AGENT_BUILD_CACHE_KEEP": "48h"})
+    assert sandbox.logged("builder-calls") == [
+        "buildx prune -f --filter until=48h"
+        " --filter type!=exec.cachemount"
+    ]
+
+
+def test_build_succeeds_when_cache_prune_fails(sandbox):
+    fake_python(sandbox, sandbox.repo / ".venv/bin/python", "FROM=venv")
+    (sandbox.log / "builder-exit").write_text("1")
+    _, _, stderr = sandbox.run("build")
+    assert "Build-Cache nicht gekürzt" in stderr
+
+
+def fake_colima(sandbox, exit_code=0):
+    sandbox.add_executable(
+        sandbox.bin / "colima",
+        f'echo "$*" >> "$FAKE_LOG/colima-calls"\nexit {exit_code}',
+    )
+
+
+@pytest.mark.parametrize(
+    ("context", "profile"),
+    [("colima", "default"), ("colima-arbeit", "arbeit")],
+)
+def test_build_trims_colima_disk(sandbox, context, profile):
+    """Ohne fstrim gibt Colima Gelöschtes nicht an macOS zurück."""
+    fake_python(sandbox, sandbox.repo / ".venv/bin/python", "FROM=venv")
+    fake_colima(sandbox)
+    (sandbox.log / "context-name").write_text(f"{context}\n")
+    sandbox.run("build")
+    assert sandbox.logged("colima-calls") == [
+        f"ssh --profile {profile} -- sudo fstrim -a"
+    ]
+
+
+def test_build_skips_trim_outside_colima(sandbox):
+    fake_python(sandbox, sandbox.repo / ".venv/bin/python", "FROM=venv")
+    fake_colima(sandbox)
+    (sandbox.log / "context-name").write_text("desktop-linux\n")
+    sandbox.run("build")
+    assert not (sandbox.log / "colima-calls").exists()
+
+
+def test_build_succeeds_when_trim_fails(sandbox):
+    fake_python(sandbox, sandbox.repo / ".venv/bin/python", "FROM=venv")
+    fake_colima(sandbox, exit_code=1)
+    (sandbox.log / "context-name").write_text("colima\n")
+    _, _, stderr = sandbox.run("build")
+    assert "Colima-Datenträger nicht getrimmt" in stderr
 
 
 def contract_document(name, deps):
