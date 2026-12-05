@@ -103,11 +103,12 @@ def test_turn_selects_exactly_its_entries(phase, turn):
 
 
 def test_every_phase_declares_write_review_and_again():
-    for phase in ("graph", "materialize", "implement"):
-        assert _turn_keys(phase) == [
-            f"{phase}.again", f"{phase}.correction",
-            f"{phase}.review", f"{phase}.write",
-        ]
+    for name in ("graph", "materialize", "implement"):
+        assert _turn_keys(name) == sorted(
+            f"{phase}.{turn}"
+            for phase in load_flow(name).phases
+            for turn in ("again", "correction", "review", "write")
+        )
 
 
 def test_examples_and_unassigned_entries_reach_no_planning_turn():

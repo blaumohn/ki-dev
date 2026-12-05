@@ -357,9 +357,9 @@ def test_again_handoff_ends_with_again_block(
     from ki_dev.handoff.rendering import Rendering
     from ki_dev.ops.context.bead_input import BeadInput
 
-    write_guidelines(tmp_path)
-    monkeypatch.chdir(tmp_path)
     flow = _flow_with_edge_guidelines(phase)
+    write_guidelines(tmp_path, flow.phases)
+    monkeypatch.chdir(tmp_path)
     edge = flow.candidates(f"{phase}.correction", "done")[0]
     issue = BeadInput(
         id="x-1", title="Titel", description="Text",

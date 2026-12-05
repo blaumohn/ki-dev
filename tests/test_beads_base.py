@@ -207,7 +207,8 @@ def project(tmp_path, monkeypatch):
 def test_agent_correction_round_keeps_run_base(
     tmp_path, project, monkeypatch
 ):
-    """Nur die Züge der schreibenden Rolle ändern den Stand."""
+    """Nur die Züge der schreibenden Rolle ändern den Stand: Schreiben
+    und Korrektur in materialize, Schreiben in cut."""
     monkeypatch.setattr(map_start.cli, "read_issue",
                         map_start._written(tmp_path))
     ref = map_start._refs(monkeypatch)
@@ -229,7 +230,7 @@ def test_agent_correction_round_keeps_run_base(
     assert record["status"] == "finished"
     data = record["data"]
     assert data["run_base"]["beads"]["value"] == "r0"
-    assert data["beads_base"]["value"] == "r2"
+    assert data["beads_base"]["value"] == "r3"
     assert data["task"]["access_profile"] == "write"
 
 
@@ -295,7 +296,7 @@ def _manual_run(tmp_path, project, monkeypatch, changes):
     path = map_start._materialize_profile(
         tmp_path, project, [map_start.FIX, map_start.PASS])
     path.write_text(path.read_text().replace(
-        'executor = "mock"\nanswers = ["{}", "{}"]',
+        'executor = "mock"\nanswers = ["{}", "{}", "{}"]',
         'executor = "manual"',
     ))
     app = map_start.cli.commands(load_flow("materialize"),
@@ -324,6 +325,8 @@ def test_manual_correction_ignores_foreign_change_outside_scope(
         tmp_path, project, monkeypatch, {("r1", "r2"): ("x-9",)})
     result = invoke("resume", "planung", "--answer", "{}")
     assert result.exit_code == 0, result.output
+    # Schreibzug der Phase cut.
+    assert invoke("resume", "planung", "--answer", "{}").exit_code == 0
     record = store.load_record()
     assert record["status"] == "finished"
     assert record["data"]["beads_base"]["value"] == "r3"
@@ -347,6 +350,8 @@ def test_manual_both_drifts_require_now(tmp_path, project, monkeypatch):
     result = invoke("resume", "planung", "--answer", "{}",
                     "--accept-beads", "r3")
     assert result.exit_code == 0, result.output
+    # Schreibzug der Phase cut.
+    assert invoke("resume", "planung", "--answer", "{}").exit_code == 0
     record = store.load_record()
     assert record["status"] == "finished"
     data = record["data"]

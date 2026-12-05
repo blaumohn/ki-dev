@@ -108,6 +108,9 @@ CASES = [
         for phase in ("map", "graph", "materialize")
     ),
     ("implement-write", None, "implement", "implement", {}),
+    # Phase cut von materialize: Schnitt und getrennte Schnittprüfung.
+    ("cut-write", None, "materialize", "cut", {}),
+    ("cut-review", None, "materialize", "cut.review", {}),
     *(
         (f"{phase}-review", None, phase, f"{phase}.review", {})
         for phase in ("map", "graph", "materialize")
@@ -227,7 +230,7 @@ def test_projection_output_matches_golden(
         _preflight_project(
             tmp_path, checks=f"[{_command('tests', check)}]"
         )
-    elif name == "implement-write":
+    elif name in ("implement-write", "cut-write", "cut-review"):
         write_smoke_preflight(tmp_path)
     write_guidelines(tmp_path, (*PHASES, "investigate"))
     if name == "implement-empty":

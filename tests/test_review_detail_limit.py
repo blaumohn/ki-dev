@@ -192,6 +192,7 @@ def _run_materialize(tmp_path, monkeypatch, reviews):
         '[worker]\nexecutor = "mock"\nanswers = ["{}"]\n'
         '[review]\nexecutor = "mock"\nanswers = '
         + json.dumps(reviews)
+        + '\n[cut_review]\nexecutor = "mock"\nanswers = []'
         + "\n[finalization]\n"
         f"target_workdir = {json.dumps(str(work))}\n"
         'target_ref = "HEAD"\ncommit_message = "Zuschnitt"\n',

@@ -12,6 +12,7 @@ from ki_dev.runner import cli
 from tests.test_flow_map_start import (
     FIX,
     PASS,
+    _add_cut_review,
     _profile,
     _review_handoffs,
     _written,
@@ -51,7 +52,8 @@ def project(tmp_path, monkeypatch):
 
 
 def _start(tmp_path, project, writes, reviews=(PASS,)):
-    """Lauf über die CLI mit den Antworten beider Mock-Rollen."""
+    """Lauf über die CLI mit den Antworten beider Mock-Rollen;
+    ``writes`` endet bei beendetem Lauf mit der von Phase cut."""
     path = _profile(tmp_path, project)
     source = path.read_text(encoding="utf-8")
     for old, answers in (
@@ -67,6 +69,7 @@ def _start(tmp_path, project, writes, reviews=(PASS,)):
             f"answers = {json.dumps(encoded)}",
         )
     path.write_text(source, encoding="utf-8")
+    _add_cut_review(path)
     return CliRunner().invoke(
         cli.commands(load_flow("materialize"), tmp_path / "flow.toml"),
         [
@@ -84,7 +87,8 @@ def _finished(result):
 
 
 def test_first_review_shows_feedback_and_rule_once(tmp_path, project):
-    _finished(_start(tmp_path, project, [{"feedback": "bd: zu lang"}]))
+    writes = [{"feedback": "bd: zu lang"}, {}]
+    _finished(_start(tmp_path, project, writes))
     (review,) = _review_handoffs(tmp_path)
     assert HEADER in review
     assert "| bd: zu lang" in review
@@ -94,7 +98,7 @@ def test_first_review_shows_feedback_and_rule_once(tmp_path, project):
 def test_first_review_without_feedback_has_no_block_and_no_rule(
     tmp_path, project
 ):
-    _finished(_start(tmp_path, project, [{}]))
+    _finished(_start(tmp_path, project, [{}, {}]))
     (review,) = _review_handoffs(tmp_path)
     assert HEADER not in review
     assert "Ablehnung wegen der Länge" not in review
@@ -106,7 +110,7 @@ def test_first_review_without_feedback_has_no_block_and_no_rule(
 def test_second_review_follows_feedback_of_correction(
     tmp_path, project, correction, rules
 ):
-    writes = [{"feedback": "ALT"}, correction]
+    writes = [{"feedback": "ALT"}, correction, {}]
     _finished(_start(tmp_path, project, writes, [FIX, PASS]))
     first, second = _review_handoffs(tmp_path)
     assert "| ALT" in first
@@ -139,7 +143,7 @@ def test_blocked_writer_halts_and_human_sees_feedback(
 
 def test_feedback_of_1000_chars_is_shown_in_full(tmp_path, project):
     feedback = "x" * 1000
-    _finished(_start(tmp_path, project, [{"feedback": feedback}]))
+    _finished(_start(tmp_path, project, [{"feedback": feedback}, {}]))
     (review,) = _review_handoffs(tmp_path)
     assert f"| {feedback}\n" in review
 

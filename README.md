@@ -263,7 +263,7 @@ etwa Untersuchen oder Texte prüfen.
 |---|---|---|
 | [`implement`](src/ki_dev/flow/implement.toml) | Änderung umsetzen, testen, prüfen, übernehmen | 224 Läufe an ki-dev selbst |
 | [`investigate`](src/ki_dev/flow/investigate.toml) | Frage untersuchen und den Befund prüfen lassen, nur lesend | fand die verlorenen Prüfungen im [Fall unten](#im-betrieb) |
-| [`materialize`](src/ki_dev/flow/materialize.toml) | groben Auftrag ausführungsreif machen | 25 Läufe an ki-dev selbst |
+| [`materialize`](src/ki_dev/flow/materialize.toml) | groben Auftrag ausführungsreif machen und bei Bedarf in Kinder schneiden | 25 Läufe an ki-dev selbst |
 | [`blindtest`](workflows/blindtest/) | Leser ohne Werkzeuge beantwortet Fragen allein aus einem Text | Verständnistest dieses README: 14 Fragen an ein lokales Modell |
 
 - **Eigenes Paket:** ein Ordner im Suchpfad `KI_DEV_FLOW_PATH`,

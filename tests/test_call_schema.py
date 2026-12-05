@@ -141,7 +141,8 @@ def test_writing_and_correction_share_a_strict_schema(phase):
 def test_states_without_partner_keep_their_schema(phase):
     flow = load_flow(phase)
     schemas = load_package_ops(flow).output_schemas
-    others = set(schemas) - {phase, f"{phase}.correction"}
+    joint = {s for p in flow.phases for s in (p, f"{p}.correction")}
+    others = set(schemas) - joint
     assert {f"{phase}.review", f"{phase}.decision"} <= others
     for state in others:
         assert call_schema(flow, schemas, state) is schemas[state]

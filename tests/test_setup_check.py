@@ -76,7 +76,12 @@ def _store(work, *, limits=FIELDS, design="Design"):
     ).strip()
 
 
+CUT_REVIEW = '[cut_review]\nexecutor = "mock"\nanswers = []\n'
+
+
 def _start(tmp_path, capsys, path, bead, flow="implement"):
+    if flow == "materialize":
+        path.write_text(path.read_text() + CUT_REVIEW)
     with pytest.raises(SystemExit) as caught:
         main([
             "-f", flow, "start", bead, "--profile", str(path),

@@ -35,10 +35,10 @@ REPO = Path(__file__).resolve().parents[1]
 @pytest.mark.parametrize(
     ("source", "event", "target"),
     [
-        ("materialize.review", "PASS", "cut"),
-        ("materialize.decision", "accept", "cut"),
-        ("cut.review", "PASS", "finished"),
-        ("cut.decision", "accept", "finished"),
+        ("materialize.review", "PASS", "second"),
+        ("materialize.decision", "accept", "second"),
+        ("second.review", "PASS", "finished"),
+        ("second.decision", "accept", "finished"),
     ],
 )
 def test_phase_exits_lead_to_next_and_reset_counters(
@@ -71,7 +71,7 @@ def test_pass_into_finalization_keeps_the_counters():
         assert "reset_review_counters" not in edge.actions
 
 
-@pytest.mark.parametrize("target", ["finished", "cut", "source"])
+@pytest.mark.parametrize("target", ["finished", "second", "source"])
 def test_next_names_a_phase_or_a_top_level_state(target):
     raw = two_phase_raw()
     raw["phase"][0]["next"] = target
@@ -80,7 +80,9 @@ def test_next_names_a_phase_or_a_top_level_state(target):
     assert edge.target == target
 
 
-@pytest.mark.parametrize("target", ["nirgends", "cut.review", "review"])
+@pytest.mark.parametrize(
+    "target", ["nirgends", "second.review", "review"]
+)
 def test_unknown_next_is_a_pattern_error(target):
     raw = two_phase_raw()
     raw["phase"][0]["next"] = target
@@ -175,6 +177,11 @@ def _run(tmp_path, script, own_roles=False, limits=None):
     """Lauf über beide Phasen; liefert Ergebnis, Aufrufe, Daten je
     Zurücksetzen und den Laufspeicher."""
     flow = two_phase_flow(own_roles=own_roles)
+    return run_flow(flow, tmp_path, script, limits)
+
+
+def run_flow(flow, tmp_path, script, limits=None):
+    """Wie :func:`_run` für einen beliebigen geladenen Ablauf."""
     store = RunStore(tmp_path, "two")
     calls, resets = [], []
     roles = {
@@ -207,7 +214,7 @@ def _run(tmp_path, script, own_roles=False, limits=None):
 def _script(first_fixes=1, second_fixes=0):
     script = {}
     for phase, fixes in (("materialize", first_fixes),
-                         ("cut", second_fixes)):
+                         ("second", second_fixes)):
         script[phase] = ["done"]
         script[f"{phase}.correction"] = ["done"] * fixes
         script[f"{phase}.review"] = ["fix"] * fixes + ["PASS"]
@@ -220,7 +227,7 @@ def test_second_phase_starts_with_fresh_counters(tmp_path):
     assert result["status"] == result["state"] == "finished"
     assert [state for state, _, _ in calls] == [
         "materialize", "materialize.review", "materialize.correction",
-        "materialize.review", "cut", "cut.review",
+        "materialize.review", "second", "second.review",
     ]
     before, entered = resets[0]
     assert (before["rounds"], before["attempts"]) == (1, 2)
@@ -241,7 +248,7 @@ def test_second_phase_gets_all_correction_rounds(tmp_path):
     )
 
     assert result["status"] == result["state"] == "finished"
-    assert [s for s, _, _ in calls].count("cut.correction") == 2
+    assert [s for s, _, _ in calls].count("second.correction") == 2
 
 
 def _sessions(calls, role):
@@ -254,7 +261,7 @@ def test_same_role_continues_the_session_of_the_first_phase(tmp_path):
     assert _sessions(calls, "worker") == [
         ("materialize", None),
         ("materialize.correction", "worker-1"),
-        ("cut", "worker-1"),
+        ("second", "worker-1"),
     ]
     assert store.load_session("worker", LOCAL.name) == "worker-1"
 
@@ -266,9 +273,13 @@ def test_own_role_starts_without_session(tmp_path):
         ("materialize", None),
         ("materialize.correction", "worker-1"),
     ]
-    assert _sessions(calls, "cutter") == [("cut", None)]
-    assert _sessions(calls, "cut_review") == [("cut.review", None)]
+    assert _sessions(calls, "second_worker") == [("second", None)]
+    assert _sessions(calls, "second_review") == [
+        ("second.review", None)
+    ]
     assert store.load_session("worker", LOCAL.name) == "worker-1"
-    assert store.load_session("cutter", LOCAL.name) == "cutter-1"
+    assert store.load_session(
+        "second_worker", LOCAL.name
+    ) == "second_worker-1"
     files = {p.name for p in (store.run_dir / "sessions").iterdir()}
-    assert {"worker.json", "cutter.json"} <= files
+    assert {"worker.json", "second_worker.json"} <= files

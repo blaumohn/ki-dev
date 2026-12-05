@@ -1,5 +1,5 @@
-"""Ablauf mit zwei Phasen: ``materialize`` mit nachgestellter Phase
-``cut``."""
+"""Ablauf mit zwei gleich gebauten Phasen: ``materialize`` mit
+nachgestellter Kopie ``second``."""
 
 from __future__ import annotations
 
@@ -7,18 +7,19 @@ import copy
 
 from ki_dev.flow.model import parse_flow, read_raw, with_pattern_catalog
 
-OWN_ROLES = {"worker": "cutter", "review": "cut_review"}
+OWN_ROLES = {"worker": "second_worker", "review": "second_review"}
 
 
 def two_phase_raw(own_roles: bool = False) -> dict:
-    """``materialize --next--> cut --next--> finished``; ``cut`` ist
-    eine Kopie der ersten Phase, mit ``own_roles`` unter den Rollen
-    ``cutter``/``cut_review``."""
+    """``materialize --next--> second --next--> finished``; ``second``
+    ist eine Kopie der ersten Phase und ersetzt die übrigen Phasen des
+    ausgelieferten Ablaufs, mit ``own_roles`` unter den Rollen
+    ``second_worker``/``second_review``."""
     raw = copy.deepcopy(with_pattern_catalog(read_raw("materialize")))
     first = raw["phase"][0]
     second = copy.deepcopy(first)
-    first["next"] = "cut"
-    second.update(id="cut", next="finished")
+    first["next"] = "second"
+    second.update(id="second", next="finished")
     if own_roles:
         for role, own in OWN_ROLES.items():
             raw["roles"][own] = copy.deepcopy(raw["roles"][role])
@@ -26,7 +27,7 @@ def two_phase_raw(own_roles: bool = False) -> dict:
             local: OWN_ROLES[role]
             for local, role in second["role"].items()
         }
-    raw["phase"].append(second)
+    raw["phase"] = [first, second]
     return raw
 
 

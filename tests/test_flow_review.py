@@ -117,8 +117,9 @@ def test_every_handoff_ends_with_its_flow_hint(state):
 
 @pytest.mark.parametrize("phase", WRITE_STATES)
 def test_review_states_are_the_review_of_their_phase(phase):
-    flow = phase_flow(phase)
-    assert flow.state_of("review") == f"{phase}.review"
+    flow = phase_flow(phase).flow
+    reviews = [s.id for s in flow.states.values() if s.kind == "review"]
+    assert reviews == [f"{p}.review" for p in flow.phases]
 
 
 def test_hint_inserts_bead_and_lists_session_answers():

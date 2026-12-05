@@ -132,15 +132,3 @@ def test_review_rates_missing_section_as_fix(
         "Fehlt dieser Abschnitt an einem Vorgang, der im Auftrag "
         "Kinder bekam: Befund der Klasse fix."
     ) in " ".join(text.split())
-
-
-def test_split_proposal_of_materialize_names_the_section(
-    monkeypatch, tmp_path
-):
-    text = _handoff(
-        monkeypatch, tmp_path, {"x-1": _node("x-1")}, "materialize"
-    )
-    assert (
-        "Ein Teilungsvorschlag nennt den Wortlaut des "
-        "Eltern-Abschnitts."
-    ) in " ".join(text.split())
