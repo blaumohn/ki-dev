@@ -166,7 +166,12 @@ def test_quota_policy_defaults_are_run_limits():
 
 @pytest.mark.parametrize(
     ("name", "value"),
-    [("unmeasured_quota", "egal"), ("claude_quota_max_age_s", 0)],
+    [
+        ("unmeasured_quota", "egal"),
+        ("claude_quota_max_age_s", 0),
+        ("quota_wait_max_s", -1),
+        ("quota_wait_max_s", 1.5),
+    ],
 )
 def test_invalid_quota_policy_names_its_path(name, value):
     with pytest.raises(BindingError) as error:
@@ -174,7 +179,7 @@ def test_invalid_quota_policy_names_its_path(name, value):
             {"run": {name: value}}, (), {}, EMPTY_FLOW_SCHEMA, phases=1
         )
     assert str(error.value).startswith(f"limits.run.{name}")
-    assert "egal" not in str(error.value)
+    assert str(value) not in str(error.value)
 
 
 def _drop_quota_policy(run, value=None):

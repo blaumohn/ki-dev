@@ -31,7 +31,11 @@ RUN_DEFAULTS = {
     "claude_quota_max_age_s": 1800,
     # Aufruf ohne Kontingentmesswert: "run" (mit Vermerk) oder "halt"
     "unmeasured_quota": "run",
+    # Höchste Summe der Wartezeit auf Zurücksetzungen; 0: Halt
+    "quota_wait_max_s": 0,
 }
+QUOTA_WAIT_MARGIN_S = 60
+"""Zuschlag in Sekunden nach der Fensterzurücksetzung."""
 AGENT_CALLS_PER_PHASE = 6
 """Standard für ``max_agent_calls`` je Phase eines Ablaufs: write,
 review und zwei Korrekturrunden."""
@@ -64,6 +68,7 @@ RUN_SCHEMA = {
         "protocol_attempts": COUNT,
         "claude_quota_max_age_s": COUNT,
         "unmeasured_quota": UNMEASURED_QUOTA,
+        "quota_wait_max_s": {"type": "integer", "minimum": 0},
     },
 }
 ROLE_SCHEMA = {
@@ -184,6 +189,9 @@ MEASUREMENT_SCHEMA = {
         "quota_delta": {"type": ["number", "null"], "minimum": 0},
         "quota_unmeasured": {"type": "boolean"},
         "quota_age_s": {"type": ["integer", "null"], "minimum": 0},
+        # Unix-Sekunden: Zurücksetzung des Fensters und Messzeit
+        "quota_resets_at": {"type": ["integer", "null"]},
+        "measured_at": {"type": "integer"},
         "calls": {"type": ["integer", "null"], "minimum": 0},
         "tokens": {"type": ["integer", "null"], "minimum": 0},
         "cost_usd": {"type": ["number", "null"], "minimum": 0},
@@ -205,7 +213,6 @@ def limit_reasons(measurement: Mapping, limits: Mapping) -> list[str]:
     role = measurement["role"]
     # Rolle ohne eigene Grenzen (nicht im Ablauf): Standardwerte
     own = limits["role"].get(role, ROLE_DEFAULTS)
-    left = measurement.get("quota_left")
     delta = measurement.get("quota_delta")
     calls = measurement.get("calls")
     tokens = measurement.get("tokens")
@@ -218,15 +225,9 @@ def limit_reasons(measurement: Mapping, limits: Mapping) -> list[str]:
             f"Kontingent ungemessen für {role}: kein frischer "
             "Messwert; unmeasured_quota = halt"
         )
-    if (
-        not unmeasured
-        and left is not None
-        and left < run["min_remaining_percent"]
-    ):
-        reasons.append(
-            f"Kontingentreserve unterschritten für {role}: "
-            f"{left:g} % < {run['min_remaining_percent']:g} %"
-        )
+    reserve = reserve_reason(measurement, limits)
+    if reserve is not None:
+        reasons.append(reserve)
     allowed = own["max_usage_delta_percentage_points"]
     if delta is not None and delta >= allowed:
         reasons.append(
@@ -262,6 +263,46 @@ def context_reason(
         f"Kontextgrenze erreicht für {role}: gemessen {context} "
         f">= Grenze {own['max_context_tokens']}"
     )
+
+
+def reserve_reason(
+    measurement: Mapping, limits: Mapping
+) -> str | None:
+    """Grund der unterschrittenen Kontingentreserve, sonst ``None``;
+    ein ungemessener Aufruf unterschreitet sie nicht. Rein."""
+    run = limits["run"]
+    left = measurement.get("quota_left")
+    if (
+        quota_unmeasured(measurement, run)
+        or left is None
+        or not left < run["min_remaining_percent"]
+    ):
+        return None
+    return (
+        f"Kontingentreserve unterschritten für {measurement['role']}: "
+        f"{left:g} % < {run['min_remaining_percent']:g} %"
+    )
+
+
+def quota_wait_s(
+    measurement: Mapping, limits: Mapping, waited_s: int
+) -> int | None:
+    """Sekunden ab ``measured_at`` bis :data:`QUOTA_WAIT_MARGIN_S`
+    nach der Zurücksetzung, wenn allein die Kontingentreserve greift
+    und die Wartezeit samt ``waited_s`` in ``quota_wait_max_s`` passt;
+    sonst ``None``, auch immer bei ``quota_wait_max_s = 0``. Rein."""
+    allowed = limits["run"]["quota_wait_max_s"]
+    reason = reserve_reason(measurement, limits)
+    if allowed == 0 or reason is None:
+        return None
+    if limit_reasons(measurement, limits) != [reason]:
+        return None
+    resets_at = measurement.get("quota_resets_at")
+    if resets_at is None:
+        return None
+    until = resets_at + QUOTA_WAIT_MARGIN_S
+    wait = max(0, until - measurement["measured_at"])
+    return wait if waited_s + wait <= allowed else None
 
 
 def quota_notes(measurement: Mapping, limits: Mapping) -> list[str]:

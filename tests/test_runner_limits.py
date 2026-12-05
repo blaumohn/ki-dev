@@ -32,6 +32,7 @@ DEFAULTS = {
         "protocol_attempts": 3,
         "claude_quota_max_age_s": 1800,
         "unmeasured_quota": "run",
+        "quota_wait_max_s": 0,
     },
     "role": {},
     "flow": {},

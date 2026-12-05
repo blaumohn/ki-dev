@@ -215,6 +215,8 @@ class PackageStore:
                 "line": self.line,
                 "attempts": self.attempts,
                 "context_pauses": self.model.context_pauses,
+                "quota_waited_s": self.model.quota_waited_s,
+                "quota_wait": self.model.quota_wait,
             }
         )
 
@@ -229,6 +231,9 @@ class PackageStore:
         )
         self.model.halt_reason = record["halt_reason"]
         self.model.context_pauses = record.get("context_pauses", {})
+        # Altläufe ohne Wartefelder: nichts gewartet, kein Warten
+        self.model.quota_waited_s = record.get("quota_waited_s", 0)
+        self.model.quota_wait = record.get("quota_wait")
         self.machine = Durable(
             self.chart, self.model, record["machine"]
         )

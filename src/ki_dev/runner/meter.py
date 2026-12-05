@@ -61,7 +61,9 @@ class Meter:
         measures = executor.spec.measures
         session = cast(Measurable, executor)
         origin = _origin(role, executor)
-        result: dict[str, object] = {"role": role}
+        result: dict[str, object] = {
+            "role": role, "measured_at": int(self.clock()),
+        }
         gaps: list[str] = []
         if Measure.CONTEXT in measures:
             result["context"] = self._context(session, origin, gaps)
@@ -131,6 +133,7 @@ class Meter:
             gaps.append(quota_missing_reason(origin, measurement))
             return quota
         used = cast(float, measurement.used_percent)
+        quota["quota_resets_at"] = measurement.resets_at
         quota["quota_left"] = min(100.0, max(0.0, 100.0 - used))
         if measurement.status is QuotaStatus.ACCOUNT:
             age = self.clock() - cast(int, measurement.measured_at)

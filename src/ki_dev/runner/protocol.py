@@ -83,6 +83,10 @@ class RunModel:
         self.context_pauses: dict[str, dict[str, object]] = {}
         """Je Rolle ``count`` Pausen an der Kontextgrenze und
         ``session``, der Schlüssel der seither geltenden Sitzung."""
+        self.quota_waited_s = 0
+        """Bisher eingeplante Wartezeit auf Zurücksetzungen."""
+        self.quota_wait: dict[str, object] | None = None
+        """Offenes Warten (``role``, ``until`` in Unix-Sekunden)."""
 
     def is_running(self, machine: object) -> bool:
         """Region halt fährt (kein Halt)."""

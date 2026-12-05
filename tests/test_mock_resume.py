@@ -22,9 +22,10 @@ from tests.test_flow_package_own_ops import (
 def test_mock_measures_calls_without_tokens_or_costs(tmp_path):
     spec = ExecutorSpec("mock", "mock", frozenset({Measure.CALLS}))
     mock = MockAnswers(spec, [])
-    assert Meter(RunStore(tmp_path, "m"), {"review": mock}).measure(
-        "review"
-    ) == {"role": "review", "calls": 0, "gaps": []}
+    meter = Meter(RunStore(tmp_path, "m"), {"review": mock}, lambda: 7)
+    assert meter.measure("review") == {
+        "role": "review", "measured_at": 7, "calls": 0, "gaps": [],
+    }
 
 
 @pytest.mark.parametrize("limit", [1, 2])
