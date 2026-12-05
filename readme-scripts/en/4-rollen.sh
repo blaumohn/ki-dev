@@ -66,5 +66,7 @@ EOF
 #   `codex` (no longer maintained), `openai-http`, `manual`, `inbox`
 #   and `mock`.
 # - `max_agent_calls` limits the agent calls of the whole run,
-#   including retries after empty or invalid answers (default 6).
-#   Per-call limits (time, cost, quota) have defaults.
+#   including retries after empty or invalid answers. Without a value
+#   the default is 6 per phase of the flow; a value in the profile
+#   applies to the whole run. Per-call limits (time, cost, quota) have
+#   defaults.

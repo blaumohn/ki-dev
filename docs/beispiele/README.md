@@ -218,9 +218,10 @@ EOF
   `codex` (nicht mehr gewartet), `openai-http`, `manual`, `inbox` und
   `mock`.
 - `max_agent_calls` begrenzt die Agentenaufrufe des ganzen Laufs,
-  Wiederholungen nach leeren oder ungültigen Antworten eingeschlossen
-  (Standard 6). Grenzen je Aufruf (Zeit, Kosten, Kontingent) haben
-  Standardwerte.
+  Wiederholungen nach leeren oder ungültigen Antworten eingeschlossen.
+  Ohne Angabe gilt der Standard 6 je Phase des Ablaufs; ein
+  Profilwert gilt für den ganzen Lauf. Grenzen je Aufruf (Zeit,
+  Kosten, Kontingent) haben Standardwerte.
 <!-- /readme-script -->
 
 <p align="right"><a href="#inhalt">↑ Zum Inhalt</a></p>

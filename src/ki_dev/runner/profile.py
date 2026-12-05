@@ -43,7 +43,6 @@ from ki_dev.runner.limits import (
     CALL_DEFAULTS,
     COUNT,
     ROLE_DEFAULTS,
-    RUN_DEFAULTS,
     RUN_SCHEMA,
 )
 from ki_dev.runner.profile_params import OVERRIDE_SCHEMA, ProfileError
@@ -230,7 +229,8 @@ def check_command_timeouts(
 
 
 def load_profile(path: Path) -> Profile:
-    """TOML lesen, prüfen und Grenzen des Gerüsts vervollständigen."""
+    """TOML lesen und prüfen. Rollengrenzen werden vervollständigt;
+    ``limits.run`` enthält nur die gegebenen Werte."""
     path = Path(path)
     try:
         data = path.read_bytes()
@@ -265,7 +265,7 @@ def load_profile(path: Path) -> Profile:
         for name, value in raw.items() if name not in metadata
     }
     values = {
-        "run": {**RUN_DEFAULTS, **raw.get("limits", {})},
+        "run": raw.get("limits", {}),
         "role": {
             name: {k: value[k] for k in ROLE_DEFAULTS}
             for name, value in roles.items()

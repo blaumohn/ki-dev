@@ -211,6 +211,9 @@ missing, the run pauses; `resume` continues there.
   account quota.
 - **Per session:** context size.
 
+Without `max_agent_calls` the default is 6 per phase of the flow;
+a value in the profile applies to the whole run.
+
 Recording [rounding-3](docs/beispiele/README.en.md#rounding) with a
 limit of one call: the run stops before the reviewer.
 
@@ -231,9 +234,9 @@ Lauf rounding-3: stopped nach 1 Runde
 <!-- /zitat -->
 
 **Evidence:**
-[A limit stops the run](tests/test_runner_limits.py#L323) ·
+[A limit stops the run](tests/test_runner_limits.py#L305) ·
 [A missing measurement stops the run](tests/test_runner_dispatch_budget.py#L259) ·
-[Resuming at the pause](tests/test_runner_limits.py#L369)
+[Resuming at the pause](tests/test_runner_limits.py#L351)
 
 <p align="right"><a href="#contents">↑ Back to contents</a></p>
 

@@ -6,6 +6,9 @@ des Ablaufs) mit Standardwerten und Schema des Gerüsts, ``flow`` mit
 Standardwerten und Schema des Pakets. Der Ausführer setzt sie beim
 Start einmal (:func:`resolve`), speichert sie im Datensatz, und das
 Modell liest sie (``RunModel.limits``); verglichen wird in Wächtern.
+``max_agent_calls`` gilt für den ganzen Lauf. Ohne Angabe leitet
+:func:`resolve` den Wert aus dem Ablauf ab:
+:data:`AGENT_CALLS_PER_PHASE` je Phase.
 ``max_context_tokens`` gilt je Sitzung: Gemessen wird die Sitzung, die
 den nächsten Aufruf bearbeitet.
 """
@@ -19,7 +22,6 @@ from ki_dev.flow.binding import BindingError, validate
 
 RUN_DEFAULTS = {
     "max_steps": 1000,
-    "max_agent_calls": 6,
     "max_fresh_tokens": 1_000_000,
     "max_claude_cost_usd": 3.0,
     "min_remaining_percent": 10.0,
@@ -30,6 +32,9 @@ RUN_DEFAULTS = {
     # Aufruf ohne Kontingentmesswert: "run" (mit Vermerk) oder "halt"
     "unmeasured_quota": "run",
 }
+AGENT_CALLS_PER_PHASE = 6
+"""Standard für ``max_agent_calls`` je Phase eines Ablaufs: write,
+review und zwei Korrekturrunden."""
 CALL_DEFAULTS = {
     "max_turns": 12,
     "max_budget_usd": 1.0,
@@ -48,7 +53,7 @@ UNMEASURED_QUOTA = {"enum": ["run", "halt"]}
 RUN_SCHEMA = {
     "type": "object",
     "additionalProperties": False,
-    "required": list(RUN_DEFAULTS),
+    "required": [*RUN_DEFAULTS, "max_agent_calls"],
     "properties": {
         "max_steps": COUNT,
         "max_agent_calls": COUNT,
@@ -85,12 +90,21 @@ def resolve(
     roles: Iterable[str],
     flow_defaults: Mapping,
     flow_schema: Mapping,
+    *,
+    phases: int,
 ) -> dict:
     """``given`` mit den Standardwerten aufgefüllt und geprüft. Ein
-    Fehler nennt den Pfad (``limits.run.foo``), nie den Wert."""
+    Fehler nennt den Pfad (``limits.run.foo``), nie den Wert.
+    ``phases`` ist die Phasenzahl des Ablaufs (mindestens 1)."""
+    if phases < 1:
+        raise ValueError("phases: mindestens 1")
     roles = sorted(set(roles))
     _known(given, ("run", "role", "flow"), "limits")
-    run = _part(given, "run", RUN_DEFAULTS, "limits")
+    run_defaults = {
+        **RUN_DEFAULTS,
+        "max_agent_calls": AGENT_CALLS_PER_PHASE * phases,
+    }
+    run = _part(given, "run", run_defaults, "limits")
     flow = _part(given, "flow", flow_defaults, "limits")
     role_given = _object(given.get("role", {}), "limits.role")
     _known(role_given, roles, "limits.role")

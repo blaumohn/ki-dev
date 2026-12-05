@@ -213,6 +213,9 @@ verlangter Messwert, hält der Lauf; `resume` setzt dort fort.
   Restkontingent des Kontos.
 - **Je Sitzung:** Kontextgröße.
 
+Ohne Angabe von `max_agent_calls` gilt der Standard
+6 je Phase des Ablaufs; ein Profilwert gilt für den ganzen Lauf.
+
 Aufnahme [rounding-3](docs/beispiele/README.md#rounding) mit der Grenze
 von einem Aufruf: Der Lauf hält vor dem Prüfer.
 
@@ -233,9 +236,9 @@ Lauf rounding-3: stopped nach 1 Runde
 <!-- /zitat -->
 
 **Belege:**
-[Ein Grenzwert hält den Lauf](tests/test_runner_limits.py#L323) ·
+[Ein Grenzwert hält den Lauf](tests/test_runner_limits.py#L305) ·
 [Ein fehlender Messwert hält den Lauf](tests/test_runner_dispatch_budget.py#L259) ·
-[Fortsetzung am Halt](tests/test_runner_limits.py#L369)
+[Fortsetzung am Halt](tests/test_runner_limits.py#L351)
 
 <p align="right"><a href="#inhalt">↑ Zum Inhalt</a></p>
 

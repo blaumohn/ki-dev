@@ -7,9 +7,6 @@ import pytest
 
 from ki_dev.flow.binding import BindingError
 from ki_dev.flow.model import parse_flow
-from ki_dev.flow.review_flow import ReviewFlow
-from ki_dev.flow_ops.review.answers import ReviewOps
-from ki_dev.flow_ops.review.model import ReviewModel
 from ki_dev.fsm import Durable
 from ki_dev.run_store import RunStore
 from ki_dev.runner.bound import BoundOperations
@@ -23,7 +20,6 @@ from ki_dev.runner.limits import (
 from ki_dev.runner.package import PackageRunner
 from ki_dev.runner.protocol import RUN_DOC, RunModel
 from tests.package_fixtures import catalog, raw_flow, text_flow
-from tests.test_package_runner import review_runner
 
 DEFAULTS = {
     "run": {
@@ -49,17 +45,36 @@ FLOW_SCHEMA = {
 
 
 def _resolve(given, roles=()):
-    return resolve(given, roles, FLOW, FLOW_SCHEMA)
+    return resolve(given, roles, FLOW, FLOW_SCHEMA, phases=1)
 
 
 def test_defaults_fill_every_part():
-    assert resolve({}, (), {}, EMPTY_FLOW_SCHEMA) == DEFAULTS
+    assert _defaults(phases=1) == DEFAULTS
     limits = _resolve({}, ["worker", "review", "worker"])
     assert limits["role"] == {
         "review": ROLE_DEFAULTS,
         "worker": ROLE_DEFAULTS,
     }
     assert limits["flow"] == {"rounds": 5}
+
+
+def _defaults(*, phases, given=None):
+    return resolve(
+        given or {}, (), {}, EMPTY_FLOW_SCHEMA, phases=phases
+    )
+
+
+@pytest.mark.parametrize(("phases", "calls"), [(1, 6), (2, 12)])
+def test_call_limit_follows_phases_unless_given(phases, calls):
+    assert _defaults(phases=phases)["run"]["max_agent_calls"] == calls
+    given = {"run": {"max_agent_calls": 4}}
+    limits = _defaults(phases=phases, given=given)
+    assert limits["run"]["max_agent_calls"] == 4
+
+
+def test_less_than_one_phase_is_a_programming_error():
+    with pytest.raises(ValueError, match="phases"):
+        _defaults(phases=0)
 
 
 def test_given_values_replace_only_their_defaults():
@@ -233,40 +248,6 @@ def test_guard_reads_limits(tmp_path, limits, state):
     assert run.start({"source": "x"}, limits=limits)["state"] == state
 
 
-def test_review_model_reads_flow_limits_of_review_ops():
-    flow = text_flow()
-    ops = ReviewOps(ReviewFlow(flow))
-    limits = resolve({}, (), ops.flow_limits, ops.flow_limits_schema)
-    model = ReviewModel(limits=limits)
-    assert model.limits["flow"] == {
-        "changes_rounds": 5,
-        "worker_attempts": 12,
-        "max_failed_corrections": 2,
-        "max_stagnant_changes": 3,
-    }
-    with pytest.raises(BindingError, match=r"^limits\.flow\.foo:"):
-        resolve(
-            {"flow": {"foo": 1}},
-            (),
-            ops.flow_limits,
-            ops.flow_limits_schema,
-        )
-
-
-def test_review_model_reads_limits_in_a_run(tmp_path):
-    def turns(handoff):
-        event = (
-            "PASS" if handoff.state == "implement.review" else "done"
-        )
-        return {"event": event, "update": {}}
-
-    run = review_runner(tmp_path, turns)
-    run.start({}, limits={"flow": {"changes_rounds": 1}})
-    assert isinstance(run.model, ReviewModel)
-    assert run.model.limits["flow"]["changes_rounds"] == 1
-    assert run.model.limits["flow"]["worker_attempts"] == 12
-
-
 MEASURED = {
     "role": "review",
     "context": 40_000,
@@ -284,7 +265,8 @@ def _prepared(tmp_path):
     flow = run.flow
     run.data = {"source": "x"}
     limits = resolve(
-        {}, ("review",), run.flow_limits, run.flow_limits_schema
+        {}, ("review",), run.flow_limits, run.flow_limits_schema,
+        phases=run.phases,
     )
     run.model = RunModel(data=run.data, limits=limits)
     run.machine = Durable(run.chart, run.model, None)

@@ -84,6 +84,8 @@ class PackageRunner(PackageStore):
                 + ", ".join(sorted(used - bound))
             )
         self.flow, self.operations, self.store = flow, operations, store
+        # Ein Ablauf ohne [[phase]] (eigenes [statechart]): eine Phase.
+        self.phases = max(1, len(flow.phases))
         self.resources = resources
         self.turns = turns
         self.effects = Effects(
@@ -142,10 +144,8 @@ class PackageRunner(PackageStore):
     ) -> dict:
         """Neuer Lauf; ``again`` beginnt ausdrücklich neu."""
         limits = resolve(
-            limits or {},
-            self.roles,
-            self.flow_limits,
-            self.flow_limits_schema,
+            limits or {}, self.roles, self.flow_limits,
+            self.flow_limits_schema, phases=self.phases,
         )
         with self.store.acquire_writer():
             if not again:

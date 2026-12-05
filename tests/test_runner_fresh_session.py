@@ -121,7 +121,8 @@ def test_second_call_session_and_context_limit(tmp_path, flow, second):
     assert inner.requests == [None, second]
     assert inner.created == (2 if second is None else 1)
     reasons = limit_reasons(
-        measurement, resolve({}, ["worker"], {}, {"type": "object"})
+        measurement,
+        resolve({}, ["worker"], {}, {"type": "object"}, phases=1),
     )
     assert bool(reasons) is (second is not None)
 
@@ -244,7 +245,7 @@ def test_fresh_call_measures_quota_of_latest_session(tmp_path):
     assert [m["quota_left"] for m in measurements] == [None, 5.0, 5.0]
     reasons = limit_reasons(
         measurements[1],
-        resolve({}, ["worker"], {}, {"type": "object"}),
+        resolve({}, ["worker"], {}, {"type": "object"}, phases=1),
     )
     assert any("Kontingentreserve" in reason for reason in reasons)
 
@@ -271,7 +272,7 @@ def test_limit_failure_stops_the_new_session_of_another_role(tmp_path):
     assert measurement["quota_age_s"] == 0
     limits = resolve(
         {"run": {"min_remaining_percent": 25}}, ["review"], {},
-        {"type": "object"},
+        {"type": "object"}, phases=1,
     )
     assert any(
         reason.startswith("Kontingentreserve unterschritten für review")
