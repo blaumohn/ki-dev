@@ -77,22 +77,23 @@ def _measured_base(project, state: str) -> int:
 
 
 @pytest.mark.parametrize(
-    "state",
+    ("state", "limit"),
     [
-        "map",
-        "graph",
-        "materialize",
-        "implement",
-        "map.review",
-        "materialize.review",
+        ("map", 1),
+        ("graph", 1),
+        # Kleinste Grenze über der Rückmeldungsgrenze der Phase.
+        ("materialize", 1001),
+        ("implement", 1),
+        ("map.review", 1),
+        ("materialize.review", 1001),
     ],
 )
-def test_overlong_base_is_rejected(bd, project, state):
-    _limit(project, 1)
+def test_overlong_base_is_rejected(bd, project, state, limit):
+    _limit(project, limit)
     with pytest.raises(HandoffBaseTooLongError) as caught:
         _handoff(state)
     diagnosis = str(caught.value)
-    assert re.search(r"\d+ Zeichen, Grenze 1 ", diagnosis)
+    assert re.search(rf"\d+ Zeichen, Grenze {limit} ", diagnosis)
     assert "base_max_chars" in diagnosis
     assert len(diagnosis) <= MAX_DIAGNOSIS_CHARS + 1
     assert "GEHEIMER-TITELTEXT" not in diagnosis

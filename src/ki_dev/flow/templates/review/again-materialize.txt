@@ -2,4 +2,4 @@ Empfänger: Review-Agent (bisherige, vom Schreibagenten getrennte Sitzung)
 Reviewziel: materialize
 Bead: ${bead}${no_subagents}
 
-Erneute Prüfung nach Korrekturen: Prüfe fachlich, ob die Korrekturen die früheren Befunde beheben und bei Ausführungsreife, Schnittstellen und Abnahmekriterien keine neuen Abweichungen entstanden sind. ${rules} ${output} ${answer}
+Erneute Prüfung nach Korrekturen: Prüfe fachlich, ob die Korrekturen die früheren Befunde beheben und bei Ausführungsreife, Schnittstellen und Abnahmekriterien keine neuen Abweichungen entstanden sind.${rejection_rule} ${rules} ${output} ${answer}

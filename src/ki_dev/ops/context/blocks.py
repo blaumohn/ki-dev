@@ -31,6 +31,7 @@ from ki_dev.ops.context.bead_input import criterion_line
 from ki_dev.ops.context.checks import check_lines
 from ki_dev.ops.context.contract import TEXTS, one_line
 from ki_dev.ops.context.criteria_commands import criteria_command_lines
+from ki_dev.ops.context.feedback_fields import rejection_rule
 from ki_dev.ops.context.guidelines import guideline_lines
 from ki_dev.ops.context.parent_sections import (
     parent_context_rule,
@@ -98,6 +99,7 @@ FIELDS: dict[str, Callable[[TurnInput], object]] = {
     "answer_done": answer_done,
     "relay_answer": relay_answer,
     "parent_context_rule": parent_context_rule,
+    "rejection_rule": rejection_rule,
     "limit": lambda turn: turn.feedback_limit,
     "event": lambda turn: _verdict(turn).event,
     "judgement": _judgement,

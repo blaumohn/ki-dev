@@ -39,12 +39,24 @@ write = [
 ]
 review = [
   { use = "finding_classes" },
+  { use = "feedback_review" },
   { use = "parent_sections" },
   { use = "source_refs" },
   { use = "criteria_commands" },
   { use = "next_steps" },
   { use = "guidelines" }, { use = "attempt" },
 ]
+
+# Rückmeldung der Schreibsitzung an das Review, etwa eine Ablehnung
+# durch bd.
+[phase.input]
+review = { feedback = { from = "write", optional = true } }
+again = { feedback = { from = "correction", optional = true } }
+
+# Größer als der Standard: Meldungen von bd mit Hinweis und ein
+# Teilungsvorschlag müssen hineinpassen.
+[phase.feedback]
+write = 1000
 
 # Bead-Felder, ohne die eine Übergabe formal unvollständig ist (Exit 2).
 [phase.require]
