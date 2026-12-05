@@ -1,6 +1,8 @@
 """Grundlage für das Warten auf die Kontingent-Zurücksetzung
 (ki-dev-ablauf-ws86.4.1): Wartezeit, Messung und Datensatz."""
 
+from functools import partial
+
 import pytest
 
 from ki_dev.adapter.executors.claude_cli import ClaudeCliAdapter
@@ -12,6 +14,9 @@ from ki_dev.adapter.executors.contract import (
 )
 from ki_dev.flow.binding import BindingError
 from ki_dev.run_store import RunStore
+from ki_dev.runner import package, quota_wait
+from ki_dev.runner.events import check_conformance
+from ki_dev.runner.history import status_document
 from ki_dev.runner.limits import (
     EMPTY_FLOW_SCHEMA,
     limit_reasons,
@@ -20,8 +25,11 @@ from ki_dev.runner.limits import (
     resolve,
 )
 from ki_dev.runner.meter import Meter
+from ki_dev.runner.protocol import RUN_DOC
+from ki_dev.runner.run_row import run_row
 from tests.agent_session_factory import agent_session
 from tests.test_runner_limits import runner
+from tests.test_runner_status_wait import FakeClock
 
 NOW = 1_000_000
 RESETS = NOW + 600
@@ -86,9 +94,10 @@ def test_no_wait(changed, maximum, waited):
     assert quota_wait_s({**LOW, **changed}, limits, waited) is None
 
 
-def test_no_wait_without_a_reset_time():
+@pytest.mark.parametrize("name", ["quota_resets_at", "measured_at"])
+def test_no_wait_without_a_time(name):
     measurement = dict(LOW)
-    del measurement["quota_resets_at"]
+    del measurement[name]
     assert quota_wait_s(measurement, _limits(), 0) is None
 
 
@@ -187,3 +196,205 @@ def test_invalid_wait_field_names_path_not_value(
     assert message.startswith(f"{path}:")
     for secret in ("4711", "47.11", "geheim"):
         assert secret not in message
+
+
+ENOUGH = {**LOW, "quota_left": 50.0}
+UNMEASURED = {
+    "role": "worker",
+    "quota_left": None,
+    "quota_unmeasured": True,
+    "measured_at": RESETS + 60,
+}
+LOW_AGAIN = {
+    **LOW, "measured_at": RESETS + 60, "quota_resets_at": RESETS + 660,
+}
+
+
+class _Waiting:
+    """Lauf mit vorgegebenen Messungen und Ersatzuhr beim Warten."""
+
+    def __init__(self, tmp_path, monkeypatch, on_sleep=lambda: None):
+        self.tmp_path = tmp_path
+        self.clock = FakeClock(on_sleep)
+        self.clock.now = NOW
+        monkeypatch.setattr(package, "wait_out", partial(
+            quota_wait.wait_out,
+            clock=self.clock.time, sleep=self.clock.sleep,
+        ))
+        self.measured = 0
+
+    def runner(self, *measurements):
+        run = runner(self.tmp_path)
+        queue = list(measurements)
+
+        def measure(*_args):
+            if not queue:
+                return None
+            self.measured += 1
+            return queue.pop(0)
+
+        run.effects.measure = measure
+        self.run = run
+        return run
+
+    def start(self, *measurements, **limits):
+        limits = {"quota_wait_max_s": 3600, **limits}
+        return self.runner(*measurements).start(
+            {"source": "x", "bead_id": "x-1"}, limits={"run": limits},
+        )
+
+    def rows(self, region, event):
+        return [
+            row for row in self.run.store.load_events()
+            if (row["region"], row["event"]) == (region, event)
+        ]
+
+
+def test_run_waits_past_the_reset_measures_again_and_calls(
+    tmp_path, monkeypatch
+):
+    waiting = _Waiting(tmp_path, monkeypatch)
+    result = waiting.start(LOW, ENOUGH)
+    assert result["status"] == "finished"
+    assert waiting.clock.sleeps == [660]
+    assert waiting.clock.now == RESETS + 60
+    assert waiting.measured == 2
+    assert waiting.rows("operation", "start")
+    record = waiting.run.store.load_record()
+    assert record["quota_waited_s"] == 660
+    assert record["quota_wait"] is None
+    (halt,) = [
+        row for row in waiting.rows("halt", "measured")
+        if row["target"] == "quota_waiting"
+    ]
+    assert halt["reason"] == (
+        "Kontingentreserve unterschritten für worker: 5 % < 10 %; "
+        "warte bis 1970-01-12 13:57:40 (UTC)"
+    )
+    rows = waiting.run.store.load_events()
+    assert check_conformance(waiting.run.flow, rows, RUN_DOC) == []
+
+
+def test_unmeasured_after_wait_calls_with_note(tmp_path, monkeypatch):
+    waiting = _Waiting(tmp_path, monkeypatch)
+    assert waiting.start(LOW, UNMEASURED)["status"] == "finished"
+    notes = [
+        row.get("reason", "")
+        for row in waiting.rows("operation", "measured")
+    ]
+    assert "Kontingent ungemessen" in notes[-1]
+
+
+def test_unmeasured_after_wait_halts(tmp_path, monkeypatch):
+    waiting = _Waiting(tmp_path, monkeypatch)
+    result = waiting.start(LOW, UNMEASURED, unmeasured_quota="halt")
+    assert result["status"] == "stopped"
+    assert "unmeasured_quota = halt" in result["reason"]
+    assert waiting.clock.sleeps == [660]
+    assert waiting.rows("operation", "start") == []
+
+
+@pytest.mark.parametrize(
+    ("changed", "limits"),
+    [
+        ({}, {"quota_wait_max_s": 0}),
+        ({"quota_resets_at": None}, {}),
+        ({"calls": 6}, {}),
+    ],
+)
+def test_run_halts_without_waiting(
+    tmp_path, monkeypatch, changed, limits
+):
+    waiting = _Waiting(tmp_path, monkeypatch)
+    result = waiting.start({**LOW, **changed}, **limits)
+    assert result["status"] == "stopped"
+    assert result["reason"].startswith("Kontingentreserve")
+    assert "Wartezeit" not in result["reason"]
+    assert waiting.clock.sleeps == []
+
+
+def test_too_long_wait_halts_and_names_it(tmp_path, monkeypatch):
+    waiting = _Waiting(tmp_path, monkeypatch)
+    result = waiting.start(LOW, quota_wait_max_s=659)
+    assert result["status"] == "stopped"
+    assert result["reason"] == (
+        "Kontingentreserve unterschritten für worker: 5 % < 10 %; "
+        "Wartezeit 660 s überschreitet quota_wait_max_s (gewartet 0 s)"
+    )
+    assert waiting.clock.sleeps == []
+
+
+@pytest.mark.parametrize(
+    ("maximum", "status", "sleeps"),
+    [(1000, "stopped", [660]), (1320, "finished", [660, 660])],
+)
+def test_waits_add_up_to_the_maximum(
+    tmp_path, monkeypatch, maximum, status, sleeps
+):
+    waiting = _Waiting(tmp_path, monkeypatch)
+    result = waiting.start(LOW, LOW_AGAIN, quota_wait_max_s=maximum)
+    assert result["status"] == status
+    assert waiting.clock.sleeps == sleeps
+    halts = [
+        row for row in waiting.rows("halt", "measured")
+        if row["target"] == "quota_waiting"
+    ]
+    assert len(halts) == len(sleeps)
+    for row in halts:
+        assert "für worker" in row["reason"]
+        assert "warte bis 1970-01-12" in row["reason"]
+    if status == "stopped":
+        assert "(gewartet 660 s)" in result["reason"]
+
+
+def test_status_and_overview_while_waiting(tmp_path, monkeypatch):
+    seen = []
+
+    def look():
+        store = waiting.run.store
+        seen.append((
+            store.writer_active(),
+            status_document(store), run_row(store),
+        ))
+
+    waiting = _Waiting(tmp_path, monkeypatch, look)
+    waiting.start(LOW, ENOUGH)
+    ((locked, document, row),) = seen
+    assert locked
+    assert document["status"] == "quota_waiting"
+    assert "warte bis" in document["reason"]
+    assert row["status"] == "quota_waiting"
+    assert row["activity"] == "running"
+    assert (row["halts"], row["halted_since"]) == (0, None)
+
+
+def test_aborted_wait_is_resumed_with_a_new_measurement(
+    tmp_path, monkeypatch
+):
+    def abort():
+        raise KeyboardInterrupt
+
+    waiting = _Waiting(tmp_path, monkeypatch, abort)
+    with pytest.raises(KeyboardInterrupt):
+        waiting.start(LOW)
+    store = waiting.run.store
+    assert store.load_record()["status"] == "quota_waiting"
+    document = status_document(store)
+    assert document["status"] == "aborted"
+    assert "resume" in document["reason"]
+    assert document["next"] == (
+        f"ki-dev -f {waiting.run.flow.name} resume {store.run_id}"
+    )
+    assert run_row(store)["activity"] == "halted"
+
+    waiting.measured = 0
+    result = waiting.runner(ENOUGH).resume()
+    assert result["status"] == "finished"
+    assert waiting.measured == 1
+    (resumed,) = waiting.rows("halt", "resume")
+    assert (resumed["state"], resumed["target"]) == (
+        "quota_waiting", "running",
+    )
+    record = store.load_record()
+    assert record["quota_waited_s"] == 660
+    assert record["quota_wait"] is None

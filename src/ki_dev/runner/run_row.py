@@ -16,6 +16,7 @@ from ki_dev.runner.history import status_document
 
 ACTIVITY = {
     "running": "running",
+    "quota_waiting": "running",
     # Ab hier fährt kein Prozess den Lauf.
     "awaiting_input": "halted",
     "stopped": "halted",

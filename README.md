@@ -216,6 +216,16 @@ verlangter Messwert, hält der Lauf; `resume` setzt dort fort.
 Ohne Angabe von `max_agent_calls` gilt der Standard
 6 je Phase des Ablaufs; ein Profilwert gilt für den ganzen Lauf.
 
+Bei knappem Restkontingent kann der Lauf warten, statt zu halten.
+`quota_wait_max_s` begrenzt die Summe der Wartezeiten eines Laufs in
+Sekunden; der Standard 0 schaltet das Warten ab. Ist allein die
+Kontingentreserve unterschritten, die Zurücksetzungszeit bekannt und
+die Wartezeit innerhalb dieser Grenze, wartet der Lauf
+(`quota_waiting`) bis zur Zurücksetzung plus 60 s, misst neu und ruft
+dann auf. Fehlt danach ein frischer Messwert, entscheidet
+`unmeasured_quota`: `run` ruft mit Vermerk auf, `halt` hält. Ein
+Limitfehler des Aufrufs selbst hält den Lauf weiterhin an.
+
 Aufnahme [rounding-3](docs/beispiele/README.md#rounding) mit der Grenze
 von einem Aufruf: Der Lauf hält vor dem Prüfer.
 

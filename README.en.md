@@ -214,6 +214,15 @@ missing, the run pauses; `resume` continues there.
 Without `max_agent_calls` the default is 6 per phase of the flow;
 a value in the profile applies to the whole run.
 
+When the remaining quota runs low, the run can wait instead of
+pausing. `quota_wait_max_s` limits the total waiting time of a run in
+seconds; the default 0 disables waiting. If only the quota reserve is
+undercut, the reset time is known and the wait fits within that limit,
+the run waits (`quota_waiting`) until the reset plus 60 s, measures
+again and then calls. Without a fresh measurement afterwards,
+`unmeasured_quota` decides: `run` calls and records a note, `halt`
+pauses. A limit error from the call itself still pauses the run.
+
 Recording [rounding-3](docs/beispiele/README.en.md#rounding) with a
 limit of one call: the run stops before the reviewer.
 

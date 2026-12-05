@@ -5,13 +5,18 @@ from __future__ import annotations
 import copy
 import tomllib
 from collections.abc import Mapping
+from datetime import UTC, datetime
 from importlib.resources import files
 
 from ki_dev.runner.limits import (
     EMPTY_FLOW_SCHEMA,
+    QUOTA_WAIT_MARGIN_S,
     ROLE_DEFAULTS,
     context_reason,
     limit_reasons,
+    quota_wait_s,
+    reserve_reason,
+    reset_wait_s,
 )
 
 Operation = dict[str, object]
@@ -142,6 +147,30 @@ class RunModel:
         own = self.limits["role"].get(role, ROLE_DEFAULTS)
         return own["max_context_pauses"]
 
+    def quota_wait_due(self, measurement: Mapping) -> bool:
+        """Allein die Kontingentreserve greift, und das Warten bis
+        zur Zurücksetzung passt in ``quota_wait_max_s``."""
+        wait = quota_wait_s(
+            measurement, self.limits, self.quota_waited_s
+        )
+        return wait is not None
+
+    def note_quota_wait(self, measurement: Mapping) -> None:
+        """Wartezeit einplanen: Summe, offenes Warten und Grund."""
+        self.quota_waited_s += quota_wait_s(
+            measurement, self.limits, self.quota_waited_s
+        )
+        until = measurement["quota_resets_at"] + QUOTA_WAIT_MARGIN_S
+        self.quota_wait = {"role": measurement["role"], "until": until}
+        target = datetime.fromtimestamp(until, UTC)
+        self.halt_reason = (
+            f"{reserve_reason(measurement, self.limits)}; warte bis "
+            f"{target:%Y-%m-%d %H:%M:%S} (UTC)"
+        )
+
+    def drop_quota_wait(self) -> None:
+        self.quota_wait = None
+
     def note_stop(self, measurement: Mapping) -> None:
         """Alle erreichten Grenzen als Grund des Schutzhalts ablegen."""
         reasons = limit_reasons(measurement, self.limits)
@@ -153,7 +182,28 @@ class RunModel:
                 f"Pausen verbraucht: {used} von {allowed} "
                 "(max_context_pauses)"
             )
+        exceeded = self._quota_wait_exceeded(measurement)
+        if exceeded is not None:
+            reasons.append(exceeded)
         self.halt_reason = "; ".join(reasons)
+
+    def _quota_wait_exceeded(self, measurement: Mapping) -> str | None:
+        """Grund, weshalb trotz Kontingentwartens gehalten wird: Die
+        Wartezeit passt nicht mehr in ``quota_wait_max_s``."""
+        if reserve_reason(measurement, self.limits) is None:
+            return None
+        allowed = self.limits["run"]["quota_wait_max_s"]
+        wait = reset_wait_s(measurement)
+        if (
+            allowed == 0
+            or wait is None
+            or self.quota_waited_s + wait <= allowed
+        ):
+            return None
+        return (
+            f"Wartezeit {wait} s überschreitet quota_wait_max_s "
+            f"(gewartet {self.quota_waited_s} s)"
+        )
 
     def hold_operation(self, operation: Operation) -> None:
         self.pending = {**operation, "call_id": None}

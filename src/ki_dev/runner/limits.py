@@ -297,12 +297,21 @@ def quota_wait_s(
         return None
     if limit_reasons(measurement, limits) != [reason]:
         return None
-    resets_at = measurement.get("quota_resets_at")
-    if resets_at is None:
+    wait = reset_wait_s(measurement)
+    if wait is None or waited_s + wait > allowed:
         return None
-    until = resets_at + QUOTA_WAIT_MARGIN_S
-    wait = max(0, until - measurement["measured_at"])
-    return wait if waited_s + wait <= allowed else None
+    return wait
+
+
+def reset_wait_s(measurement: Mapping) -> int | None:
+    """Sekunden ab ``measured_at`` bis :data:`QUOTA_WAIT_MARGIN_S`
+    nach der Zurücksetzung, ohne Blick auf Grenzen; ``None``, wenn
+    eine der beiden Zeiten fehlt. Rein."""
+    resets_at = measurement.get("quota_resets_at")
+    measured_at = measurement.get("measured_at")
+    if resets_at is None or measured_at is None:
+        return None
+    return max(0, resets_at + QUOTA_WAIT_MARGIN_S - measured_at)
 
 
 def quota_notes(measurement: Mapping, limits: Mapping) -> list[str]:

@@ -216,7 +216,8 @@ def test_every_halt_state_has_one_activity():
     assert set(ACTIVITY.values()) == {"running", "halted", "finished"}
     assert ACTIVITY["running"] == "running"
     assert ACTIVITY["finished"] == "finished"
-    others = set(ACTIVITY) - {"running", "finished"}
+    assert ACTIVITY["quota_waiting"] == "running"
+    others = set(ACTIVITY) - {"running", "quota_waiting", "finished"}
     assert {activity(status) for status in others} == {"halted"}
 
 
