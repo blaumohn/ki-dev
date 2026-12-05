@@ -11,6 +11,8 @@ import math
 from dataclasses import asdict, dataclass, replace
 from enum import StrEnum
 
+from jsonschema import Draft202012Validator
+
 from ki_dev.usage import CounterScope, UsageEvent, UsageStatus
 
 UPPER_BOUND_NOTE = "Tokens unbekannt, Obergrenze USD gebucht"
@@ -53,13 +55,16 @@ class UsagePurpose(StrEnum):
     HANDOFF = "handoff"
 
 
+METADATA_TEXT = {
+    "type": "string", "minLength": 1, "maxLength": 512,
+    "pattern": r"^[^\x00-\x1f]+$",
+    "allOf": [{"pattern": r"\S"}],
+}
+_METADATA = Draft202012Validator(METADATA_TEXT)
+
+
 def metadata(value: str | None) -> str | None:
-    if value is not None and (
-        not isinstance(value, str)
-        or not value.strip()
-        or len(value) > 512
-        or any(ord(char) < 32 for char in value)
-    ):
+    if value is not None and not _METADATA.is_valid(value):
         raise ValueError(
             "usage metadata must be a nonempty string <= 512 characters"
         )

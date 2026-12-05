@@ -5,16 +5,9 @@ import math
 from jsonschema import Draft202012Validator
 
 from ki_dev.usage import CounterScope, UsageStatus
-from ki_dev.usage_accounting import CATEGORIES
+from ki_dev.usage_accounting import CATEGORIES, METADATA_TEXT
 
-_TEXT = {
-    "type": "string",
-    "minLength": 1,
-    "maxLength": 512,
-    "pattern": r"^[^\x00-\x1f]+$",
-    "allOf": [{"pattern": r"\S"}],
-}
-_OPTIONAL_TEXT = {"anyOf": [_TEXT, {"type": "null"}]}
+_OPTIONAL_TEXT = {"anyOf": [METADATA_TEXT, {"type": "null"}]}
 _COUNT = {"type": "integer", "minimum": 0}
 _TOKENS = {
     "type": "object",
@@ -46,8 +39,8 @@ _EVENT = {
     ],
     "additionalProperties": False,
     "properties": {
-        "provider": _TEXT,
-        "source": _TEXT,
+        "provider": METADATA_TEXT,
+        "source": METADATA_TEXT,
         **dict.fromkeys(
             (
                 "schema_version",
@@ -83,7 +76,7 @@ _OBSERVATION = Draft202012Validator(
         "properties": {
             "schema_version": {"const": 1},
             "event": {"$ref": "#/$defs/event"},
-            "evidence_ref": _TEXT,
+            "evidence_ref": METADATA_TEXT,
             "summary": {"type": "boolean"},
             "baseline": {
                 "if": {"type": "object"},

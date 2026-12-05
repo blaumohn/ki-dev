@@ -354,7 +354,7 @@ class RunStore:
             return json.loads(path.read_text(encoding="utf-8"))
         except FileNotFoundError as exc:
             raise RunStoreError(f"Laufnachweis fehlt: {path}") from exc
-        except json.JSONDecodeError as exc:
+        except (json.JSONDecodeError, UnicodeDecodeError) as exc:
             raise RunStoreError(
                 f"ungueltiger Laufnachweis: {path}"
             ) from exc

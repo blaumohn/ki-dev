@@ -39,6 +39,11 @@ def _json_text(_error: Exception, _run_dir: Path) -> str:
     return f"ungültiges JSON: {EVENTS_FILE}"
 
 
+def _encoding_text(_error: Exception, _run_dir: Path) -> str:
+    # Wie bei JSON: roh liest nur das Protokoll.
+    return f"ungültige Kodierung: {EVENTS_FILE}"
+
+
 def _file_text(error: OSError, run_dir: Path) -> str:
     if error.filename is None:
         return "Laufdaten nicht lesbar"
@@ -54,6 +59,7 @@ _MESSAGES: tuple[tuple[type[Exception], Callable], ...] = (
     (RunStoreError, _own_text),
     (SafetyStop, _usage_text),
     (json.JSONDecodeError, _json_text),
+    (UnicodeDecodeError, _encoding_text),
     (OSError, _file_text),
     (UnknownStatus, _status_text),
 )

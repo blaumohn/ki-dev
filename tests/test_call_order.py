@@ -123,15 +123,21 @@ def test_decreasing_sum_within_one_operation_still_stops(tmp_path):
         ledger.totals()
 
 
-@pytest.mark.parametrize("value", [None, "1", 0, True, False])
-def test_invalid_seq_is_rejected_without_raw_value(tmp_path, value):
+@pytest.mark.parametrize(("value", "rule"), [
+    (None, "type"), ("1", "type"), (0, "minimum"), (True, "type"),
+    (False, "type"),
+])
+def test_invalid_seq_is_rejected_without_raw_value(
+    tmp_path, value, rule,
+):
     ledger = ledger_for(tmp_path)
     call(ledger, FIRST, 1.0)
     rewrite_start(ledger, FIRST, seq=value)
     with pytest.raises(RunStoreError) as error:
         ledger.usage_report()
     assert str(error.value) == (
-        f"ungueltiger Laufnachweis calls/{FIRST}-start.json: seq"
+        f"ungueltiger Laufnachweis calls/{FIRST}-start.json: "
+        f"seq ({rule})"
     )
 
 
@@ -186,13 +192,13 @@ def test_legacy_calls_continuing_one_session_are_undetermined(tmp_path):
     legacy_call(ledger, FIRST, 4.05, SESSION)
     legacy_call(ledger, SECOND, 3.75, SESSION)
     message = (
-        r"Reihenfolge der Aufrufe op-00000001 in Sitzung "
-        r"worker-session unbestimmt \(Altdaten\)"
+        r"Reihenfolge der Aufrufe op-00000001 unbestimmt \(Altdaten\)"
     )
     with pytest.raises(RunStoreError, match=message):
         ledger.usage_report()
     with pytest.raises(RunStoreError, match=message) as error:
         ledger.totals()
+    assert SESSION not in str(error.value)
     assert "gesunken" not in str(error.value)
     assert "4.05" not in str(error.value)
 

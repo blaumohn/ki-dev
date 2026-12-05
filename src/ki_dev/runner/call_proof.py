@@ -8,33 +8,15 @@ benannter Grund; nichts wird ersatzweise angenommen.
 
 from __future__ import annotations
 
-import json
+from ki_dev.run_store import RunStore, RunStoreError
+from ki_dev.runner.call_records import (
+    RecordViolation,
+    load_result,
+    load_start,
+)
 
-from jsonschema import Draft202012Validator
-
-from ki_dev.run_store import RunStore
-
-_SCHEMAS = {
-    "start": {
-        "type": "object", "required": ["metered", "operation"],
-        "properties": {
-            "metered": {"type": "boolean", "const": True},
-            "operation": {"type": "string", "pattern": r"\S"},
-        },
-    },
-    "result": {
-        "type": "object", "required": ["started", "usage"],
-        "properties": {
-            "started": {"type": "boolean", "const": False},
-            "usage": {"type": "null"},
-        },
-    },
-}
-_VALIDATORS = {
-    suffix: Draft202012Validator(schema)
-    for suffix, schema in _SCHEMAS.items()
-}
 _KIND = {"start": "Startdatei", "result": "Ergebnisdatei"}
+_LOADERS = {"start": load_start, "result": load_result}
 
 
 def unstarted_blocker(
@@ -42,45 +24,49 @@ def unstarted_blocker(
 ) -> str | None:
     """``None``, wenn belegt ist, dass kein Turn begann; sonst ein
     bereinigter Grund mit Datei und Feldpfad, ohne Rohwerte. Nur
-    lesend; andere ``OSError`` als eine fehlende Datei gehen an den
-    Aufrufer."""
+    lesend; ``OSError`` beim Lesen eines vorhandenen Nachweises geht
+    an den Aufrufer."""
     documents = {}
-    for suffix in _SCHEMAS:
-        name = f"calls/{call_id}-{suffix}.json"
+    for suffix, load in _LOADERS.items():
         try:
-            text = (store.run_dir / name).read_text(encoding="utf-8")
-        except FileNotFoundError:
-            return f"{_KIND[suffix]} {name} fehlt"
-        try:
-            document = json.loads(text)
-        except ValueError:
-            return f"{_KIND[suffix]} {name}: kein gültiges JSON"
-        field = _violated_field(suffix, document)
+            document = load(store, call_id)
+        except RecordViolation as exc:
+            problem = f"Feld {exc.field} ungültig"
+            return f"{_label(call_id, suffix)}: {problem}"
+        except RunStoreError as exc:
+            # Roh gelesen: Die Datei fehlt oder ist kein JSON.
+            if isinstance(exc.__cause__, FileNotFoundError):
+                return f"{_label(call_id, suffix)} fehlt"
+            return f"{_label(call_id, suffix)}: kein gültiges JSON"
+        field = _unproven_field(suffix, document)
         if field is not None:
-            return f"{_KIND[suffix]} {name}: Feld {field} ungültig"
+            return f"{_label(call_id, suffix)}: Feld {field} ungültig"
         documents[suffix] = document
     if documents["start"]["operation"] != operation:
-        name = f"calls/{call_id}-start.json"
-        return f"Startdatei {name}: fremde Operation"
+        return f"{_label(call_id, 'start')}: fremde Operation"
     if store.load_usage(call_id):
         return f"Verbrauchsbeleg usage/{call_id} vorhanden"
     return None
 
 
-def _violated_field(suffix: str, document: object) -> str | None:
-    """Feldpfad der ersten Schemaverletzung; ``$`` für das Dokument."""
-    errors = sorted(
-        _VALIDATORS[suffix].iter_errors(document),
-        key=lambda error: list(map(str, error.absolute_path)),
-    )
-    if not errors:
+def _label(call_id: str, suffix: str) -> str:
+    """Nachweis im Grund: Art und Datei relativ zum Laufordner."""
+    return f"{_KIND[suffix]} calls/{call_id}-{suffix}.json"
+
+
+def _unproven_field(suffix: str, document: dict) -> str | None:
+    """Feld des Nachweises, das die Beweisbedingung verletzt:
+    budgetierte Reservierung mit Operation, Abschluss ohne Turn und
+    ohne Verbrauch."""
+    if suffix == "start":
+        if document["metered"] is not True:
+            return "metered"
+        operation = document.get("operation")
+        if not isinstance(operation, str) or not operation.strip():
+            return "operation"
         return None
-    error = errors[0]
-    if error.absolute_path:
-        return ".".join(map(str, error.absolute_path))
-    if error.validator == "required" and isinstance(document, dict):
-        return next(
-            key for key in _SCHEMAS[suffix]["required"]
-            if key not in document
-        )
-    return "$"
+    if document.get("started") is not False:
+        return "started"
+    if "usage" not in document or document["usage"] is not None:
+        return "usage"
+    return None

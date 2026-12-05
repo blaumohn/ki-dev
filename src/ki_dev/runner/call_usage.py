@@ -5,10 +5,9 @@ from __future__ import annotations
 from collections.abc import Callable
 from pathlib import Path
 
-from jsonschema import Draft202012Validator
-
 from ki_dev.codex_usage import attach_codex_baseline
 from ki_dev.run_store import RunStore, RunStoreError
+from ki_dev.runner.call_records import load_result, load_start
 from ki_dev.runner.safety import SafetyStop, validate_usage
 from ki_dev.usage import CounterScope, UsageEvent
 from ki_dev.usage_accounting import (
@@ -53,9 +52,7 @@ def record_usage(
             or call_id in {".", ".."}
         ):
             raise RunStoreError("ungueltiger Aufrufbezug")
-        store._load_json(
-            store.run_dir / "calls" / f"{call_id}-start.json"
-        )
+        load_start(store, call_id)
         # Request identity belongs to exactly one call, even
         # across runs. Paths and observation times are
         # provenance, not identity.
@@ -146,8 +143,11 @@ def load_report(
 ) -> UsageReport:
     calls_dir = store.run_dir / "calls"
     starts = {
-        path.name.removesuffix("-start.json"): store._load_json(path)
-        for path in calls_dir.glob("*-start.json")
+        call_id: load_start(store, call_id)
+        for call_id in (
+            path.name.removesuffix("-start.json")
+            for path in calls_dir.glob("*-start.json")
+        )
     }
     # Ergebnisnachweise ohne Startdatei (z. B. Altdaten aus vor der
     # Reservierungspflicht) bleiben sichtbar statt stillschweigend
@@ -161,7 +161,7 @@ def load_report(
         start = starts[call_id]
         result_path = calls_dir / f"{call_id}-result.json"
         result = (
-            store._load_json(result_path)
+            load_result(store, call_id)
             if result_path.exists()
             else None
         )
@@ -177,7 +177,7 @@ def load_report(
             if binding
             else None
         )
-        records = store.load_usage(call_id)
+        records = _load_records(store, call_id)
         call = reconcile_call(
             store.run_id, call_id, start, result, records,
             attribution,
@@ -189,14 +189,32 @@ def load_report(
     return UsageReport(tuple(calls))
 
 
+def _load_records(store: RunStore, call_id: str) -> list[dict]:
+    """Verbrauchsbelege des Aufrufs, vor der Auswertung geprüft."""
+    directory = store.run_dir / "usage" / call_id
+    records = []
+    for path in sorted(directory.glob("*.json")):
+        record = store._load_json(path)
+        try:
+            validate_usage_observation(record)
+        except ValueError as exc:
+            raise RunStoreError(
+                "ungueltiger Laufnachweis "
+                f"usage/{call_id}/{path.name}: {exc}"
+            ) from None
+        records.append(record)
+    return records
+
+
 def _ordered_call_ids(starts: dict[str, dict | None]) -> list[str]:
     """Aufrufe in tatsächlicher Reihenfolge: zuerst Altaufrufe ohne
     ``seq`` (und Ergebnisse ohne Startdatei) in Altdatenreihenfolge,
     danach die Aufrufe mit ``seq`` aufsteigend."""
+    # Ohne ``seq``: Altdatensatz oder Ergebnis ohne Startdatei.
     sequenced = {
-        call_id: seq
+        call_id: start["seq"]
         for call_id, start in starts.items()
-        if (seq := _start_seq(call_id, start)) is not None
+        if start is not None and "seq" in start
     }
     _check_unique_seq(sequenced)
     legacy = {
@@ -211,26 +229,6 @@ def _ordered_call_ids(starts: dict[str, dict | None]) -> list[str]:
         )),
         *sorted(sequenced, key=sequenced.__getitem__),
     ]
-
-
-# Vertrag der Reservierungsreihenfolge; die übrigen Felder des
-# Startdatensatzes bleiben hier ungeprüft.
-_START_SEQ = Draft202012Validator({
-    "type": "object",
-    "properties": {"seq": {"type": "integer", "minimum": 1}},
-})
-
-
-def _start_seq(call_id: str, start: dict | None) -> int | None:
-    """``seq`` des Startdatensatzes; ``None`` nur, wenn das Feld fehlt
-    (Altdatensatz). Ein vorhandener ungültiger Wert ist ein Fehler."""
-    if start is None or "seq" not in start:
-        return None
-    if not _START_SEQ.is_valid(start):
-        raise RunStoreError(
-            f"ungueltiger Laufnachweis calls/{call_id}-start.json: seq"
-        )
-    return start["seq"]
 
 
 def _check_unique_seq(sequenced: dict[str, int]) -> None:
@@ -269,8 +267,8 @@ def _check_legacy_order(legacy: dict[str, dict | None]) -> None:
         key = (_operation_prefix(call_id), session)
         if key in seen:
             raise RunStoreError(
-                f"Reihenfolge der Aufrufe {key[0]} in Sitzung "
-                f"{session} unbestimmt (Altdaten)"
+                f"Reihenfolge der Aufrufe {key[0]} unbestimmt "
+                "(Altdaten)"
             )
         seen.add(key)
 
@@ -291,8 +289,7 @@ def is_claude(store: RunStore, call_id: str) -> bool:
     path = store.run_dir / "calls" / f"{call_id}-start.json"
     return (
         path.exists()
-        and store._load_json(path).get("provider")
-        == "claude-cli"
+        and load_start(store, call_id).get("provider") == "claude-cli"
     )
 
 
