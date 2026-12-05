@@ -190,6 +190,7 @@ def test_program_with_slash_is_not_checked(
     path = use_test_program(
         base.profile(tmp_path, project), f"./{MISSING}"
     )
+    path.write_text(path.read_text() + "base_check = false\n")
     add_recheck(path, [f"scripts/{MISSING}"])
     calls = base.writing_mock(monkeypatch)
     result = start_flow(tmp_path, recheck_flow(), path)

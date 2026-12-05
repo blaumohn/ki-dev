@@ -8,7 +8,7 @@ from ki_dev.runner.limits import COUNT, RUN_DEFAULTS, RUN_SCHEMA
 def record_limits(record: dict) -> dict:
     """Bei Altläufen die Schrittgrenze aus dem Datensatz übernehmen und
     fehlende Kontingentrichtlinien mit ihren Standardwerten ergänzen
-    (Läufe vor ``unmeasured_quota``)."""
+    (Läufe vor ``unmeasured_quota`` oder ``quota_wait_max_s``)."""
     limits = record["limits"]
     run = limits.get("run")
     if isinstance(run, dict):
@@ -34,7 +34,9 @@ def record_limits(record: dict) -> dict:
     return {**limits, "run": run}
 
 
-_QUOTA_POLICY = ("claude_quota_max_age_s", "unmeasured_quota")
+_QUOTA_POLICY = (
+    "claude_quota_max_age_s", "unmeasured_quota", "quota_wait_max_s",
+)
 
 
 RECORD_SCHEMA = {
@@ -111,6 +113,17 @@ RECORD_SCHEMA = {
         "line": {"type": "integer", "minimum": 0},
         "attempts": {"type": "integer", "minimum": 0},
         "max_steps": COUNT,  # Ablageformat der Altläufe
+        # beide fehlen in Altläufen
+        "quota_waited_s": {"type": "integer", "minimum": 0},
+        "quota_wait": {
+            "type": ["object", "null"],
+            "additionalProperties": False,
+            "required": ["role", "until"],
+            "properties": {
+                "role": {"type": "string", "minLength": 1},
+                "until": {"type": "integer"},
+            },
+        },
         # fehlt in Altläufen
         "context_pauses": {
             "type": "object",

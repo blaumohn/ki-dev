@@ -1,0 +1,5 @@
+Empfänger: Review-Agent (bisherige, vom Schreibagenten getrennte Sitzung)
+Reviewziel: cut
+Bead: ${bead}${no_subagents}
+
+Erneute Prüfung nach Korrekturen: Lies Eltern-Vorgang und Kinder neu. Prüfe, ob die Korrekturen die früheren Befunde beheben und bei Schnitt, Kindern und den Befehlen in deren Kriterien keine neuen Abweichungen entstanden sind. Es gilt: zu grob oder fehlender Prüfeintrag ist fix, zu fein oder untrennbar ist decision. requirement_ref nennt bei fix das betroffene Kriterium des Eltern-Vorgangs. ${rules} ${output} ${answer}

@@ -34,6 +34,8 @@ effort = "low"
 [[tests]]                       # Tests des Repos; der Ablauf ruft sie
 name = "tests"
 argv = ["python3", "tests.py"]
+base_check = false              # Standard true; false, wenn der Auftrag
+                                # die Prüfung erst grün machen soll
 
   # Optional [[prepare]] mit argv = ["npm", "ci"]: Bau-Vorbereitung im
   # Container vor dem ersten Agentenaufruf. Verlangt [container], läuft
@@ -63,7 +65,12 @@ EOF
 # - `executor` lässt sich je Rolle austauschen; vorhanden sind `claude`,
 #   `codex` (nicht mehr gewartet), `openai-http`, `manual`, `inbox` und
 #   `mock`.
+# - Jede Rolle des Ablaufs braucht einen Abschnitt; `materialize`
+#   verlangt zusätzlich `[cut_review]` (Schnittprüfung, nur lesend,
+#   eigene Sitzung). Fehlt er, hält der Start mit
+#   `cut_review: required`, ohne `[review]` zu übernehmen.
 # - `max_agent_calls` begrenzt die Agentenaufrufe des ganzen Laufs,
-#   Wiederholungen nach leeren oder ungültigen Antworten eingeschlossen
-#   (Standard 6). Grenzen je Aufruf (Zeit, Kosten, Kontingent) haben
-#   Standardwerte.
+#   Wiederholungen nach leeren oder ungültigen Antworten eingeschlossen.
+#   Ohne Angabe gilt der Standard 6 je Phase des Ablaufs; ein
+#   Profilwert gilt für den ganzen Lauf. Grenzen je Aufruf (Zeit,
+#   Kosten, Kontingent) haben Standardwerte.

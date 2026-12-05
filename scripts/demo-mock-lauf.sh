@@ -58,6 +58,7 @@ commit_message = "Geprüfter Abschluss (Demo)"
 [[tests]]                       # Tor: die Datei des Auftrags ist da
 name = "mock-datei"
 argv = ["test", "-s", "MOCK.md"]
+base_check = false              # die Datei entsteht erst im Lauf
 
 [worker]
 executor = "mock"

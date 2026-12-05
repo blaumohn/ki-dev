@@ -31,7 +31,11 @@ from ki_dev.deltas.beads_changes import beads_store_exists
 from ki_dev.flow.binding import BindingError
 from ki_dev.flow.model import Flow, FlowError
 from ki_dev.flow_ops.review import package_ops as package_ops
-from ki_dev.handoff.boundary import guideline_choice, handoff_checks
+from ki_dev.handoff.boundary import (
+    guideline_choice,
+    handoff_checks,
+    progress,
+)
 from ki_dev.handoff.container_check import container_check
 from ki_dev.handoff.executor_text import handoff_text
 from ki_dev.handoff.options import (
@@ -47,20 +51,15 @@ from ki_dev.handoff.start_inputs import check_inputs
 from ki_dev.handoff.turn import bind_package
 from ki_dev.handoff_limit_config import load_base_max_chars
 from ki_dev.ops.checks import PREFLIGHT
+from ki_dev.ops.checks.base import check_base
 from ki_dev.ops.checks.options import (
     PreflightOptionError,
     apply_preflight_options,
 )
-from ki_dev.ops.checks.preflight import (
-    CommandSpec,
-    PreflightConfigError,
-)
-from ki_dev.ops.checks.preflight_config import (
-    DEFAULT_STAGE,
-    PreflightConfigMissing,
-)
+from ki_dev.ops.checks.preflight import PreflightConfigError
+from ki_dev.ops.checks.preflight_config import PreflightConfigMissing
 from ki_dev.ops.checks.recheck import RECHECK, Recheck
-from ki_dev.ops.checks.source import resolve_preflight
+from ki_dev.ops.checks.source import command_specs, resolve_preflight
 from ki_dev.ops.context.bead_input import BeadInputInvalidError
 from ki_dev.ops.context.beads_reader import BeadsReadError, read_issue
 from ki_dev.ops.context.beads_scope import read_set
@@ -248,6 +247,12 @@ def start_run(
             ops=ops, image=image, rejected=rejected,
         )
         prepare_run(store, process, profile.prepare, Path.cwd())
+        check_base(
+            {binding.do for binding in flow.bindings.values()},
+            command_specs(profile.tests, DEFAULT_CHECK_TIMEOUT_S),
+            Path.cwd(), progress,
+            partial(container_check, process) if process else None,
+        )
         data = {
             "profile": saved_profile,
             "adapter_overrides": overrides,
@@ -299,12 +304,7 @@ def _runner(
             partial(container_check, process) if process else None),
         recheck=Recheck.from_profile(
             profile.recheck, Path.cwd(), process),
-        checks=tuple(
-            CommandSpec(item["name"], tuple(item["argv"]),
-                        item.get("timeout_s", DEFAULT_CHECK_TIMEOUT_S),
-                        stage=item.get("stage", DEFAULT_STAGE))
-            for item in profile.tests
-        ) if profile.tests else None,
+        checks=command_specs(profile.tests, DEFAULT_CHECK_TIMEOUT_S),
     )
     resolve_checks = partial(resolve_preflight, Path.cwd(), call.checks)
     if vet:

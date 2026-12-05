@@ -170,6 +170,9 @@ class Flow:
     criteria_markers: tuple[str, ...] = ()
     """Marken (``[error]``), von denen die Abnahmekriterien eines
     Auftrags beim Lesen des Beads je mindestens eine tragen müssen."""
+    model_tiers: tuple[str, ...] = ()
+    """Zulässige Werte der Modellstufe eines Beads
+    (``metadata.handoff.model_tier``), kleinste zuerst."""
     templates: str = ""
     """Vorlagensatz unter ``templates/<SATZ>/`` neben der Ablaufdatei;
     leer = ``name``. Mehrere Abläufe eines Pakets teilen einen Satz."""

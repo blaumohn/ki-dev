@@ -1,0 +1,54 @@
+exit: 0
+--- stdout ---
+Schritt: cut
+Bead: x-1 - Titel [red]rot[/red]
+Starte keine Unter-Agenten.
+
+Die Beads-ID ist im gemeinsamen Arbeitsbaum die Übergabe. Lies
+den Bead (`bd show BEAD_ID`), den Auftrag und
+den Arbeitsstand gezielt. Melde fehlende
+Voraussetzungen, statt zu raten.
+
+Rolle: Materialisierungsagent (Schneiderolle).
+Lies den Bead und schneide horizontal: Lege je unabhängig
+umsetzbarem Teil ein Kind mit `bd create --parent BEAD` an
+(BEAD ist die ID oben).
+
+- Jedes Kind erhält `description`, `design` und
+  `acceptance_criteria` seines Teils in der Form von
+  materialize (Kriterien nummeriert, mit `[error]`, bei neuen
+  Schnittstellen `[real]`) sowie metadata.handoff.model_tier:
+  die kleinste tragende Stufe (klein, mittel, groß).
+- Reihenfolge zwischen Kindern nur über Abhängigkeiten.
+- Für die Kriterien der Kinder gelten Regel und Prüfeinträge
+  des Blocks „Befehle in den Abnahmekriterien“.
+- Kein Schnitt nötig: done ohne Kinder.
+- Teile nicht trennbar: blocked mit Begründung.
+- Kein close, keine Statusänderung.
+
+Beim Eltern-Vorgang beachten:
+Bekommt ein Vorgang Kinder, steht in seinem
+metadata.handoff.parent_context Ziel und Idee, nicht leer,
+höchstens 200 Zeichen, nur was im Vorgang steht;
+vorhandene Metadaten erhalten.
+
+Zum Schluss genau ein JSON-Objekt: {} oder {"feedback": "…"} (done); bei fehlender Voraussetzung oder nötigen Änderungen, die der Auftrag nicht nennt: {"event": "blocked", "feedback": "…"} melden und aufhören. feedback nur, was aus Diff und Prüfergebnissen nicht hervorgeht (offene Entscheidungen, Hindernisse); sonst {}. Der Mensch gibt es als Antwort dieses Zustands an ki-dev weiter.
+
+Quellenreferenzen (unaufgelöst):
+- a.md#L1-L2
+- bd:k
+
+Befehle in den Abnahmekriterien: Jeder Befehl und jeder einzelne
+Testpfad in Backticks in `acceptance_criteria` braucht einen passenden
+Prüfeintrag. Sonst hält der Start eines Ablaufs mit Vorlauf vor dem
+ersten Aufruf. Wortlaut ohne Prüfzweck (etwa Ausgabetexte) ohne
+Backticks schreiben, Prüfbefehle im `design` nennen.
+Wirksame Prüfeinträge aus `[tool.ki-dev.handoff.preflight.checks]` in `pyproject.toml`:
+- smoke: true
+Abgleich mit dem aktuellen Stand der Kriterien:
+- keine Befunde
+
+Hinweis für den Menschen: Zustand cut; Folgeschritte laut materialize.toml (Adapter manual, du trägst sie weiter):
+- blocked → cut.blocked: Fehlende Voraussetzung oder Auftragswiderspruch: Entscheidung erforderlich
+- done → cut.review: Bei manuellem Halt mit `ki-dev -f materialize resume RUN --answer ANTWORT_JSON` fortsetzen.
+--- stderr ---

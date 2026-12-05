@@ -1,0 +1,26 @@
+Schritt: cut
+Bead: ${bead}${no_subagents}
+
+${common}
+
+Rolle: Materialisierungsagent (Schneiderolle).
+Lies den Bead und schneide horizontal: Lege je unabhängig
+umsetzbarem Teil ein Kind mit `bd create --parent BEAD` an
+(BEAD ist die ID oben).
+
+- Jedes Kind erhält `description`, `design` und
+  `acceptance_criteria` seines Teils in der Form von
+  materialize (Kriterien nummeriert, mit `[error]`, bei neuen
+  Schnittstellen `[real]`) sowie metadata.handoff.model_tier:
+  die kleinste tragende Stufe (${model_tiers}).
+- Reihenfolge zwischen Kindern nur über Abhängigkeiten.
+- Für die Kriterien der Kinder gelten Regel und Prüfeinträge
+  des Blocks „Befehle in den Abnahmekriterien“.
+- Kein Schnitt nötig: done ohne Kinder.
+- Teile nicht trennbar: blocked mit Begründung.
+- Kein close, keine Statusänderung.
+
+Beim Eltern-Vorgang beachten:
+${parent_context_rule}
+
+${answer_done}

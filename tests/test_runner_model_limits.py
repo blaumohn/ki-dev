@@ -20,7 +20,8 @@ def test_incomplete_limits_use_model_defaults(tmp_path, given):
     saved = run.store.load_record()["limits"]
     assert saved["flow"] == FLOW_LIMITS
     assert saved["run"] == {
-        **RUN_DEFAULTS, **(given or {}).get("run", {})
+        **RUN_DEFAULTS, "max_agent_calls": 6,
+        **(given or {}).get("run", {}),
     }
     resumed = _runner(tmp_path, {
         "worker": MockAnswers(LOCAL, [_answer("done")]),

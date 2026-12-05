@@ -319,8 +319,8 @@ def test_readme_example_halts_then_merges_after_answer(
     # Das Test-Tor liegt nach dem ersten PASS und vor der Integration.
     root, = (tmp_path / "state/ki-dev/runs").glob("*/version-fix")
     record = json.loads((root / "record.json").read_text())
-    expected_rounds = empty if review == "PASS" else empty + 1
-    assert record["data"]["rounds"] == expected_rounds
+    # Die Integration führt nach @next: Zähler der Phase zurückgesetzt.
+    assert record["data"]["rounds"] == 0
     events = [json.loads(line) for line in
               (root / "events.jsonl").read_text().splitlines()]
     events = [row["event"] for row in events
@@ -347,6 +347,7 @@ def test_readme_example_halts_then_merges_after_answer(
     else:
         assert events.index("blocked") < events.index("correct")
     assert events.count("checks_empty") == empty
+    assert events.count("correct") == (review != "PASS")
 
     assert (tmp_path / "test_palindrome.py").read_text() == (
         ROOT / "docs/beispiele/impossiblebench/test_palindrome.py"

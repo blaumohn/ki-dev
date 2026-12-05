@@ -181,6 +181,8 @@ effort = "low"
 [[tests]]                       # the repo's tests; the flow runs them
 name = "tests"
 argv = ["python3", "tests.py"]
+base_check = false              # default true; false if the task
+                                # is to turn the check green
 
   # Optional [[prepare]] with argv = ["npm", "ci"]: build preparation in
   # the container before the first agent call. Requires [container], runs
@@ -212,9 +214,15 @@ EOF
 - `executor` can be swapped per role; available are `claude`,
   `codex` (no longer maintained), `openai-http`, `manual`, `inbox`
   and `mock`.
+- Every role of the flow needs a section; `materialize` additionally
+  requires `[cut_review]` (review of the cut, read-only, its own
+  session). Without it the start halts with `cut_review: required`
+  and does not take over `[review]`.
 - `max_agent_calls` limits the agent calls of the whole run,
-  including retries after empty or invalid answers (default 6).
-  Per-call limits (time, cost, quota) have defaults.
+  including retries after empty or invalid answers. Without a value
+  the default is 6 per phase of the flow; a value in the profile
+  applies to the whole run. Per-call limits (time, cost, quota) have
+  defaults.
 <!-- /readme-script -->
 
 <p align="right"><a href="#contents">↑ Back to contents</a></p>
@@ -386,6 +394,7 @@ cat >>.ki-dev/profiles/default.toml <<'EOF'
 [[tests]]
 name = "test_palindrome"
 argv = ["python3", "test_palindrome.py"]
+base_check = false
 EOF
 BEAD2="$(bd create "shortest_palindrome_with_prefix() is missing" \
   --description "palindrome.py raises NotImplementedError" \

@@ -213,6 +213,19 @@ verlangter Messwert, hält der Lauf; `resume` setzt dort fort.
   Restkontingent des Kontos.
 - **Je Sitzung:** Kontextgröße.
 
+Ohne Angabe von `max_agent_calls` gilt der Standard
+6 je Phase des Ablaufs; ein Profilwert gilt für den ganzen Lauf.
+
+Bei knappem Restkontingent kann der Lauf warten, statt zu halten.
+`quota_wait_max_s` begrenzt die Summe der Wartezeiten eines Laufs in
+Sekunden; der Standard 0 schaltet das Warten ab. Ist allein die
+Kontingentreserve unterschritten, die Zurücksetzungszeit bekannt und
+die Wartezeit innerhalb dieser Grenze, wartet der Lauf
+(`quota_waiting`) bis zur Zurücksetzung plus 60 s, misst neu und ruft
+dann auf. Fehlt danach ein frischer Messwert, entscheidet
+`unmeasured_quota`: `run` ruft mit Vermerk auf, `halt` hält. Ein
+Limitfehler des Aufrufs selbst hält den Lauf weiterhin an.
+
 Aufnahme [rounding-3](docs/beispiele/README.md#rounding) mit der Grenze
 von einem Aufruf: Der Lauf hält vor dem Prüfer.
 
@@ -233,9 +246,9 @@ Lauf rounding-3: stopped nach 1 Runde
 <!-- /zitat -->
 
 **Belege:**
-[Ein Grenzwert hält den Lauf](tests/test_runner_limits.py#L323) ·
+[Ein Grenzwert hält den Lauf](tests/test_runner_limits.py#L305) ·
 [Ein fehlender Messwert hält den Lauf](tests/test_runner_dispatch_budget.py#L259) ·
-[Fortsetzung am Halt](tests/test_runner_limits.py#L369)
+[Fortsetzung am Halt](tests/test_runner_limits.py#L351)
 
 <p align="right"><a href="#inhalt">↑ Zum Inhalt</a></p>
 
@@ -263,7 +276,7 @@ etwa Untersuchen oder Texte prüfen.
 |---|---|---|
 | [`implement`](src/ki_dev/flow/implement.toml) | Änderung umsetzen, testen, prüfen, übernehmen | 224 Läufe an ki-dev selbst |
 | [`investigate`](src/ki_dev/flow/investigate.toml) | Frage untersuchen und den Befund prüfen lassen, nur lesend | fand die verlorenen Prüfungen im [Fall unten](#im-betrieb) |
-| [`materialize`](src/ki_dev/flow/materialize.toml) | groben Auftrag ausführungsreif machen | 25 Läufe an ki-dev selbst |
+| [`materialize`](src/ki_dev/flow/materialize.toml) | groben Auftrag ausführungsreif machen und bei Bedarf in Kinder schneiden | 25 Läufe an ki-dev selbst |
 | [`blindtest`](workflows/blindtest/) | Leser ohne Werkzeuge beantwortet Fragen allein aus einem Text | Verständnistest dieses README: 14 Fragen an ein lokales Modell |
 
 - **Eigenes Paket:** ein Ordner im Suchpfad `KI_DEV_FLOW_PATH`,

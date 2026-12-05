@@ -270,7 +270,7 @@ def resume_run(
                 )
             updated = resolve(
                 limits(profile), current.roles, current.flow_limits,
-                current.flow_limits_schema,
+                current.flow_limits_schema, phases=current.phases,
             ) if profile_name is not None else current.model.limits
             changes = _changes(current.model.limits, updated, "limits")
             for role in old.roles:

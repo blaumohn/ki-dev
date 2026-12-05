@@ -42,6 +42,7 @@ access_profile = "write"
 [[tests]]
 name = "pytest"
 argv = {oracle}
+base_check = false
 
 [finalization]
 target_workdir = "{target}"

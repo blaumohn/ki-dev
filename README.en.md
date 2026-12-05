@@ -211,6 +211,18 @@ missing, the run pauses; `resume` continues there.
   account quota.
 - **Per session:** context size.
 
+Without `max_agent_calls` the default is 6 per phase of the flow;
+a value in the profile applies to the whole run.
+
+When the remaining quota runs low, the run can wait instead of
+pausing. `quota_wait_max_s` limits the total waiting time of a run in
+seconds; the default 0 disables waiting. If only the quota reserve is
+undercut, the reset time is known and the wait fits within that limit,
+the run waits (`quota_waiting`) until the reset plus 60 s, measures
+again and then calls. Without a fresh measurement afterwards,
+`unmeasured_quota` decides: `run` calls and records a note, `halt`
+pauses. A limit error from the call itself still pauses the run.
+
 Recording [rounding-3](docs/beispiele/README.en.md#rounding) with a
 limit of one call: the run stops before the reviewer.
 
@@ -231,9 +243,9 @@ Lauf rounding-3: stopped nach 1 Runde
 <!-- /zitat -->
 
 **Evidence:**
-[A limit stops the run](tests/test_runner_limits.py#L323) ·
+[A limit stops the run](tests/test_runner_limits.py#L305) ·
 [A missing measurement stops the run](tests/test_runner_dispatch_budget.py#L259) ·
-[Resuming at the pause](tests/test_runner_limits.py#L369)
+[Resuming at the pause](tests/test_runner_limits.py#L351)
 
 <p align="right"><a href="#contents">↑ Back to contents</a></p>
 
@@ -261,7 +273,7 @@ example investigating or checking texts.
 |---|---|---|
 | [`implement`](src/ki_dev/flow/implement.toml) | implement a change, test, review, integrate | 224 runs on ki-dev itself |
 | [`investigate`](src/ki_dev/flow/investigate.toml) | examine a question and have the finding reviewed, read-only | found the lost checks in the [case below](#in-operation) |
-| [`materialize`](src/ki_dev/flow/materialize.toml) | make a rough task ready to execute | 25 runs on ki-dev itself |
+| [`materialize`](src/ki_dev/flow/materialize.toml) | make a rough task ready to execute and cut it into children when needed | 25 runs on ki-dev itself |
 | [`blindtest`](workflows/blindtest/) | a reader without tools answers questions from a text alone | comprehension test of this README: 14 questions to a local model |
 
 - **Your own package:** a folder on the search path

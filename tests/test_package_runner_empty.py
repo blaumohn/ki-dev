@@ -102,7 +102,7 @@ def test_resume_preserves_run_base_before_empty_correction(
 ):
     base = project(tmp_path)
     monkeypatch.chdir(tmp_path)
-    calls = []
+    calls, rounds = [], []
     waiting = True
 
     def turns(handoff):
@@ -111,6 +111,7 @@ def test_resume_preserves_run_base_before_empty_correction(
             (tmp_path / "result.txt").write_text("result\n")
             git(tmp_path, "commit", "-qam", "result")
         elif handoff.state == "implement.review":
+            rounds.append(handoff.data["rounds"])
             event = "fix" if calls.count(handoff.state) == 1 else "PASS"
             return {"event": event, "update": {}}
         elif waiting:
@@ -124,7 +125,8 @@ def test_resume_preserves_run_base_before_empty_correction(
     result = runner(tmp_path, turns).resume()
     assert result["status"] == "finished"
     assert result["data"]["run_base"] == base
-    assert result["data"]["rounds"] == 1
+    assert rounds == [0, 1]
+    assert result["data"]["rounds"] == 0
     assert calls[-1] == "implement.review"
 
 
@@ -133,7 +135,7 @@ def test_correction_after_empty_run_produces_reviewable_result(
 ):
     base = project(tmp_path)
     monkeypatch.chdir(tmp_path)
-    calls = []
+    calls, counted = [], []
 
     def turns(handoff):
         calls.append(handoff.state)
@@ -142,6 +144,9 @@ def test_correction_after_empty_run_produces_reviewable_result(
             (tmp_path / "result.txt").write_text("result\n")
         elif handoff.state == "implement.review":
             assert handoff.data["finding"] is None
+            counted.append(
+                (handoff.data["rounds"], handoff.data["attempts"])
+            )
             return {"event": "PASS", "update": {}}
         return {"event": "done", "update": {}}
 
@@ -150,8 +155,8 @@ def test_correction_after_empty_run_produces_reviewable_result(
     assert calls == [
         "implement", "implement.correction", "implement.review",
     ]
-    assert result["data"]["rounds"] == 1
-    assert result["data"]["attempts"] == 2
+    assert counted == [(1, 2)]
+    assert result["data"]["rounds"] == result["data"]["attempts"] == 0
     assert result["data"]["facts"] == ["full_checks"]
 
 
@@ -162,6 +167,7 @@ def test_resume_keeps_implicitly_captured_base_after_commit(
     monkeypatch.chdir(tmp_path)
     waiting = True
     reviews = 0
+    rounds = []
 
     def turns(handoff):
         nonlocal reviews
@@ -169,6 +175,7 @@ def test_resume_keeps_implicitly_captured_base_after_commit(
             (tmp_path / "result.txt").write_text("result\n")
         elif handoff.state == "implement.review":
             reviews += 1
+            rounds.append(handoff.data["rounds"])
             assert handoff.data["run_base"] == base
             if reviews == 1:
                 git(tmp_path, "commit", "-qam", "result")
@@ -188,7 +195,8 @@ def test_resume_keeps_implicitly_captured_base_after_commit(
     result = runner(tmp_path, turns).resume()
     assert result["status"] == "finished"
     assert result["data"]["run_base"] == base
-    assert result["data"]["rounds"] == 1
+    assert rounds == [0, 1]
+    assert result["data"]["rounds"] == 0
     assert reviews == 2
 
 

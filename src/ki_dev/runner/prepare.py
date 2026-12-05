@@ -15,7 +15,7 @@ from ki_dev.adapter.executors import ProcessRunner, TurnStatus
 from ki_dev.adapter.executors.contract import TurnResult
 from ki_dev.process_text import bounded, clean
 from ki_dev.run_store import RunStore
-from ki_dev.runner.package import require_new
+from ki_dev.runner.package_store import require_new
 
 # Grenzen dieser Meldung, wie im Vorlaufbericht.
 ARGV_CHARS = 100

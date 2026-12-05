@@ -155,6 +155,7 @@ _CHART_SCHEMA = {
                 "pass_effect",
                 "review_question",
                 "criteria_markers",
+                "model_tiers",
             )
         },
         "vocabulary": {

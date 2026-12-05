@@ -76,6 +76,7 @@ def table_of(raw: Mapping, history: str) -> dict:
             "write_event",
             "review_question",
             "criteria_markers",
+            "model_tiers",
         )
         if key in raw
     }

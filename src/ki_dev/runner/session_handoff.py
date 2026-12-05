@@ -136,7 +136,10 @@ def _check_answer_guards(
 
 
 RESUMABLE = frozenset(
-    {"running", "awaiting_input", "stopped", "context_paused"}
+    {
+        "running", "awaiting_input", "stopped", "context_paused",
+        "quota_waiting",
+    }
 )
 """Zustände der Region ``halt``, in denen ``resume`` sie sendet."""
 
@@ -159,6 +162,7 @@ def next_command(
     suffix = _UNCHANGED[status] if unchanged else {
         "stopped": "",
         "context_paused": "",
+        "quota_waiting": "",
         "aborted": "",
         "awaiting_input": " --answer ANTWORT_JSON",
         "uncertain": " --reconcile-result DATEI",

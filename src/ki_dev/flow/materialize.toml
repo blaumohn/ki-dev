@@ -1,15 +1,19 @@
 # Liegt noch im Gerüst-Paket. Ziel ist ein eigenes Paket-Repo.
-# Materialisierung: Vorgang → umsetzbarer Bead.
+# Materialisierung: Vorgang → umsetzbarer Bead, bei Bedarf in Kinder
+# geschnitten.
 # Paketablauf auf dem Review-Muster: Zustände und Kanten aus dem
 # Muster, gemeinsame Teile aus dem Katalog flow/patterns/review.toml;
-# hier stehen nur Parameter. PASS führt nach finished, der Hinweis
-# nennt den nächsten Ablauf.
+# hier stehen nur Parameter. Phase materialize führt nach cut, cut
+# nach finished; dessen Hinweis nennt den nächsten Ablauf.
 
 name = "materialize"
 ops = "ki_dev.runner.cli"
 templates = "review"
 pattern_catalog = ["ki_dev:review"]
 start = "materialize"
+# Modellstufen je Vorgang, kleinste zuerst; welches Modell eine Stufe
+# bearbeitet, wählt der Verwalter über das Profil.
+model_tiers = ["klein", "mittel", "groß"]
 
 [roles.worker]
 beads = "write"
@@ -20,10 +24,15 @@ purpose = "review"
 beads = "read"
 worktree = "read"
 
+[roles.cut_review]
+purpose = "review"
+beads = "read"
+worktree = "read"
+
 [[phase]]
 id = "materialize"
 use = "write_review"
-next = "finished"
+next = "cut"
 
 [phase.template]
 write = "role-materialize"
@@ -39,6 +48,7 @@ write = [
 ]
 review = [
   { use = "finding_classes" },
+  { use = "feedback_review" },
   { use = "parent_sections" },
   { use = "source_refs" },
   { use = "criteria_commands" },
@@ -46,10 +56,21 @@ review = [
   { use = "guidelines" }, { use = "attempt" },
 ]
 
+# Rückmeldung der Schreibsitzung an das Review, etwa eine Ablehnung
+# durch bd.
+[phase.input]
+review = { feedback = { from = "write", optional = true } }
+again = { feedback = { from = "correction", optional = true } }
+
+# Größer als der Standard: Meldungen von bd mit Hinweis müssen
+# hineinpassen.
+[phase.feedback]
+write = 1000
+
 # Bead-Felder, ohne die eine Übergabe formal unvollständig ist (Exit 2).
 [phase.require]
 write = ["source_refs"]
-review = ["source_refs", "design", "acceptance_criteria"]
+review = ["source_refs", "design", "acceptance_criteria", "model_tier"]
 
 # Rollen der Sitzungen; welcher Executor (Agent, manual, mock) eine
 # Rolle bearbeitet, sagt das Profil.
@@ -67,12 +88,81 @@ correction = "Materialisierungsagent (bisherige Sitzung)"
 done = "Bei manuellem Halt mit `ki-dev -f materialize resume RUN --answer ANTWORT_JSON` fortsetzen."
 
 [phase.hint.review]
-PASS = "`ki-dev -f implement start {bead}`"
+PASS = "Weiter mit dem Schnitt (Phase cut)"
 fix = "Befunde an den Materialisierungsagenten (bisherige Sitzung)"
 
 [phase.hint.correction]
 done = "Bei manuellem Halt mit `ki-dev -f materialize resume RUN --answer ANTWORT_JSON` fortsetzen."
 
 [phase.hint.decision]
-accept = "Entscheidung im Bead festhalten (kein PASS), dann `ki-dev -f implement start {bead}`"
+accept = "Entscheidung im Bead {bead} festhalten (kein PASS), weiter mit dem Schnitt (Phase cut)"
+correct = "Entscheidung an den Materialisierungsagenten (bisherige Sitzung)"
+
+# --- Schnitt: je unabhängig umsetzbarem Teil ein Kind ----------------
+# Die Schreibrolle ist die der Phase materialize (gleiche Sitzung),
+# geprüft wird getrennt. Ohne den Baustein guidelines: die
+# Schreibsitzung kennt die Leitlinien aus Phase materialize, und
+# Projekte brauchen für cut keine eigenen Leitlinieneinträge.
+
+[[phase]]
+id = "cut"
+use = "write_review"
+next = "finished"
+
+[phase.template]
+write = "role-cut"
+review = "review-cut"
+again = "again-cut"
+correction = "decision-changes"
+
+[phase.context]
+write = [
+  { use = "parent_sections" }, { use = "source_refs" },
+  { use = "criteria_commands" },
+  { use = "next_steps" }, { use = "attempt" },
+]
+review = [
+  { use = "finding_classes" },
+  { use = "feedback_review" },
+  { use = "parent_sections" },
+  { use = "source_refs" },
+  { use = "criteria_commands" },
+  { use = "next_steps" }, { use = "attempt" },
+]
+
+[phase.input]
+review = { feedback = { from = "write", optional = true } }
+again = { feedback = { from = "correction", optional = true } }
+
+# Größer als der Standard: Meldungen von bd mit Hinweis müssen
+# hineinpassen.
+[phase.feedback]
+write = 1000
+
+[phase.require]
+write = ["source_refs", "design", "acceptance_criteria", "model_tier"]
+review = ["source_refs", "design", "acceptance_criteria", "model_tier"]
+
+[phase.role]
+write = "worker"
+review = "cut_review"
+correction = "worker"
+
+[phase.actor]
+write = "Materialisierungsagent (Schnitt)"
+review = "Review-Agent (Schnittprüfung)"
+correction = "Materialisierungsagent (bisherige Sitzung)"
+
+[phase.hint.write]
+done = "Bei manuellem Halt mit `ki-dev -f materialize resume RUN --answer ANTWORT_JSON` fortsetzen."
+
+[phase.hint.review]
+PASS = "Je Kind (`bd children {bead}`) `ki-dev -f implement start KIND`, ohne Kinder `ki-dev -f implement start {bead}`"
+fix = "Befunde an den Materialisierungsagenten (bisherige Sitzung)"
+
+[phase.hint.correction]
+done = "Bei manuellem Halt mit `ki-dev -f materialize resume RUN --answer ANTWORT_JSON` fortsetzen."
+
+[phase.hint.decision]
+accept = "Entscheidung im Bead festhalten (kein PASS), dann je Kind (`bd children {bead}`) `ki-dev -f implement start KIND`, ohne Kinder `ki-dev -f implement start {bead}`"
 correct = "Entscheidung an den Materialisierungsagenten (bisherige Sitzung)"

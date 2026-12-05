@@ -7,7 +7,7 @@ from typing import cast
 from ki_dev.flow.binding import validate
 from ki_dev.flow.model import Transition
 from ki_dev.fsm import Durable, configuration_of
-from ki_dev.run_store import RunStoreError
+from ki_dev.run_store import RunStore, RunStoreError
 from ki_dev.runner.digest import _names
 from ki_dev.runner.events import (
     LAUF,
@@ -30,6 +30,16 @@ from ki_dev.runner.session_handoff import (
 
 JUMP = "@jump"
 """Ereignis der Protokollzeile eines Neubeginns an anderer Stelle."""
+
+
+def require_new(store: RunStore) -> None:
+    """Einen Datensatz unter der Lauf-ID ablehnen."""
+    if store.load_record() is not None:
+        raise RunStoreError(
+            f"Lauf {store.run_id} existiert bereits unter "
+            f"{store.root}; status und resume zeigen und "
+            "setzen ihn fort, eine andere Lauf-ID beginnt neu"
+        )
 
 
 class PackageStore:
@@ -114,7 +124,7 @@ class PackageStore:
                     reason=str(error), answer_path=error.answer_path
                 )
                 validate_record(row)
-            notes = self._quota_notes(region, taken.event, kwargs)
+            notes = self._quota_notes(region, taken, kwargs)
             if notes:
                 row["reason"] = notes
                 validate_record(row)
@@ -122,11 +132,14 @@ class PackageStore:
         self.machine.journal.clear()
 
     def _quota_notes(
-        self, region: str, event: str, kwargs: Mapping[str, object]
+        self, region: str, taken, kwargs: Mapping[str, object]
     ) -> str:
         """Vermerk eines ungemessenen Aufrufs auf der Zeile
-        ``measured`` der Region operation; sonst leer."""
-        if region != "operation" or event != "measured":
+        ``measured`` der Region operation, Rolle und Zielzeit auf der
+        Halt-Zeile eines Wartens; sonst leer."""
+        if region == "halt" and taken.target == "quota_waiting":
+            return str(self.model.halt_reason)
+        if region != "operation" or taken.event != "measured":
             return ""
         measurement = cast(Mapping, kwargs["measurement"])
         return "; ".join(quota_notes(measurement, self.model.limits))
@@ -215,6 +228,8 @@ class PackageStore:
                 "line": self.line,
                 "attempts": self.attempts,
                 "context_pauses": self.model.context_pauses,
+                "quota_waited_s": self.model.quota_waited_s,
+                "quota_wait": self.model.quota_wait,
             }
         )
 
@@ -229,6 +244,9 @@ class PackageStore:
         )
         self.model.halt_reason = record["halt_reason"]
         self.model.context_pauses = record.get("context_pauses", {})
+        # Altläufe ohne Wartefelder: nichts gewartet, kein Warten
+        self.model.quota_waited_s = record.get("quota_waited_s", 0)
+        self.model.quota_wait = record.get("quota_wait")
         self.machine = Durable(
             self.chart, self.model, record["machine"]
         )

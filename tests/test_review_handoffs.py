@@ -22,7 +22,7 @@ def _issue(**changes):
         "description": "Beschreibung mit GEHEIMER-DUMP",
         "design": "Design-Text",
         "acceptance_criteria": "1. AC-Text\n2. [error] Fehlerfall",
-        "source_refs": REFS,
+        "source_refs": REFS, "model_tier": "mittel",
     }
     return BeadInput(**(values | changes))
 
@@ -319,7 +319,7 @@ def test_materialize_review_transports_ac3_criteria():
     assert "unbeauftragte Umfangserweiterung" not in text
     assert "source = offene Frage, braucht eine neue Quelle" in text
     assert "fehlende Quelle ist Klasse source" not in text
-    assert "Übergröße" in text
+    assert "widersprüchliche Nachträge" in text
 
 
 def test_materialize_review_criteria_cover_invented_build_test_ban():
@@ -358,7 +358,7 @@ def test_materialize_review_criteria_cover_unauthorized_loop_scope():
     unbeauftragt die ki-dev-loop-Architektur (wiw selbst nennt "keine
     neue Loop-Architektur" als Nicht-Umfang). AC3 verlangt keine
     automatische Erkennung; die Fixtur belegt nur, dass
-    Geltungsbereich-/Nicht-Ziele-/Übergröße-Kriterien einem Reviewer
+    Geltungsbereich- und Nicht-Ziele-Kriterien einem Reviewer
     erlauben, die unbeauftragte Erweiterung als Prüfgegenstand zu
     erkennen."""
     issue = _issue(
@@ -375,8 +375,8 @@ def test_materialize_review_criteria_cover_unauthorized_loop_scope():
     assert "automatische Freigaben" not in text
     assert "Geltungsbereich" in text and "Nicht-Ziele" in text
     assert (
-        "Benenne Übergröße, widersprüchliche Nachträge und nötige "
-        "Teilung mit betroffenem Abschnitt" in text
+        "Benenne widersprüchliche Nachträge mit betroffenem "
+        "Abschnitt" in text
     )
 
 

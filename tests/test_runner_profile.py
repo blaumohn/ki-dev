@@ -18,7 +18,7 @@ from ki_dev.flow.model import load_flow
 from ki_dev.flow.review_flow import ReviewFlow
 from ki_dev.flow_ops.review.answers import ReviewOps
 from ki_dev.run_store import RunStore
-from ki_dev.runner.limits import ROLE_DEFAULTS, RUN_DEFAULTS, resolve
+from ki_dev.runner.limits import ROLE_DEFAULTS, resolve
 from ki_dev.runner.profile import (
     DEFAULT_CHECK_TIMEOUT_S,
     ProfileError,
@@ -76,7 +76,7 @@ stdin_file = "../cases.py"
     assert loaded.roles["worker"]["executor"] == "mock"
     assert loaded.roles["review"]["executor"] == "codex"
     assert loaded.limits == {
-        "run": {**RUN_DEFAULTS, "max_agent_calls": 4},
+        "run": {"max_agent_calls": 4},
         "role": dict.fromkeys(("worker", "review"), ROLE_DEFAULTS),
         "flow": {"changes_rounds": 2},
     }
@@ -102,12 +102,14 @@ max_stagnant_changes = 4
     ops = ReviewOps(ReviewFlow(load_flow("implement")))
     resolved = resolve(
         limits(loaded), loaded.roles,
-        ops.flow_limits, ops.flow_limits_schema,
+        ops.flow_limits, ops.flow_limits_schema, phases=1,
     )
-    assert resolved == loaded.limits
+    assert resolved["run"]["max_agent_calls"] == 6
+    assert resolved["role"] == loaded.limits["role"]
+    assert resolved["flow"] == loaded.limits["flow"]
     given = limits(loaded)
     given["run"]["max_agent_calls"] = 999
-    assert loaded.limits["run"]["max_agent_calls"] == 6
+    assert loaded.limits["run"] == {}
 
 
 def test_recheck_without_optional_fields_uses_check_timeout(tmp_path):
@@ -120,7 +122,7 @@ def test_omitted_flow_limits_use_package_defaults(tmp_path):
     ops = ReviewOps(ReviewFlow(load_flow("implement")))
     resolved = resolve(
         limits(loaded), loaded.roles,
-        ops.flow_limits, ops.flow_limits_schema,
+        ops.flow_limits, ops.flow_limits_schema, phases=1,
     )
     assert resolved["flow"] == ops.flow_limits
     assert loaded.container is None
@@ -166,6 +168,9 @@ def test_omitted_flow_limits_use_package_defaults(tmp_path):
         (BASE + "[recheck]\nargv = []\n", "recheck.argv", None),
         (BASE + '[container]\nimage = ""\n', "container.image", None),
         (BASE + '[container]\nimage = 7\n', "container.image", "7"),
+        (BASE + '[[tests]]\nname = "unit"\nargv = ["true"]\n'
+         'base_check = "secret-flag"\n',
+         "tests.0.base_check", "secret-flag"),
     ],
 )
 def test_invalid_profile_reports_path_without_value(

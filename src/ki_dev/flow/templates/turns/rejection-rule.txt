@@ -1,0 +1,3 @@
+Nennt die Rückmeldung eine Ablehnung wegen der Länge, prüfe die
+Reaktion gegen Auftrag und Quellen: Inhalt gekürzt oder im falschen Feld
+ist fix, nötige Teilung ist decision; gilt eins davon: kein PASS.

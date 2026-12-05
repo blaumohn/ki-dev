@@ -20,7 +20,8 @@
 # Wächter `within_limits` vergleicht sie mit den Grenzwerten des Laufs
 # (Regel 4). Eine Überschreitung hält an (`stopped`), allein die der
 # Kontextgrenze zunächst als Pause (`context_paused`); `resume` setzt
-# am selben Zustand fort.
+# am selben Zustand fort. Allein die Kontingentreserve führt innerhalb
+# von `quota_wait_max_s` zum Warten (`quota_waiting`).
 #
 # Fortsetzen ist `resume` (ohne Antwort) oder `answer` (mit Antwort des
 # Menschen); was im aktuellen Halt nicht passt, weist die Bibliothek ab.
@@ -145,6 +146,12 @@ on = "note_context_pause"
 
 [[statechart.states.lauf.states.halt.states.running.transitions]]
 event = "measured"
+cond = "quota_wait_due"
+target = "quota_waiting"
+on = "note_quota_wait"
+
+[[statechart.states.lauf.states.halt.states.running.transitions]]
+event = "measured"
 unless = "within_limits"
 target = "stopped"
 on = "note_stop"
@@ -229,6 +236,17 @@ transitions = [
 [statechart.states.lauf.states.halt.states.context_paused]
 transitions = [
   { event = "resume", target = "running", on = "reset_error_counts" },
+]
+
+# Warten auf die Kontingent-Zurücksetzung (Grund: `halt_reason`): Der
+# Prozess fährt den Lauf weiter (src/ki_dev/runner/quota_wait.py), die
+# Operation bleibt vorbereitet und wird danach neu gemessen. `resume`
+# setzt nach einem Abbruch während des Wartens fort.
+[statechart.states.lauf.states.halt.states.quota_waiting]
+exit = "drop_quota_wait"
+transitions = [
+  { event = "quota_wait_over", target = "running" },
+  { event = "resume", target = "running" },
 ]
 
 # Bis der Mensch das Ergebnis abgleicht (`--reconcile-result`) oder

@@ -5,6 +5,7 @@ from __future__ import annotations
 import os
 from collections.abc import Sequence
 from dataclasses import replace
+from functools import cache
 from pathlib import Path
 
 from ki_dev.flow.model import Flow, Turn, load_flow_file
@@ -57,8 +58,18 @@ TEST_CHECKS = CheckList(
 
 def flow_name(state: str) -> str:
     """Der Ablauf, zu dem ein Zustand gehört (``map.review`` →
-    ``map``, ``implement`` → ``implement``)."""
-    return review_flow_files()[state.partition(".")[0]]
+    ``map``, ``cut`` → ``materialize``)."""
+    return _phase_flows()[state.partition(".")[0]]
+
+
+@cache
+def _phase_flows() -> dict[str, str]:
+    """Phase → Name des mitgelieferten Review-Ablaufs."""
+    return {
+        phase: name
+        for name in review_flow_files().values()
+        for phase in load_review_flow(name).flow.phases
+    }
 
 
 def phase_flow(state: str) -> ReviewFlow:
@@ -160,7 +171,12 @@ def render_base_handoff(
     guards: frozenset[str] = frozenset(),
     relay: bool,
 ) -> str:
-    """Nur die Basis: ohne Leitlinien und ohne Bericht."""
+    """Nur die Basis: ohne Leitlinien und ohne Bericht. Sie zeigt die
+    Modellstufe des Beads nicht; ein Prüfstand ohne eigene erhält die
+    erste Stufe des Ablaufs."""
+    tiers = phase_flow(state).flow.model_tiers
+    if tiers and issue.model_tier is None:
+        issue = replace(issue, model_tier=tiers[0])
     return render_handoff(
         issue,
         state,

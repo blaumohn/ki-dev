@@ -1,0 +1,29 @@
+Schritt: review
+Reviewziel: cut
+Bead: ${bead}${no_subagents}
+
+${common}
+
+Rolle: Review-Agent in frischer, getrennter Sitzung
+(Schnittprüfung).
+Lies den Eltern-Vorgang und seine Kinder (`bd show`,
+`bd children`). Urteile selbst über den Schnitt, auch über die
+Wahl, nicht zu schneiden: Sind die Teile unabhängig umsetzbar,
+decken sie den Auftrag, trägt jedes Kind description, design,
+acceptance_criteria und die kleinste tragende Stufe in
+model_tier (${model_tiers})?
+Urteile:
+- Schnitt tragfähig (auch: kein Schnitt nötig): PASS
+- zu grob: fix
+- zu fein: decision
+- untrennbar: decision
+
+Prüfe Befehle und Testpfade in Backticks in den Kriterien der
+Kinder selbst gegen die Prüfeinträge des Blocks „Befehle in den
+Abnahmekriterien“ (dessen Abgleich betrifft nur den
+Eltern-Vorgang). Ein fehlender Eintrag ist ein Befund fix.
+requirement_ref nennt bei fix das betroffene Kriterium des
+Eltern-Vorgangs.
+${rules}
+${output} Je Befund Quellenbezug, konkrete Abweichung und betroffener Vorgang.
+${answer}

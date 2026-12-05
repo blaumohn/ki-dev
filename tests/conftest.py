@@ -53,7 +53,9 @@ def setup_check_off(request, monkeypatch):
     Viele Tests ersetzen den gelesenen Vorgang und haben kein bd."""
     if request.node.get_closest_marker("real_setup"):
         return
-    for name in ("check_setup", "check_lengths", "check_inputs"):
+    for name in (
+        "check_setup", "check_lengths", "check_inputs", "check_base",
+    ):
         monkeypatch.setattr(
             f"ki_dev.runner.cli.{name}", lambda *_: None
         )

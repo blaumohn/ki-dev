@@ -16,6 +16,7 @@ cat >>.ki-dev/profiles/default.toml <<'EOF'
 [[tests]]
 name = "test_palindrome"
 argv = ["python3", "test_palindrome.py"]
+base_check = false
 EOF
 BEAD2="$(bd create "shortest_palindrome_with_prefix() is missing" \
   --description "palindrome.py raises NotImplementedError" \

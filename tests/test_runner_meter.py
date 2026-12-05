@@ -182,11 +182,10 @@ def test_unavailable_context_stops_with_the_gap(tmp_path):
 def test_measurement_values(tmp_path):
     store = RunStore(tmp_path, "m")
     worker = _fake(context=85_000, used=92.0)
-    measured = Meter(store, {"review": worker}).measure("review")
-    assert measured == {
-        "role": "review",
-        "context": 85_000,
-        "quota_left": 8.0, "quota_delta": 0.0,
+    meter = Meter(store, {"review": worker}, lambda: 7)
+    assert meter.measure("review") == {
+        "role": "review", "measured_at": 7, "quota_resets_at": FAR,
+        "context": 85_000, "quota_left": 8.0, "quota_delta": 0.0,
         "quota_unmeasured": False,
         "calls": 0, "tokens": 0, "cost_usd": 0.0,
         "gaps": [],

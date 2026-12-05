@@ -79,6 +79,13 @@ class ReviewModel(RunModel):
     def reset_failed_corrections(self) -> None:
         self.data["failed_corrections"] = 0
 
+    def reset_review_counters(self) -> None:
+        """Zähler gelten je Phase (Kanten nach ``@next``)."""
+        self.data.update(
+            rounds=0, attempts=0, failed_corrections=0, fix_refs=[]
+        )
+        self.clear_write_authorization()
+
     def changes_refused(self) -> bool:
         return (
             self.data["failed_corrections"]

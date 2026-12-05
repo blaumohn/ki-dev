@@ -35,6 +35,7 @@ def _issue(title="Titel", parents=(), refs=("a.md#L1",)) -> BeadInput:
         design="Design",
         acceptance_criteria="1. AC\n2. [error] Fehlerfall",
         source_refs=list(refs),
+        model_tier="mittel",
         parent_context=tuple(parents),
     )
 

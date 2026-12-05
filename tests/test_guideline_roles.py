@@ -320,6 +320,7 @@ def test_edge_turn_selects_its_own_role(tmp_path, monkeypatch):
     issue = BeadInput(
         id="x-1", title="Titel", description="Text",
         source_refs=["a.md#L1-L2"],
+        model_tier="mittel",
     )
     rendering = Rendering(
         lambda: issue, flow, load_package_ops(flow),
@@ -356,14 +357,15 @@ def test_again_handoff_ends_with_again_block(
     from ki_dev.handoff.rendering import Rendering
     from ki_dev.ops.context.bead_input import BeadInput
 
-    write_guidelines(tmp_path)
-    monkeypatch.chdir(tmp_path)
     flow = _flow_with_edge_guidelines(phase)
+    write_guidelines(tmp_path, flow.phases)
+    monkeypatch.chdir(tmp_path)
     edge = flow.candidates(f"{phase}.correction", "done")[0]
     issue = BeadInput(
         id="x-1", title="Titel", description="Text",
         design="Entwurf", acceptance_criteria="1. [error] AC",
         source_refs=["a.md#L1-L2"],
+        model_tier="mittel",
     )
     rendering = Rendering(
         lambda: issue, flow, load_package_ops(flow),

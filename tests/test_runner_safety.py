@@ -232,3 +232,14 @@ def test_cache_reads_do_not_count_against_the_token_limit(
     else:
         assert result["status"] == "finished"
         assert len(review.prompts) == 1
+
+
+def test_reconcile_rejects_cost_beyond_float(tmp_path):
+    ledger = CallLedger(RunStore(tmp_path, "r"))
+    ledger.reserve("call-1", "worker", True, "claude-cli")
+    with pytest.raises(
+        SafetyStop, match="Ungueltiger Verbrauch: cost_usd",
+    ):
+        ledger.reconcile("call-1", {
+            "usage": {**USAGE, "cost_usd": 10**400},
+        })

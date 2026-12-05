@@ -26,8 +26,11 @@ Code-Einstiege. Verteile den aktuellen Auftrag auf die Bead-Felder.
 Der Block „Befehle in den Abnahmekriterien“ zeigt die Befunde der
 Startprüfung für den aktuellen Stand; behebe sie vor `done`.
 Speichere alle drei Felder im Bead, bevor du mit `done` antwortest.
-Gib zu große Vorgänge als begründeten Teilungsvorschlag zurück.
-Ein Teilungsvorschlag nennt den Wortlaut des Eltern-Abschnitts.
+Setze metadata.handoff.model_tier auf die kleinste tragende Stufe
+(klein, mittel, groß).
+Beachte Fehler von bd: Lehnt bd ein Feld ab, folge dem Hinweis, den bd
+ausgibt; nie nur kürzen. Zitiere die Meldung in feedback. Muss geteilt
+werden, antworte blocked.
 Bekommt ein Vorgang Kinder, steht in seinem
 metadata.handoff.parent_context Ziel und Idee, nicht leer,
 höchstens 200 Zeichen, nur was im Vorgang steht;

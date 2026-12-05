@@ -10,6 +10,7 @@ from ki_dev.flow_ops.review.answers import ReviewOps
 from ki_dev.runner import cli
 from tests.fake_bd_command import BdScript
 from tests.guideline_fixtures import write_guidelines
+from tests.test_flow_map_start import _add_cut_review
 from tests.test_runner_cli_package import profile, writing_mock
 from tests.test_runner_cli_package import project as project_fixture
 
@@ -102,10 +103,10 @@ def test_missing_limits_halt_before_first_call(
     tmp_path, project, monkeypatch, capsys, flow,
 ):
     bead = _store(project, limits=("description",))
-    err = _halted(
-        tmp_path, capsys, monkeypatch, profile(tmp_path, project), bead,
-        flow,
-    )
+    path = profile(tmp_path, project)
+    if flow == "materialize":
+        _add_cut_review(path)
+    err = _halted(tmp_path, capsys, monkeypatch, path, bead, flow)
     config = project / ".beads" / "config.yaml"
     for field in FIELDS[1:]:
         assert f"{config}: lint.max-chars.{field} fehlt" in err
@@ -242,10 +243,8 @@ def test_materialize_starts_with_too_long_field(
     # Der Katalogersatz der Fixture passt nur zum Bau-Ablauf.
     monkeypatch.setattr(ReviewOps, "catalog", _catalog)
     calls = writing_mock(monkeypatch)
-    code, out, err = _start(
-        tmp_path, capsys, profile(tmp_path, project), bead,
-        "materialize",
-    )
+    path = _add_cut_review(profile(tmp_path, project))
+    code, out, err = _start(tmp_path, capsys, path, bead, "materialize")
     assert calls, out + err
     assert "zu lang" not in err
 

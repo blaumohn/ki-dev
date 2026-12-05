@@ -44,7 +44,10 @@ def test_profile_is_toml_with_both_roles():
 
 def test_profile_runs_the_repository_tests():
     assert profile(SCRIPTS[0])["tests"] == [
-        {"name": "tests", "argv": ["python3", "tests.py"]},
+        {
+            "name": "tests", "argv": ["python3", "tests.py"],
+            "base_check": False,
+        },
     ]
 
 

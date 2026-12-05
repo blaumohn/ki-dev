@@ -175,6 +175,12 @@ _SCHEMA = {
             "uniqueItems": True,
             "items": _ID,
         },
+        "model_tiers": {
+            "type": "array",
+            "minItems": 1,
+            "uniqueItems": True,
+            "items": _TEXT,
+        },
         "state": {
             "type": "array",
             "minItems": 1,

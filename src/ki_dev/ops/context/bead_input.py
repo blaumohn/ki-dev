@@ -43,6 +43,7 @@ class BeadInput:
     design: object = None
     acceptance_criteria: object = None
     source_refs: object = None
+    model_tier: object = None
     parent_context: tuple[tuple[str, str | None], ...] = ()
     """Je Eltern-Vorgang (Wurzel → nah) ID und Abschnitt; ``None``:
     Feld fehlt."""
@@ -56,9 +57,6 @@ class BeadInputInvalidError(ValueError):
     def __init__(self, problems: tuple[str, ...]) -> None:
         super().__init__("; ".join(problems))
         self.problems = problems
-
-
-_SOURCE_REFS_PATH = "metadata.handoff.source_refs"
 
 
 # Gemeinsame Schema-Bausteine (Technikleitlinie: Draft202012Validator,
@@ -78,41 +76,59 @@ _BASE_PROPERTIES = {
 }
 _BASE_REQUIRED = ("id", "title", "description")
 
-_REFS_SCHEMA = {
-    "type": "object",
-    "required": ["handoff"],
-    "properties": {
-        "handoff": {
-            "type": "object",
-            "required": ["source_refs"],
-            "properties": {"source_refs": _SOURCE_REFS_SCHEMA},
-        },
-    },
+# Verlangbare Bead-Felder und ihr Schema, getrennt nach Ort: im Bead
+# selbst oder unter ``metadata.handoff`` (Reihenfolge der Ausgabe).
+_BEAD_SCHEMAS = {
+    "design": NONEMPTY_TEXT_SCHEMA,
+    "acceptance_criteria": NONEMPTY_TEXT_SCHEMA,
 }
-# Bead-Felder, die ein Ablauf je Übergabe verlangen kann
-# (``require`` am Zustand) und ihr Schema in der Bead-Eingabe.
-REQUIRABLE = {
-    "source_refs": ("metadata", _REFS_SCHEMA),
-    "design": ("design", NONEMPTY_TEXT_SCHEMA),
-    "acceptance_criteria": (
-        "acceptance_criteria",
-        NONEMPTY_TEXT_SCHEMA,
-    ),
+_HANDOFF_SCHEMAS = {
+    "source_refs": _SOURCE_REFS_SCHEMA,
+    "model_tier": NONEMPTY_TEXT_SCHEMA,
 }
+REQUIRABLE = frozenset({*_BEAD_SCHEMAS, *_HANDOFF_SCHEMAS})
+"""Bead-Felder, die ein Ablauf je Übergabe verlangen kann
+(``require`` am Zustand)."""
 
 
 @cache
-def _issue_schema(require: frozenset[str]) -> dict:
+def _issue_schema(
+    require: frozenset[str], model_tiers: tuple[str, ...]
+) -> dict:
     properties = dict(_BASE_PROPERTIES)
     required = list(_BASE_REQUIRED)
-    for name in sorted(require):
-        field, schema = REQUIRABLE[name]
-        properties[field] = schema
-        required.append(field)
+    for name in sorted(require & _BEAD_SCHEMAS.keys()):
+        properties[name] = _BEAD_SCHEMAS[name]
+        required.append(name)
+    if keys := require & _HANDOFF_SCHEMAS.keys():
+        properties["metadata"] = _metadata_schema(keys, model_tiers)
+        required.append("metadata")
     return {
         "type": "object",
         "required": required,
         "properties": properties,
+    }
+
+
+def _metadata_schema(
+    keys: frozenset[str], model_tiers: tuple[str, ...]
+) -> dict:
+    """Ein Schema für alle verlangten Schlüssel unter
+    ``metadata.handoff``; ``model_tiers`` begrenzt ``model_tier``."""
+    schemas = dict(_HANDOFF_SCHEMAS)
+    if model_tiers:
+        schemas["model_tier"] = {
+            **schemas["model_tier"], "enum": list(model_tiers),
+        }
+    handoff = {
+        "type": "object",
+        "required": sorted(keys),
+        "properties": {key: schemas[key] for key in sorted(keys)},
+    }
+    return {
+        "type": "object",
+        "required": ["handoff"],
+        "properties": {"handoff": handoff},
     }
 
 
@@ -135,17 +151,21 @@ def validate_bead_input(
     require: Iterable[str] = (),
     *,
     criteria: bool = False,
+    model_tiers: Collection[str] = (),
 ) -> tuple[str, ...]:
     """Formale Lücken als Feldpfade; leer heißt vollständig.
 
     ``require`` nennt die Bead-Felder, die der Ablauf für diese
     Übergabe verlangt (:data:`REQUIRABLE`); ``criteria`` prüft
     zusätzlich die Zerlegung der Abnahmekriterien (Übergabe mit dem
-    Baustein ``criteria``)."""
-    unknown = sorted(set(require) - set(REQUIRABLE))
+    Baustein ``criteria``); ``model_tiers`` sind die zulässigen
+    Modellstufen des Ablaufs (``Flow.model_tiers``)."""
+    require = frozenset(require)
+    unknown = sorted(require - REQUIRABLE)
     if unknown:
         raise ValueError(f"require: unbekannt {', '.join(unknown)}")
-    validator = Draft202012Validator(_issue_schema(frozenset(require)))
+    schema = _issue_schema(require, tuple(model_tiers))
+    validator = Draft202012Validator(schema)
     paths = {
         tuple(error.absolute_path)
         for error in validator.iter_errors(_issue_payload(issue))
@@ -189,25 +209,30 @@ def _issue_payload(issue: BeadInput) -> dict:
         "description": issue.description,
         "acceptance_criteria": issue.acceptance_criteria,
         "design": issue.design,
-        "metadata": {"handoff": {"source_refs": issue.source_refs}},
+        "metadata": {
+            "handoff": {
+                "source_refs": issue.source_refs,
+                "model_tier": issue.model_tier,
+            }
+        },
     }
 
 
-def _path_sort_key(path: tuple) -> tuple[int, int]:
+def _path_sort_key(path: tuple) -> tuple[int, int, int]:
     """Sortiert die rohen jsonschema-Pfade vor dem Formatieren:
-    zuerst nach Feld (Reihenfolge wie im bisherigen Vertrag), innerhalb
-    von source_refs zusätzlich nach Listenindex."""
+    zuerst nach Feld (Reihenfolge wie im bisherigen Vertrag), unter
+    ``metadata.handoff`` nach Schlüssel, in Listen nach Index."""
+    key = list(_HANDOFF_SCHEMAS).index(path[2]) if len(path) > 2 else -1
     index = path[3] if len(path) > 3 else -1
-    return (_FIELD_RANK[path[0]], index)
+    return (_FIELD_RANK[path[0]], key, index)
 
 
 def _field_path(path: tuple) -> str:
-    """jsonschema-Fehlerpfad in den bisherigen Feldpfad übersetzen."""
-    if path[:3] == ("metadata", "handoff", "source_refs"):
-        if len(path) == 3:
-            return _SOURCE_REFS_PATH
-        return f"{_SOURCE_REFS_PATH}[{path[3]}]"
-    return str(path[0])
+    """jsonschema-Fehlerpfad in den Feldpfad übersetzen."""
+    if len(path) < 3:
+        return str(path[0])
+    name = ".".join(path[:3])
+    return name if len(path) == 3 else f"{name}[{path[3]}]"
 
 
 def criterion_line(issue: BeadInput) -> str:

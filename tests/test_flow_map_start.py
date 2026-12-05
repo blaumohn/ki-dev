@@ -31,6 +31,7 @@ def _issue(source_refs):
         design="Kartieren",
         acceptance_criteria="1. Karte mit Fundstelle",
         source_refs=source_refs,
+        model_tier="mittel",
     )
 
 
@@ -66,11 +67,15 @@ def _profile(tmp_path, project) -> Path:
 
 
 def _start(tmp_path, project, name):
+    profile = (
+        _materialize_profile(tmp_path, project, [PASS])
+        if name == "materialize" else _profile(tmp_path, project)
+    )
     return CliRunner().invoke(
         cli.commands(load_flow(name), tmp_path / "flow.toml"),
         [
             "start", "x-1",
-            "--profile", str(_profile(tmp_path, project)),
+            "--profile", str(profile),
             "--run-id", "planung",
             "--runs-dir", str(tmp_path / "runs"),
         ],
@@ -134,12 +139,24 @@ def _materialize_profile(tmp_path, project, reviews) -> Path:
     source = path.read_text(encoding="utf-8")
     answers = json.dumps([json.dumps(item) for item in reviews])
     source = source.replace(
-        'answers = ["{}"]', 'answers = ["{}", "{}"]'
+        'answers = ["{}"]', 'answers = ["{}", "{}", "{}"]'
     ).replace(
         "answers = " + json.dumps([json.dumps(PASS)]),
         f"answers = {answers}",
     )
     path.write_text(source, encoding="utf-8")
+    return _add_cut_review(path)
+
+
+def _add_cut_review(path: Path) -> Path:
+    """Pflicht: materialize verlangt im Profil ``[cut_review]``. Erst
+    nach dem Ersetzen der Antworten anhängen; die Rolle besteht."""
+    with path.open("a", encoding="utf-8") as profile:
+        profile.write(
+            '[cut_review]\nexecutor = "mock"\nanswers = '
+            + json.dumps([json.dumps(PASS)])
+            + "\n"
+        )
     return path
 
 
@@ -169,6 +186,7 @@ def _written(tmp_path, *, complete=True):
             return BeadInput(
                 id="x-1", title="Planung", description="Notizen",
                 source_refs=["notizen.md:1"],
+                model_tier="mittel",
             )
         if turns == 1:
             return _issue(["notizen.md:1"])
@@ -269,6 +287,7 @@ def _criteria_by_worker_turn(tmp_path, by_turn):
             id="x-1", title="Planung", description="Notizen",
             design="Kartieren", acceptance_criteria=criteria,
             source_refs=["notizen.md:1"],
+            model_tier="mittel",
         )
     return read
 
@@ -276,9 +295,9 @@ def _criteria_by_worker_turn(tmp_path, by_turn):
 def _run_materialize(tmp_path, project, reviews, workers):
     path = _materialize_profile(tmp_path, project, reviews)
     source = path.read_text(encoding="utf-8").replace(
-        'answers = ["{}", "{}"]',
+        'answers = ["{}", "{}", "{}"]',
         "answers = " + json.dumps(["{}"] * workers),
-    )
+    ) + "[limits]\nmax_agent_calls = 8\n"  # zwei Phasen
     path.write_text(source, encoding="utf-8")
     result = CliRunner().invoke(
         cli.commands(load_flow("materialize"), tmp_path / "flow.toml"),
@@ -299,10 +318,10 @@ def test_fix_binds_to_criteria_written_by_worker(
         tmp_path, [None, THREE],
     ))
     document = _run_materialize(
-        tmp_path, project, [_fix("AC2"), PASS], workers=2,
+        tmp_path, project, [_fix("AC2"), PASS], workers=3,
     )
     assert document["status"] == "finished"
-    assert _worker_turns(tmp_path) == 2
+    assert _worker_turns(tmp_path) == 3
     assert len(_review_handoffs(tmp_path)) == 2
 
 
@@ -313,10 +332,10 @@ def test_fix_binds_to_criteria_added_in_correction(
         tmp_path, [None, THREE, FOUR],
     ))
     document = _run_materialize(
-        tmp_path, project, [_fix("AC2"), _fix("AC4"), PASS], workers=3,
+        tmp_path, project, [_fix("AC2"), _fix("AC4"), PASS], workers=4,
     )
     assert document["status"] == "finished"
-    assert _worker_turns(tmp_path) == 3
+    assert _worker_turns(tmp_path) == 4
     assert len(_review_handoffs(tmp_path)) == 3
 
 
@@ -336,10 +355,10 @@ def test_fix_binds_to_rendered_issue_after_later_change(
 
     monkeypatch.setattr(cli, "read_issue", read)
     document = _run_materialize(
-        tmp_path, project, [_fix("AC2"), PASS], workers=2,
+        tmp_path, project, [_fix("AC2"), PASS], workers=3,
     )
     assert document["status"] == "finished"
-    assert _worker_turns(tmp_path) == 2
+    assert _worker_turns(tmp_path) == 3
 
 
 def test_fix_on_missing_criterion_goes_to_decision(

@@ -10,6 +10,7 @@ from ki_dev.adapter.executors.contract import TurnResult, TurnStatus
 from ki_dev.flow.binding import validate
 from ki_dev.run_store import RunStore, RunStoreError
 from ki_dev.runner import call_usage
+from ki_dev.runner.call_records import load_result, load_start
 from ki_dev.runner.limits import limit_reasons
 from ki_dev.runner.safety import (
     SafetyLimits,
@@ -101,11 +102,11 @@ class CallLedger:
         operations = {}
         groups = {}
         for path in starts:
-            start = self.store._load_json(path)
+            call_id = path.name.removesuffix("-start.json")
+            start = load_start(self.store, call_id)
             if include_groups and (group := start.get("group")):
                 operation = start["operation"]
                 groups[operation] = group
-                call_id = path.name.removesuffix("-start.json")
                 operations[call_id] = operation
             result_path = path.with_name(
                 path.name.replace("-start.json", "-result.json")
@@ -116,7 +117,7 @@ class CallLedger:
                     "Verbrauch eines begonnenen Aufrufs ist ungeklaert"
                 )
                 continue
-            result = self.store._load_json(result_path)
+            result = load_result(self.store, call_id)
             if started(result):
                 calls += 1
             usage = result.get("usage")
@@ -280,9 +281,7 @@ class CallLedger:
         return call_usage.is_claude(self.store, call_id)
 
     def reconcile(self, call_id: str, artifact: object) -> None:
-        start = self.store._load_json(
-            self.store.run_dir / "calls" / f"{call_id}-start.json"
-        )
+        start = load_start(self.store, call_id)
         if not start["metered"]:
             self.finish(call_id, None, None)
             return
@@ -315,9 +314,7 @@ class CallLedger:
         """Abgebrochenen Aufruf ohne Änderung abschließen: ungemessen
         ohne Buchung, ``claude-cli`` mit der Obergrenze ``bound_usd``
         (die CLI hält sie je Aufruf ein); sonst bleibt die Lücke."""
-        start = self.store._load_json(
-            self.store.run_dir / "calls" / f"{call_id}-start.json"
-        )
+        start = load_start(self.store, call_id)
         if not start["metered"]:
             self.finish(call_id, None, None)
             return

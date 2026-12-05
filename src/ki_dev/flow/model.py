@@ -49,6 +49,7 @@ from ki_dev.flow.statechart import (
     table_of,
 )
 from ki_dev.flow.templates import SHIPPED
+from ki_dev.flow.transitions_parse import _transition, _transitions
 from ki_dev.flow.validation import (
     _check_relations,
     reaching_final,
@@ -288,6 +289,7 @@ def _flow(
             for name, item in table.get("review_question", {}).items()
         },
         criteria_markers=tuple(table.get("criteria_markers", ())),
+        model_tiers=tuple(table.get("model_tiers", ())),
         templates=table.get("templates", table["name"]),
         ops=table.get("ops"),
         root=root,
@@ -361,40 +363,3 @@ def _operation(item: dict, roles: dict, where: str) -> Operation:
         None if "questions" not in item else tuple(item["questions"]),
         item.get("assignment"),
     )
-
-
-def _transitions(item: dict) -> tuple[Transition, ...]:
-    """``source`` als Liste ist dieselbe Kante aus mehreren Zuständen
-    (flache Form eines gemeinsamen Elternzustands in SCXML)."""
-    sources = (
-        item["source"]
-        if isinstance(item["source"], list)
-        else [item["source"]]
-    )
-    return tuple(_transition(item, source) for source in sources)
-
-
-def _transition(item: dict, source: str) -> Transition:
-    return Transition(
-        source=source,
-        event=item["event"],
-        target=item["target"],
-        cond=tuple(item.get("cond", ())),
-        actions=tuple(item.get("actions", ())),
-        escalation=item.get("escalation"),
-        hint=item.get("hint"),
-        turn=_edge_turn(item),
-        inputs=inputs_of(item),
-    )
-
-
-def _edge_turn(item: dict) -> Turn | None:
-    if "template" not in item:
-        return None
-    return Turn(
-        item["template"],
-        tuple(use["use"] for use in item.get("context", ())),
-        item.get("turn_key"),
-    )
-
-

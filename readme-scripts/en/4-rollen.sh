@@ -34,6 +34,8 @@ effort = "low"
 [[tests]]                       # the repo's tests; the flow runs them
 name = "tests"
 argv = ["python3", "tests.py"]
+base_check = false              # default true; false if the task
+                                # is to turn the check green
 
   # Optional [[prepare]] with argv = ["npm", "ci"]: build preparation in
   # the container before the first agent call. Requires [container], runs
@@ -63,6 +65,12 @@ EOF
 # - `executor` can be swapped per role; available are `claude`,
 #   `codex` (no longer maintained), `openai-http`, `manual`, `inbox`
 #   and `mock`.
+# - Every role of the flow needs a section; `materialize` additionally
+#   requires `[cut_review]` (review of the cut, read-only, its own
+#   session). Without it the start halts with `cut_review: required`
+#   and does not take over `[review]`.
 # - `max_agent_calls` limits the agent calls of the whole run,
-#   including retries after empty or invalid answers (default 6).
-#   Per-call limits (time, cost, quota) have defaults.
+#   including retries after empty or invalid answers. Without a value
+#   the default is 6 per phase of the flow; a value in the profile
+#   applies to the whole run. Per-call limits (time, cost, quota) have
+#   defaults.

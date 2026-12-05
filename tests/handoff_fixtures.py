@@ -18,7 +18,12 @@ FULL = {
     "acceptance_criteria": "1. [error] AC",
     "notes": "GEHEIME NOTIZ",
     "comments": [{"text": "GEHEIMER KOMMENTAR"}],
-    "metadata": {"handoff": {"source_refs": ["a.md#L1-L2", "bd:k"]}},
+    "metadata": {
+        "handoff": {
+            "source_refs": ["a.md#L1-L2", "bd:k"],
+            "model_tier": "mittel",
+        }
+    },
 }
 SMOKE_CHECKS = '[{name = "smoke", argv = ["true"], timeout_s = 10}]'
 

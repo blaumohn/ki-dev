@@ -159,7 +159,7 @@ def test_pending_quota_measurement_allows_the_call(tmp_path):
 def test_min_remaining_percent_boundary_values_valid(percent):
     limits = resolve(
         {"run": {"min_remaining_percent": percent}}, (), {},
-        EMPTY_FLOW_SCHEMA,
+        EMPTY_FLOW_SCHEMA, phases=1,
     )
     assert limits["run"]["min_remaining_percent"] == percent
 
@@ -169,7 +169,7 @@ def test_min_remaining_percent_outside_range_rejected(percent):
     with pytest.raises(BindingError, match="min_remaining_percent"):
         resolve(
             {"run": {"min_remaining_percent": percent}}, (), {},
-            EMPTY_FLOW_SCHEMA,
+            EMPTY_FLOW_SCHEMA, phases=1,
         )
 
 

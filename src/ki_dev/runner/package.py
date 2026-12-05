@@ -32,7 +32,7 @@ from ki_dev.runner.handoff import (
     answered_by,
 )
 from ki_dev.runner.limits import resolve
-from ki_dev.runner.package_store import PackageStore
+from ki_dev.runner.package_store import PackageStore, require_new
 from ki_dev.runner.pre_turn import turn_blocker
 from ki_dev.runner.protocol import (
     RUN_DOC,
@@ -43,6 +43,7 @@ from ki_dev.runner.protocol import (
     TurnFailed,
     compose,
 )
+from ki_dev.runner.quota_wait import DRIVEN, wait_out
 from ki_dev.runner.record_contract import ARTIFACT_SCHEMA
 from ki_dev.runner.session_handoff import RESUMABLE
 
@@ -84,6 +85,8 @@ class PackageRunner(PackageStore):
                 + ", ".join(sorted(used - bound))
             )
         self.flow, self.operations, self.store = flow, operations, store
+        # Ein Ablauf ohne [[phase]] (eigenes [statechart]): eine Phase.
+        self.phases = max(1, len(flow.phases))
         self.resources = resources
         self.turns = turns
         self.effects = Effects(
@@ -142,10 +145,8 @@ class PackageRunner(PackageStore):
     ) -> dict:
         """Neuer Lauf; ``again`` beginnt ausdrücklich neu."""
         limits = resolve(
-            limits or {},
-            self.roles,
-            self.flow_limits,
-            self.flow_limits_schema,
+            limits or {}, self.roles, self.flow_limits,
+            self.flow_limits_schema, phases=self.phases,
         )
         with self.store.acquire_writer():
             if not again:
@@ -255,10 +256,13 @@ class PackageRunner(PackageStore):
             return self._drive_scoped()
 
     def _drive_scoped(self) -> dict:
-        while self.status == "running":
+        while self.status in DRIVEN:
             if self.revision >= self.model.limits["run"]["max_steps"]:
                 raise RunStoreError("Technische Schrittgrenze erreicht")
-            self._step()
+            if self.status == "quota_waiting":
+                wait_out(self.model.quota_wait, self._send)
+            else:
+                self._step()
             self._save()
         self._write_halt_note()
         pending = self.model.pending
@@ -394,13 +398,3 @@ class PackageRunner(PackageStore):
     def _failure(self, event: str) -> None:
         self._send("failed")
         self._send(event)
-
-
-def require_new(store: RunStore) -> None:
-    """Einen Datensatz unter der Lauf-ID ablehnen."""
-    if store.load_record() is not None:
-        raise RunStoreError(
-            f"Lauf {store.run_id} existiert bereits unter "
-            f"{store.root}; status und resume zeigen und "
-            "setzen ihn fort, eine andere Lauf-ID beginnt neu"
-        )

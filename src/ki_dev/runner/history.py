@@ -27,6 +27,7 @@ from ki_dev.runner.history_format import (
     _wrapped,
 )
 from ki_dev.runner.pre_turn import retry_blocker
+from ki_dev.runner.quota_wait import DRIVEN
 from ki_dev.runner.record_contract import RECORD_SCHEMA
 from ki_dev.runner.session_handoff import answer_commands, next_command
 
@@ -83,9 +84,9 @@ def status_document(store: RunStore) -> dict:
         )
         if retry:
             hints.pop("commands", None)
-    if status == "running" and not store.writer_active():
+    if status in DRIVEN and not store.writer_active():
         # Prozess endete ohne Halt (Strg-C, kill, Absturz): Der
-        # Datensatz bleibt running, nur das Statusdokument leitet ab.
+        # Datensatz bleibt stehen, nur das Statusdokument leitet ab.
         status = "aborted"
         reason = (
             f"Prozess ohne Halt beendet; resume setzt am Zustand "
