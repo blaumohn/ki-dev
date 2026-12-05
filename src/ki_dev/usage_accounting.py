@@ -7,9 +7,9 @@ of adding to it.
 """
 from __future__ import annotations
 
-import math
 from dataclasses import asdict, dataclass, replace
 from enum import StrEnum
+from sys import float_info
 
 from jsonschema import Draft202012Validator
 
@@ -101,6 +101,10 @@ class UsageAttribution:
         ))
 
 
+def is_finite_number(value: object) -> bool:
+    return type(value) in (int, float) and abs(value) <= float_info.max
+
+
 def project_event(event: UsageEvent) -> dict:
     # detail is deliberately omitted: diagnostics must not persist
     # raw text.
@@ -119,9 +123,7 @@ def project_event(event: UsageEvent) -> dict:
     }
     for key in ("event_time", "observed_at"):
         value = getattr(event, key)
-        if value is not None and (
-            type(value) not in (float, int) or not math.isfinite(value)
-        ):
+        if value is not None and not is_finite_number(value):
             raise ValueError("invalid usage timestamp")
         result[key] = value
     result.update(

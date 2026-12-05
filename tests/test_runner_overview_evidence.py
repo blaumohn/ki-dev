@@ -3,6 +3,7 @@ Läufe, deren Nachweise danach gezielt verändert werden."""
 
 import errno
 import json
+import sys
 
 import pytest
 
@@ -11,6 +12,9 @@ from ki_dev.run_store import RunStore
 from ki_dev.runner.call_ledger import CallLedger
 from ki_dev.runner.call_proof import unstarted_blocker
 from ki_dev.runner.call_records import load_result, load_start
+from ki_dev.runner.pre_turn import retry_blocker
+from ki_dev.usage import CounterScope, UsageEvent, UsageStatus
+from ki_dev.usage_accounting import is_finite_number, project_event
 from tests.test_call_order import (
     SESSION,
     attribution,
@@ -26,6 +30,7 @@ from tests.test_runner_overview import (
     _finished,
     _rewrite,
 )
+from tests.test_runner_pre_turn import _files
 
 CALL = "op-00000090-aaaa"
 OTHER = "op-00000090-bbbb"
@@ -139,6 +144,12 @@ def _usage_without_event(store):
         _change(START, lambda v: v.update(group="g", operation=[])),
         f"{START}: operation (type)",
     ),
+    (
+        _change(START, lambda v: (
+            v.update(group="g"), v.pop("operation"),
+        )),
+        f"{START}: operation (required)",
+    ),
     (_usage_without_event, f"usage/{CALL}/"),
     (_replace(START, NOT_UTF8), f"{CALL}-start.json"),
     (_replace(RESULT, NOT_UTF8), f"{CALL}-result.json"),
@@ -217,6 +228,106 @@ def test_invalid_usage_content_stays_a_gap(tmp_path, monkeypatch):
     assert document["unreadable"] == []
 
 
+def test_cost_beyond_float_stays_a_gap(tmp_path, monkeypatch):
+    _damaged_run(
+        tmp_path, monkeypatch,
+        _change(RESULT, lambda v: v["usage"].update(cost_usd=10**400)),
+    )
+    document = _document(tmp_path)
+    rows = {row["repo"]: row for row in document["runs"]}
+    assert rows["repo-b"]["cost_complete"] is False
+    assert document["unreadable"] == []
+
+
+def _break_json(store, name):
+    """``name`` im Laufordner mit ungültigem JSON schreiben."""
+    path = store.run_dir / name
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_bytes(b"{")
+
+
+@pytest.mark.parametrize("name", [START, f"usage/{CALL}/000001.json"])
+def test_invalid_json_names_file_without_run_dir(
+    tmp_path, monkeypatch, name,
+):
+    store = _damaged_run(
+        tmp_path, monkeypatch, lambda s: _break_json(s, name),
+    )
+    message = _broken_message(tmp_path)
+    assert name in message
+    assert str(store.run_dir) not in message
+
+
+def test_start_failed_run_with_invalid_usage_json(
+    tmp_path, monkeypatch,
+):
+    def failed(base, project, patch):
+        halted(base, project, patch, probe_ok=False)
+        store, pending, _ = _files(base)
+        name = f"usage/{pending['call_id']}/000001.json"
+        _break_json(store, name)
+
+    _build(tmp_path, monkeypatch, "repo-a", _finished)
+    store = _build(tmp_path, monkeypatch, "repo-b", failed)
+    record = store.load_record()
+    assert record["status"] == "start_failed"
+    call_id = record["pending"]["call_id"]
+    reason = f"Verbrauchsbeleg usage/{call_id} vorhanden"
+    assert retry_blocker(
+        store, status=record["status"], pending=record["pending"],
+        line=record["line"],
+    ) == reason
+    assert unstarted_blocker(
+        store, call_id, record["pending"]["id"],
+    ) == reason
+    message = _broken_message(tmp_path)
+    assert f"usage/{call_id}/000001.json" in message
+    assert str(store.run_dir) not in message
+
+
+def test_usage_files_match_loaded_usage(tmp_path):
+    ledger = ledger_for(tmp_path)
+    ledger.reserve(CALL, "op-00000090", True, "claude-cli")
+    for source in ("eins", "zwei", "drei"):
+        ledger.record_usage(CALL, UsageEvent(
+            UsageStatus.UNAVAILABLE, "claude", source,
+            CounterScope.CALL_TOTAL, session_id=SESSION,
+        ), source, summary=True)
+    ledger.reconcile(CALL, {"usage": {
+        "input_tokens": 1, "output_tokens": 1,
+        "cache_read_input_tokens": 0,
+        "cache_creation_input_tokens": 0, "cost_usd": 0.5,
+    }})
+    files = ledger.store.usage_files(CALL)
+    assert len(files) == 3
+    assert files == sorted(files)
+    assert [json.loads(path.read_text()) for path in files] == (
+        ledger.store.load_usage(CALL)
+    )
+
+
+@pytest.mark.parametrize("value", [0, sys.float_info.max])
+def test_finite_number_accepts_limits(value):
+    assert is_finite_number(value) is True
+
+
+@pytest.mark.parametrize("value", [
+    float("nan"), float("inf"), float("-inf"), 10**400, -(10**400),
+    True, "1",
+])
+def test_finite_number_rejects(value):
+    assert is_finite_number(value) is False
+
+
+def test_event_time_beyond_float_is_invalid():
+    event = UsageEvent(
+        UsageStatus.UNAVAILABLE, "claude", "quelle",
+        CounterScope.CALL_TOTAL, event_time=10**400,
+    )
+    with pytest.raises(ValueError, match="invalid usage timestamp"):
+        project_event(event)
+
+
 def test_start_without_seq_stays_readable(tmp_path, monkeypatch):
     store = _damaged_run(
         tmp_path, monkeypatch, _change(START, lambda v: v.pop("seq")),
@@ -234,7 +345,7 @@ def test_start_without_seq_stays_readable(tmp_path, monkeypatch):
 ])
 @pytest.mark.parametrize(("content", "problem"), [
     (b"{", ": kein gültiges JSON"),
-    (NOT_UTF8, ": kein gültiges JSON"),
+    (NOT_UTF8, ": ungültige Kodierung"),
     (b"[]", ": Feld $ ungültig"),
     (None, " fehlt"),
 ])

@@ -5,6 +5,8 @@ from __future__ import annotations
 import math
 from dataclasses import dataclass
 
+from ki_dev.usage_accounting import is_finite_number
+
 
 @dataclass(frozen=True)
 class SafetyLimits:
@@ -81,9 +83,5 @@ def validate_usage(usage: object) -> None:
             raise SafetyStop(f"Ungueltiger Verbrauch: {key}")
     if "cost_usd" in usage:
         value = usage["cost_usd"]
-        if (
-            type(value) not in (int, float)
-            or not math.isfinite(value)
-            or value < 0
-        ):
+        if not is_finite_number(value) or value < 0:
             raise SafetyStop("Ungueltiger Verbrauch: cost_usd")

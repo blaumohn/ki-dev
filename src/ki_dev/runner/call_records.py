@@ -12,7 +12,6 @@ und ``started``: Ob sie belegen, dass kein Turn begann, prüft
 
 from __future__ import annotations
 
-import sys
 from dataclasses import MISSING, fields
 
 from ki_dev.flow.binding import BindingError, validate
@@ -21,6 +20,7 @@ from ki_dev.usage_accounting import (
     METADATA_TEXT,
     UsageAttribution,
     UsagePurpose,
+    is_finite_number,
 )
 
 _NAME = {"type": "string", "pattern": r"\S"}
@@ -47,10 +47,12 @@ _ATTRIBUTION = {
 _START = {
     "type": "object",
     "required": ["metered"],
-    "dependentRequired": {"group": ["operation"]},
     # Mit ``group`` ist ``operation`` ein Schlüssel der Gruppensummen.
     "if": {"required": ["group"]},
-    "then": {"properties": {"operation": _KEY}},
+    "then": {
+        "required": ["operation"],
+        "properties": {"operation": _KEY},
+    },
     "properties": {
         # Fehlt nur in Altdatensätzen.
         "seq": {"type": "integer", "minimum": 1},
@@ -97,8 +99,21 @@ def load_result(store: RunStore, call_id: str) -> dict:
     return result
 
 
+def read_record(store: RunStore, name: str) -> object:
+    """Nachweis oder Beleg ``name`` relativ zum Laufordner lesen;
+    ``RunStoreError`` nennt nur ``name`` und behält die Ursache."""
+    try:
+        return store._load_json(store.run_dir / name)
+    except RunStoreError as exc:
+        missing = isinstance(exc.__cause__, FileNotFoundError)
+        problem = "Laufnachweis fehlt" if missing else (
+            "ungueltiger Laufnachweis"
+        )
+        raise RunStoreError(f"{problem}: {name}") from exc.__cause__
+
+
 def _load(store: RunStore, name: str, schema: dict) -> dict:
-    document = store._load_json(store.run_dir / name)
+    document = read_record(store, name)
     try:
         validate(document, schema, name, property_paths=True)
     except BindingError as exc:
@@ -119,7 +134,5 @@ def _check_finite_amounts(name: str, result: dict) -> None:
         ),
     }
     for field, value in amounts.items():
-        # Der Vergleich scheitert auch bei ``NaN`` und bei ganzen
-        # Zahlen jenseits von ``float``.
-        if value is not None and not value <= sys.float_info.max:
+        if value is not None and not is_finite_number(value):
             raise RecordViolation(name, field, "finite")

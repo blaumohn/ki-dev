@@ -7,7 +7,11 @@ from pathlib import Path
 
 from ki_dev.codex_usage import attach_codex_baseline
 from ki_dev.run_store import RunStore, RunStoreError
-from ki_dev.runner.call_records import load_result, load_start
+from ki_dev.runner.call_records import (
+    load_result,
+    load_start,
+    read_record,
+)
 from ki_dev.runner.safety import SafetyStop, validate_usage
 from ki_dev.usage import CounterScope, UsageEvent
 from ki_dev.usage_accounting import (
@@ -191,16 +195,15 @@ def load_report(
 
 def _load_records(store: RunStore, call_id: str) -> list[dict]:
     """Verbrauchsbelege des Aufrufs, vor der Auswertung geprüft."""
-    directory = store.run_dir / "usage" / call_id
     records = []
-    for path in sorted(directory.glob("*.json")):
-        record = store._load_json(path)
+    for path in store.usage_files(call_id):
+        name = f"usage/{call_id}/{path.name}"
+        record = read_record(store, name)
         try:
             validate_usage_observation(record)
         except ValueError as exc:
             raise RunStoreError(
-                "ungueltiger Laufnachweis "
-                f"usage/{call_id}/{path.name}: {exc}"
+                f"ungueltiger Laufnachweis {name}: {exc}"
             ) from None
         records.append(record)
     return records

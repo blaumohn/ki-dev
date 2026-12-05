@@ -34,17 +34,14 @@ def unstarted_blocker(
             problem = f"Feld {exc.field} ungültig"
             return f"{_label(call_id, suffix)}: {problem}"
         except RunStoreError as exc:
-            # Roh gelesen: Die Datei fehlt oder ist kein JSON.
-            if isinstance(exc.__cause__, FileNotFoundError):
-                return f"{_label(call_id, suffix)} fehlt"
-            return f"{_label(call_id, suffix)}: kein gültiges JSON"
+            return f"{_label(call_id, suffix)}{_read_problem(exc)}"
         field = _unproven_field(suffix, document)
         if field is not None:
             return f"{_label(call_id, suffix)}: Feld {field} ungültig"
         documents[suffix] = document
     if documents["start"]["operation"] != operation:
         return f"{_label(call_id, 'start')}: fremde Operation"
-    if store.load_usage(call_id):
+    if store.usage_files(call_id):
         return f"Verbrauchsbeleg usage/{call_id} vorhanden"
     return None
 
@@ -52,6 +49,16 @@ def unstarted_blocker(
 def _label(call_id: str, suffix: str) -> str:
     """Nachweis im Grund: Art und Datei relativ zum Laufordner."""
     return f"{_KIND[suffix]} calls/{call_id}-{suffix}.json"
+
+
+def _read_problem(error: RunStoreError) -> str:
+    """Roh gelesen: Die Datei fehlt, ist falsch kodiert oder kein
+    JSON."""
+    if isinstance(error.__cause__, FileNotFoundError):
+        return " fehlt"
+    if isinstance(error.__cause__, UnicodeDecodeError):
+        return ": ungültige Kodierung"
+    return ": kein gültiges JSON"
 
 
 def _unproven_field(suffix: str, document: dict) -> str | None:

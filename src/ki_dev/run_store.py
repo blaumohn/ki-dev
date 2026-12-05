@@ -292,21 +292,19 @@ class RunStore:
         return self.run_dir / "sessions" / f"{role}.json"
 
     def write_usage(self, call_id: str, value: dict) -> None:
-        if (
-            not call_id
-            or Path(call_id).name != call_id
-            or call_id in {".", ".."}
-        ):
+        if (not call_id or Path(call_id).name != call_id
+                or call_id in {".", ".."}):
             raise RunStoreError("ungueltiger Aufrufbezug")
         digest = hashlib.sha256(_canonical_json(value)).hexdigest()
         self._write_once(
             self.run_dir / "usage" / call_id / f"{digest}.json", value
         )
 
+    def usage_files(self, call_id: str) -> list[Path]:
+        return sorted((self.run_dir / "usage" / call_id).glob("*.json"))
+
     def load_usage(self, call_id: str) -> list[dict]:
-        return [self._load_json(path) for path in sorted(
-            (self.run_dir / "usage" / call_id).glob("*.json")
-        )]
+        return [self._load_json(p) for p in self.usage_files(call_id)]
 
     def _write_once(self, path: Path, value: object) -> None:
         self._write_bytes_once(path, _canonical_json(value))
