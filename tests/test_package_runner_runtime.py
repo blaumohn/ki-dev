@@ -19,7 +19,7 @@ def test_fake_e2e_changes_then_pass_reaches_finished(tmp_path):
     result = run.start({})
 
     assert result["status"] == result["state"] == "finished"
-    assert result["data"]["rounds"] == 1
+    assert result["data"]["rounds"] == 0
     assert len(worker.prompts) == len(reviewer.prompts) == 2
     assert [edge.event for edge in result["path"]] == [
         "PASS", "frozen", "history_finalized", "final_ok",
@@ -109,7 +109,7 @@ def test_empty_correction_with_run_result_goes_back_to_review(
 ):
     base = project(tmp_path)
     monkeypatch.chdir(tmp_path)
-    calls = []
+    calls, counted = [], []
 
     def turns(handoff):
         calls.append(handoff.state)
@@ -118,6 +118,9 @@ def test_empty_correction_with_run_result_goes_back_to_review(
             if committed:
                 git(tmp_path, "commit", "-qam", "result")
         elif handoff.state == "implement.review":
+            counted.append(
+                (handoff.data["rounds"], handoff.data["attempts"])
+            )
             event = "fix" if calls.count(handoff.state) == 1 else "PASS"
             return {"event": event, "update": {}}
         return {"event": "done", "update": {
@@ -131,8 +134,8 @@ def test_empty_correction_with_run_result_goes_back_to_review(
         "implement", "implement.review", "implement.correction",
         "implement.review",
     ]
-    assert result["data"]["rounds"] == 1
-    assert result["data"]["attempts"] == 2
+    assert counted == [(0, 1), (1, 2)]
+    assert result["data"]["rounds"] == result["data"]["attempts"] == 0
     assert result["data"]["feedback"] == "Ergebnis liegt bereits vor"
     assert result["data"]["finding"] is None
     assert result["data"]["facts"] == ["full_checks"]

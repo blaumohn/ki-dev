@@ -227,6 +227,7 @@ operation = [{ do = "integrate", failure = "finalization_error" }]
 source = "integrate"
 event = "integrated"
 target = "@next"
+actions = ["reset_review_counters"]
 
 [[pattern.write_review_preflight_finalize.transition]]
 source = "integrate"

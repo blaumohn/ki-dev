@@ -1,6 +1,6 @@
 """Herkunft von Mustereingaben und aufgelöste Zustandsnamen."""
 
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from typing import cast
 
 NEXT = "@next"
@@ -8,6 +8,23 @@ NEXT = "@next"
 
 class PatternError(ValueError):
     """Muster oder Phase verletzen die Namensregeln (Programmfehler)."""
+
+
+def _check_next(
+    phases: Sequence[Mapping[str, object]],
+    states: Sequence[Mapping[str, object]],
+    where: str,
+) -> None:
+    """Ein vorhandenes ``next`` nennt eine Phase oder einen Zustand auf
+    oberster Ebene (Ablauf und eingebundener Katalog)."""
+    known = {item["id"] for item in (*phases, *states)}
+    for index, phase in enumerate(phases):
+        if "next" in phase and phase["next"] not in known:
+            raise PatternError(
+                f"{where}: phase.{index} ({phase['id']}).next: "
+                f"{phase['next']} ist weder Phase noch Zustand des "
+                "Ablaufs"
+            )
 
 
 def _state_id(phase_id: str, local: str, entry: str) -> str:

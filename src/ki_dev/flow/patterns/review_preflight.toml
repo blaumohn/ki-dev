@@ -109,7 +109,7 @@ hint = "Schreibversuche ausgeschöpft; der Mensch entscheidet"
 
 [[pattern.write_review_preflight.transition]]
 source = "review"
-actions = ["note_verdict"]
+actions = ["note_verdict", "reset_review_counters"]
 event = "PASS"
 cond = ["full_checks"]
 input = { facts = "preflight" }

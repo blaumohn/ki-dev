@@ -330,11 +330,13 @@ def test_review_limits_stop_before_fourth_write(
 def test_human_can_correct_at_both_limits_and_answer_halt(tmp_path):
     from ki_dev.runner.protocol import AwaitingAnswer
 
-    calls = []
+    calls, counted = [], []
     events = iter(["correct", "done", "PASS"])
 
     def turns(handoff):
         calls.append(handoff.state)
+        data = handoff.data
+        counted.append((data["rounds"], data["attempts"]))
         if len(calls) == 1:
             return {"event": "fix", "update": {}}
         if handoff.state == "implement.decision" and len(calls) == 2:
@@ -352,8 +354,8 @@ def test_human_can_correct_at_both_limits_and_answer_halt(tmp_path):
     assert calls == ["implement.review", "implement.decision"]
     result = review_runner(tmp_path, turns).resume()
     assert result["status"] == "finished"
-    assert result["data"]["rounds"] == 3
-    assert result["data"]["attempts"] == 4
+    assert counted[calls.index("implement.correction")] == (3, 4)
+    assert result["data"]["rounds"] == result["data"]["attempts"] == 0
     assert calls.count("implement.correction") == 1
 
 

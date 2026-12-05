@@ -51,6 +51,7 @@ actions = [
   "count_failed_correction", "reset_failed_corrections",
   "note_changes_refused", "note_stagnation",
   "authorize_write", "clear_write_authorization",
+  "reset_review_counters",
 ]
 escalations = [
   "changes_rounds_exhausted", "worker_attempts_exhausted",
@@ -132,7 +133,11 @@ Dann `ki-dev -f map start KARTE`."""
 
 # --- Muster: Schreiben, getrenntes Review, Korrektur, Entscheidung ----
 # Lokale Zustände: write heißt wie die Phase, die übrigen PHASE.LOKAL.
-# Kantenziele: lokaler Zustand, @next (nächste Phase) oder globals.
+# Kantenziele: lokaler Zustand, @next (Phase oder Zustand aus next der
+# Phase) oder globals.
+# Zähler (Runden, Versuche, abgelehnte Korrekturen, Stillstand) gelten
+# je Phase: jede Kante nach @next trägt reset_review_counters. Die
+# Sitzung folgt der Rolle; eine eigene nennt die Phase in [phase.role].
 # review_core trägt alles außer dem Weg ins Review und dem PASS; die
 # Varianten unterscheiden sich darin (Muster statt Schalter).
 
@@ -325,6 +330,7 @@ hint = "du entscheidest: accept, correct oder source"
 source = "decision"
 event = "accept"
 target = "@next"
+actions = ["reset_review_counters"]
 
 [[pattern.review_core.transition]]
 source = "decision"
@@ -366,7 +372,7 @@ context = [
 # Abläufe mit Vorlauf verwenden dafür write_review_preflight.
 [[pattern.write_review.transition]]
 source = "review"
-actions = ["note_verdict"]
+actions = ["note_verdict", "reset_review_counters"]
 event = "PASS"
 target = "@next"
 template = "decision-other"

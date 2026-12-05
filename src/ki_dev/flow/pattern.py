@@ -12,6 +12,10 @@ Namensregeln, ohne Ausdrücke in Strings:
   Zustand ``PHASE.LOKAL`` (``map.review``).
 - Ein Kantenziel ist ein lokaler Zustand, ``@next`` (der Parameter
   ``next`` der Phase) oder ein Name aus ``globals`` des Musters.
+- ``next`` nennt eine Phasen-ID desselben Ablaufs oder einen Zustand,
+  den Ablauf oder Musterkatalog als ``[[state]]`` deklarieren. Zähler
+  gelten je Phase: Das Review-Muster setzt sie an jeder Kante nach
+  ``@next`` zurück. Die Agentensitzung folgt der Rolle, nicht der Phase.
 - ``actor`` der Phase ergänzt oder ersetzt die Vorgabe des Musters je
   lokalem Zustand; ``hint`` der Phase gilt je (lokalem Zustand,
   Ereignis) für die Kanten ohne eigenen Hinweis im Muster (so behält
@@ -44,6 +48,7 @@ from collections.abc import Mapping
 
 from ki_dev.flow.pattern_inputs import (
     PatternError,
+    _check_next,
     _origins,
     _state_id,
     _target,
@@ -62,6 +67,7 @@ def expand(raw: Mapping[str, object], where: str) -> dict[str, object]:
     phases = table.pop("phase", [])
     if not phases:
         return table
+    _check_next(phases, table.get("state", []), where)
     states: list[dict] = []
     transitions: list[dict] = []
     for index, phase in enumerate(phases):
