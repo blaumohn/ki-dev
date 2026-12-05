@@ -11,7 +11,10 @@ from plumbum import CommandNotFound, local
 from plumbum.commands.processes import ProcessTimedOut, run_proc
 
 from ki_dev.ops.context.bead_input import BeadInput, GuidelineLevel
-from ki_dev.ops.context.contract import PARENT_CONTEXT_SCHEMA
+from ki_dev.ops.context.contract import (
+    NONEMPTY_TEXT_SCHEMA,
+    PARENT_CONTEXT_SCHEMA,
+)
 from ki_dev.ops.context.guidelines import ID_SCHEMA
 
 BD_PROGRAM = "bd"
@@ -45,7 +48,8 @@ _GUIDELINES_SCHEMA = {
 # Metadaten-Vertrag (Technikleitlinie) für jeden gelesenen Vorgang,
 # eigenen wie Eltern: ``metadata`` und ``handoff`` dürfen fehlen,
 # vorhanden müssen es Objekte sein. ``source_refs`` prüft
-# validate_bead_input; unbekannte Felder bleiben erlaubt.
+# validate_bead_input, ebenso das Vokabular von ``model_tier``;
+# unbekannte Felder bleiben erlaubt.
 _METADATA_SCHEMA = {
     "type": "object",
     "properties": {
@@ -57,6 +61,7 @@ _METADATA_SCHEMA = {
                     "properties": {
                         "parent_context": PARENT_CONTEXT_SCHEMA,
                         "guidelines": _GUIDELINES_SCHEMA,
+                        "model_tier": NONEMPTY_TEXT_SCHEMA,
                     },
                 }
             },
@@ -333,10 +338,11 @@ def _normalize(raw: dict) -> BeadInput:
         description=raw.get("description"),
         design=raw.get("design"),
         acceptance_criteria=raw.get("acceptance_criteria"),
-        source_refs=_source_refs(raw),
+        source_refs=_handoff_value(raw, "source_refs"),
+        model_tier=_handoff_value(raw, "model_tier"),
     )
 
 
-def _source_refs(raw: dict) -> object:
+def _handoff_value(raw: dict, key: str) -> object:
     # Form von metadata/handoff ist durch _check_metadata gesichert.
-    return raw.get("metadata", {}).get("handoff", {}).get("source_refs")
+    return raw.get("metadata", {}).get("handoff", {}).get(key)

@@ -22,7 +22,7 @@ def _issue(**changes):
         "description": "Beschreibung mit GEHEIMER-DUMP",
         "design": "Design-Text",
         "acceptance_criteria": "1. AC-Text\n2. [error] Fehlerfall",
-        "source_refs": REFS,
+        "source_refs": REFS, "model_tier": "mittel",
     }
     return BeadInput(**(values | changes))
 

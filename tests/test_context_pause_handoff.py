@@ -110,6 +110,7 @@ def _rendering(flow):
         design="Entwurf",
         acceptance_criteria="1. Kriterium\n2. [error] Fehlerfall",
         source_refs=["bd:x-0"],
+        model_tier="mittel",
     )
     return Rendering(
         lambda: issue,

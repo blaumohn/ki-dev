@@ -20,7 +20,8 @@ Produktfragen. Formal gefüllte Felder allein rechtfertigen kein PASS.
 Benenne Übergröße, widersprüchliche Nachträge und nötige
 Teilung mit betroffenem Abschnitt. Jeder Befund im Block
 „Befehle in den Abnahmekriterien“ ist ein Befund der Klasse fix;
-mit ihm kein PASS.${rejection_rule}
+mit ihm kein PASS.
+Prüfe model_tier: kleinste Stufe, die den Vorgang trägt.${rejection_rule}
 ${rules}
 ${output} Je Befund Quellenbezug, konkrete Abweichung und betroffener Abschnitt.
 ${answer}

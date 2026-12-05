@@ -31,6 +31,7 @@ def _issue(source_refs):
         design="Kartieren",
         acceptance_criteria="1. Karte mit Fundstelle",
         source_refs=source_refs,
+        model_tier="mittel",
     )
 
 
@@ -169,6 +170,7 @@ def _written(tmp_path, *, complete=True):
             return BeadInput(
                 id="x-1", title="Planung", description="Notizen",
                 source_refs=["notizen.md:1"],
+                model_tier="mittel",
             )
         if turns == 1:
             return _issue(["notizen.md:1"])
@@ -269,6 +271,7 @@ def _criteria_by_worker_turn(tmp_path, by_turn):
             id="x-1", title="Planung", description="Notizen",
             design="Kartieren", acceptance_criteria=criteria,
             source_refs=["notizen.md:1"],
+            model_tier="mittel",
         )
     return read
 

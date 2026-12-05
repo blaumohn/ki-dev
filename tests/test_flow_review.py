@@ -105,6 +105,7 @@ def test_every_handoff_ends_with_its_flow_hint(state):
         design="De",
         acceptance_criteria="1. AC\n2. [error] Fehlerfall",
         source_refs=["a.md"],
+        model_tier="mittel",
     )
     text = render_handoff(issue, state, relay=True)
     assert text.rstrip().endswith(

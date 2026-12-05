@@ -31,7 +31,12 @@ FULL = {
     "description": "Beschreibung",
     "design": "Design",
     "acceptance_criteria": "1. [error] AC",
-    "metadata": {"handoff": {"source_refs": ["a.md#L1-L2"]}},
+    "metadata": {
+        "handoff": {
+            "source_refs": ["a.md#L1-L2"],
+            "model_tier": "mittel",
+        }
+    },
 }
 
 

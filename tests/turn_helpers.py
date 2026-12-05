@@ -160,7 +160,12 @@ def render_base_handoff(
     guards: frozenset[str] = frozenset(),
     relay: bool,
 ) -> str:
-    """Nur die Basis: ohne Leitlinien und ohne Bericht."""
+    """Nur die Basis: ohne Leitlinien und ohne Bericht. Sie zeigt die
+    Modellstufe des Beads nicht; ein Prüfstand ohne eigene erhält die
+    erste Stufe des Ablaufs."""
+    tiers = phase_flow(state).flow.model_tiers
+    if tiers and issue.model_tier is None:
+        issue = replace(issue, model_tier=tiers[0])
     return render_handoff(
         issue,
         state,

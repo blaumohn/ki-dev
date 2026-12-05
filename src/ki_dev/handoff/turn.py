@@ -42,6 +42,19 @@ def bind_flow(flow: Flow) -> None:
         for operation in state.operations
     }
     bind_turns(flow, flow_plug(flow), used - set(flow.bindings))
+    _check_model_tiers(flow)
+
+
+def _check_model_tiers(flow: Flow) -> None:
+    """Wer die Modellstufe verlangt, braucht ihr Vokabular."""
+    if flow.model_tiers:
+        return
+    for state in flow.states.values():
+        if any("model_tier" in op.require for op in state.operations):
+            raise FlowError(
+                f"{flow.name}.toml: state {state.id}: "
+                "require model_tier ohne model_tiers"
+            )
 
 
 def bind_package(flow: Flow) -> PackageOps:
@@ -88,6 +101,7 @@ def require_valid(
         issue,
         operation.require,
         criteria="criteria" in operation.context,
+        model_tiers=flow.model_tiers,
     )
     if not problems and flow.criteria_markers:
         problems = criteria_form(issue, flow.criteria_markers)

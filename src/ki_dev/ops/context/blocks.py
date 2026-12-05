@@ -100,6 +100,7 @@ FIELDS: dict[str, Callable[[TurnInput], object]] = {
     "relay_answer": relay_answer,
     "parent_context_rule": parent_context_rule,
     "rejection_rule": rejection_rule,
+    "model_tiers": lambda turn: ", ".join(turn.flow.model_tiers),
     "limit": lambda turn: turn.feedback_limit,
     "event": lambda turn: _verdict(turn).event,
     "judgement": _judgement,

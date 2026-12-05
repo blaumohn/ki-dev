@@ -38,6 +38,7 @@ ISSUE = BeadInput(
     design="Entwurf",
     acceptance_criteria="1. Kriterium\n2. [error] Fehlerfall",
     source_refs=["bd:t1qh"],
+    model_tier="mittel",
 )
 INSTRUCTION = (
     "sonst source (zuerst Kartierung) oder decision (Teilung) mit "

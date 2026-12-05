@@ -20,6 +20,7 @@ def test_materialize_review_rejects_misfiled_contract_fields():
         design=None,
         acceptance_criteria=None,
         source_refs=["docs/design/a.md#L12-L40"],
+        model_tier="mittel",
     )
 
     with pytest.raises(BeadInputInvalidError) as exc_info:

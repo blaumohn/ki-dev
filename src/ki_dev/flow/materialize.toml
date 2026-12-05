@@ -10,6 +10,9 @@ ops = "ki_dev.runner.cli"
 templates = "review"
 pattern_catalog = ["ki_dev:review"]
 start = "materialize"
+# Modellstufen je Vorgang, kleinste zuerst; welches Modell eine Stufe
+# bearbeitet, wählt der Verwalter über das Profil.
+model_tiers = ["klein", "mittel", "groß"]
 
 [roles.worker]
 beads = "write"
@@ -61,7 +64,7 @@ write = 1000
 # Bead-Felder, ohne die eine Übergabe formal unvollständig ist (Exit 2).
 [phase.require]
 write = ["source_refs"]
-review = ["source_refs", "design", "acceptance_criteria"]
+review = ["source_refs", "design", "acceptance_criteria", "model_tier"]
 
 # Rollen der Sitzungen; welcher Executor (Agent, manual, mock) eine
 # Rolle bearbeitet, sagt das Profil.

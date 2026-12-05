@@ -58,6 +58,7 @@ def _issue(criteria: str, title: str = "Titel") -> BeadInput:
     return BeadInput(
         id="x-1", title=title, description="D", design="E",
         acceptance_criteria=criteria, source_refs=["a.md#L1-L2"],
+        model_tier="mittel",
     )
 
 

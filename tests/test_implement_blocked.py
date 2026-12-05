@@ -63,6 +63,7 @@ def make_run(tmp_path, answer, *, phase="implement", changed=False):
         design="Entwurf",
         acceptance_criteria="1. Ergebnis\n2. [error] Fehlerfall",
         source_refs=["quelle.md#L1"],
+        model_tier="mittel",
     )
     rendering = Rendering(
         lambda: issue, flow, ops,
