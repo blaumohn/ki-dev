@@ -35,6 +35,7 @@ from ki_dev.handoff.rendering import (
     Guidelines,
     Rendering,
     missing_input,
+    role_answered,
 )
 from ki_dev.handoff.turn import require_valid
 from ki_dev.handoff_limit_config import load_base_max_chars
@@ -172,10 +173,7 @@ class Package:
         # Wie beim Start über die CLI kennt der Lauf seinen Bead.
         data: dict[str, object] = {"bead_id": request.bead_id}
         for state, raw in request.earlier:
-            apply_turn_update(
-                data, self.earlier(state, raw, data),
-                keep_none=not self._is_turn(state),
-            )
+            apply_turn_update(data, self.earlier(state, raw, data))
         # Eine vorliegende manuelle Antwort vor dem Runner prüfen:
         # Protokoll-Wiederholungen gelten für laufende Executoren,
         # der Bote braucht bei ungültigen Dateien sofort Exit 2.
@@ -222,14 +220,6 @@ class Package:
         return AnswerError(
             f"Antwort in {state}: Ereignis {event} nicht erlaubt "
             f"(Wächter {', '.join(guards)})"
-        )
-
-    def _is_turn(self, state: str) -> bool:
-        """Ob die Antwort in ``state`` eine Übergabe beantwortet (keine
-        Katalogoperation)."""
-        return not any(
-            op.do in self.bound.bindings
-            for op in self.flow.state(state).operations
         )
 
     def earlier(
@@ -305,7 +295,8 @@ class Package:
             )
         for transition in candidates:
             missing_input(
-                f"{state} --{event}-->", transition.inputs, data
+                f"{state} --{event}-->", transition.inputs, data,
+                role_answered(self.flow),
             )
         self.answered = (state, event)
 

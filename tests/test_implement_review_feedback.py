@@ -76,6 +76,19 @@ def test_first_review_receives_unconfirmed_feedback(
         assert feedback in prompt
 
 
+def test_explicit_null_feedback_renders_no_text(
+    tmp_path, project, monkeypatch
+):
+    result, calls = _run(
+        tmp_path, project, monkeypatch, {"feedback": None}
+    )
+    assert result["status"] == "finished", result
+    prompt = calls[1].prompt
+    assert "Rückmeldung des Schreibagenten" not in prompt
+    assert "null" not in prompt.splitlines()
+    assert "feedback: null" not in prompt
+
+
 def test_long_feedback_respects_handoff_limit(
     tmp_path, project, monkeypatch
 ):

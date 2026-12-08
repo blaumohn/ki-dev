@@ -7,7 +7,7 @@ from dataclasses import dataclass, replace
 from functools import partial
 
 from ki_dev.flow.model import Flow, Operation, Transition, Turn
-from ki_dev.flow.origins import Origin, origin_text
+from ki_dev.flow.origins import Origin, origin_names, origin_text
 from ki_dev.handoff.package import PackageOps
 from ki_dev.handoff.renewal import renewed_text
 from ki_dev.handoff.turn import hand_over, require_valid
@@ -81,7 +81,10 @@ class Rendering:
         if declared is None:
             return None
         turn, inputs = declared
-        missing_input(f"Übergabe in {state}", inputs, data)
+        missing_input(
+            f"Übergabe in {state}", inputs, data,
+            role_answered(self.flow),
+        )
         checks = turn_checks(turn.context, self.checks)
         issue = self.read_issue()
         if handoff_operation(self.flow, state) is not None:
@@ -108,7 +111,8 @@ class Rendering:
             assigned = operation.turn
             assert assigned is not None
             missing_input(
-                f"Übergabe in {target}", operation.inputs, data
+                f"Übergabe in {target}", operation.inputs, data,
+                role_answered(self.flow),
             )
             checks = turn_checks(assigned.context, self.checks)
             subject = self._subject(
@@ -200,14 +204,26 @@ def missing_input(
     where: str,
     inputs: Sequence[tuple[str, Origin]],
     data: Mapping[str, object],
+    is_turn: Callable[[str], bool] = lambda _state: False,
 ) -> None:
     """Deklarierte Eingaben müssen in den Laufdaten stehen; bei
-    mehreren Herkünften nennt die Diagnose alle."""
+    mehreren Herkünften nennt die Diagnose alle. Eine Antwort einer
+    Rolle (``is_turn`` für den Herkunftszustand) mit ``None`` gilt als
+    nicht geliefert; das Ergebnis einer Operation mit ``None`` ist
+    geliefert."""
     for name, origin in inputs:
         if isinstance(origin, dict) and origin["optional"]:
             continue
-        if name not in data:
+        if name not in data or (
+            data[name] is None
+            and any(is_turn(state) for state in origin_names(origin))
+        ):
             raise InputMissingError(where, name, origin_text(origin))
+
+
+def role_answered(flow: Flow) -> Callable[[str], bool]:
+    """Ob ein Zustand eine Übergabe an eine Rolle ist."""
+    return lambda state: handoff_operation(flow, state) is not None
 
 
 def _declared_turn(

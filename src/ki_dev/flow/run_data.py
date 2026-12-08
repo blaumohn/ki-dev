@@ -6,18 +6,12 @@ from collections.abc import Mapping, MutableMapping
 def apply_turn_update(
     data: MutableMapping[str, object],
     update: Mapping[str, object],
-    *,
-    keep_none: bool = False,
 ) -> None:
-    """Das Update einer Turn-Antwort übernehmen: ein Schlüssel mit
-    ``None`` bedeutet „in dieser Antwort nicht geliefert“ und entfernt
-    den Schlüssel aus ``data``; alle anderen werden gesetzt. Das
-    Ergebnis einer Bindung (``keep_none``) behält ``None`` als Wert."""
+    """Das Update einer Turn-Antwort übernehmen: jeden Schlüssel
+    setzen. ``None`` ist ein Wert, nie ein Löschbefehl; was er
+    bedeutet, entscheidet der Empfänger."""
     for key, value in update.items():
-        if value is None and not keep_none:
-            data.pop(key, None)
-        else:
-            data[key] = value
+        data[key] = value
 
 
 def with_turn_update(

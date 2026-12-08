@@ -138,11 +138,11 @@ class FinalizationModel(ReviewModel):
         return CHECKS_DEFERRED in (self.data.get(FACTS) or ())
 
     def beads_accepted(self) -> bool:
-        return "changed_beads" in self.data
+        return self.data.get("changed_beads") is not None
 
     def run_bead_changed(self) -> bool:
-        return self.data.get("bead_id") in self.data.get(
-            "changed_beads", ()
+        return self.data.get("bead_id") in (
+            self.data.get("changed_beads") or ()
         )
 
     def clear_beads_changes(self) -> None:

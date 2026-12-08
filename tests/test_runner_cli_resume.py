@@ -121,7 +121,7 @@ def test_timeout_refresh_reaches_executor_and_is_persisted(
         "--answer", "Zwischenstand im Arbeitsbaum",
     )
     assert document["status"] == "finished"
-    assert "feedback" not in store(tmp_path).load_record()["data"]
+    assert store(tmp_path).load_record()["data"]["feedback"] is None
     assert observed[-1] == 3600
     assert "worker.timeout_s 1200 → 3600" in result.stderr
     assert "max_context_tokens 80000 → 90000" in result.stderr
@@ -286,7 +286,7 @@ def test_human_answer_resumes_through_package_runner(
     assert document["status"] == "paused_interactive"
     record = store(tmp_path).load_record()
     assert record["data"]["attempts"] == 2
-    assert "feedback" not in record["data"]
+    assert record["data"]["feedback"] is None
     assert record["data"]["resumptions"][-1]["answer"] == answer
     assert any(row["event"] == "answer"
                for row in store(tmp_path).load_events())

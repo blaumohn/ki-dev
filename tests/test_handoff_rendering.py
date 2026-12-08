@@ -146,3 +146,11 @@ def test_rendering_rereads_issue_but_vets_criteria_once():
     subagents_locked=False)
     assert "Erster Stand" in first
     assert "Zweiter Stand" in second
+
+
+def test_none_counts_as_missing_only_for_a_role_answer():
+    inputs = [("feedback", "write"), ("facts", "preflight")]
+    data = {"feedback": None, "facts": None}
+    with pytest.raises(InputMissingError, match="feedback"):
+        missing_input("Übergabe", inputs, data, lambda s: s == "write")
+    missing_input("Übergabe", inputs[1:], data, lambda s: s == "write")

@@ -377,7 +377,7 @@ class PackageRunner(PackageStore):
         update, event = self._accept(pending, artifact)
         self._send("artifact_saved")
         bound = pending["kind"] in self.operations.bindings
-        apply_turn_update(self.data, update, keep_none=bound)
+        apply_turn_update(self.data, update)
         by = MACHINE if bound else answered_by(artifact)
         # Wie recorded_turn_path: Die Antwort begrenzt frühere Kanten;
         # ihre eigene Kantenübergabe gilt für den nächsten Turn.
