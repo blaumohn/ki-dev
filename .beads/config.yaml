@@ -80,3 +80,4 @@ lint:
         acceptance_criteria: "Zu viele Kriterien: Entwurfsdetails→design; sonst Vorgang teilen"
 validation:
     on-create: warn
+    max-chars: error
