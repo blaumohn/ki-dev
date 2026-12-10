@@ -190,6 +190,11 @@ then looks like this, for example:
     {"add": ["ressourcen"], "remove": ["tests-sicherheit"]}}}}
 ```
 
+ki-dev can also ship a source, in the same `ki_dev:NAME` form as
+`pattern_catalog`: `{ shipped = "ki_dev:ablaufentwurf" }` gives repos
+that build workflows or workflow packages the requirements for workflow
+design; turns of their own package workflows get nothing from it.
+
 **Evidence:**
 [The workflow defines the handoff's structure](tests/test_handoff_context.py#L70) ·
 [Guideline selection per step](tests/test_guideline_roles.py#L47) ·

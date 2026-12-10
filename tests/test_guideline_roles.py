@@ -120,8 +120,8 @@ def test_implement_roles_select_fixed_ids(
 @pytest.mark.parametrize(
     "roles",
     [
-        ("graph.write", "materialize.write"),
-        ("implement.write", "implement.review"),
+        ("graph.write", "graph.review"),
+        ("implement.write", "implement.again"),
     ],
 )
 def test_same_selection_renders_same_block(roles):

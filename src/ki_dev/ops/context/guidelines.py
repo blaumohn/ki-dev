@@ -25,10 +25,10 @@ from ki_dev.ops.context.contract import (
 
 @dataclass(frozen=True)
 class GuidelineSource:
-    """YAML-Quelle und die daraus erzeugte Markdown-Seite."""
+    """YAML-Quelle und Seite; ausgelieferte: ``ki_dev:NAME``, None."""
 
     path: PurePosixPath
-    document: PurePosixPath
+    document: PurePosixPath | None
 
 
 GENERATOR = "scripts/render-guidelines.py"
@@ -324,7 +324,7 @@ def render_guideline_documents(
     """Vollständige Markdown-Seiten je Zielpfad, alle Abschnitte."""
     return {
         document.source.document: _render_document(document)
-        for document in documents
+        for document in documents if document.source.document
     }
 
 

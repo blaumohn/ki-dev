@@ -1,21 +1,38 @@
 """Repo-Parameter der Leitlinien: TOML lesen, Vertrag prüfen."""
 
+import re
 import tomllib
 from pathlib import Path, PurePosixPath
 
-from jsonschema import Draft202012Validator
+from jsonschema import Draft202012Validator, ValidationError
 
 from ki_dev.ops.context.guidelines import GuidelineSource
+from ki_dev.shipped_ref import SHIPPED_PREFIX
 
 CONFIG_FILE = Path(".ki-dev/config.toml")
 EXAMPLE = '[guidelines]\nsources = []'
 _PATH_SCHEMA = {"type": "string", "minLength": 1, "pattern": r"\S"}
-_SOURCE_SCHEMA = {
+_PATH_SOURCE_SCHEMA = {
     "type": "object",
     "required": ["yaml", "document"],
     "additionalProperties": False,
     "properties": {"yaml": _PATH_SCHEMA, "document": _PATH_SCHEMA},
 }
+# Von ki-dev ausgeliefert, ohne Seite im Repo; welche Namen es gibt,
+# prüft das Laden der Quelle.
+_SHIPPED_SOURCE_SCHEMA = {
+    "type": "object",
+    "required": ["shipped"],
+    "additionalProperties": False,
+    "properties": {
+        "shipped": {
+            "type": "string",
+            "pattern": rf"^{re.escape(SHIPPED_PREFIX)}[a-z_]+$",
+        },
+    },
+}
+_SOURCE_FORMS = (_PATH_SOURCE_SCHEMA, _SHIPPED_SOURCE_SCHEMA)
+_SOURCE_SCHEMA = {"oneOf": list(_SOURCE_FORMS)}
 _SCHEMA = {
     "type": "object",
     "required": ["guidelines"],
@@ -73,9 +90,17 @@ def guideline_sources_from(
 ) -> tuple[GuidelineSource, ...]:
     """Auch bereits geparste Repo-Parameter gegen den Vertrag prüfen."""
     return tuple(
-        GuidelineSource(PurePosixPath(item["yaml"]),
-                        PurePosixPath(item["document"]))
-        for item in _checked_table(document)["sources"]
+        _source(item) for item in _checked_table(document)["sources"]
+    )
+
+
+def _source(item: dict) -> GuidelineSource:
+    """Pfadquelle mit Seite oder ausgelieferte Quelle ``ki_dev:NAME``
+    (Schlüssel ist der Verweis, eine Seite gibt es nicht)."""
+    if "shipped" in item:
+        return GuidelineSource(PurePosixPath(item["shipped"]), None)
+    return GuidelineSource(
+        PurePosixPath(item["yaml"]), PurePosixPath(item["document"])
     )
 
 
@@ -86,6 +111,7 @@ def guideline_max_chars_from(document: object) -> int | None:
 def _checked_table(document: object) -> dict:
     """Tabelle ``[guidelines]``, gegen den Vertrag geprüft."""
     for error in Draft202012Validator(_SCHEMA).iter_errors(document):
+        error = _source_form_error(error)
         path = ""
         for part in error.absolute_path:
             path += f"[{part}]" if isinstance(part, int) else f".{part}"
@@ -102,6 +128,18 @@ def _checked_table(document: object) -> dict:
     if isinstance(table.get("max_chars"), float):
         raise _error("guidelines.max_chars", "Vertrag verletzt")
     return table
+
+
+def _source_form_error(error: ValidationError) -> ValidationError:
+    """Bei einer Quelle den Fehler der gemeinten Form melden:
+    ``shipped`` nennt die ausgelieferte, alles andere die Pfadform."""
+    if error.validator != "oneOf":
+        return error
+    item = error.instance
+    form = 1 if isinstance(item, dict) and "shipped" in item else 0
+    return next(
+        (e for e in error.context if e.schema_path[0] == form), error
+    )
 
 
 def _error(field: str, reason: str) -> GuidelineConfigError:

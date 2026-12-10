@@ -192,6 +192,11 @@ Feldpfad. Die Metadaten eines Vorgangs sehen dann etwa so aus:
     {"add": ["ressourcen"], "remove": ["tests-sicherheit"]}}}}
 ```
 
+Eine Quelle kann auch ki-dev ausliefern, in derselben Form `ki_dev:NAME`
+wie bei `pattern_catalog`: `{ shipped = "ki_dev:ablaufentwurf" }` gibt
+Repos, die Abläufe oder Ablaufpakete bauen, die Anforderungen an den
+Ablaufentwurf; Turns eigener Paketabläufe erhalten daraus nichts.
+
 **Belege:**
 [Der Ablauf bestimmt den Aufbau der Übergabe](tests/test_handoff_context.py#L70) ·
 [Auswahl der Leitlinien je Schritt](tests/test_guideline_roles.py#L47) ·

@@ -12,14 +12,27 @@ from pathlib import Path
 from ki_dev.ops.context.guideline_config import load_guideline_sources
 
 REPO = Path(__file__).resolve().parents[1]
-SOURCES = load_guideline_sources(REPO)
+# Feste Auswahl der Repo-Quellen unter .ki-dev/leitlinien/: Die
+# Golden-Übergaben hängen nicht an weiteren Quellen des Repos.
+SOURCES = tuple(
+    source
+    for source in load_guideline_sources(REPO)
+    if source.path.parts[:2] == (".ki-dev", "leitlinien")
+)
 PHASES = ("map", "graph", "materialize", "implement")
 
 
 def write_guideline_config(root: Path) -> None:
     target = root / ".ki-dev/config.toml"
     target.parent.mkdir(parents=True, exist_ok=True)
-    target.write_bytes((REPO / ".ki-dev/config.toml").read_bytes())
+    entries = "".join(
+        f'  {{ yaml = "{source.path}", '
+        f'document = "{source.document}" }},\n'
+        for source in SOURCES
+    )
+    target.write_text(
+        f"[guidelines]\nsources = [\n{entries}]\n", encoding="utf-8"
+    )
 
 
 def guideline_data(

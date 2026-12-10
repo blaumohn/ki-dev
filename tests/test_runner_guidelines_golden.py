@@ -144,7 +144,10 @@ def test_repository_blocks_match_step_selection_within_limits(
         (project / source.path).write_bytes(
             (repo / source.path).read_bytes()
         )
-    documents = load_guidelines(repo)
+    documents = tuple(
+        document for document in load_guidelines(repo)
+        if document.source in SOURCES
+    )
     calls = writing_mock(monkeypatch)
     code, out, err = _start(
         tmp_path, profile(tmp_path, project), capsys

@@ -56,6 +56,7 @@ from ki_dev.flow.validation import (
     targets,
 )
 from ki_dev.fsm import FsmError, load_statechart
+from ki_dev.shipped_ref import shipped_name
 
 __all__ = [
     "FINAL_KIND", "HISTORY", "PASS", "WAIT_KIND", "FindingClass",
@@ -135,7 +136,6 @@ def parse_flow(raw: object, root: Traversable = SHIPPED) -> Flow:
 # Ablaufdatei (``PFAD.toml``); einen Rückfall gibt es nicht.
 _LOCAL = r"\./(?!.*\.\.)[A-Za-z0-9_][A-Za-z0-9_./-]*"
 _CATALOG = rf"^(ki_dev:[a-z_]+|{_LOCAL})$"
-_SHIPPED_PREFIX = "ki_dev:"
 
 
 def with_pattern_catalog(
@@ -231,10 +231,9 @@ _SHARED_LISTS = ("state", "transition")
 
 
 def _catalog(name: str, root: Traversable) -> Traversable:
-    if name.startswith(_SHIPPED_PREFIX):
-        return SHIPPED.joinpath(
-            "patterns", f"{name.removeprefix(_SHIPPED_PREFIX)}.toml"
-        )
+    shipped = shipped_name(name)
+    if shipped is not None:
+        return SHIPPED.joinpath("patterns", f"{shipped}.toml")
     return root.joinpath(f"{name.removeprefix('./')}.toml")
 
 

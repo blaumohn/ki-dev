@@ -13,6 +13,7 @@ import typer
 from ki_dev.adapter.manual import Console
 from ki_dev.flow.model import Flow, FlowError, Turn
 from ki_dev.flow.review_flow import load_review_flow
+from ki_dev.flow.templates import SHIPPED
 from ki_dev.handoff.exits import fail
 from ki_dev.handoff.options import PreflightRequest
 from ki_dev.handoff.package import PackageOps
@@ -52,6 +53,7 @@ from ki_dev.ops.context.guidelines import (
 )
 from ki_dev.ops.context.guidelines_source import (
     GuidelineSourceError,
+    is_shipped,
     load_guidelines,
 )
 from ki_dev.runner.turns import declared_turns
@@ -97,12 +99,14 @@ def guideline_choice(
     Ablaufs verletzen den Vertrag. Ein Ablauf ohne Turn mit dem
     Baustein ``guidelines`` liest keine Quellen und wählt nichts.
     Ein Block über ``[guidelines] max_chars`` scheitert bei der Auswahl
-    (``GuidelineBlockTooLongError``).
+    (``GuidelineBlockTooLongError``). Ausgelieferte Quellen gelten nur
+    für mitgelieferte Abläufe (:func:`flow_documents`).
     """
     turns = declared_turns(flow)
     if not any("guidelines" in turn.context for turn in turns):
         return lambda _turn, _issue: ()
     documents = guideline_documents()
+    own = flow_documents(flow, documents)
     max_chars = load_guideline_max_chars(Path.cwd())
     keys = {turn.key for turn in turns if turn.key is not None}
     guided = {
@@ -111,24 +115,25 @@ def guideline_choice(
         if turn.key is not None and "guidelines" in turn.context
     }
     try:
-        validate_guideline_roles(documents, keys, flow.phases)
-        validate_guideline_entries(documents, guided)
+        validate_guideline_roles(own, keys, flow.phases)
+        validate_guideline_entries(own, guided)
         chosen = {
-            turn.key: selected_guidelines(documents, turn.key)
+            turn.key: selected_guidelines(own, turn.key)
+            if own or not documents else ()
             for turn in turns
             if turn.key is not None
             and "guidelines" in turn.context
         }
     except GuidelineContractError as exc:
         _contract_failure(exc)
-    _check_levels(documents, issue)
+    _check_levels(own, issue)
 
     def choose(
         turn: Turn, current: BeadInput
     ) -> tuple[GuidelineSection, ...]:
-        _check_levels(documents, current)
+        _check_levels(own, current)
         sections = apply_levels(
-            documents, chosen.get(turn.key, ()),
+            own, chosen.get(turn.key, ()),
             current.guideline_levels,
         )
         if max_chars is not None:
@@ -137,6 +142,19 @@ def guideline_choice(
         return sections
 
     return choose
+
+def flow_documents(
+    flow: Flow, documents: tuple[GuidelineDocument, ...]
+) -> tuple[GuidelineDocument, ...]:
+    """Quellen für die Auswahl nach Rolle und nach Bead. Ersatzpfad:
+    Turns eines eigenen Paketablaufs erhalten aus ausgelieferten Quellen
+    nichts und brauchen dort keinen Eintrag; ihre Rollen arbeiten am
+    Fach des Pakets, nicht am Ablaufentwurf. Für sie gilt die Quelle als
+    nicht vorhanden: Eine Bead-Auswahl daraus ist eine unbekannte
+    Leitlinienquelle."""
+    if flow.root == SHIPPED:
+        return documents
+    return tuple(d for d in documents if not is_shipped(d.source))
 
 def _check_levels(
     documents: tuple[GuidelineDocument, ...], issue: BeadInput

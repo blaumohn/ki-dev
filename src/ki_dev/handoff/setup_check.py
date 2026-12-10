@@ -42,6 +42,10 @@ from ki_dev.ops.context.guideline_config import (
     declares_guidelines,
     load_guideline_sources,
 )
+from ki_dev.ops.context.guidelines_source import (
+    is_shipped,
+    shipped_resource,
+)
 from ki_dev.runner.role_beads import (
     any_role_uses_beads,
     any_role_writes_beads,
@@ -132,7 +136,14 @@ def _guideline_findings(
         "genannt, Datei fehlt. Abhilfe: Datei anlegen oder den "
         f"Eintrag entfernen (ohne Leitlinien: {example})."
         for source in sources
-        if not (workdir / source.path).exists()
+        if not is_shipped(source)
+        and not (workdir / source.path).exists()
+    ] + [
+        f"- {GUIDELINE_FILE}: guidelines.sources[{index}].shipped: "
+        f"{source.path} wird von ki-dev nicht ausgeliefert. Abhilfe: "
+        "Eintrag entfernen."
+        for index, source in enumerate(sources)
+        if is_shipped(source) and shipped_resource(source) is None
     ]
 
 

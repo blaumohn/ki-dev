@@ -3,4 +3,5 @@ sources = [
   { yaml = ".ki-dev/leitlinien/programmierleitlinie.de.yaml", document = "docs/programmierleitlinie.de.md" },
   { yaml = ".ki-dev/leitlinien/technikleitlinie.de.yaml", document = "docs/technikleitlinie.de.md" },
   { yaml = ".ki-dev/leitlinien/arbeitsregeln.de.yaml", document = "docs/arbeitsregeln.de.md" },
+  { yaml = "src/ki_dev/leitlinien/ablaufentwurf.de.yaml", document = "docs/ablaufentwurf.de.md" },
 ]

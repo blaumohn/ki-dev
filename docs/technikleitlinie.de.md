@@ -83,13 +83,11 @@ Plumbum mit getrennten Argumenten, angegebenem Arbeitsverzeichnis und
   (Prozess abgestürzt, Kontextgrenze) in den Ausführer.
 - Schichtrichtung: Ablauf kennt weder Ausführer noch Adapter, Adapter
   kennen keinen Ablauf (`tests/test_schichten.py`).
-- Gerüst und Paket: Das Gerüst (`runner/`, `ops/`, `handoff/`, Adapter,
+- Gerüst: Das Gerüst (`runner/`, `ops/`, `handoff/`, Adapter,
   Executoren) ist Mechanik und kennt keine Rollen- und Phasennamen
   wie `implement`, `map` oder `worker`; sie stehen nur als Daten im
-  Ablauf. Ein Paket aus Ablauf-TOML und seinen Ops setzt Teile des
-  Gerüsts zusammen; Abhängigkeit nur Paket → Gerüst. `ops = "./NAME"`
-  bindet die Ops neben der Ablaufdatei ein. Das Profil kalibriert den
-  Lauf (etwa Rolle → Executor) und wird beim Start übergeben.
+  Ablauf. Den Paketbau regelt die Leitlinie
+  [Ablaufentwurf](ablaufentwurf.de.md).
   Die Übergabeanbindung (`handoff/package.py`) kennt weder
   Zustandsarten und Ereignisse eines Musters noch die Deutung der
   Antworten und den Katalog; sie liefern die Ops
@@ -108,13 +106,11 @@ Plumbum mit getrennten Argumenten, angegebenem Arbeitsverzeichnis und
 - Ein Vokabular: Review-Antworten nennen ein Ereignis des Ablaufs
   (`PASS` oder eine Befundklasse); das Urteil steht in
   `finding_class`, nicht im Code.
-- Wiederkehrende Topologie steht einmal als Muster (`pattern`), jede
-  Phase liefert nur Parameter (`flow/pattern.py`). Ablaufdaten
-  enthalten Namen und Struktur, keine Ausdrücke in Strings
-  (`"new@first"`, `"a|b"`); dafür gibt es Tabellen und Namen. Ein
-  neuer Schalter in einem Muster wird ein neues Muster (z. B.
-  `write_review_preflight` in `review_preflight.toml` mit
-  `extends = "review_core"`), kein
+- Muster (`flow/pattern.py`): Ablaufdaten enthalten Namen und
+  Struktur, keine Ausdrücke in Strings (`"new@first"`, `"a|b"`);
+  dafür gibt es Tabellen und Namen. Ein neuer Schalter in einem
+  Muster wird ein neues Muster (z. B. `write_review_preflight` in
+  `review_preflight.toml` mit `extends = "review_core"`), kein
   Bedingungsfeld.
 
 **Beispiel:** Im Muster `review_core` (`review.toml`) löst der Wächter

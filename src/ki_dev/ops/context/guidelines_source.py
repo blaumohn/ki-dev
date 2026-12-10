@@ -7,11 +7,16 @@ Lese- und Parsefehler in bereinigte Diagnosen ohne Rohinhalte.
 
 from __future__ import annotations
 
+from importlib.resources import files
+from importlib.resources.abc import Traversable
 from pathlib import Path, PurePosixPath
 
 import yaml
 
-from ki_dev.ops.context.guideline_config import load_guideline_sources
+from ki_dev.ops.context.guideline_config import (
+    CONFIG_FILE,
+    load_guideline_sources,
+)
 from ki_dev.ops.context.guidelines import (
     GuidelineContractError,
     GuidelineDocument,
@@ -19,6 +24,9 @@ from ki_dev.ops.context.guidelines import (
     parse_guideline_document,
     render_guideline_documents,
 )
+from ki_dev.shipped_ref import shipped_name
+
+SHIPPED_GUIDELINES: Traversable = files("ki_dev").joinpath("leitlinien")
 
 
 class GuidelineSourceError(RuntimeError):
@@ -35,19 +43,33 @@ def load_guidelines(
     """
     return tuple(
         parse_guideline_document(
-            source, _read_yaml(project_root, source)
+            source, _read_yaml(project_root, index, source)
         )
-        for source in load_guideline_sources(project_root)
+        for index, source in enumerate(
+            load_guideline_sources(project_root)
+        )
     )
 
 
-def _read_yaml(project_root: Path, source: GuidelineSource) -> object:
-    try:
-        raw = (project_root / source.path).read_bytes()
-    except OSError as exc:
-        raise GuidelineSourceError(
-            f"{source.path}: nicht lesbar ({type(exc).__name__})"
-        ) from None
+def is_shipped(source: GuidelineSource) -> bool:
+    """Ob ki-dev die Quelle ausliefert (``ki_dev:NAME``)."""
+    return shipped_name(str(source.path)) is not None
+
+
+def shipped_resource(source: GuidelineSource) -> Traversable | None:
+    """Ausgelieferte Datei der Quelle; ``None``: unbekannter Name."""
+    name = shipped_name(str(source.path))
+    resource = SHIPPED_GUIDELINES.joinpath(f"{name}.de.yaml")
+    return resource if resource.is_file() else None
+
+
+def _read_yaml(
+    project_root: Path, index: int, source: GuidelineSource
+) -> object:
+    if is_shipped(source):
+        raw = _shipped_bytes(index, source)
+    else:
+        raw = _repo_bytes(project_root, source)
     try:
         text = raw.decode("utf-8")
     except UnicodeDecodeError:
@@ -60,6 +82,27 @@ def _read_yaml(project_root: Path, source: GuidelineSource) -> object:
         raise GuidelineContractError(
             source.path, (_yaml_diagnosis(exc),)
         ) from None
+
+
+def _repo_bytes(project_root: Path, source: GuidelineSource) -> bytes:
+    try:
+        return (project_root / source.path).read_bytes()
+    except OSError as exc:
+        raise GuidelineSourceError(
+            f"{source.path}: nicht lesbar ({type(exc).__name__})"
+        ) from None
+
+
+def _shipped_bytes(index: int, source: GuidelineSource) -> bytes:
+    """Ein unbekannter Name verletzt den Vertrag der Repo-Parameter."""
+    resource = shipped_resource(source)
+    if resource is None:
+        raise GuidelineContractError(
+            PurePosixPath(CONFIG_FILE),
+            (f"guidelines.sources[{index}].shipped: "
+             "von ki-dev nicht ausgeliefert",),
+        )
+    return resource.read_bytes()
 
 
 def _yaml_diagnosis(exc: yaml.YAMLError) -> str:
