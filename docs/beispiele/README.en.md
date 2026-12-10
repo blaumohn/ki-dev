@@ -4,7 +4,10 @@
 
 For a quick look at what ki-dev runs, start with the demonstration
 without accounts. Follow the walkthrough to run it with your own
-agents. The recordings show how individual runs ended.
+agents. The recordings show how individual runs ended. The
+prerequisites of a target repository, and which of them ki-dev checks
+at start, are listed in [Voraussetzungen](../voraussetzungen.de.md)
+(German).
 
 | Example | Shows | Result |
 |---|---|---|
@@ -113,6 +116,8 @@ mkdir -m 700 .beads &&
   { echo "No lint: block in $KI_DEV/.beads/config.yaml." >&2; false; }; } &&
 BEADS_DIR="$PWD/.beads" BEADS_DB= BD_DB= \
   bd init --quiet --prefix app --stealth --non-interactive &&
+BEADS_DIR="$PWD/.beads" BEADS_DB= BD_DB= \
+  bd config set validation.max-chars error >/dev/null &&  # reject overlong fields
 git worktree add -q -b work ../app-work &&  # the agents' worktree
 cd ../app-work &&
 BEAD="$(BEADS_DIR="$PWD/../app/.beads" BEADS_DB= BD_DB= \

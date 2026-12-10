@@ -132,6 +132,7 @@ def test_real_bd_reads_limits_of_config_file(tmp_path):
         config = beads_config(work)
         assert config.file == work / ".beads" / "config.yaml"
         assert dict(config.limits) == {"design": "10"}
+        assert (config.known, config.rejects) == (True, False)
         bead = bd.run(
             ["create", "x", "--design", "ä" * 11, "--silent"],
             cwd=work, timeout=30,
@@ -139,3 +140,43 @@ def test_real_bd_reads_limits_of_config_file(tmp_path):
         assert too_long(bead, work) == (
             TooLong("design", 11, 10, "teilen"),
         )
+        bd.run(["config", "set", "validation.max-chars", "error"],
+               cwd=work, timeout=30)
+        assert beads_config(work).rejects
+
+
+def _switch_answers(monkeypatch, entries):
+    """``bd where`` und ``bd config show`` je Befehl beantworten."""
+    from ki_dev.ops.context import bead_limits
+
+    def run_bd(args, workdir):
+        if "where" in args:
+            return 0, json.dumps({"path": "/s/.beads"}), ""
+        return 0, json.dumps(entries), ""
+
+    monkeypatch.setattr(bead_limits, "run_bd", run_bd)
+
+
+@pytest.mark.parametrize(
+    ("source", "value", "known", "rejects", "env"), [
+    ("config.yaml", "error", True, True, None),
+    ("config.yaml", "warn", True, False, None),
+    ("database", "error", True, False, None),
+    ("env: BD_VALIDATION_MAX_CHARS", "error", True, False,
+     "BD_VALIDATION_MAX_CHARS"),
+    ("default", "none", True, False, None),
+    (None, None, False, False, None),
+])
+def test_switch_counts_only_error_from_config_file(
+    monkeypatch, tmp_path, source, value, known, rejects, env,
+):
+    entries = [{"key": "lint.max-chars.design", "value": "9",
+                "source": "config.yaml"}]
+    if source is not None:
+        entries.append({"key": "validation.max-chars", "value": value,
+                        "source": source})
+    _switch_answers(monkeypatch, entries)
+    config = beads_config(tmp_path)
+    assert (config.known, config.rejects) == (known, rejects)
+    assert config.switch_env == env
+    assert dict(config.limits) == {"design": "9"}

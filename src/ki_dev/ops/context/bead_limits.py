@@ -2,7 +2,9 @@
 
 Gefragt wird bd, nicht die Datei in der Arbeitskopie: In einem
 ``git worktree`` gelten Speicher und ``config.yaml`` des Hauptordners.
-Die Länge zählt allein ``bd lint``. Meldungen nennen keine Rohausgabe.
+Die Länge zählt allein ``bd lint``; zu lange Felder beim Anlegen lehnt
+bd selbst ab, wenn ``validation.max-chars`` in ``config.yaml`` auf
+``error`` steht. Meldungen nennen keine Rohausgabe.
 """
 
 from __future__ import annotations
@@ -24,7 +26,10 @@ LIMITED_FIELDS = (
     "description", "design", "acceptance_criteria", "notes",
 )
 LIMIT_PREFIX = "lint.max-chars."
+REJECT_SWITCH = "validation.max-chars"
+REJECT_VALUE = "error"
 _CONFIG_SOURCE = "config.yaml"
+_ENV_SOURCE = "env: "
 _NO_STORE = "no_beads_directory"
 
 _LIMIT = Draft202012Validator(
@@ -84,10 +89,21 @@ _LINT = Draft202012Validator(
 @dataclass(frozen=True)
 class BeadsConfig:
     """Speicherordner und die Grenzen aus dessen ``config.yaml``
-    (Feld → Wert als Text, ungeprüft)."""
+    (Feld → Wert als Text, ungeprüft).
+
+    ``known``: bd listet ``validation.max-chars``, gleich aus welcher
+    Quelle, kann also zu lange Felder ablehnen. ``rejects``: der
+    Schalter steht in ``config.yaml`` auf ``error``; Umgebung und
+    Datenbank zählen nicht. ``switch_env``: Name der
+    Umgebungsvariable, aus der bd den Schalter liest und die damit
+    ``config.yaml`` überdeckt; sonst ``None``.
+    """
 
     path: Path
     limits: Mapping[str, str]
+    known: bool
+    rejects: bool
+    switch_env: str | None
 
     @property
     def file(self) -> Path:
@@ -113,6 +129,9 @@ def beads_config(workdir: Path) -> BeadsConfig | None:
         ["--readonly", "config", "show", "--json"], workdir
     )
     entries = _answer("config show", code, text, _CONFIG)
+    switch = [
+        entry for entry in entries if entry["key"] == REJECT_SWITCH
+    ]
     return BeadsConfig(
         Path(where["path"]),
         {
@@ -121,6 +140,20 @@ def beads_config(workdir: Path) -> BeadsConfig | None:
             if entry["key"].startswith(LIMIT_PREFIX)
             and entry["source"] == _CONFIG_SOURCE
         },
+        known=bool(switch),
+        rejects=any(
+            entry["source"] == _CONFIG_SOURCE
+            and entry["value"] == REJECT_VALUE
+            for entry in switch
+        ),
+        switch_env=next(
+            (
+                entry["source"].removeprefix(_ENV_SOURCE)
+                for entry in switch
+                if entry["source"].startswith(_ENV_SOURCE)
+            ),
+            None,
+        ),
     )
 
 

@@ -105,6 +105,10 @@ def _implement(
             ["bd", "config", "set", f"lint.max-chars.{field}", "4000"],
             cwd=work,
         )
+    sandbox.prepare(
+        ["bd", "config", "set", "validation.max-chars", "error"],
+        cwd=work,
+    )
     bead = sandbox.prepare(
         ["bd", "create", "add korrigieren",
          "--description", "add() soll addieren",

@@ -35,7 +35,8 @@ echo "[demo] Beads initialisieren: $DEMO/arbeit" >&2
   --stealth --non-interactive &&
   for feld in description design acceptance_criteria notes; do
     bd config set "lint.max-chars.$feld" 4000 >/dev/null
-  done)
+  done &&
+  bd config set validation.max-chars error >/dev/null)
 
 echo "[demo] Bead erstellen" >&2
 BEAD="$(cd "$DEMO/arbeit" && bd create "MOCK.md je Runde ergänzen" \

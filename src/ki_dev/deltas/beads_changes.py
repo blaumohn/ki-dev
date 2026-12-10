@@ -76,9 +76,10 @@ def beads_store_exists(repo: Path) -> bool:
     Projekt, hat der Lauf keinen Speicher. Andere Fehler (etwa Zugriff,
     defekte Konfiguration oder ein fremder Speicher) bleiben Fehler.
     """
-    root = _main_worktree(repo)
-    if not (root / ".beads").is_dir():
+    store = beads_dir(repo)
+    if not store.is_dir():
         return False
+    root = store.parent
     result = _where(root)
     missing = (
         f'Error: cannot use -C directory "{root}": '
@@ -93,26 +94,41 @@ def beads_store_exists(repo: Path) -> bool:
 
 def has_own_beads_dir(repo: Path) -> bool:
     """Liegt ``.beads`` im Hauptarbeitsbaum von ``repo``?"""
-    return (_main_worktree(repo) / ".beads").is_dir()
+    return beads_dir(repo).is_dir()
+
+
+def beads_dir(repo: Path) -> Path:
+    """Das ``.beads``, das die Agenten zu ``repo`` bekommen.
+
+    Eine Regel für Mount, Deltas und Einrichtungsprüfung: ``.beads``
+    im Hauptarbeitsbaum neben dem gemeinsamen Git-Verzeichnis, ohne
+    Existenzprüfung. Ist das Git-Verzeichnis nicht bestimmbar, endet
+    der Aufruf mit ``DeltaCommandError``.
+    """
+    return _main_worktree(repo) / ".beads"
+
+
+def own_store(store: Path, found: Path) -> bool:
+    """Meldet bd mit ``found`` genau den Speicher ``store``?"""
+    return found.resolve() == store.resolve()
 
 
 def beads_project(repo: Path) -> Path:
     """Projektordner mit dem ``.beads``, den ``repo`` nutzt.
 
-    Gleiche Regel wie der Container-Zugriff (``runner/beads.py``): Die
-    Datenbank liegt im Hauptarbeitsbaum neben dem gemeinsamen
-    Git-Verzeichnis. ``bd -C`` sucht dagegen aufwaerts ab dem Pfad und
-    faende fuer einen Worktree im Baum eines anderen Repos dessen
-    Datenbank, ebenso fuer ein ``.beads`` ohne Projekt. Deshalb muss
-    ``bd where`` genau dieses ``.beads`` melden; einen Rueckfall auf
-    eine umgebende Datenbank gibt es nicht.
+    Gleiche Regel wie der Container-Zugriff (:func:`beads_dir`). ``bd
+    -C`` sucht dagegen aufwaerts ab dem Pfad und faende fuer einen
+    Worktree im Baum eines anderen Repos dessen Datenbank, ebenso fuer
+    ein ``.beads`` ohne Projekt. Deshalb muss ``bd where`` genau dieses
+    ``.beads`` melden; einen Rueckfall auf eine umgebende Datenbank
+    gibt es nicht.
     """
-    root = _main_worktree(repo)
-    store = root / ".beads"
+    store = beads_dir(repo)
     if not store.is_dir():
         raise DeltaCommandError(
             f"Beads-Ort nicht ermittelbar: {store} fehlt"
         )
+    root = store.parent
     _require_own_store(root, _where(root))
     return root
 
@@ -128,7 +144,7 @@ def _require_own_store(root: Path, result: CommandOutput) -> None:
         raise DeltaCommandError("bd where --json ohne Speicherpfad")
     store = root / ".beads"
     found = Path(payload["path"])
-    if found.resolve() != store.resolve():
+    if not own_store(store, found):
         raise DeltaCommandError(
             f"Beads-Ort nicht ermittelbar: {store} ist kein "
             f"Beads-Projekt, bd fände {found}"

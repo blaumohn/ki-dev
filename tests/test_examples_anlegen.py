@@ -72,11 +72,15 @@ def test_anlegen_installs_bead_field_limits(tmp_path):
     check_field_limits(Path(work), tmp_path / "home")
 
 
-def test_missing_lint_block_stops_before_bead(tmp_path):
+@pytest.mark.parametrize(("text", "missing"), [
+    ("export.auto: false\n", "Kein lint:-Block"),
+    ("lint:\n  x: 1\n", "Kein Eintrag max-chars unter validation:"),
+])
+def test_missing_lint_block_stops_before_bead(tmp_path, text, missing):
     clone = tmp_path / "klon"
     shutil.copytree(ROOT / "examples", clone / "examples")
     (clone / ".beads").mkdir()
-    (clone / ".beads/config.yaml").write_text("export.auto: false\n")
+    (clone / ".beads/config.yaml").write_text(text)
     basis = tmp_path / "beispiele"
     result = subprocess.run(
         [str(clone / "examples/anlegen.sh"), "schichten"],
@@ -84,11 +88,9 @@ def test_missing_lint_block_stops_before_bead(tmp_path):
              "HOME": str(tmp_path / "home")},
         capture_output=True, text=True, check=False,
     )
-    assert result.returncode != 0
-    assert result.stdout == ""
-    assert result.stderr.splitlines()[-1] == (
-        f"Kein lint:-Block in {clone}/.beads/config.yaml."
-    )
+    assert result.returncode != 0 and result.stdout == ""
+    last = result.stderr.splitlines()[-1]
+    assert last == f"{missing} in {clone}/.beads/config.yaml."
     assert list(basis.glob("*/app/.beads/config.yaml"))
     assert not list(basis.glob("*/app/.beads/metadata.json"))
 

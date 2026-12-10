@@ -30,14 +30,13 @@ def path_without_pyyaml(directory: Path) -> str:
 
 
 def check_field_limits(worktree: Path, home: Path) -> None:
-    expected = yaml.safe_load(
-        (ROOT / CONFIG).read_text(encoding="utf-8")
-    )["lint"]
+    source = yaml.safe_load((ROOT / CONFIG).read_text(encoding="utf-8"))
+    expected = source["lint"]
     target = yaml.safe_load(
         (worktree.parent / "app" / CONFIG).read_text(encoding="utf-8")
     )
     assert_matching_lint_settings(expected, target.get("lint", {}))
-    assert_no_foreign_settings(target)
+    assert_no_foreign_settings(source, target)
 
     limit = expected["max-chars"]["design"]
     hint = expected["max-chars-hint"]["design"]
@@ -45,24 +44,22 @@ def check_field_limits(worktree: Path, home: Path) -> None:
         HOME=str(home), XDG_CONFIG_HOME=str(home / ".config"),
         BEADS_DIR="", BEADS_DB="", BD_DB="",
     ):
-        bd = local["bd"]
-        _, bead, _ = bd.run(
+        _, _, output = local["bd"].run(
             ["create", "Längenprüfung", "--type", "chore", "--design",
              "ä" * (limit + 1), "--silent"],
-            cwd=worktree, retcode=0, timeout=10,
-        )
-        _, output, _ = bd.run(
-            ["lint", bead.strip(), "--no-color"],
             cwd=worktree, retcode=1, timeout=10,
         )
-    finding = f"Too long: design ({limit + 1} chars, max {limit})"
+    finding = f"design: {limit + 1} chars (max {limit})"
     assert finding in output
     assert hint in output
 
 
-def assert_no_foreign_settings(target: dict) -> None:
-    """Aus der Quelle kommt nur der lint-Block, sonst nichts."""
-    for key in ("validation", "export.auto", "import.auto"):
+def assert_no_foreign_settings(source: dict, target: dict) -> None:
+    """Aus der Quelle kommen nur der lint-Block und unter validation:
+    der Schalter max-chars, sonst nichts."""
+    expected = {"max-chars": source["validation"]["max-chars"]}
+    assert target.get("validation") == expected
+    for key in ("export.auto", "import.auto"):
         assert key not in target, f"{key} der Quelle im Ziel-Repo"
     for section in ("export", "import"):
         assert "auto" not in (target.get(section) or {}), (

@@ -19,7 +19,9 @@ from ki_dev.deltas import (
     run_command,
     verify_bd_version,
 )
-from ki_dev.deltas.beads_changes import beads_project
+from ki_dev.deltas.beads_changes import beads_dir, beads_project
+from ki_dev.handoff import setup_check
+from ki_dev.runner import beads as runner_beads
 
 from .conftest import _init_git_repo, run_bd
 
@@ -159,3 +161,23 @@ def test_beads_location_requires_git_repo(tmp_path: Path):
         beads_project(plain)
     assert str(plain) in str(caught.value)
     assert "Git-Verzeichnis" in str(caught.value)
+
+
+def test_mount_project_and_setup_share_beads_location(
+    work_repo: Path, tmp_path: Path,
+):
+    """Mount der Agenten, ``beads_project`` und Einrichtungsprüfung
+    ermitteln den Beads-Ort mit derselben Funktion."""
+    assert runner_beads.beads_dir is beads_dir
+    assert setup_check.beads_dir is beads_dir
+    build = tmp_path / "bau"
+    subprocess.run(
+        ["git", "-C", str(work_repo), "worktree", "add", "-q",
+         "-b", "bau", str(build)],
+        check=True, capture_output=True,
+    )
+    store = beads_dir(build)
+    assert store == work_repo / ".beads"
+    assert beads_project(build) / ".beads" == store
+    mount = runner_beads.BeadsMount(build, tmp_path / "r")
+    assert mount._source() == store

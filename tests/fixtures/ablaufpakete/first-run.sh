@@ -11,6 +11,7 @@ bd init --quiet --prefix kurz --stealth --non-interactive
 for feld in description design acceptance_criteria notes; do
   bd config set "lint.max-chars.$feld" 4000 >/dev/null
 done
+bd config set validation.max-chars error >/dev/null
 bead="$(bd create 'Zeilen zählen' \
   --description 'Zähle die Zeilen in notiz.txt.' \
   --design 'Lies die Datei im Arbeitsordner.' \

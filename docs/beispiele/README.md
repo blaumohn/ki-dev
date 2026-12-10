@@ -5,7 +5,9 @@
 Wenn du in wenigen Minuten sehen willst, was ki-dev ausführt, beginne
 mit der Vorführung ohne Konten. Für einen eigenen Durchgang mit
 Agenten folge den Schritten unten. Die Aufnahmen zeigen, wie einzelne
-Läufe ausgingen.
+Läufe ausgingen. Welche Voraussetzungen ein Ziel-Repo erfüllen muss und
+welche davon ki-dev beim Start prüft, steht in den
+[Voraussetzungen](../voraussetzungen.de.md).
 
 | Beispiel | Zeigt | Ergebnis |
 |---|---|---|
@@ -116,6 +118,8 @@ mkdir -m 700 .beads &&
   { echo "No lint: block in $KI_DEV/.beads/config.yaml." >&2; false; }; } &&
 BEADS_DIR="$PWD/.beads" BEADS_DB= BD_DB= \
   bd init --quiet --prefix app --stealth --non-interactive &&
+BEADS_DIR="$PWD/.beads" BEADS_DB= BD_DB= \
+  bd config set validation.max-chars error >/dev/null &&  # Ablehnung zu langer Felder
 git worktree add -q -b work ../app-work &&  # Arbeits-Worktree der Agenten
 cd ../app-work &&
 BEAD="$(BEADS_DIR="$PWD/../app/.beads" BEADS_DB= BD_DB= \

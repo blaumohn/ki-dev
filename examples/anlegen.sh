@@ -63,13 +63,21 @@ print(tomllib.load(open(sys.argv[1], "rb"))[sys.argv[2]].strip())' \
   git add . && git commit -q -m "$beispiel: Ausgangsstand"
   mkdir -m 700 .beads
   # bd init an die lokale Konfiguration binden; sie trägt nur den lint-Block
-  # (Längengrenzen der Bead-Felder) aus der Konfiguration des Klons
+  # (Längengrenzen der Bead-Felder) und den Schalter max-chars unter
+  # validation: (Ablehnung zu langer Felder) aus der Konfiguration des Klons
   awk '/^lint:/{p=1;print;next} p&&/^[^[:space:]#]/{p=0} p' \
     "$klon/.beads/config.yaml" >.beads/config.yaml
   if [ ! -s .beads/config.yaml ]; then
     echo "Kein lint:-Block in $klon/.beads/config.yaml." >&2
     exit 1
   fi
+  schalter="$(awk '/^validation:/{p=1;next} p&&/^[^[:space:]#]/{p=0}
+    p&&/^[[:space:]]+max-chars:/' "$klon/.beads/config.yaml")"
+  if [ -z "$schalter" ]; then
+    echo "Kein Eintrag max-chars unter validation: in $klon/.beads/config.yaml." >&2
+    exit 1
+  fi
+  printf 'validation:\n%s\n' "$schalter" >>.beads/config.yaml
   BEADS_DIR="$PWD/.beads" BEADS_DB= BD_DB= \
     bd init --quiet --prefix app --stealth --non-interactive
   git worktree add -q -b work ../app-work

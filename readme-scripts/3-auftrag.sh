@@ -30,6 +30,8 @@ mkdir -m 700 .beads &&
   { echo "No lint: block in $KI_DEV/.beads/config.yaml." >&2; false; }; } &&
 BEADS_DIR="$PWD/.beads" BEADS_DB= BD_DB= \
   bd init --quiet --prefix app --stealth --non-interactive &&
+BEADS_DIR="$PWD/.beads" BEADS_DB= BD_DB= \
+  bd config set validation.max-chars error >/dev/null &&  # Ablehnung zu langer Felder
 git worktree add -q -b work ../app-work &&  # Arbeits-Worktree der Agenten
 cd ../app-work &&
 BEAD="$(BEADS_DIR="$PWD/../app/.beads" BEADS_DB= BD_DB= \

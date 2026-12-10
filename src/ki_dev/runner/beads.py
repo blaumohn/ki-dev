@@ -7,9 +7,8 @@ from shutil import copytree
 from tempfile import TemporaryDirectory
 
 from ki_dev.adapter.executors.container import ContainerProcess
-from ki_dev.adapter.executors.contract import TurnStatus
-from ki_dev.adapter.executors.process import run_cli_turn
-from ki_dev.deltas import HOST_GIT
+from ki_dev.deltas import DeltaCommandError
+from ki_dev.deltas.beads_changes import beads_dir
 from ki_dev.flow.model import Flow
 
 
@@ -75,20 +74,10 @@ class BeadsMount:
             self._temporary = None
 
     def _source(self) -> Path:
-        result = run_cli_turn(
-            [
-                *HOST_GIT,
-                "rev-parse",
-                "--path-format=absolute",
-                "--git-common-dir",
-            ],
-            stdin="", cwd=self.workdir, timeout_s=10.0,
-        )
-        if result.status is not TurnStatus.OK:
-            raise ValueError(
-                f"Beads-Quelle nicht ermittelt: {result.status.value}"
-            )
-        source = Path(result.stdout.strip()).parent / ".beads"
+        try:
+            source = beads_dir(self.workdir)
+        except DeltaCommandError:
+            raise ValueError("Beads-Quelle nicht ermittelt") from None
         if not source.is_dir():
             raise ValueError("Beads-Zugriff angefordert, .beads fehlt")
         return source
