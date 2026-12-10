@@ -8,6 +8,7 @@ from pathlib import Path
 import pytest
 from typer import Exit
 
+from ki_dev.flow.model import load_flow
 from ki_dev.handoff.boundary import base_limit
 from ki_dev.handoff_limit import (
     MAX_DIAGNOSIS_CHARS,
@@ -21,7 +22,19 @@ from ki_dev.ops.context.guidelines_source import load_guidelines
 from tests.fake_bd_command import BdScript
 from tests.guideline_fixtures import SOURCES, write_guidelines
 from tests.handoff_fixtures import write_smoke_preflight
-from tests.turn_helpers import handoff_of, select_for, write_done
+from tests.start_input_helpers import (
+    investigate_profile,
+    record_calls,
+    set_refs,
+    start_flow,
+)
+from tests.test_start_inputs import without_setup, work  # noqa: F401
+from tests.turn_helpers import (
+    flow_name,
+    handoff_of,
+    select_for,
+    write_done,
+)
 
 TITLE = "Titel GEHEIMER-TITELTEXT"
 TABLE = "[tool.ki-dev.handoff]\n"
@@ -52,6 +65,9 @@ def _limit(root: Path, value) -> None:
 def project(tmp_path, monkeypatch):
     write_guidelines(tmp_path)
     monkeypatch.chdir(tmp_path)
+    # Die Testhelfer laden alle Abläufe einmal. Das muss vor dem
+    # Setzen einer Grenze geschehen, die die Ablaufprüfung ablehnt.
+    flow_name("implement")
     return tmp_path
 
 
@@ -195,6 +211,38 @@ def test_non_default_valid_value_is_effective(bd, project):
     _limit(project, 9999)
     bd.state["stdout"] = json.dumps([FULL | {"title": "T" * 6000}])
     assert _handoff("implement").exit_code == 0
+
+
+@pytest.mark.usefixtures("without_setup")
+def test_start_over_the_base_limit_exits_2_without_handoff(
+    tmp_path, work, monkeypatch,  # noqa: F811
+):
+    fake = tmp_path / "fake"
+    fake.mkdir()
+    BdScript(fake, stdout='[{"id": "x-2"}]').install(monkeypatch)
+    set_refs(monkeypatch, "bd:2")
+    calls = record_calls(monkeypatch)
+    path = investigate_profile(tmp_path, work)
+    # Erst laden, dann begrenzen: sonst endet schon die Ablaufprüfung
+    # mit Exit 2.
+    flow = load_flow("investigate")
+    # Der Lauf liest die Grenze im Arbeitsordner des Profils.
+    config = work / "pyproject.toml"
+    text = config.read_text(encoding="utf-8")
+    _config(work, f"{text}{TABLE}base_max_chars = 10\n")
+
+    result = start_flow(tmp_path, flow, path)
+
+    assert result.exit_code == 2, (result.output, result.exception)
+    assert calls == []
+    status = json.loads(result.stdout)
+    assert status["status"] == "stopped"
+    assert "Basisübergabe zu lang" in status["reason"]
+    assert "Grenze 10 " in status["reason"]
+    assert "Anteile (Zeichen):" in status["reason"]
+    stored = [p for p in (tmp_path / "runs").rglob("*") if p.is_file()]
+    assert stored
+    assert not any(b"LEITLINIEN" in p.read_bytes() for p in stored)
 
 
 # --- Build-Review: Grenze vor dem Vorlauf ---------------------------

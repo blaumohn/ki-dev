@@ -24,8 +24,11 @@ def _run(tmp_path, project, monkeypatch, answer):
     ))
     result = invoke(tmp_path, "start", "x-1", "--profile", str(path),
                     "--run-id", "feedback")
-    assert result.exit_code == 0, result.output
-    return json.loads(result.stdout), calls
+    document = json.loads(result.stdout)
+    # Eine zu lange Übergabe hält den Lauf an und endet mit Exit 2.
+    too_long = "Basisübergabe zu lang" in (document["reason"] or "")
+    assert result.exit_code == (2 if too_long else 0), result.output
+    return document, calls
 
 
 def test_follow_up_review_shows_no_feedback_from_earlier_round(
