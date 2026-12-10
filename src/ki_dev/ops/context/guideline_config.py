@@ -26,6 +26,7 @@ _SCHEMA = {
             "additionalProperties": False,
             "properties": {
                 "sources": {"type": "array", "items": _SOURCE_SCHEMA},
+                "max_chars": {"type": "integer", "minimum": 1},
             },
         },
     },
@@ -38,6 +39,11 @@ class GuidelineConfigError(ValueError):
 
 def load_guideline_sources(root: Path) -> tuple[GuidelineSource, ...]:
     return guideline_sources_from(_read_document(root))
+
+
+def load_guideline_max_chars(root: Path) -> int | None:
+    """Grenze des Leitlinienblocks; ``None``: keine Grenze."""
+    return guideline_max_chars_from(_read_document(root))
 
 
 def declares_guidelines(root: Path) -> bool:
@@ -66,6 +72,19 @@ def guideline_sources_from(
     document: object,
 ) -> tuple[GuidelineSource, ...]:
     """Auch bereits geparste Repo-Parameter gegen den Vertrag prüfen."""
+    return tuple(
+        GuidelineSource(PurePosixPath(item["yaml"]),
+                        PurePosixPath(item["document"]))
+        for item in _checked_table(document)["sources"]
+    )
+
+
+def guideline_max_chars_from(document: object) -> int | None:
+    return _checked_table(document).get("max_chars")
+
+
+def _checked_table(document: object) -> dict:
+    """Tabelle ``[guidelines]``, gegen den Vertrag geprüft."""
     for error in Draft202012Validator(_SCHEMA).iter_errors(document):
         path = ""
         for part in error.absolute_path:
@@ -78,11 +97,11 @@ def guideline_sources_from(
             )
             path = f"{path}.{missing}".lstrip(".")
         raise _error(path or "(Wurzel)", "Vertrag verletzt")
-    return tuple(
-        GuidelineSource(PurePosixPath(item["yaml"]),
-                        PurePosixPath(item["document"]))
-        for item in document["guidelines"]["sources"]
-    )
+    table = document["guidelines"]
+    # jsonschema lässt 4000.0 als integer zu; gemeint ist der TOML-Typ.
+    if isinstance(table.get("max_chars"), float):
+        raise _error("guidelines.max_chars", "Vertrag verletzt")
+    return table
 
 
 def _error(field: str, reason: str) -> GuidelineConfigError:

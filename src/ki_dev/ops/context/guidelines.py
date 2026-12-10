@@ -370,13 +370,25 @@ def guideline_lines(
         return []
     lines = ["", *lines_of(TEXTS, "guideline-intro")]
     for section in guidelines:
-        lines += [
-            "",
-            f"--- {one_line(section.source)}#"
-            f"{one_line(section.id)} ---",
-            section.text,
-        ]
+        lines += _section_entry(section)[1]
     return lines
+
+
+def _section_entry(section: GuidelineSection) -> tuple[str, list[str]]:
+    name = f"{one_line(section.source)}#{one_line(section.id)}"
+    return name, ["", f"--- {name} ---", section.text]
+
+
+def guideline_shares(
+    guidelines: Sequence[GuidelineSection],
+) -> tuple[int, list[tuple[str, int]]]:
+    """Zeichen des Kontextblocks: Vorspann und je Abschnitt."""
+    sections = [
+        (name, sum(len(line) + 1 for line in lines))
+        for name, lines in map(_section_entry, guidelines)
+    ]
+    total = len(render_guideline_block(guidelines))
+    return total - sum(size for _, size in sections), sections
 
 
 def render_guideline_block(

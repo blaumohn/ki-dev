@@ -23,19 +23,18 @@ from ki_dev.adapter import manual
 from ki_dev.adapter.executors import Access
 from ki_dev.adapter.registry import executor_specs
 from ki_dev.deltas import (
-    DeltaCommandError,
     capture_git_ref,
     capture_media_refs,
 )
 from ki_dev.deltas.beads_changes import beads_store_exists
-from ki_dev.flow.binding import BindingError
-from ki_dev.flow.model import Flow, FlowError
+from ki_dev.flow.model import Flow
 from ki_dev.flow_ops.review import package_ops as package_ops
 from ki_dev.handoff.boundary import (
     guideline_choice,
     handoff_checks,
     progress,
 )
+from ki_dev.handoff.cli_errors import ERRORS, REJECTED_INPUT
 from ki_dev.handoff.container_check import container_check
 from ki_dev.handoff.executor_text import handoff_text
 from ki_dev.handoff.options import (
@@ -60,15 +59,14 @@ from ki_dev.ops.checks.preflight import PreflightConfigError
 from ki_dev.ops.checks.preflight_config import PreflightConfigMissing
 from ki_dev.ops.checks.recheck import RECHECK, Recheck
 from ki_dev.ops.checks.source import command_specs, resolve_preflight
-from ki_dev.ops.context.bead_input import BeadInputInvalidError
-from ki_dev.ops.context.beads_reader import BeadsReadError, read_issue
+from ki_dev.ops.context.beads_reader import read_issue
 from ki_dev.ops.context.beads_scope import read_set
 from ki_dev.ops.context.blocks import next_step_lines
 from ki_dev.ops.git.finalizer import RepositoryFinalizer
 from ki_dev.ops.git.identity import git_identity
 from ki_dev.ops.git.support import FinalizationFailure
 from ki_dev.run_paths import default_runs_dir
-from ki_dev.run_store import RunStore, RunStoreError
+from ki_dev.run_store import RunStore
 from ki_dev.runner.adapter_option import ADAPTER, apply, resolve
 from ki_dev.runner.beads import BeadsMount
 from ki_dev.runner.beads_base import BeadsBase
@@ -102,10 +100,6 @@ from ki_dev.runner.status_wait import WAIT, wait_until_released
 from ki_dev.runner.worktree_base import WorktreeBase
 
 RUNS = Annotated[Path | None, typer.Option("--runs-dir")]
-_ERRORS = (ValueError, OSError, BeadsReadError, BeadInputInvalidError,
-           FlowError, RunStoreError, BindingError, FinalizationFailure,
-           DeltaCommandError)
-_REJECTED_INPUT = (BeadInputInvalidError, PreflightConfigError)
 
 
 def commands(flow: Flow, path: Path) -> typer.Typer:
@@ -205,7 +199,7 @@ def commands(flow: Flow, path: Path) -> typer.Typer:
             lines = run_history(
                 RunStore(runs_dir or default_runs_dir(), run_id)
             )
-        except _ERRORS as exc:
+        except ERRORS as exc:
             _abort(str(exc))
         for line in lines:
             print(line)
@@ -333,7 +327,7 @@ def _runner(
         manual.Inbox(store.run_dir / "inbox"),
         "human", executor_specs()["inbox"])
     beads = BeadsMount(Path.cwd(), store.run_dir)
-    rejected = rejected or InputRejections(_REJECTED_INPUT)
+    rejected = rejected or InputRejections(REJECTED_INPUT)
     dispatch = Dispatch(
         flow, agents,
         render=rejected.watch(
@@ -377,7 +371,7 @@ def _finalizer(values: dict) -> RepositoryFinalizer:
 
 
 def _execute(action) -> None:
-    rejected = InputRejections(_REJECTED_INPUT)
+    rejected = InputRejections(REJECTED_INPUT)
     try:
         document = action(rejected)
     except SourceHaltError as exc:
@@ -387,7 +381,7 @@ def _execute(action) -> None:
         _abort(f"Aufruf ungültig: {exc}")
     except PreflightConfigError as exc:
         _abort(f"Vorlauf-Konfiguration ungültig: {exc}")
-    except _ERRORS as exc:
+    except ERRORS as exc:
         _abort(str(exc))
     Console().print_json(data=document)
     rejected.choose_exit()

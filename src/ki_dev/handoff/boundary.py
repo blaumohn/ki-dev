@@ -17,6 +17,7 @@ from ki_dev.handoff.exits import fail
 from ki_dev.handoff.options import PreflightRequest
 from ki_dev.handoff.package import PackageOps
 from ki_dev.handoff.turn import bind_package
+from ki_dev.handoff_limit import check_guideline_length
 from ki_dev.handoff_limit_config import (
     LimitConfigInvalidError,
     LimitConfigReadError,
@@ -34,6 +35,7 @@ from ki_dev.ops.context.checks import CheckList
 from ki_dev.ops.context.feedback import load_feedback_max_chars
 from ki_dev.ops.context.guideline_config import (
     GuidelineConfigError,
+    load_guideline_max_chars,
 )
 from ki_dev.ops.context.guideline_levels import (
     apply_levels,
@@ -43,6 +45,7 @@ from ki_dev.ops.context.guidelines import (
     GuidelineContractError,
     GuidelineDocument,
     GuidelineSection,
+    guideline_shares,
     select_guidelines,
     validate_guideline_entries,
     validate_guideline_roles,
@@ -93,11 +96,14 @@ def guideline_choice(
     fremder Phasen sind erlaubt; unbekannte Turns einer Phase dieses
     Ablaufs verletzen den Vertrag. Ein Ablauf ohne Turn mit dem
     Baustein ``guidelines`` liest keine Quellen und wählt nichts.
+    Ein Block über ``[guidelines] max_chars`` scheitert bei der Auswahl
+    (``GuidelineBlockTooLongError``).
     """
     turns = declared_turns(flow)
     if not any("guidelines" in turn.context for turn in turns):
         return lambda _turn, _issue: ()
     documents = guideline_documents()
+    max_chars = load_guideline_max_chars(Path.cwd())
     keys = {turn.key for turn in turns if turn.key is not None}
     guided = {
         turn.key
@@ -121,10 +127,14 @@ def guideline_choice(
         turn: Turn, current: BeadInput
     ) -> tuple[GuidelineSection, ...]:
         _check_levels(documents, current)
-        return apply_levels(
+        sections = apply_levels(
             documents, chosen.get(turn.key, ()),
             current.guideline_levels,
         )
+        if max_chars is not None:
+            shares = guideline_shares(sections)
+            check_guideline_length(*shares, max_chars)
+        return sections
 
     return choose
 

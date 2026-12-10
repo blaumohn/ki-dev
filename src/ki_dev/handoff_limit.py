@@ -1,10 +1,11 @@
-"""Reiner Kern der Basisgrenze für gerenderte Arbeitsübergaben.
+"""Reiner Kern der Größengrenzen gerenderter Arbeitsübergaben.
 
 Zählt Unicode-Zeichen (``len``) des tatsächlich gerenderten Basistexts
 einschließlich Leerzeichen und Zeilenumbrüchen und rendert die
 Diagnose. Keine Ein-/Ausgabe: Grenze und Anteile bekommt der Kern als
 Daten; die Konfiguration liest ``handoff_limit_config``. Leitlinien- und
-Prüfberichtsblock gehören nicht zur Basis und werden hier nie gesehen.
+Prüfberichtsblock gehören nicht zur Basis. Der Leitlinienblock hat eine
+eigene, optionale Grenze (``[guidelines] max_chars``).
 """
 
 from __future__ import annotations
@@ -49,6 +50,41 @@ class HandoffBaseTooLongError(ValueError):
         budget = MAX_DIAGNOSIS_CHARS - len(head) - len(tail)
         shares = _share_text(self.fields, self.actual, budget)
         return head + shares + tail
+
+
+class GuidelineBlockTooLongError(ValueError):
+    """Leitlinienblock überschreitet die Grenze des Repos (Exit 2).
+
+    ``sections`` sind (Quelle#ID, Zeichenzahl) ohne Regeltext;
+    ``preamble`` zählt den Text des Blocks vor den Abschnitten.
+    """
+
+    def __init__(
+        self,
+        preamble: int,
+        sections: Sequence[tuple[str, int]],
+        limit: int,
+    ) -> None:
+        in_sections = sum(size for _, size in sections)
+        actual = preamble + in_sections
+        head = (
+            f"Leitlinienblock zu lang: {actual} Zeichen, "
+            f"Grenze {limit} ([guidelines] max_chars); keine "
+            "Übergabe, keine Kürzung. "
+            f"Vorspann {preamble}."
+        )
+        budget = MAX_DIAGNOSIS_CHARS - len(head)
+        super().__init__(
+            head + _share_text(sections, in_sections, budget)
+        )
+
+
+def check_guideline_length(
+    preamble: int, sections: Sequence[tuple[str, int]], limit: int
+) -> None:
+    """Gleich der Grenze ist zulässig, größer nicht."""
+    if preamble + sum(size for _, size in sections) > limit:
+        raise GuidelineBlockTooLongError(preamble, sections, limit)
 
 
 def check_base_length(
