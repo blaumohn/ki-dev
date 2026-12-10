@@ -183,8 +183,8 @@ def commands(flow: Flow, path: Path) -> typer.Typer:
     def status(run_id: str, runs_dir: RUNS = None, wait: WAIT = None):
         """Status und Verbrauch lesen, ohne Executor-Aufruf.
 
-        Mit --wait erst bei Halt, Abbruch oder Ende des Laufs; Exit 0
-        auch nach Ablauf der Sekunden, status bleibt dann running."""
+        Mit --wait erst bei Halt, Abbruch oder Ende. Nach Ablauf der
+        Sekunden Exit 0, Stand running oder quota_waiting."""
         def read(_):
             store = RunStore(runs_dir or default_runs_dir(), run_id)
             if wait is not None:

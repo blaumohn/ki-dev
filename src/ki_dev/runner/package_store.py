@@ -6,7 +6,7 @@ from typing import cast
 
 from ki_dev.flow.binding import validate
 from ki_dev.flow.model import Transition
-from ki_dev.fsm import Durable, configuration_of
+from ki_dev.fsm import Durable, Taken, configuration_of
 from ki_dev.run_store import RunStore, RunStoreError
 from ki_dev.runner.digest import _names
 from ki_dev.runner.events import (
@@ -132,7 +132,7 @@ class PackageStore:
         self.machine.journal.clear()
 
     def _quota_notes(
-        self, region: str, taken, kwargs: Mapping[str, object]
+        self, region: str, taken: Taken, kwargs: Mapping[str, object]
     ) -> str:
         """Vermerk eines ungemessenen Aufrufs auf der Zeile
         ``measured`` der Region operation, Rolle und Zielzeit auf der

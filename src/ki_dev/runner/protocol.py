@@ -156,7 +156,12 @@ class RunModel:
         return wait is not None
 
     def note_quota_wait(self, measurement: Mapping) -> None:
-        """Wartezeit einplanen: Summe, offenes Warten und Grund."""
+        """Wartezeit einplanen: Summe, offenes Warten und Grund.
+
+        Die ganze eingeplante Wartezeit zählt sofort zu
+        ``quota_waited_s``: Ein abgebrochenes Warten zählt voll
+        gegen ``quota_wait_max_s`` und bleibt nach ``resume``
+        erhalten."""
         self.quota_waited_s += quota_wait_s(
             measurement, self.limits, self.quota_waited_s
         )
@@ -169,6 +174,10 @@ class RunModel:
         )
 
     def drop_quota_wait(self) -> None:
+        """exit-Aktion von ``quota_waiting``
+        (src/ki_dev/runner/run.toml), nach ``quota_wait_over`` und
+        nach ``resume``: das offene Warten verwerfen
+        (``quota_wait = None``); ``quota_waited_s`` bleibt."""
         self.quota_wait = None
 
     def note_stop(self, measurement: Mapping) -> None:

@@ -222,3 +222,6 @@ def test_status_help_describes_wait(tmp_path, monkeypatch):
     assert result.exit_code == 0, result.output
     assert "--wait" in result.output
     assert "SEKUNDEN" in result.output
+    text = " ".join(result.output.replace("│", " ").split())
+    assert "quota_waiting" in text
+    assert "status bleibt dann running" not in text

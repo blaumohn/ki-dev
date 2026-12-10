@@ -15,7 +15,8 @@ WAIT = Annotated[
         "--wait", metavar="SEKUNDEN",
         help="Wartezeit in Sekunden: Status erst bei Halt, Abbruch "
         "oder Ende des Laufs ausgeben. Exit 0 auch nach Ablauf der "
-        "Wartezeit; status bleibt dann running.",
+        "Wartezeit; status zeigt dann den Stand des noch "
+        "fahrenden Laufs (running oder quota_waiting).",
     ),
 ]
 

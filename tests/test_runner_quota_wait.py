@@ -208,6 +208,7 @@ UNMEASURED = {
 LOW_AGAIN = {
     **LOW, "measured_at": RESETS + 60, "quota_resets_at": RESETS + 660,
 }
+RESERVE = "Kontingentreserve unterschritten für worker: 5 % < 10 %"
 
 
 class _Waiting:
@@ -278,11 +279,8 @@ def test_run_waits_past_the_reset_measures_again_and_calls(
 def test_unmeasured_after_wait_calls_with_note(tmp_path, monkeypatch):
     waiting = _Waiting(tmp_path, monkeypatch)
     assert waiting.start(LOW, UNMEASURED)["status"] == "finished"
-    notes = [
-        row.get("reason", "")
-        for row in waiting.rows("operation", "measured")
-    ]
-    assert "Kontingent ungemessen" in notes[-1]
+    last = waiting.rows("operation", "measured")[-1]
+    assert "Kontingent ungemessen" in last.get("reason", "")
 
 
 def test_unmeasured_after_wait_halts(tmp_path, monkeypatch):
@@ -295,21 +293,22 @@ def test_unmeasured_after_wait_halts(tmp_path, monkeypatch):
 
 
 @pytest.mark.parametrize(
-    ("changed", "limits"),
+    ("changed", "limits", "reason"),
     [
-        ({}, {"quota_wait_max_s": 0}),
-        ({"quota_resets_at": None}, {}),
-        ({"calls": 6}, {}),
+        ({}, {"quota_wait_max_s": 0}, RESERVE),
+        ({"quota_resets_at": None}, {}, RESERVE),
+        ({"calls": 6}, {}, f"{RESERVE}; Aufrufgrenze erreicht: 6"),
     ],
 )
 def test_run_halts_without_waiting(
-    tmp_path, monkeypatch, changed, limits
+    tmp_path, monkeypatch, changed, limits, reason
 ):
     waiting = _Waiting(tmp_path, monkeypatch)
     result = waiting.start({**LOW, **changed}, **limits)
     assert result["status"] == "stopped"
     assert result["reason"].startswith("Kontingentreserve")
     assert "Wartezeit" not in result["reason"]
+    assert result["reason"] == reason
     assert waiting.clock.sleeps == []
 
 

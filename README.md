@@ -230,6 +230,9 @@ die Wartezeit innerhalb dieser Grenze, wartet der Lauf
 dann auf. Fehlt danach ein frischer Messwert, entscheidet
 `unmeasured_quota`: `run` ruft mit Vermerk auf, `halt` hält. Ein
 Limitfehler des Aufrufs selbst hält den Lauf weiterhin an.
+Die eingeplante Wartezeit zählt schon beim Beginn des Wartens voll zu
+dieser Summe, auch wenn der Lauf währenddessen abbricht und mit
+`resume` fortgesetzt wird.
 
 Aufnahme [rounding-3](docs/beispiele/README.md#rounding) mit der Grenze
 von einem Aufruf: Der Lauf hält vor dem Prüfer.

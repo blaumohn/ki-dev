@@ -227,6 +227,9 @@ the run waits (`quota_waiting`) until the reset plus 60 s, measures
 again and then calls. Without a fresh measurement afterwards,
 `unmeasured_quota` decides: `run` calls and records a note, `halt`
 pauses. A limit error from the call itself still pauses the run.
+The planned waiting time counts in full towards this total as soon as
+the wait begins, even if the run aborts while waiting and is continued
+with `resume`.
 
 Recording [rounding-3](docs/beispiele/README.en.md#rounding) with a
 limit of one call: the run stops before the reviewer.
