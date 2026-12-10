@@ -2,7 +2,7 @@
 (--abandon-interrupted)."""
 
 import json
-from dataclasses import asdict
+from dataclasses import asdict, replace
 from types import SimpleNamespace
 
 import pytest
@@ -15,11 +15,16 @@ from ki_dev.adapter.executors import (
 )
 from ki_dev.adapter.mock import MockAnswers
 from ki_dev.deltas import ChangeMedium, VcsRef, capture_worktree_ref
+from ki_dev.flow.model import load_flow
+from ki_dev.flow_ops.review.model import FinalizationModel
 from ki_dev.run_store import RunStore, RunStoreError
 from ki_dev.runner import abandon, cli
+from ki_dev.runner.bound import BoundOperations
 from ki_dev.runner.call_ledger import CallLedger
 from ki_dev.runner.history import run_history
+from ki_dev.runner.package import PackageRunner
 from ki_dev.usage_accounting import UPPER_BOUND_NOTE
+from tests.finalize_helpers import finalization_catalog
 from tests.test_runner_cli_package import invoke, profile
 from tests.test_runner_cli_package import project as project_fixture
 from tests.test_runner_dispatch_budget import USAGE
@@ -188,8 +193,46 @@ def test_missing_base_is_rejected(tmp_path, project, monkeypatch):
     result = invoke(tmp_path, "resume", "r7", "--abandon-interrupted")
     assert result.exit_code != 0
     assert "Arbeitsbaum-Basis fehlt" in result.output
+    assert "n938.2" in result.output
     assert store.load_record()["status"] == "uncertain"
     assert results(store) == []
+
+
+def test_operation_without_role_names_missing_agent_call(tmp_path):
+    flow = load_flow("implement")
+
+    def crash(*_args):
+        raise KeyboardInterrupt()
+
+    specs = finalization_catalog()
+    for name in ("checks.preflight", "checks.final"):
+        specs[name] = specs["git.verify"]
+    specs["git.integrate"] = replace(
+        specs["git.integrate"], execute=crash,
+        input_schema={"type": "array"},
+    )
+    store = RunStore(tmp_path / "runs", "r1")
+    run = PackageRunner(
+        flow, BoundOperations(flow.bindings, specs), store,
+        model=FinalizationModel, turns=lambda _: {},
+    )
+    data = {key: {} for key in flow.bindings["integrate"].input}
+    with pytest.raises(KeyboardInterrupt):
+        run.start(data, "implement.integrate")
+    resumed = PackageRunner(
+        flow, run.operations, store, model=FinalizationModel,
+        turns=run.turns,
+    )
+    assert resumed.resume()["status"] == "uncertain"
+
+    with pytest.raises(RunStoreError) as error:
+        resumed.abandon(abandon.abandon_interrupted(tmp_path))
+
+    assert "ohne Agentenaufruf" in str(error.value)
+    assert "--reconcile-result" in str(error.value)
+    assert "n938.2" not in str(error.value)
+    assert store.load_record()["status"] == "uncertain"
+    assert not (store.run_dir / "worktree-turns").exists()
 
 
 def test_unmetered_call_continues_without_bound(

@@ -16,7 +16,7 @@ extends = "review_core"
 local = "preflight"
 kind = "machine"
 actor = "ki-dev (Vorlauf: Korrekturen und Prüfungen)"
-operation = [{ do = "checks" }]
+operation = [{ do = "checks", repeatable = true }]
 
 [[pattern.write_review_preflight.transition]]
 source = "write"

@@ -18,6 +18,7 @@ from ki_dev.ops.git.support import FinalizationFailure
 from ki_dev.run_store import RunStore
 from ki_dev.runner.bound import BoundOperations
 from ki_dev.runner.events import check_conformance
+from ki_dev.runner.history import status_document
 from ki_dev.runner.package import PackageRunner
 from ki_dev.runner.protocol import RUN_DOC
 from ki_dev.runner.session_handoff import held_guards
@@ -135,3 +136,57 @@ def test_step_stops_before_freeze_without_git_inputs(tmp_path):
     assert hint in output.text
     edge = result["path"][0]
     assert edge.hint == hint
+
+
+@pytest.mark.parametrize(
+    ("start", "facts", "name", "events"),
+    [
+        (
+            "implement.review", ["checks_deferred"], "checks.final",
+            ["checks_passed", "frozen"],
+        ),
+        (
+            "implement.preflight", [], "checks.preflight",
+            ["checks_passed", "PASS", "frozen"],
+        ),
+    ],
+)
+def test_aborted_check_operation_runs_again(
+    tmp_path, start, facts, name, events,
+):
+    run = make_runner(tmp_path)
+    calls = []
+
+    def checks(_run_base):
+        calls.append(name)
+        if len(calls) == 1:
+            raise KeyboardInterrupt()
+        return {
+            "event": "checks_passed", "run_base": {},
+            "reviewed_refs": {}, "facts": ["full_checks"],
+            "report": None, "finding": None,
+        }
+
+    run.operations.catalog[name] = replace(
+        run.operations.catalog[name], execute=checks,
+        input_schema={"type": "array"},
+        output_schema={"type": "object"}, normalize=None,
+    )
+    with pytest.raises(KeyboardInterrupt):
+        run.start({**data(), "facts": facts}, start)
+    assert status_document(run.store)["status"] == "aborted"
+
+    resumed = PackageRunner(
+        run.flow, run.operations, run.store,
+        model=FinalizationModel, turns=run.turns,
+    )
+    result = resumed.resume()
+
+    assert calls == [name, name]
+    assert result["status"] == "finished"
+    assert result["state"] == "finished"
+    ran = [
+        row["event"] for row in run.store.load_events()
+        if row["region"] == "ablauf"
+    ]
+    assert ran[ran.index("checks_passed"):][:len(events)] == events

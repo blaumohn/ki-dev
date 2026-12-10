@@ -256,3 +256,19 @@ def test_inheritance_does_not_hide_duplicate_local_edges():
     edges.append(copy.deepcopy(edges[-1]))
     with pytest.raises(FlowError, match="doppelter Übergang"):
         parse_flow(raw)
+
+
+@pytest.mark.parametrize(
+    ("local", "repeatable"),
+    [
+        ("preflight", True),
+        ("final_checks", True),
+        ("rebase_checks", True),
+        ("finalize_history", False),
+        ("integrate", False),
+    ],
+)
+def test_only_check_operations_are_repeatable(local, repeatable):
+    flow = parse_flow(read_raw("implement"))
+    (operation,) = flow.state(f"implement.{local}").operations
+    assert operation.repeatable is repeatable

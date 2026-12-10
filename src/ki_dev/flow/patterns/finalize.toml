@@ -72,7 +72,8 @@ hint = "Schlussvorlauf mit allen Prüfungen (auch Stufe final)"
 local = "final_checks"
 kind = "machine"
 actor = "ki-dev (Schlussvorlauf: alle Prüfstufen)"
-operation = [{ do = "final_checks" }]
+# Wiederholbar: Korrekturen wirken auf den Stand, Prüfungen messen neu.
+operation = [{ do = "final_checks", repeatable = true }]
 
 [[pattern.write_review_preflight_finalize.transition]]
 source = "final_checks"
@@ -313,8 +314,8 @@ target = "error"
 local = "rebase_checks"
 kind = "machine"
 actor = "ki-dev (Vorlauf nach dem Neuaufsetzen)"
-# Alle Prüfstufen: der Stand wird danach direkt integriert.
-operation = [{ do = "final_checks" }]
+# Alle Stufen vor dem Integrieren; wiederholbar wie final_checks.
+operation = [{ do = "final_checks", repeatable = true }]
 
 [[pattern.write_review_preflight_finalize.transition]]
 source = "rebase_checks"

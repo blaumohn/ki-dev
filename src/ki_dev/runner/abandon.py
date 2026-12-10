@@ -63,6 +63,11 @@ def changed_parts(runner, operation: str, workdir: Path) -> list[str]:
     Operation; ohne Basis ein Fehler, keine Ersatzbasis."""
     base = WorktreeBase(workdir, runner.store).load(operation)
     if base is None:
+        if role_of(runner.flow, runner.state) is None:
+            raise RunStoreError(
+                f"{operation}: Operation ohne Agentenaufruf hat keine "
+                f"Arbeitsbaum-Basis; {_RECONCILE}"
+            )
         raise RunStoreError(
             f"{operation}: Arbeitsbaum-Basis fehlt (Lauf vor "
             f"ki-dev-ablauf-n938.2); {_RECONCILE}"
