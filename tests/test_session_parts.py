@@ -8,6 +8,7 @@ from typer.testing import CliRunner
 
 from ki_dev.cli import app
 from ki_dev.session_snapshot import read_snapshot
+from ki_dev.xdg_paths import transcripts_dir
 from tests import claude_session_fixtures as claude
 from tests import codex_session_fixtures as codex
 
@@ -18,7 +19,6 @@ CODEX_ID = "0199aaaa-bbbb-cccc-dddd-eeeeffff0001"
 EARLY, LATE = "-z-lokal", "-a-container"
 TEIL1 = "261005T10_claude_1c0aaaaa-teil1.jsonl"
 TEIL2 = "261005T10_claude_1c0aaaaa-teil2.jsonl"
-ARCHIVE = ".local/var/transcripts"
 
 
 @pytest.fixture
@@ -51,7 +51,7 @@ def two_parts(work):
 
 
 def snapshots(work):
-    return sorted((work / ".local/var/transcripts").glob("*.jsonl"))
+    return sorted(transcripts_dir().glob("*.jsonl"))
 
 
 def header(path):
@@ -95,7 +95,7 @@ def test_single_source_keeps_name_without_part(env):
     assert result.exit_code == 0, result.stderr
     [path] = snapshots(env)
     assert path.name == "261005T10_claude_1c0aaaaa.jsonl"
-    assert result.stdout.strip() == f"{ARCHIVE}/{path.name}"
+    assert result.stdout.strip() == path.as_posix()
 
 
 def test_second_run_and_snapshot_without_project_are_reused(env):
@@ -127,7 +127,7 @@ def test_byte_equal_sources_in_two_folders_give_one_file(env):
     [path] = snapshots(env)
     assert path.name == TEIL1
     assert result.stdout.splitlines() == [
-        f"{ARCHIVE}/" + TEIL1
+        str(transcripts_dir() / TEIL1)
     ] * 2
 
 
@@ -136,8 +136,8 @@ def test_transcript_by_id_prints_one_path_per_part(env):
     result = invoke("transcript", SID, "--agent", "claude")
     assert result.exit_code == 0, result.stderr
     assert result.stdout.splitlines() == [
-        f"{ARCHIVE}/" + TEIL1,
-        f"{ARCHIVE}/" + TEIL2,
+        str(transcripts_dir() / TEIL1),
+        str(transcripts_dir() / TEIL2),
     ]
 
 

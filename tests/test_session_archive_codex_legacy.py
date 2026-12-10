@@ -5,6 +5,7 @@ import json
 from typer.testing import CliRunner
 
 from ki_dev.cli import app
+from ki_dev.xdg_paths import transcripts_dir
 from tests.codex_session_fixtures import (
     legacy_assistant,
     legacy_event,
@@ -18,7 +19,7 @@ SID = "0199aaaa-bbbb-cccc-dddd-eeeeffff0001"
 
 
 def snapshots(work):
-    return sorted((work / ".local/var/transcripts").glob("*.jsonl"))
+    return sorted(transcripts_dir().glob("*.jsonl"))
 
 
 def test_all_archives_legacy_session_once(tmp_path, monkeypatch):

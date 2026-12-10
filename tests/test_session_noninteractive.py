@@ -4,6 +4,7 @@ import pytest
 from typer.testing import CliRunner
 
 from ki_dev.cli import app
+from ki_dev.xdg_paths import transcripts_dir
 from tests import claude_session_fixtures as claude
 from tests.codex_session_fixtures import (
     dialog,
@@ -36,7 +37,7 @@ def codex_session(root, sid, source):
 
 
 def snapshots(work):
-    return sorted((work / ".local/var/transcripts").glob("*.jsonl"))
+    return sorted(transcripts_dir().glob("*.jsonl"))
 
 
 def archive(*args):

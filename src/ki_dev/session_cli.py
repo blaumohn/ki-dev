@@ -3,9 +3,8 @@ exportieren, Äußerungen ausgeben.
 
 Auswahl per expliziter ID und Anbieter, Nummer der Liste (``-n``)
 oder ausdruecklichem Snapshot; Suche und Katalog gehoeren zu 70u.3.
-Nur ``transcript``
-schreibt ins Archiv. Diagnosen gehen ausschliesslich nach stderr und
-nennen nie Inhalte.
+Nur ``transcript`` schreibt ins Archiv. Diagnosen gehen
+ausschliesslich nach stderr und nennen nie Inhalte.
 """
 
 from __future__ import annotations
@@ -50,7 +49,6 @@ from ki_dev.session_output import (
     write_new_files,
 )
 from ki_dev.session_snapshot import (
-    SNAPSHOT_DIR,
     SnapshotError,
     SnapshotTitleError,
     read_snapshot,
@@ -68,6 +66,7 @@ from ki_dev.utterances import (
     summary_line,
     to_jsonl,
 )
+from ki_dev.xdg_paths import transcripts_dir
 
 
 class ExportFormat(StrEnum):
@@ -128,13 +127,14 @@ def transcript(
         ),
     ] = None,
     directory: Annotated[
-        Path,
+        Path | None,
         typer.Option(
             "--dir",
             metavar="ORDNER",
-            help="Snapshot-Ordner.",
+            help="Snapshot-Ordner; Vorgabe ki-dev/transcripts unter "
+            "XDG_DATA_HOME bzw. ~/.local/share.",
         ),
-    ] = SNAPSHOT_DIR,
+    ] = None,
     since: Annotated[
         str | None,
         typer.Option(
@@ -156,11 +156,11 @@ def transcript(
 
     Ohne Titel: YYMMDDTHH_agent_sid8.jsonl; liegt eine Claude-ID in
     mehreren Projektordnern, je Teil ein Snapshot mit -teilN.
-    --since/--until wählen nach letzter protokollierter Aktivität;
-    --all wählt ohne Zeitgrenze.
-    Gleicher Stand wird wiederverwendet, ein neuer erhält ein Suffix.
-    Vorhandene Dateien werden nie überschrieben. Gibt die Pfade aus.
+    --since/--until wählen nach letzter protokollierter Aktivität,
+    --all ohne Zeitgrenze. Gleicher Stand wird wiederverwendet, ein
+    neuer erhält ein Suffix, nie überschreibend. Gibt die Pfade aus.
     """
+    directory = directory or transcripts_dir()
     period = ArchivePeriod.parse(since, until)
     if title is not None:
         _check_title(title)

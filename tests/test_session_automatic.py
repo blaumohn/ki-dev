@@ -13,6 +13,7 @@ from ki_dev.session_filter import with_automatic_parts
 from ki_dev.session_snapshot import SnapshotContractError, read_snapshot
 from ki_dev.session_snapshot_store import store_snapshot
 from ki_dev.utterances import AUTOMATIC, UNREADABLE, read_utterances
+from ki_dev.xdg_paths import transcripts_dir
 from tests import claude_session_fixtures as claude
 from tests.codex_session_fixtures import (
     dialog,
@@ -81,7 +82,7 @@ def test_single_snapshot_records_the_start_kind(work, sid):
 def test_batch_snapshots_record_the_start_kind(work):
     result = invoke("transcript", "--all", "--include-tests")
     assert result.exit_code == 0, result.stderr
-    assert flags(work / ".local/var/transcripts") == EXPECTED
+    assert flags(transcripts_dir()) == EXPECTED
 
 
 def test_batch_without_tests_keeps_interactive_as_false(work):

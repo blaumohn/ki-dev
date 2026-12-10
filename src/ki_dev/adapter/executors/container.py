@@ -7,7 +7,6 @@ bindet den Worktree ``cwd`` ein.
 
 from __future__ import annotations
 
-import os
 import sys
 import time
 from dataclasses import dataclass, field, replace
@@ -17,6 +16,7 @@ from uuid import uuid4
 
 from ki_dev.deltas import HOST_GIT, run_command
 from ki_dev.runtime_version import read_runtime
+from ki_dev.xdg_paths import data_home
 
 from .contract import TurnResult, TurnStatus
 from .process import DEFAULT_TIMEOUT_S, run_cli_turn
@@ -38,13 +38,7 @@ def default_launcher() -> Path:
     runtime = read_runtime(Path(sys.prefix).resolve())
     if runtime is not None:
         return runtime.launcher
-    configured = os.environ.get("XDG_DATA_HOME", "")
-    data_home = (
-        Path(configured)
-        if os.path.isabs(configured)
-        else Path.home() / ".local/share"
-    )
-    current = data_home / "ki-dev/current"
+    current = data_home() / "ki-dev/current"
     if current.exists():
         current = current.resolve()
     return current / "agent-container/scripts/agent-container"

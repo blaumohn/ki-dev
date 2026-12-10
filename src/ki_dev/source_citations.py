@@ -29,6 +29,7 @@ from plumbum.commands.processes import (
 )
 
 from ki_dev.commit_msg import ISSUE_PREFIX
+from ki_dev.xdg_paths import transcripts_dir
 
 BD_TIMEOUT_S = 30
 TEXT_FIELDS = (
@@ -60,7 +61,6 @@ _CONFIG_SCHEMA = {
     "required": [
         "paths",
         "exclude",
-        "transcripts",
         "documents",
         "outdated",
     ],
@@ -68,7 +68,6 @@ _CONFIG_SCHEMA = {
     "properties": {
         "paths": {"type": "array", "items": {"type": "string"}},
         "exclude": {"type": "array", "items": {"type": "string"}},
-        "transcripts": {"type": "string"},
         "documents": {"type": "string"},
         "outdated": {
             "type": "array",
@@ -148,7 +147,7 @@ def load_config(root: Path) -> Config:
     return Config(
         paths=tuple(table["paths"]),
         exclude=tuple(table["exclude"]),
-        transcripts=root / table["transcripts"],
+        transcripts=transcripts_dir(),
         documents=root / table["documents"],
         rules=tuple(
             Rule(

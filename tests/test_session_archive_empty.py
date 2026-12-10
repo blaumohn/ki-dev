@@ -4,6 +4,7 @@ import pytest
 from typer.testing import CliRunner
 
 from ki_dev.cli import app
+from ki_dev.xdg_paths import transcripts_dir
 from tests import claude_session_fixtures as claude
 from tests.codex_session_fixtures import (
     SECRET,
@@ -39,7 +40,7 @@ def add_codex(root):
 
 
 def snapshots(work):
-    return sorted((work / ".local/var/transcripts").glob("*.jsonl"))
+    return sorted(transcripts_dir().glob("*.jsonl"))
 
 
 def archive(*args):
@@ -63,7 +64,7 @@ def test_batch_skips_and_counts_sessions_without_dialog(env, args):
     result = archive(*args)
     assert result.exit_code == 0, result.stderr
     [saved] = snapshots(work)
-    assert result.stdout.strip() == saved.relative_to(work).as_posix()
+    assert result.stdout.strip() == saved.as_posix()
     assert SID[:8] in saved.name
     assert "1 archiviert" in result.stderr
     assert "2 ohne Dialog" in result.stderr

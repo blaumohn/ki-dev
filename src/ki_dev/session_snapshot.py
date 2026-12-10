@@ -27,7 +27,6 @@ from ki_dev.adapter.executors.session_transcript import (
     validate_transcript,
 )
 
-SNAPSHOT_DIR = Path(".local/var/transcripts")
 FORMAT_VERSION = 1
 TITLE_MAX_CHARS = 120
 SLUG_MAX_CHARS = 40

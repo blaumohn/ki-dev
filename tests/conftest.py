@@ -40,6 +40,14 @@ def state_home(tmp_path_factory, monkeypatch):
 
 
 @pytest.fixture(autouse=True)
+def data_home(tmp_path_factory, monkeypatch):
+    """Transkripte ohne ``--dir`` nie im echten Datenordner."""
+    root = tmp_path_factory.mktemp("data")
+    monkeypatch.setenv("XDG_DATA_HOME", str(root))
+    return root
+
+
+@pytest.fixture(autouse=True)
 def scaffold_flows_only(monkeypatch):
     """Abläufe und Vorlagen aus dem Gerüst, nie aus einem externen
     Paket der Umgebung (``KI_DEV_FLOW_PATH``); Tests, die es

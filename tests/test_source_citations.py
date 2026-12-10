@@ -6,6 +6,7 @@ import json
 from pathlib import Path
 
 import pytest
+from jsonschema import ValidationError
 
 from ki_dev import source_citations as sc
 
@@ -39,6 +40,10 @@ def names(
         (f"claude:{SESSION}#L1-L2", "sitzung-in-metadaten"),
         (
             f".local/var/transcripts/261108T15_claude_{SESSION}.jsonl",
+            "transkript-pfad",
+        ),
+        (
+            f"~/.local/share/ki-dev/transcripts/x_{SESSION}.jsonl",
             "transkript-pfad",
         ),
         (f"261108T15_claude_{SESSION} P3-4", "transkript-dateiname"),
@@ -102,6 +107,24 @@ def test_cited_ids_reads_lists_and_metadata_form():
         "bd:d4#L1 und bd:ki-dev-ablauf-e5"
     )
     assert sc.cited_ids(text) == {"a1", "b2", "c3", "d4", "e5"}
+
+
+def test_transcripts_follow_the_default_location(data_home):
+    config = sc.load_config(ROOT)
+    assert config.transcripts == data_home / "ki-dev/transcripts"
+
+
+def test_transcripts_key_is_rejected(tmp_path):
+    text = (ROOT / "pyproject.toml").read_text(encoding="utf-8")
+    header = "[tool.ki-dev.source_citations]\n"
+    assert header in text
+    (tmp_path / "pyproject.toml").write_text(
+        text.replace(header, header + 'transcripts = "t"\n'),
+        encoding="utf-8",
+    )
+    with pytest.raises(ValidationError, match="transcripts") as error:
+        sc.load_config(tmp_path)
+    assert error.value.validator == "additionalProperties"
 
 
 def config(tmp_path: Path) -> sc.Config:

@@ -90,7 +90,6 @@ timeout_s = 60
 [tool.ki-dev.source_citations]
 paths = ["docs", "README.md", "README.en.md"]
 exclude = []
-transcripts = ".local/var/transcripts"
 documents = ".local/share/doc"
 
 [[tool.ki-dev.source_citations.outdated]]
@@ -105,7 +104,7 @@ use = "bd:<Kurz-ID>#L<von>-L<bis>"
 
 [[tool.ki-dev.source_citations.outdated]]
 name = "transkript-pfad"
-pattern = '\.local/var/transcripts/\S*_[0-9a-f]{8}'
+pattern = '(?:\.local/var|ki-dev)/transcripts/\S*_[0-9a-f]{8}'
 use = "Quellen-Bead <Kurz-ID>"
 
 [[tool.ki-dev.source_citations.outdated]]

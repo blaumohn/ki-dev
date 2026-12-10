@@ -12,6 +12,7 @@ from ki_dev.adapter.executors import (
     session_config,
 )
 from ki_dev.cli import app
+from ki_dev.xdg_paths import transcripts_dir
 from tests import claude_session_fixtures as claude
 from tests.codex_session_fixtures import (
     dialog,
@@ -47,7 +48,7 @@ def add_codex(root, sid=SID, last="2026-10-28T15:00:00Z", cwd=None):
 
 
 def snapshots(work):
-    return sorted((work / ".local/var/transcripts").glob("*.jsonl"))
+    return sorted(transcripts_dir().glob("*.jsonl"))
 
 
 def archive(*args):

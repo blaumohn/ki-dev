@@ -5,6 +5,7 @@ import pytest
 from typer.testing import CliRunner
 
 from ki_dev.cli import app
+from ki_dev.xdg_paths import transcripts_dir
 from tests import claude_session_fixtures as claude
 from tests.codex_session_fixtures import (
     SECRET,
@@ -16,7 +17,8 @@ from tests.codex_session_fixtures import (
 
 runner = CliRunner()
 SID = "0199aaaa-bbbb-cccc-dddd-eeeeffff0001"
-TRANSCRIPT = ["session", "transcript", SID, "--agent", "codex"]
+BASE = ["session", "transcript"]
+TRANSCRIPT = [*BASE, SID, "--agent", "codex"]
 
 
 @pytest.fixture
@@ -38,18 +40,19 @@ def codex_session(env, rows=None):
 
 
 def stored(env):
-    return sorted((env.work / ".local/var/transcripts").glob("*.jsonl"))
+    return sorted(transcripts_dir().glob("*.jsonl"))
 
 
-def test_transcript_writes_a_dated_snapshot_and_prints_its_path(env):
+def test_transcript_writes_a_dated_snapshot_and_prints_its_path(
+    env, data_home
+):
     codex_session(env, [user(1, "t0", SECRET), *dialog(1)[1:]])
     result = runner.invoke(app, [*TRANSCRIPT, "--title", "Ausgabe"])
     assert result.exit_code == 0, result.stderr
     [path] = stored(env)
     assert path.name == "260917T09_ausgabe_0199aaaa.jsonl"
-    assert result.stdout.strip() == (
-        ".local/var/transcripts/260917T09_ausgabe_0199aaaa.jsonl"
-    )
+    assert result.stdout.strip() == path.as_posix()
+    assert path.parent == data_home / "ki-dev/transcripts"
     assert SECRET not in result.stdout + result.stderr
     header = json.loads(path.read_text().splitlines()[0])
     assert header["title"] == "Ausgabe"
@@ -64,6 +67,20 @@ def test_repeat_reuses_and_new_state_adds_a_file(env):
     newer = runner.invoke(app, [*TRANSCRIPT, "--title", "A"])
     assert newer.exit_code == 0, newer.stderr
     assert len(stored(env)) == 2
+
+
+@pytest.mark.parametrize("args", [TRANSCRIPT, [*BASE, "--all"]])
+@pytest.mark.parametrize("xdg", ["{}/daten", "relativ"])
+def test_default_location_without_dir(env, monkeypatch, args, xdg):
+    home = env.work.parent / "home"
+    monkeypatch.setenv("HOME", str(home))
+    monkeypatch.setenv("XDG_DATA_HOME", xdg.format(home))
+    codex_session(env)
+    result = runner.invoke(app, args)
+    assert result.exit_code == 0, result.stderr
+    data = home / (".local/share" if xdg == "relativ" else "daten")
+    target = data / "ki-dev/transcripts"
+    assert len(list(target.glob("*.jsonl"))) == 1
 
 
 def test_dir_option_selects_the_target(env):
@@ -108,24 +125,8 @@ def test_claude_session_uses_the_same_contract(env, monkeypatch):
         ["session", "transcript"],
         [*TRANSCRIPT, "--title", " "],
         [*TRANSCRIPT, "--title", "!!!"],
-        [
-            "session",
-            "transcript",
-            "../x",
-            "--agent",
-            "codex",
-            "--title",
-            "A",
-        ],
-        [
-            "session",
-            "transcript",
-            SID,
-            "--agent",
-            "gemini",
-            "--title",
-            "A",
-        ],
+        [*BASE, "../x", "--agent", "codex", "--title", "A"],
+        [*BASE, SID, "--agent", "gemini", "--title", "A"],
     ],
 )
 def test_bad_calls_exit_2_without_effect(env, args):
@@ -167,7 +168,8 @@ def snapshot_file(env, title="Gespeichert"):
 
 
 def all_files(env):
-    return sorted(p for p in env.work.rglob("*") if p.is_file())
+    roots = (env.work, transcripts_dir())
+    return sorted(p for r in roots for p in r.rglob("*") if p.is_file())
 
 
 def test_show_renders_metadata_once_then_roles_and_markdown(env):
