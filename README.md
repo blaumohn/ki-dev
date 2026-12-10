@@ -171,7 +171,8 @@ melde {"event": "blocked", "feedback": "…"} mit dem Widerspruch.
   beim Umsetzer. So wird der Umfang eines Vorgangs zum Filter: Vorgänge
   mit gleichem Umfang, etwa Modul, Doku oder Sicherheit, hängen unter
   einem Eltern-Vorgang, dessen Abschnitt und Leitlinienauswahl für alle
-  Kinder gelten.
+  Kinder gelten. Fehlt einem Eltern-Vorgang der Abschnitt,
+  [startet der Lauf nicht](tests/test_start_inputs.py#L344).
 - **Regeln als Daten:** Aus den [Leitlinien](.ki-dev/leitlinien/) des
   Repos bekommt jeder Schritt nur seine Abschnitte.
   [`AGENTS.md`](AGENTS.md) und [`CLAUDE.md`](CLAUDE.md) sind deshalb

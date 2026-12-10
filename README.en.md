@@ -169,7 +169,8 @@ melde {"event": "blocked", "feedback": "…"} mit dem Widerspruch.
   misinterpretation, by the worker too. That turns a task's scope into a
   filter: tasks with the same scope, such as module, docs, or security,
   sit under one parent task whose section and guideline choice apply to
-  all children.
+  all children. If a parent task lacks the section,
+  [the run does not start](tests/test_start_inputs.py#L344).
 - **Rules as data:** from the repository's
   [guidelines](.ki-dev/leitlinien/), each step gets only its sections.
   That is why [`AGENTS.md`](AGENTS.md) and [`CLAUDE.md`](CLAUDE.md)

@@ -134,8 +134,10 @@ func handleCopyFileRangeErr(err error, copied, written int64) (bool, error) {
   in benannten Prüffunktionen ergänzen. Werkzeugwahl und begründete Ausnahmen
   stehen in der jeweiligen projektweiten Technikleitlinie.
 
-**Beispiel – optionale Angaben:** `metadata.handoff` ist ein optionales
-Mapping. Fehlt es, ist das erlaubt; der vorhandene Wert `7` ist ein Typfehler.
+**Beispiel – optionale Angaben:** Am eigenen Vorgang sind `metadata.handoff`
+(ein Mapping) und darin `parent_context` optional. Fehlt `handoff`, ist das
+erlaubt; der vorhandene Wert `7` ist ein Typfehler. An Eltern-Vorgängen ist
+`parent_context` Pflicht.
 Ein vorhandenes `parent_context` muss nichtleerer Text innerhalb der definierten
 Längengrenze sein. Ein falscher Typ darf nicht als „Angabe fehlt“ weiterlaufen.
 

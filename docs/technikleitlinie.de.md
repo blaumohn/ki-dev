@@ -46,8 +46,10 @@ trägt den Hinweis „Befunde an den Umsetzer (implementer)“.
 `parent_context` erhält `type: string`, `minLength: 1`, ein `maxLength` und
 das Muster `\S` (mindestens ein Nicht-Leerraumzeichen). Die Grenze wird
 einmal im zuständigen Vertrag definiert
-(`src/ki_dev/ops/context/contract.py`). `{}` ist als fehlende optionale
-Angabe erlaubt, `{"handoff": 7}` wird am Feld `handoff` abgelehnt.
+(`src/ki_dev/ops/context/contract.py`). Am eigenen Vorgang sind `handoff`
+und `parent_context` optional: `{}` ist als fehlende optionale Angabe
+erlaubt, `{"handoff": 7}` wird am Feld `handoff` abgelehnt. An
+Eltern-Vorgängen ist `parent_context` Pflicht.
 
 Graphzyklen und andere Beziehungen außerhalb des Schemas prüfen benannte
 Funktionen. Das ergänzt die gemeinsame Validierung, ohne deren Typ- und
