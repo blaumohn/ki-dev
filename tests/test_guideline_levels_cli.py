@@ -180,7 +180,8 @@ def test_choice_of_a_non_epic_parent_reaches_the_handoff(
             "handoff": {"source_refs": ISSUE["source_refs"]},
         }},
         "middle": _chosen(
-            _node("middle"), {SOURCE: {"add": ["map-task"]}}
+            _node("middle", context="M"),
+            {SOURCE: {"add": ["map-task"]}},
         ),
     }
     _install_graph(monkeypatch, tmp_path, graph)

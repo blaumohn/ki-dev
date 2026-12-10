@@ -138,24 +138,27 @@ def test_drift_uses_start_scope_and_records_foreign_ids(
         assert "Fremde Vorgänge geändert: x-9" in history
 
 
-def test_reader_keeps_all_parents_including_without_section(
-    tmp_path, monkeypatch,
-):
+def test_reader_keeps_all_parents_of_the_chain(tmp_path, monkeypatch):
+    def section(text):
+        return {"handoff": {"parent_context": text}}
+
     rows = {
         "x-1": {"id": "x-1", "title": "T", "description": "D",
                 "dependencies": [
                     {"id": "x-2", "dependency_type": "parent-child"},
                 ]},
-        "x-2": {"id": "x-2", "issue_type": "task", "dependencies": [
-            {"id": "x-3", "dependency_type": "parent-child"},
-        ]},
-        "x-3": {"id": "x-3", "issue_type": "epic"},
+        "x-2": {"id": "x-2", "issue_type": "task",
+                "metadata": section("Teil"), "dependencies": [
+                    {"id": "x-3", "dependency_type": "parent-child"},
+                ]},
+        "x-3": {"id": "x-3", "issue_type": "epic",
+                "metadata": section("Ziel")},
     }
     monkeypatch.setattr(
         beads_reader, "_read_raw", lambda bead_id, _: rows[bead_id],
     )
     issue = beads_reader.read_issue("x-1", tmp_path)
-    assert issue.parent_context == (("x-3", None), ("x-2", None))
+    assert issue.parent_context == (("x-3", "Ziel"), ("x-2", "Teil"))
     assert read_set(issue) == ["x-1", "x-2", "x-3"]
 
 

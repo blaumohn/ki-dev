@@ -1,5 +1,5 @@
-"""Eltern-Abschnitte der Übergaben: je Eltern-Vorgang Ziel und Idee
-oder die Meldung, dass der Abschnitt fehlt; dazu die Schreibregel."""
+"""Eltern-Abschnitte der Übergaben: je Eltern-Vorgang Ziel und Idee;
+dazu die Schreibregel."""
 
 from __future__ import annotations
 
@@ -35,19 +35,18 @@ def parent_context_rule(_turn: TurnInput) -> str:
 
 def parent_section_sizes(issue: BeadInput) -> list[tuple[str, int]]:
     """Zeichenanteile je Eltern-Vorgang für die Basisgrenze."""
-    sizes = []
-    for index, (parent_id, context) in enumerate(issue.parent_context):
-        if context is None:
-            size = len(_section(parent_id, context))
-        else:
-            size = len(one_line(parent_id)) + len(one_line(context))
-        sizes.append((f"parent_context[{index}]", size))
-    return sizes
+    return [
+        (
+            f"parent_context[{index}]",
+            len(one_line(parent_id)) + len(one_line(context)),
+        )
+        for index, (parent_id, context) in enumerate(
+            issue.parent_context
+        )
+    ]
 
 
-def _section(parent_id: str, context: str | None) -> str:
-    if context is None:
-        return render(TEXTS, "parent-missing", id=one_line(parent_id))
+def _section(parent_id: str, context: str) -> str:
     return render(
         TEXTS,
         "parent-section",

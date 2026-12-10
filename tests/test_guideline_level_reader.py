@@ -21,9 +21,9 @@ def test_guideline_levels_run_from_root_to_bead_through_non_epics(
     graph = {
         "x-1": _chosen(_node("x-1", "middle"), {"q.yaml": {
             "remove": ["c"]}}),
-        "middle": _chosen(_node("middle", "outer"), {"q.yaml": {
-            "add": ["b"]}}),
-        "outer": _node("outer", kind="epic"),
+        "middle": _chosen(_node("middle", "outer", context="M"), {
+            "q.yaml": {"add": ["b"]}}),
+        "outer": _node("outer", kind="epic", context="O"),
     }
     _chosen(graph["outer"], {"q.yaml": {"add": ["a"], "remove": ["z"]}})
     _install_graph(monkeypatch, tmp_path, graph)
@@ -39,7 +39,8 @@ def test_guideline_levels_run_from_root_to_bead_through_non_epics(
 
 def test_beads_without_a_choice_add_no_level(monkeypatch, tmp_path):
     _install_graph(monkeypatch, tmp_path, {
-        "x-1": _node("x-1", "outer"), "outer": _node("outer"),
+        "x-1": _node("x-1", "outer"),
+        "outer": _node("outer", context="O"),
     })
     assert read_issue("x-1", tmp_path).guideline_levels == ()
 

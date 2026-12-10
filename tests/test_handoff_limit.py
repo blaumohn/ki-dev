@@ -164,16 +164,15 @@ def test_parent_context_and_source_refs_count_to_the_base():
     size = len(_base(step))
     with pytest.raises(HandoffBaseTooLongError) as error:
         render_handoff(
-            _issue(parents=[("ep", SECRET), ("p2", None)]),
+            _issue(parents=[("ep", SECRET), ("p2", "Teilziel")]),
             step,
             base_max_chars=size,
             relay=True,
         )
-    missing = "Eltern-Abschnitt (p2): fehlt. Ziel und Idee dort lesen"
-    missing += " (bd show p2)."
     assert f"parent_context[0] {len('ep' + SECRET)}" in str(error.value)
-    assert f"parent_context[1] {len(missing)}" in str(error.value)
+    assert f"parent_context[1] {len('p2Teilziel')}" in str(error.value)
     assert SECRET not in str(error.value)
+    assert "Teilziel" not in str(error.value)
     with pytest.raises(HandoffBaseTooLongError) as error:
         render_handoff(
             _issue(refs=["a.md", SECRET + "x"]),

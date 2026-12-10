@@ -12,7 +12,7 @@ _BEAD_REF = re.compile(r"bd:([^#\s]+)(?:#[^\s]+)?")
 
 
 def read_set(issue: BeadInput) -> list[str]:
-    """Eltern ohne Eltern-Abschnitt gehören ebenfalls zur Lesemenge."""
+    """Der Vorgang, alle Eltern der Kette und die ``bd:``-Quellen."""
     require = (
         {"source_refs"} if issue.source_refs is not None else set()
     )

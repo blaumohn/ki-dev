@@ -196,7 +196,7 @@ Feldpfad. Die Metadaten eines Vorgangs sehen dann etwa so aus:
 [Der Ablauf bestimmt den Aufbau der Übergabe](tests/test_handoff_context.py#L70) ·
 [Auswahl der Leitlinien je Schritt](tests/test_guideline_roles.py#L47) ·
 [Auswahl im Bead und in Eltern-Beads](tests/test_guideline_levels.py#L99) ·
-[Eltern-Abschnitte über drei Ebenen](tests/test_parent_sections.py#L43)
+[Eltern-Abschnitte über drei Ebenen](tests/test_parent_sections.py#L41)
 
 <p align="right"><a href="#inhalt">↑ Zum Inhalt</a></p>
 

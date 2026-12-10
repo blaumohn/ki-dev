@@ -345,11 +345,11 @@ def test_invalid_metadata_on_ancestors_is_rejected(
     "metadata",
     [
         {"other": 1},
-        # Das alte Feld wird nicht gelesen, auch nicht auf seine Länge.
+        # Das alte Feld zählt nicht, auch nicht auf seine Länge.
         {"handoff": {"epic_context": "x" * 469}},
     ],
 )
-def test_parent_without_parent_context_is_listed_as_missing(
+def test_parent_without_parent_context_is_rejected(
     monkeypatch, tmp_path, metadata
 ):
     parent = _node("p", kind="epic")
@@ -357,7 +357,11 @@ def test_parent_without_parent_context_is_listed_as_missing(
     _install_graph(
         monkeypatch, tmp_path, {"x-1": _node("x-1", "p"), "p": parent}
     )
-    assert read_issue("x-1", tmp_path).parent_context == (("p", None),)
+    with pytest.raises(BeadsReadError) as info:
+        read_issue("x-1", tmp_path)
+    message = str(info.value)
+    assert "fehlt (metadata.handoff.parent_context): p." in message
+    assert "xxx" not in message
 
 
 def test_parent_cycle_is_visible_error(monkeypatch, tmp_path):

@@ -44,9 +44,9 @@ class BeadInput:
     acceptance_criteria: object = None
     source_refs: object = None
     model_tier: object = None
-    parent_context: tuple[tuple[str, str | None], ...] = ()
-    """Je Eltern-Vorgang (Wurzel → nah) ID und Abschnitt; ``None``:
-    Feld fehlt."""
+    parent_context: tuple[tuple[str, str], ...] = ()
+    """Je Eltern-Vorgang (Wurzel → nah) ID und Abschnitt; der Leser
+    lehnt Eltern ohne Abschnitt ab."""
     parent_ids: tuple[str, ...] = ()
     guideline_levels: tuple[GuidelineLevel, ...] = ()
 

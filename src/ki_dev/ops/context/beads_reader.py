@@ -13,6 +13,7 @@ from plumbum.commands.processes import ProcessTimedOut, run_proc
 from ki_dev.ops.context.bead_input import BeadInput, GuidelineLevel
 from ki_dev.ops.context.contract import (
     NONEMPTY_TEXT_SCHEMA,
+    PARENT_CONTEXT_MAX_CHARS,
     PARENT_CONTEXT_SCHEMA,
 )
 from ki_dev.ops.context.guidelines import ID_SCHEMA
@@ -130,14 +131,16 @@ def _show(bead_id: str, workdir: Path) -> str:
 def _parent_chain(
     raw: dict, workdir: Path
 ) -> tuple[
-    tuple[tuple[str, str | None], ...],
+    tuple[tuple[str, str], ...],
     tuple[str, ...],
     tuple[GuidelineLevel, ...],
 ]:
     """Eltern-Abschnitte (Wurzel → nah), Eltern-IDs (nah → fern) und
-    Leitlinienebenen der Eltern (Wurzel → nah)."""
+    Leitlinienebenen der Eltern (Wurzel → nah). Jeder Eltern-Vorgang
+    der Kette braucht einen Abschnitt; fehlende meldet
+    :func:`_present_sections` gesammelt nach dem Durchlauf."""
     parents = []
-    sections: list[tuple[str, str | None]] = []
+    found: list[tuple[str, str | None]] = []
     levels: list[GuidelineLevel] = []
     seen = {raw["id"]}
     while parent := _parent(raw):
@@ -147,13 +150,33 @@ def _parent_chain(
         parents.append(parent)
         raw = _read_raw(parent, workdir)
         _check_metadata(raw, _METADATA_SCHEMA)
-        sections.append((parent, _own_parent_context(raw)))
+        found.append((parent, _own_parent_context(raw)))
         levels.extend(_guideline_level(raw))
+    sections = _present_sections(found)
     return (
         tuple(reversed(sections)),
         tuple(parents),
         tuple(reversed(levels)),
     )
+
+
+def _present_sections(
+    found: list[tuple[str, str | None]],
+) -> list[tuple[str, str]]:
+    """Eltern-Abschnitte, wenn keiner fehlt; sonst alle Eltern ohne
+    Abschnitt (nah → Wurzel) in einer Meldung ablehnen. Sie nennt nur
+    IDs, Feldpfad und Grenze, keine Werte."""
+    missing = [parent for parent, text in found if text is None]
+    if missing:
+        raise BeadsReadError(
+            "Eltern-Abschnitt fehlt (metadata.handoff.parent_context): "
+            + ", ".join(missing)
+            + ". Abhilfe: dort Ziel und Idee eintragen, höchstens "
+            + f"{PARENT_CONTEXT_MAX_CHARS} Zeichen."
+        )
+    return [
+        (parent, text) for parent, text in found if text is not None
+    ]
 
 
 def _guideline_level(raw: dict) -> tuple[GuidelineLevel, ...]:

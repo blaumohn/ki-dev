@@ -4,14 +4,12 @@ import json
 
 import pytest
 
-from ki_dev.ops.context import parent_sections
-from ki_dev.ops.context.beads_reader import (
-    BeadsReadError,
-    read_issue,
-)
+from ki_dev.ops.context import beads_reader, parent_sections
+from ki_dev.ops.context.beads_reader import BeadsReadError, read_issue
 from ki_dev.ops.context.contract import PARENT_CONTEXT_MAX_CHARS
 from tests.fake_bd_command import BdScript
-from tests.turn_helpers import render_relayed
+from tests.handoff_fixtures import bd  # noqa: F401
+from tests.turn_helpers import handoff_of, render_relayed
 
 
 def _node(key, parent=None, kind="task", context=None):
@@ -61,15 +59,96 @@ def test_three_levels_give_three_sections_from_root_to_nearest(
     assert "Eigener Abschnitt" not in text
 
 
-def test_missing_section_does_not_stop_the_handoff(
+def missing(*ids, limit=PARENT_CONTEXT_MAX_CHARS):
+    """Erwartete Meldung über Eltern ohne Abschnitt."""
+    return (
+        "Eltern-Abschnitt fehlt (metadata.handoff.parent_context): "
+        f"{', '.join(ids)}. Abhilfe: dort Ziel und Idee eintragen, "
+        f"höchstens {limit} Zeichen."
+    )
+
+
+@pytest.mark.parametrize("kind", ["epic", "task", "feature"])
+@pytest.mark.parametrize("status", ["open", "closed"])
+def test_missing_sections_stop_the_handoff_from_nearest_to_root(
+    monkeypatch, tmp_path, kind, status
+):
+    graph = {
+        "x-1": _node("x-1", "near", context="GEHEIM eigen"),
+        "near": _node("near", "middle", kind),
+        "middle": _node("middle", "root", context="GEHEIM Mitte"),
+        "root": _node("root", kind=kind),
+    }
+    for key in ("near", "middle", "root"):
+        graph[key].update(status=status, title="GEHEIM")
+    with pytest.raises(BeadsReadError) as info:
+        _handoff(monkeypatch, tmp_path, graph)
+    assert str(info.value) == missing("near", "root")
+    assert "GEHEIM" not in str(info.value)
+
+
+@pytest.mark.parametrize("limit", [PARENT_CONTEXT_MAX_CHARS, 123])
+def test_remedy_names_the_limit_of_the_contract(
+    monkeypatch, tmp_path, limit
+):
+    monkeypatch.setattr(beads_reader, "PARENT_CONTEXT_MAX_CHARS", limit)
+    graph = {"x-1": _node("x-1", "p"), "p": _node("p", kind="epic")}
+    with pytest.raises(BeadsReadError) as info:
+        _handoff(monkeypatch, tmp_path, graph)
+    assert str(info.value) == missing("p", limit=limit)
+
+
+@pytest.mark.parametrize(
+    "metadata",
+    [None, {}, {"handoff": {}}, {"handoff": {"epic_context": "ALT"}}],
+    ids=["ohne-metadata", "ohne-handoff", "leer", "altes-feld"],
+)
+def test_parent_without_field_is_missing_with_full_path(
+    monkeypatch, tmp_path, metadata
+):
+    parent = _node("p", kind="epic")
+    del parent["metadata"]
+    if metadata is not None:
+        parent["metadata"] = metadata
+    graph = {"x-1": _node("x-1", "p"), "p": parent}
+    with pytest.raises(BeadsReadError) as info:
+        _handoff(monkeypatch, tmp_path, graph)
+    assert str(info.value) == missing("p")
+
+
+@pytest.mark.parametrize("broken", ["near", "root"])
+def test_invalid_section_is_reported_before_missing_ones(
+    monkeypatch, tmp_path, broken
+):
+    graph = {
+        "x-1": _node("x-1", "near"),
+        "near": _node("near", "root"),
+        "root": _node("root", kind="epic"),
+    }
+    graph[broken]["metadata"]["handoff"]["parent_context"] = " "
+    with pytest.raises(BeadsReadError) as info:
+        _handoff(monkeypatch, tmp_path, graph)
+    assert str(info.value) == (
+        f"Ungültige Metadaten in Bead {broken}: "
+        "metadata.handoff.parent_context"
+    )
+
+
+def test_own_bead_without_section_and_parent_is_read(
     monkeypatch, tmp_path
 ):
-    graph = {"x-1": _node("x-1", "p"), "p": _node("p", kind="epic")}
-    text = _handoff(monkeypatch, tmp_path, graph)
-    assert (
-        "Eltern-Abschnitt (p): fehlt. Ziel und Idee dort lesen"
-        " (bd show p)."
-    ) in text
+    text = _handoff(monkeypatch, tmp_path, {"x-1": _node("x-1")})
+    assert "Eltern-Abschnitt" not in text
+    assert "fehlt." not in text
+
+
+def test_manual_handoff_stops_with_the_same_message(bd):  # noqa: F811
+    bd.state["graph"] = {
+        "x-1": _node("x-1", "p"), "p": _node("p", kind="epic"),
+    }
+    with pytest.raises(BeadsReadError) as info:
+        handoff_of("implement")
+    assert str(info.value) == missing("p")
 
 
 @pytest.mark.parametrize(

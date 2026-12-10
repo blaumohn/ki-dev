@@ -173,9 +173,11 @@ def _with_tier(node, tier):
 
 
 def test_parent_with_tier_is_read(monkeypatch, tmp_path):
+    outer = _with_tier(_node("outer"), "groß")
+    outer["metadata"]["handoff"]["parent_context"] = "Ziel"
     _install_graph(monkeypatch, tmp_path, {
         "x-1": _with_tier(_node("x-1", "outer"), "klein"),
-        "outer": _with_tier(_node("outer"), "groß"),
+        "outer": outer,
     })
     issue = read_issue("x-1", tmp_path)
     assert issue.model_tier == "klein"

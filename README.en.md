@@ -194,7 +194,7 @@ then looks like this, for example:
 [The workflow defines the handoff's structure](tests/test_handoff_context.py#L70) ·
 [Guideline selection per step](tests/test_guideline_roles.py#L47) ·
 [Choice in the bead and in parent beads](tests/test_guideline_levels.py#L99) ·
-[Parent sections across three levels](tests/test_parent_sections.py#L43)
+[Parent sections across three levels](tests/test_parent_sections.py#L41)
 
 <p align="right"><a href="#contents">↑ Back to contents</a></p>
 

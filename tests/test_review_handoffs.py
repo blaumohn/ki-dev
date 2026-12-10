@@ -206,20 +206,20 @@ def test_every_step_includes_parent_context_with_origin(step):
         in normalized
     )
     assert "Melde Widersprüche zum konkreten Auftrag." in normalized
-    assert "fehlender Abschnitt ist kein Befund" in normalized
+    assert "fehlender Abschnitt" not in normalized
 
 
 def test_parent_instruction_appears_once_before_ordered_sections():
     issue = _issue(
-        parent_context=(("outer", "Ziel"), ("inner", None))
+        parent_context=(("outer", "Ziel"), ("inner", "Teilziel"))
     )
     text = render_relayed(issue, "implement")
     instruction = "Die Eltern-Abschnitte vermitteln"
     assert text.count(instruction) == 1
-    outer = text.index("Eltern-Abschnitt (outer)")
-    inner = text.index("Eltern-Abschnitt (inner): fehlt.")
+    outer = text.index("Eltern-Abschnitt (outer):\nZiel")
+    inner = text.index("Eltern-Abschnitt (inner):\nTeilziel")
     assert text.index(instruction) < outer < inner
-    assert "(bd show inner)." in text
+    assert "fehlt." not in text
 
 
 @pytest.mark.parametrize("step", HANDOFF_STATES)

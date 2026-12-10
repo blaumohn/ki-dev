@@ -29,6 +29,7 @@ from tests.start_input_helpers import (
 from tests.test_bead_input_refs import NOT_FOUND
 from tests.test_container_process import _result
 from tests.test_investigate_flow import write_guidelines
+from tests.test_parent_sections import missing
 from tests.test_recheck_start import _flow as recheck_flow
 from tests.test_setup_check import (  # noqa: F401
     _bd,
@@ -302,3 +303,67 @@ def test_real_bd_existing_source_starts(tmp_path, work, monkeypatch):
     )
     assert calls, (result.output, result.exception)
     assert HEADLINE not in result.output
+
+
+def _chain(context):
+    """Vorgang x-1 unter dem geschlossenen Eltern-Vorgang p;
+    ``context`` ist dessen Abschnitt, ``None``: fehlt."""
+    parent = {"id": "p", "title": "P", "description": "D",
+              "issue_type": "epic", "status": "closed"}
+    if context is not None:
+        parent["metadata"] = {"handoff": {"parent_context": context}}
+    bead = {
+        "id": "x-1", "title": "Untersuchung", "description": "Frage",
+        "design": "Lesen", "acceptance_criteria": "1. Ergebnis",
+        "metadata": {"handoff": {"source_refs": ["docs/a.md"]}},
+        "dependencies": [
+            {"id": "p", "dependency_type": "parent-child"},
+        ],
+    }
+    return {"x-1": bead, "p": parent}
+
+
+def _chain_bd(tmp_path, work, monkeypatch, context):
+    """Ersatz-bd als echter Prozess hinter dem echten Leser."""
+    (work / "docs").mkdir()
+    (work / "docs" / "a.md").touch()
+    fake = BdScript(tmp_path, graph=_chain(context))
+    fake.install(monkeypatch)
+    monkeypatch.setattr(cli, "read_issue", _read_issue)
+    return fake
+
+
+def _files(root):
+    return {
+        path: path.read_bytes() for path in root.rglob("*")
+        if path.is_file()
+    }
+
+
+@pytest.mark.usefixtures("without_setup")
+def test_start_without_parent_section_halts(
+    tmp_path, work, monkeypatch,
+):
+    _chain_bd(tmp_path, work, monkeypatch, None)
+    path = investigate_profile(tmp_path, work)
+    err = assert_halted(tmp_path, monkeypatch, "investigate", path)
+    assert missing("p") in err
+
+
+@pytest.mark.usefixtures("without_setup")
+def test_resume_without_parent_section_stays_halted(
+    tmp_path, work, monkeypatch,
+):
+    fake = _chain_bd(tmp_path, work, monkeypatch, "Ziel")
+    path = investigate_profile(tmp_path, work, bound=1)
+    calls = record_calls(monkeypatch)
+    result = start_flow(tmp_path, "investigate", path)
+    status = json.loads(result.stdout)["status"]
+    assert status == "stopped", result.output
+    fake.state["graph"] = _chain(None)
+    before = _files(tmp_path / "runs")
+    result = invoke_flow(tmp_path, "investigate", "resume", "r")
+    assert result.exit_code == 2, (result.output, result.exception)
+    assert missing("p") in result.stderr
+    assert _files(tmp_path / "runs") == before
+    assert len(calls) == 1
