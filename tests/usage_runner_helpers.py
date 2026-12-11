@@ -91,10 +91,19 @@ def connect_runner(monkeypatch, worker=None, review=None):
         return PackageRunner(
             flow, BoundOperations(flow.bindings, _catalog()), store,
             model=FinalizationModel, turns=dispatch,
-        )
+        ), Rendering()
 
     monkeypatch.setattr(cli, "_runner", build)
     return build
+
+
+class Rendering:
+    """Darstellung ohne Übergabetexte; sie nimmt nur die Grenzen."""
+
+    flow_limits: dict = {}
+
+    def use_flow_limits(self, flow_limits):
+        self.flow_limits = flow_limits
 
 
 class Ref:

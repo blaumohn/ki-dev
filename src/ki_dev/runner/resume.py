@@ -150,6 +150,16 @@ def refresh(old: Profile, new: Profile) -> Profile:
     )
 
 
+def run_flow_limits(profile: Profile, runner) -> dict:
+    """Aufgelöste Ablaufgrenzen (``limits.flow``) des Profils, bevor
+    der Lauf startet: für die Übergaben, ein Fehler hält vor dem
+    ersten Aufruf."""
+    return resolve(
+        limits(profile), runner.roles, runner.flow_limits,
+        runner.flow_limits_schema, phases=runner.phases,
+    )["flow"]
+
+
 def _changes(before: dict, after: dict, prefix="") -> list[str]:
     result = []
     for key in sorted(before.keys() | after.keys()):
@@ -242,7 +252,7 @@ def resume_run(
         profile = refresh(old, profile)
     with chdir(profile.workdir):
         issue = read_issue(record["data"]["bead_id"], Path.cwd())
-        runner = build(
+        runner, rendering = build(
             flow, apply(profile, {
                 **record["data"].get("adapter_overrides", {}),
                 **overrides,
@@ -272,6 +282,7 @@ def resume_run(
                 limits(profile), current.roles, current.flow_limits,
                 current.flow_limits_schema, phases=current.phases,
             ) if profile_name is not None else current.model.limits
+            rendering.use_flow_limits(updated["flow"])
             changes = _changes(current.model.limits, updated, "limits")
             for role in old.roles:
                 before = old.roles[role]["timeout_s"]

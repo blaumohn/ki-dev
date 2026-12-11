@@ -19,7 +19,10 @@ decken sie den Auftrag, trägt jedes Kind description, design,
 acceptance_criteria und die kleinste tragende Stufe in
 model_tier (klein, mittel, groß)?
 Urteile:
-- Schnitt tragfähig (auch: kein Schnitt nötig): PASS
+- Schnitt tragfähig: PASS
+- Stufe begründen: PASS nur mit Begründung der Schnittwahl im
+  design, sonst fix
+- Stufe kein PASS ohne Schnitt: „kein Schnitt nötig“ ist fix
 - zu grob: fix
 - zu fein: decision
 - untrennbar: decision
@@ -48,6 +51,8 @@ Wirksame Prüfeinträge aus `[tool.ki-dev.handoff.preflight.checks]` in `pyproje
 - smoke: true
 Abgleich mit dem aktuellen Stand der Kriterien:
 - keine Befunde
+
+Größenmaß: 0 Dateinamen; kein Größenbefund.
 
 Hinweis für den Menschen: Zustand cut.review; Folgeschritte laut materialize.toml (Adapter manual, du trägst sie weiter):
 - fix → cut.correction: Befunde an den Materialisierungsagenten (bisherige Sitzung)

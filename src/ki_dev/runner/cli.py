@@ -94,6 +94,7 @@ from ki_dev.runner.resume import (
     SourceHaltError,
     profile_path,
     resume_run,
+    run_flow_limits,
     snapshot,
 )
 from ki_dev.runner.start_checks import criteria_checks, missing_recheck
@@ -238,10 +239,11 @@ def start_run(
         check_setup(flow, Path.cwd(), bool(profile.tests))
         issue = read_issue(bead_id, Path.cwd())
         check_lengths(flow, bead_id, Path.cwd())
-        runner = _runner(
+        runner, rendering = _runner(
             flow, apply(profile, overrides), store, issue,
             ops=ops, image=image, rejected=rejected,
         )
+        rendering.use_flow_limits(run_flow_limits(profile, runner))
         prepare_run(store, process, profile.prepare, Path.cwd())
         check_base(
             {binding.do for binding in flow.bindings.values()},
@@ -287,7 +289,7 @@ def _runner(
     extra: Mapping[str, tuple[str, ...]] | None = None,
     skip: Mapping[str, str] | None = None, vet: bool = True,
     rejected: InputRejections | None = None,
-) -> PackageRunner:
+) -> tuple[PackageRunner, Rendering]:
     """Gemeinsame Zusammenstellung für Start und Fortsetzung; die
     Fortsetzung übergibt ``vet=False``: nur der Start prüft Eingaben
     und die Befehle der Kriterien. ``image`` ist der festgehaltene
@@ -352,7 +354,7 @@ def _runner(
         turns=dispatch, resources=beads.scope,
         flow_limits=ops.flow_limits,
         flow_limits_schema=ops.flow_limits_schema,
-    )
+    ), rendering
 
 
 def _rendered(call: Call, rendering: Rendering) -> Call:

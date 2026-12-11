@@ -17,6 +17,7 @@ from ki_dev.runner.turns import declared_turns
 from tests.test_flow_map_start import (
     PASS,
     _issue,
+    _materialize_profile,
     _profile,
     _start_materialize,
     _worker_turns,
@@ -167,8 +168,12 @@ def test_handoffs_show_check_rule_and_entries(state):
 
 def test_review_handoff_maps_verdicts_and_checks_children():
     text = _handoff("cut.review")
+    assert "auch: kein Schnitt nötig" not in text
     for part in (
-        "(auch: kein Schnitt nötig): PASS",
+        "- Schnitt tragfähig: PASS",
+        "- Stufe begründen: PASS nur mit Begründung der Schnittwahl im "
+        "design, sonst fix",
+        "- Stufe kein PASS ohne Schnitt: „kein Schnitt nötig“ ist fix",
         "- zu grob: fix",
         "- zu fein: decision",
         "- untrennbar: decision",
@@ -259,3 +264,90 @@ def test_mock_run_passes_both_reviews(tmp_path, project, monkeypatch):
     turns = tmp_path / "runs" / "planung" / "handoffs" / "turns"
     (review,) = turns.glob("*-cut_review*.md")
     assert "Reviewziel: cut" in review.read_text(encoding="utf-8")
+
+
+SIZE = "Größenmaß:"
+
+
+def test_review_handoff_without_limits_shows_no_size_finding():
+    text = _handoff("cut.review")
+    assert f"{SIZE} 0 Dateinamen; kein Größenbefund." in text
+    assert "kein PASS ohne Schnitt ab" not in text
+
+
+@pytest.mark.parametrize(
+    "state", ["cut", "materialize", "materialize.review"]
+)
+def test_other_handoffs_hold_no_size_block(state):
+    assert SIZE not in _handoff(state)
+
+
+@pytest.mark.parametrize(
+    "name", ["map", "graph", "implement", "investigate", "materialize"]
+)
+def test_only_the_cut_review_declares_the_size_block(name):
+    holders = {
+        str(turn.key) for turn in declared_turns(load_flow(name))
+        if "named_files" in turn.context
+    }
+    expected = {"cut.review"} if name == "materialize" else set()
+    assert holders == expected
+
+
+def _sized(*_args):
+    return replace(
+        _issue(["notizen.md:1"]),
+        description="Ändert src/a.py und docs/b.md.",
+        design="a.py, c.toml und tests/test_a.py",
+    )
+
+
+def test_started_run_hands_size_and_level_to_cut_review(
+    tmp_path, project, monkeypatch
+):
+    monkeypatch.setattr(cli, "read_issue", _sized)
+    path = _materialize_profile(tmp_path, project, [PASS])
+    with path.open("a", encoding="utf-8") as profile:
+        profile.write(
+            "[flow_limits]\nnamed_files_justify = 3\n"
+            "named_files_split = 5\n"
+        )
+    result = _run_profile(tmp_path, path)
+    status = json.loads(result.stdout)["status"]
+    assert status == "finished", result.output
+    turns = tmp_path / "runs" / "planung" / "handoffs" / "turns"
+    (review,) = turns.glob("*-cut_review*.md")
+    assert (
+        f"{SIZE} 4 Dateinamen; begründen ab 3, kein PASS ohne "
+        "Schnitt ab 5; Stufe begründen."
+    ) in _flat(review.read_text(encoding="utf-8"))
+    for other in turns.glob("*.md"):
+        if "cut_review" not in other.name:
+            assert SIZE not in other.read_text(encoding="utf-8")
+
+
+def test_start_halts_before_first_call_on_crossed_thresholds(
+    tmp_path, project, monkeypatch
+):
+    monkeypatch.setattr(cli, "read_issue", _sized)
+    path = _materialize_profile(tmp_path, project, [PASS])
+    with path.open("a", encoding="utf-8") as profile:
+        profile.write(
+            "[flow_limits]\nnamed_files_justify = 21\n"
+            "named_files_split = 15\n"
+        )
+    result = _run_profile(tmp_path, path)
+    assert result.exit_code == 2
+    assert "limits.flow.named_files_split:" in result.output
+    assert "21" not in result.output and "15" not in result.output
+    assert _worker_turns(tmp_path) == 0
+
+
+def _run_profile(tmp_path, path):
+    return CliRunner().invoke(
+        cli.commands(load_flow("materialize"), tmp_path / "flow.toml"),
+        [
+            "start", "x-1", "--profile", str(path),
+            "--run-id", "planung", "--runs-dir", str(tmp_path / "runs"),
+        ],
+    )

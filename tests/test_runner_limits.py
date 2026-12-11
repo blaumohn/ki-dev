@@ -112,6 +112,21 @@ def test_unknown_key_names_its_path(given, path):
     assert str(error.value).startswith(f"{path}:")
 
 
+def test_flow_key_without_default_is_known_from_the_schema():
+    """Grenzen ohne Standardwert nennt nur das Schema des Pakets."""
+    schema = {
+        **FLOW_SCHEMA,
+        "properties": {
+            **FLOW_SCHEMA["properties"],
+            "optional": {"type": "integer", "minimum": 1},
+        },
+    }
+    limits = resolve({"flow": {"optional": 2}}, (), FLOW, schema,
+                     phases=1)
+    assert limits["flow"] == {"rounds": 5, "optional": 2}
+    assert resolve({}, (), FLOW, schema, phases=1)["flow"] == FLOW
+
+
 @pytest.mark.parametrize(
     ("given", "path"),
     [

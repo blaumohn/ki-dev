@@ -1,0 +1,2 @@
+begründen ab ${justify}, kein PASS ohne Schnitt ab ${split};
+Stufe ${level}.

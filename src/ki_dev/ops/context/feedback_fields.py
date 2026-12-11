@@ -1,5 +1,5 @@
 """Felder einer Übergabe, die von der vorliegenden Rückmeldung
-abhängen."""
+abhängen, und das Zitieren von Nutzertext."""
 
 from __future__ import annotations
 
@@ -14,3 +14,21 @@ def rejection_rule(turn: TurnInput) -> str:
     if turn.feedback is None:
         return ""
     return f"\n{text(TEXTS, 'rejection-rule')}"
+
+
+def quoted_lines(value: str) -> list[str]:
+    """Nutzertext zeilenweise als Zitat (``| …``)."""
+    return [
+        f"| {_quoted(line)}".rstrip() for line in value.splitlines()
+    ]
+
+
+def _quoted(line: str) -> str:
+    """Zeile der Rückmeldung ohne Steuerzeichen (auch ANSI-Escapes);
+    Leerraum bleibt Zeichen für Zeichen erhalten, es wird nur an den
+    Enden gekürzt: Nutzertext bleibt erkennbar."""
+    return "".join(
+        " " if ch.isspace() else ch
+        for ch in line
+        if ch.isprintable() or ch.isspace()
+    ).strip()

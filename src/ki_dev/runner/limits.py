@@ -110,7 +110,10 @@ def resolve(
         "max_agent_calls": AGENT_CALLS_PER_PHASE * phases,
     }
     run = _part(given, "run", run_defaults, "limits")
-    flow = _part(given, "flow", flow_defaults, "limits")
+    flow = _part(
+        given, "flow", flow_defaults, "limits",
+        flow_schema.get("properties", {}),
+    )
     role_given = _object(given.get("role", {}), "limits.role")
     _known(role_given, roles, "limits.role")
     role = {
@@ -124,10 +127,13 @@ def resolve(
 
 
 def _part(
-    given: Mapping, name: str, defaults: Mapping, where: str
+    given: Mapping, name: str, defaults: Mapping, where: str,
+    optional: Iterable[str] = (),
 ) -> dict:
+    """Teil ``name`` mit Standardwerten; bekannt sind die Schlüssel der
+    Standardwerte und ``optional`` (Grenzen ohne Standardwert)."""
     values = _object(given.get(name, {}), f"{where}.{name}")
-    _known(values, defaults, f"{where}.{name}")
+    _known(values, {*defaults, *optional}, f"{where}.{name}")
     return {**defaults, **values}
 
 

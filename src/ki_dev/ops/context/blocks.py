@@ -31,8 +31,12 @@ from ki_dev.ops.context.bead_input import criterion_line
 from ki_dev.ops.context.checks import check_lines
 from ki_dev.ops.context.contract import TEXTS, one_line
 from ki_dev.ops.context.criteria_commands import criteria_command_lines
-from ki_dev.ops.context.feedback_fields import rejection_rule
+from ki_dev.ops.context.feedback_fields import (
+    quoted_lines,
+    rejection_rule,
+)
 from ki_dev.ops.context.guidelines import guideline_lines
+from ki_dev.ops.context.named_files import named_file_lines
 from ki_dev.ops.context.parent_sections import (
     parent_context_rule,
     parent_section_sizes,
@@ -276,27 +280,9 @@ def _feedback(header: str) -> Callable[[TurnInput], list[str]]:
     def lines(turn: TurnInput) -> list[str]:
         if turn.feedback is None:
             return []
-        return ["", text(TEXTS, header), *_quoted_lines(turn.feedback)]
+        return ["", text(TEXTS, header), *quoted_lines(turn.feedback)]
 
     return lines
-
-
-def _quoted_lines(value: str) -> list[str]:
-    """Nutzertext zeilenweise als Zitat (``| …``)."""
-    return [
-        f"| {_quoted(line)}".rstrip() for line in value.splitlines()
-    ]
-
-
-def _quoted(line: str) -> str:
-    """Zeile der Rückmeldung ohne Steuerzeichen (auch ANSI-Escapes);
-    Leerraum bleibt Zeichen für Zeichen erhalten, es wird nur an den
-    Enden gekürzt: Nutzertext bleibt erkennbar."""
-    return "".join(
-        " " if ch.isspace() else ch
-        for ch in line
-        if ch.isprintable() or ch.isspace()
-    ).strip()
 
 
 def _human_note(turn: TurnInput) -> list[str]:
@@ -313,7 +299,7 @@ def _human_decision(turn: TurnInput) -> list[str]:
     return [
         "",
         text(TEXTS, "human-decision"),
-        *_quoted_lines(turn.decision_text),
+        *quoted_lines(turn.decision_text),
     ]
 
 
@@ -345,6 +331,7 @@ BLOCKS: dict[str, Callable[[TurnInput], Sequence[str]]] = {
     "criteria": _criteria,
     "checks": _checks,
     "criteria_commands": _criteria_commands,
+    "named_files": named_file_lines,
     "next_steps": _next_steps,
     "attempt": _attempt,
     "reading_hint": _reading_hint,

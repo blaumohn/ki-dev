@@ -11,6 +11,7 @@ from ki_dev.cli import app, main
 from ki_dev.flow import model
 from ki_dev.ops.context.bead_input import BeadInput
 from ki_dev.runner import cli
+from ki_dev.runner.limits import EMPTY_FLOW_SCHEMA
 
 CORRECT = (
     '{"event":"correct","decision_text":"Weiter mit Variante B"}'
@@ -149,8 +150,18 @@ effort = "low"
 """
 
 
+class FakeRendering:
+    def use_flow_limits(self, flow_limits):
+        self.flow_limits = flow_limits
+
+
 def _fake_runner(monkeypatch, seen):
     class FakeRunner:
+        roles = ("review", "worker")
+        flow_limits: dict = {}
+        flow_limits_schema = EMPTY_FLOW_SCHEMA
+        phases = 1
+
         def start(self, data, *, limits, manifest_extra):
             seen.update(data=data, limits=limits,
                         manifest=manifest_extra)
@@ -159,7 +170,7 @@ def _fake_runner(monkeypatch, seen):
         flow, profile, store, issue, *, ops, image, rejected=None,
     ):
         seen.update(profile=profile, store=store, issue=issue)
-        return FakeRunner()
+        return FakeRunner(), FakeRendering()
 
     monkeypatch.setattr(cli, "_runner", build)
     monkeypatch.setattr(cli, "read_issue", lambda bead, _: BeadInput(

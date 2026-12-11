@@ -13,7 +13,10 @@ decken sie den Auftrag, trägt jedes Kind description, design,
 acceptance_criteria und die kleinste tragende Stufe in
 model_tier (${model_tiers})?
 Urteile:
-- Schnitt tragfähig (auch: kein Schnitt nötig): PASS
+- Schnitt tragfähig: PASS
+- Stufe begründen: PASS nur mit Begründung der Schnittwahl im
+  design, sonst fix
+- Stufe kein PASS ohne Schnitt: „kein Schnitt nötig“ ist fix
 - zu grob: fix
 - zu fein: decision
 - untrennbar: decision

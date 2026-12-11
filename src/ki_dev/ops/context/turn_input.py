@@ -44,7 +44,9 @@ class TurnInput:
     ``event`` zurückgab; eigene Bausteine eines Pakets lesen daraus.
     ``sources`` sind die aufgelösten ``source_refs`` des Vorgangs für
     den Empfänger. ``decision_text`` ist die Entscheidung des Menschen
-    aus der Antwort am Halt, die zur Folgeübergabe führte."""
+    aus der Antwort am Halt, die zur Folgeübergabe führte.
+    ``flow_limits`` sind die aufgelösten Ablaufgrenzen des Laufs
+    (``limits.flow``); ohne Lauf leer."""
 
     issue: BeadInput
     flow: Flow
@@ -69,3 +71,4 @@ class TurnInput:
     checks: CheckList | None = None
     data: Mapping[str, object] = field(default_factory=dict)
     sources: tuple[ResolvedRef, ...] = ()
+    flow_limits: Mapping[str, object] = field(default_factory=dict)

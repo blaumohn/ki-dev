@@ -22,6 +22,7 @@ from ki_dev.ops.checks.preflight_config import (
 from ki_dev.ops.context.bead_input import BeadInput
 from ki_dev.ops.context.checks import CheckList
 from ki_dev.ops.context.guidelines import GuidelineSection
+from ki_dev.ops.context.named_files import named_file_thresholds
 from ki_dev.ops.context.source_refs import ResolveSources
 from ki_dev.ops.context.turn_input import MissingTurnData, TurnInput
 
@@ -50,7 +51,9 @@ class Rendering:
     Vorgang je gerenderter Übergabe neu, damit sie den Stand nach
     einem Schreibzug zeigt; ein Lesefehler bleibt sichtbar.
     ``resolve_sources`` löst die Quellenverweise für eine Übergabe mit
-    dem Baustein ``source_refs`` auf."""
+    dem Baustein ``source_refs`` auf. ``flow_limits`` sind die
+    aufgelösten Ablaufgrenzen des Laufs (:meth:`use_flow_limits`);
+    ohne Lauf leer."""
 
     read_issue: Callable[[], BeadInput]
     flow: Flow
@@ -62,6 +65,16 @@ class Rendering:
     criteria_checks: Sequence[CommandSpec] | None = None
     missing_recheck: bool = False
     checks: CheckList | PreflightConfigError | None = None
+    flow_limits: Mapping[str, object] = field(default_factory=dict)
+
+    def use_flow_limits(
+        self, flow_limits: Mapping[str, object]
+    ) -> None:
+        """Ablaufgrenzen des Laufs für die Übergaben übernehmen; eine
+        halbe oder widersprüchliche Angabe der Schwellen des
+        Größenmaßes ist ein Fehler."""
+        named_file_thresholds(flow_limits)
+        self.flow_limits = dict(flow_limits)
 
     def text(
         self,
@@ -105,6 +118,7 @@ class Rendering:
             TurnInput, issue, self.flow, relay=relay,
             subagents_locked=subagents_locked, attempt=attempt,
             data=dict(data), guards=guards,
+            flow_limits=self.flow_limits,
         )
         self.subject = self._subject(
             base(state, checks=checks), turn, data,

@@ -127,6 +127,7 @@ review = [
   { use = "parent_sections" },
   { use = "source_refs" },
   { use = "criteria_commands" },
+  { use = "named_files" },
   { use = "next_steps" }, { use = "attempt" },
 ]
 

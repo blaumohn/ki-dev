@@ -6,6 +6,7 @@ Der Runner speichert beides und stellt es bei resume wieder her.
 
 from __future__ import annotations
 
+from ki_dev.ops.context.named_files import JUSTIFY, SPLIT
 from ki_dev.runner.protocol import RunModel
 
 FULL_CHECKS = "full_checks"
@@ -27,8 +28,11 @@ FLOW_LIMITS_SCHEMA = {
     "type": "object",
     "additionalProperties": False,
     "required": list(FLOW_LIMITS),
-    "properties": dict.fromkeys(FLOW_LIMITS, COUNT),
+    "properties": dict.fromkeys([*FLOW_LIMITS, JUSTIFY, SPLIT], COUNT),
+    "dependentRequired": {JUSTIFY: [SPLIT], SPLIT: [JUSTIFY]},
 }
+"""Ohne Standardwert: die Schwellen des Größenmaßes; nur beide oder
+keine (:mod:`ki_dev.ops.context.named_files`)."""
 
 class ReviewModel(RunModel):
     flow_limits = FLOW_LIMITS
