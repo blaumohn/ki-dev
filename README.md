@@ -441,6 +441,10 @@ Geplant, noch nicht gebaut:
 | [`examples/`](examples/) · [`docs/beispiele/`](docs/beispiele/README.md) | Eingaben der Beispiele · Anleitung und Aufnahmen |
 | [`tests/`](tests/README.md) | rund 4000 Testfälle, Übersicht nach Bereich |
 
+Wie Gerüst, Ablaufpaket und Profil im Code zusammenwirken und wo
+Prozess, Mount, Laufdaten und Commit entstehen, zeigt der
+[Systementwurf](docs/systementwurf.de.md).
+
 <!-- readme-script: readme-scripts/7-entwickeln.sh -->
 Prüfungen im Klon; `readme-check` braucht Docker, `spec-test`
 darf rot enden:

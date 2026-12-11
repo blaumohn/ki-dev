@@ -436,6 +436,10 @@ Planned, not built yet:
 | [`examples/`](examples/) · [`docs/beispiele/`](docs/beispiele/README.en.md) | example inputs · guide and recordings |
 | [`tests/`](tests/README.md) | about 4000 test cases, overview by area (German) |
 
+How framework, workflow package and profile work together in the code,
+and where process, mount, run data and commit arise, is shown in the
+[system design (German)](docs/systementwurf.de.md).
+
 <!-- readme-script: readme-scripts/en/7-entwickeln.sh -->
 Checks in the clone; `readme-check` needs Docker, `spec-test`
 may end red:
