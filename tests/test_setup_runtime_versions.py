@@ -194,8 +194,9 @@ def test_host_python_of_version_through_current(tmp_path):
     box, data = installed_sandbox(tmp_path)
     box.run("run", "true", env={"KI_DEV_AGENT_IMAGE": ""})
     calls = box.logged("python")
+    python = f"{data}/versions/{SECOND}/venv/bin/python -I -m"
     assert calls == [
-        f"{data}/versions/{SECOND}/venv/bin/python "
-        "-I -m ki_dev.tool_versions image-tag"
+        f"{python} ki_dev.tool_versions image-tag",
+        f"{python} ki_dev.xdg_paths",
     ]
     assert Path(calls[0].split()[0]).is_file()

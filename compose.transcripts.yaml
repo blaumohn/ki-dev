@@ -1,0 +1,13 @@
+# Transcript snapshots of the host, read-only at
+# /home/agent/.local/share/ki-dev/transcripts (HOME of the image).
+# scripts/agent-container adds this file when the host folder named by
+# python -m ki_dev.xdg_paths exists.
+services:
+  agent:
+    volumes:
+      - type: bind
+        source: ${KI_DEV_AGENT_TRANSCRIPTS:?KI_DEV_AGENT_TRANSCRIPTS is required}
+        target: /home/agent/.local/share/ki-dev/transcripts
+        read_only: true
+        bind:
+          create_host_path: false

@@ -179,6 +179,12 @@ Template:    docker/agent/mount.example.yaml
 selects another checkout. For lint.max-chars, the image must have the pinned
 bd commit in its ki-dev.bd-commit label, or the checkout must provide
 .build/linux/bd.
+
+Transcripts: \${XDG_DATA_HOME:-~/.local/share}/ki-dev/transcripts (absolute
+XDG_DATA_HOME only) is mounted read-only at
+/home/agent/.local/share/ki-dev/transcripts when present; an existing home
+volume needs reset (or --fresh) first, otherwise its parent folders may
+belong to root.
 EOF
 }
 
@@ -369,6 +375,7 @@ run_agent() {
     compose_files+=(-f "$repo_dir/compose.fresh.yaml")
   fi
   add_beads_mount
+  add_transcripts_mount
   local guard=() progress=()
   if [[ -n "$workdir" ]]; then
     add_workdir_args
@@ -489,6 +496,23 @@ require_local_bd() {
   echo "Missing $bd; .beads/config.yaml uses lint.max-chars, which needs" \
     "a local bd build. Build bd in ../beads or set KI_DEV_AGENT_BEADS_REPO." >&2
   exit 1
+}
+
+# Transcript snapshots of the host, read-only for the roles whenever the
+# folder exists. The path rule (XDG) lives once in ki_dev.xdg_paths; the
+# read-only flag is in compose.transcripts.yaml, so --workdir needs no -v.
+add_transcripts_mount() {
+  local transcripts
+  if ! transcripts="$(host_python -m ki_dev.xdg_paths)"; then
+    echo "Transkriptordner nicht ermittelbar (python -m ki_dev.xdg_paths)." >&2
+    exit 1
+  fi
+  if [[ -d "$transcripts" ]]; then
+    export KI_DEV_AGENT_TRANSCRIPTS="$transcripts"
+    compose_files+=(-f "$repo_dir/compose.transcripts.yaml")
+  else
+    unset KI_DEV_AGENT_TRANSCRIPTS
+  fi
 }
 
 # The local bd build lands in /beads/.build/linux; keep it out of git status.

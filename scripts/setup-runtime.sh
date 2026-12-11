@@ -81,6 +81,7 @@ install_launcher() {
   local target="$version/agent-container"
   mkdir -p "$target/scripts" "$target/docker"
   cp "$repo"/compose.yaml "$repo"/compose.beads.yaml "$repo"/compose.fresh.yaml \
+    "$repo"/compose.transcripts.yaml \
     "$repo"/compose.workdir.yaml "$target/"
   cp "$repo/scripts/agent-container" "$target/scripts/"
   cp -R "$repo/scripts/lib" "$target/scripts/"

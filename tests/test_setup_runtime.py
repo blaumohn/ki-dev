@@ -13,6 +13,13 @@ from plumbum import local
 ROOT = Path(__file__).resolve().parents[1]
 # Der frische venv hat keinen Index: jsonschema für runtime_version
 # kommt per .pth aus der Testumgebung, hinter den Paketen des venv.
+COMPOSE_FILES = (
+    "compose.yaml",
+    "compose.beads.yaml",
+    "compose.fresh.yaml",
+    "compose.transcripts.yaml",
+    "compose.workdir.yaml",
+)
 DEPENDENCIES = str(Path(jsonschema.__file__).parents[1]) + "\n"
 
 
@@ -23,12 +30,7 @@ def project(tmp_path):
     shutil.copy(ROOT / "scripts/setup-runtime.sh", repo / "scripts")
     shutil.copy(ROOT / "scripts/agent-container", repo / "scripts")
     shutil.copytree(ROOT / "scripts/lib", repo / "scripts/lib")
-    for name in (
-        "compose.yaml",
-        "compose.beads.yaml",
-        "compose.fresh.yaml",
-        "compose.workdir.yaml",
-    ):
+    for name in COMPOSE_FILES:
         shutil.copy(ROOT / name, repo)
     shutil.copytree(
         ROOT / "docker/agent-settings", repo / "docker/agent-settings"
@@ -132,6 +134,10 @@ def test_install_and_update_are_independent_of_repo(
     ).strip()
     assert Path(installed).is_relative_to(version)
     assert not (project / ".venv").exists()
+    launcher = version / "agent-container"
+    for name in COMPOSE_FILES:
+        copied = (launcher / name).read_bytes()
+        assert copied == (project / name).read_bytes()
 
 
 @pytest.mark.parametrize("conflict", ["file", "symlink"])

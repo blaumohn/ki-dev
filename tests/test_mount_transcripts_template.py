@@ -1,4 +1,4 @@
-"""Mount-Vorlage der Transkripte passt zu Image und Standardort."""
+"""Standardmount der Transkripte passt zu Image, Ort und Skript."""
 
 from __future__ import annotations
 
@@ -10,7 +10,8 @@ import yaml
 
 from ki_dev.xdg_paths import DATA_DEFAULT, TRANSCRIPTS_SUBDIR
 
-AGENT = Path(__file__).parents[1] / "docker/agent"
+ROOT = Path(__file__).parents[1]
+AGENT = ROOT / "docker/agent"
 
 
 def dockerfile() -> str:
@@ -23,13 +24,18 @@ def target() -> PurePosixPath:
     return PurePosixPath(home) / DATA_DEFAULT / TRANSCRIPTS_SUBDIR
 
 
-def test_template_binds_the_default_location_read_only():
-    text = (AGENT / "mount.transcripts.example.yaml").read_text(
-        encoding="utf-8"
-    )
-    [volume] = yaml.safe_load(text)["services"]["agent"]["volumes"]
+def read(name: str) -> str:
+    return (ROOT / name).read_text(encoding="utf-8")
+
+
+def test_compose_file_binds_the_default_location_read_only():
+    compose = yaml.safe_load(read("compose.transcripts.yaml"))
+    [volume] = compose["services"]["agent"]["volumes"]
+    source = re.fullmatch(r"\$\{(\w+):\?.*\}", volume["source"])
+    assert source, volume["source"]
+    export = f'export {source.group(1)}="$transcripts"'
+    assert export in read("scripts/agent-container")
     assert volume["type"] == "bind"
-    assert PurePosixPath(volume["source"]).is_absolute()
     assert PurePosixPath(volume["target"]) == target()
     assert volume["read_only"] is True
     assert volume["bind"] == {"create_host_path": False}

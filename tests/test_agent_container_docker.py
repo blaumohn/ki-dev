@@ -72,6 +72,7 @@ def checkout(shared_tmp, request):
         "compose.yaml",
         "compose.fresh.yaml",
         "compose.beads.yaml",
+        "compose.transcripts.yaml",
     ):
         shutil.copy(ROOT / name, repo)
     shutil.copytree(ROOT / "scripts", repo / "scripts")

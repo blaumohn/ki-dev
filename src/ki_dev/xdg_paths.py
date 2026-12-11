@@ -11,6 +11,7 @@ Repo-Kennung gibt es nicht.
 
 from __future__ import annotations
 
+import argparse
 import os
 from pathlib import Path
 
@@ -36,3 +37,19 @@ def _base_dir(variable: str, default: str) -> Path:
     if os.path.isabs(configured):
         return Path(configured)
     return Path.home() / default
+
+
+def main(argv: list[str] | None = None) -> None:
+    """Interne Schnittstelle für scripts/agent-container.
+
+    Kein Nutzerbefehl; gibt transcripts_dir() aus.
+    """
+    argparse.ArgumentParser(
+        prog="python -m ki_dev.xdg_paths",
+        description="Gibt den Transkriptordner des Hosts aus.",
+    ).parse_args(argv)
+    print(transcripts_dir())
+
+
+if __name__ == "__main__":
+    main()

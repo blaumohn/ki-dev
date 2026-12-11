@@ -72,6 +72,8 @@ printf '%s\\n' "$@" > "$FAKE_LOG/args"
 printf '%s\\n' "${KI_DEV_CLAUDE_STATE-<unset>}" > "$FAKE_LOG/claude"
 printf '%s\\n' "${KI_DEV_AGENT_BEADS_REPO-<unset>}" > "$FAKE_LOG/beads"
 printf '%s\\n' "${KI_DEV_AGENT_CACHE_DIR-<unset>}" > "$FAKE_LOG/cache"
+printf '%s\\n' "${KI_DEV_AGENT_TRANSCRIPTS-<unset>}" \\
+  > "$FAKE_LOG/transcripts"
 if [ "$1 $2" = "buildx build" ]; then
   for context; do :; done
   printf '%s\\n' "$context" > "$FAKE_LOG/context"
@@ -143,7 +145,8 @@ def sandbox(tmp_path):
     (repo / "docker/agent/Dockerfile").write_text("FROM scratch\n")
     (repo / "src/ki_dev").mkdir(parents=True)
     (repo / "src/ki_dev/__init__.py").write_text("")
-    for module in ("agent_repo_contract.py", "agent_dev_volumes.py"):
+    for module in ("agent_repo_contract.py", "agent_dev_volumes.py",
+                   "xdg_paths.py"):
         shutil.copy(ROOT / "src/ki_dev" / module, repo / "src/ki_dev")
     for name in ("pyproject.toml", "README.md", "LICENSE"):
         (repo / name).write_text("")
@@ -154,20 +157,11 @@ def sandbox(tmp_path):
     log = tmp_path / "log"
     log.mkdir()
     box = Sandbox(
-        repo,
-        auth,
-        tmp_path / "bin",
-        log,
-        tmp_path / "config",
-        tmp_path / "cache",
-        tmp_path / "state",
+        repo, auth, tmp_path / "bin", log, tmp_path / "config",
+        tmp_path / "cache", tmp_path / "state",
     )
-    for name in (
-        "devkit",
-        "mdman",
-        "mdman-ai-session",
-        "lebenslauf-web-vorlage",
-    ):
+    for name in ("devkit", "mdman", "mdman-ai-session",
+                 "lebenslauf-web-vorlage"):
         box.add_mount(name)
     box.add_executable(
         box.bin / "docker", FAKE_DOCKER.split("\n", 1)[1]
@@ -223,6 +217,10 @@ def test_help_is_static(sandbox):
     assert "-m, --mount NAME[,NAME...]" in stdout
     assert "ki-dev/agent-container/mounts/NAME.yaml" in stdout
     assert "devkit" not in stdout
+    for text in ("${XDG_DATA_HOME:-~/.local/share}/ki-dev/transcripts",
+                 "mounted read-only at", "needs reset (or --fresh)"):
+        assert text in stdout
+    assert "ki_dev.xdg_paths" not in stdout
     assert not (sandbox.log / "args").exists()
 
 

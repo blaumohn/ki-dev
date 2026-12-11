@@ -102,7 +102,7 @@ RUN --mount=type=cache,id=pip,target=/root/.cache/pip,sharing=locked \
     && mkdir -p /home/agent/.claude /home/agent/.codex /home/agent/.gemini \
     && chown -R ${AGENT_UID}:${AGENT_GID} /workspace /home/agent
 # Bind targets of the download caches (compose.yaml) and the parent of the
-# transcripts mount (mount.transcripts.example.yaml). Created here so a fresh
+# transcripts mount (compose.transcripts.yaml). Created here so a fresh
 # home (--fresh) does not get root-owned parents from Docker.
 RUN mkdir -p /home/agent/.npm /home/agent/.cache/pip /home/agent/.cache/go-build \
         /home/agent/go/pkg/mod /home/agent/go/bin /home/agent/.local/share/ki-dev \
