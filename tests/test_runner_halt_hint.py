@@ -25,6 +25,10 @@ from tests.test_runner_cli_package import (
 )
 from tests.test_runner_cli_resume import continued, start, store
 
+CORRECT = (
+    '{"event":"correct","decision_text":"Weiter mit Variante B"}'
+)
+
 
 @pytest.fixture
 def project(tmp_path, monkeypatch):
@@ -156,7 +160,7 @@ def test_release_does_not_answer_following_question(
         "correct",
         "source",
     ]
-    _, document = continued(tmp_path, "--answer", '{"event":"correct"}')
+    _, document = continued(tmp_path, "--answer", CORRECT)
     assert document["status"] == "paused_interactive"
     assert store(tmp_path).load_record()["data"]["attempts"] == 2
 
@@ -166,7 +170,7 @@ def test_release_does_not_answer_following_question(
     [
         ('{"event":"PASS"}', "event"),
         ('{"event":7}', "event"),
-        ('{"event":"accept","extra":true}', "$"),
+        ('{"event":"accept","extra":true}', "extra"),
         ("[", "$"),
     ],
 )

@@ -99,6 +99,7 @@ def _render(
         guidelines=(GuidelineSection("q.yaml", "regel", "Regel"),),
         feedback="Rückmeldung",
         feedback_limit=1000,
+        decision_text="Entscheidung",
         review_detail_limit=2000,
         finding="Befund",
         verdict=ReviewVerdict("PASS", "Grund", None),

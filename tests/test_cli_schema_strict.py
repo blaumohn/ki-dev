@@ -15,6 +15,7 @@ from ki_dev.review_decision import (
 from ki_dev.review_decision import (
     cli_schema,
 )
+from ki_dev.runner.call_schema import role_of
 
 
 @pytest.fixture
@@ -30,6 +31,8 @@ def test_all_implement_turn_schemas_are_strict(package):
     }
     assert set(package.output_schemas) == turn_states
     for state, schema in package.output_schemas.items():
+        if role_of(flow, state) is None:
+            continue
         assert strict_violations(schema) == [], state
     assert strict_violations(
         cli_schema(flow, LIMIT, "implement.review")
@@ -48,7 +51,7 @@ def test_worker_feedback_keeps_internal_form(
     assert package.read(
         SimpleNamespace(), SimpleNamespace(state=state),
         json.dumps(answer),
-    ) == (update, "done")
+    ) == (update | {"decision_text": None}, "done")
 
 
 @pytest.mark.parametrize("feedback", ["", " ", "\n\t"])

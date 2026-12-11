@@ -157,7 +157,7 @@ def test_detail_at_the_limit_fits_every_followup(materialize, index):
             ISSUE, materialize, state, relay=True,
             subagents_locked=False, attempt="a-2"
         ),
-        update,
+        update | {"decision_text": "Entscheidung"},
         path,
     )
     rendered = hand_over(materialize, turn, subject, BASE)

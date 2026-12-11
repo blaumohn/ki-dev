@@ -34,6 +34,10 @@ from tests.source_helpers import TRANSCRIPTS, verbatim_sources
 from tests.test_runner_dispatch import Inbox
 from tests.turn_helpers import TEST_CHECKS, project_turn
 
+CORRECT = (
+    '{"event":"correct","decision_text":"Weiter mit Variante B"}'
+)
+
 SRC = Path(__file__).resolve().parents[1] / "src/ki_dev"
 BLOCKED = {"event": "blocked", "feedback": "Voraussetzung fehlt"}
 
@@ -175,8 +179,11 @@ def test_invalid_write_event_is_protocol_halt(tmp_path, answer, state):
 @pytest.mark.parametrize(
     ("answer", "update"),
     [
-        ({}, {"feedback": None}),
-        ({"feedback": "Hinweis"}, {"feedback": "Hinweis"}),
+        ({}, {"feedback": None, "decision_text": None}),
+        (
+            {"feedback": "Hinweis"},
+            {"feedback": "Hinweis", "decision_text": None},
+        ),
     ],
 )
 def test_implicit_done_stays_compatible(answer, update):
@@ -201,7 +208,7 @@ def test_write_rules_and_outgoing_events_come_from_flow_data():
     assert ops.read(
         None, handoff, '{"event":"waiting","feedback":"x"}'
     ) == (
-        {"feedback": "x"},
+        {"feedback": "x", "decision_text": None},
         "waiting",
     )
     schema = Draft202012Validator(ops.output_schemas["graph"])
@@ -255,7 +262,9 @@ def test_blockade_answers_finish_or_resume_writing(
     first = run.start({}, limits={"flow": {
         "worker_attempts": attempt_limit,
     }})
-    inbox.answers[first["attempt"]] = json.dumps({"event": event})
+    inbox.answers[first["attempt"]] = (
+        CORRECT if event == "correct" else json.dumps({"event": event})
+    )
     run.turns.executors["worker"] = Inbox()
     result = run.resume()
     expected = "finished" if event == "accept" else phase
@@ -326,16 +335,15 @@ def test_new_runner_resumes_blockade_and_returns_to_write(
     assert waiting["state"] == f"{phase}.blocked"
     assert "Voraussetzung fehlt" in inbox.prompts[-1]
     assert ("verdict" in waiting["data"]) == correction
-    inbox.answers[waiting["attempt"]] = '{"event":"correct"}'
+    inbox.answers[waiting["attempt"]] = CORRECT
     correction_inbox = Inbox()
     resumed.turns.executors["worker"] = correction_inbox
     result = resumed.resume()
     assert result["status"] == "awaiting_input"
     assert result["state"] == phase
     prompt = correction_inbox.prompts[-1]
-    assert (
-        "Entscheidung zur gemeldeten Blockade steht im Bead" in prompt
-    )
+    assert "Weiter mit Variante B" in prompt
+    assert "steht im Bead" not in prompt
     assert "Empfänger und Befundkontext" in correction_inbox.prompts[-1]
     assert "Voraussetzung fehlt" not in prompt
     assert ("verdict" in result["data"]) == correction
@@ -382,7 +390,7 @@ def test_review_verdict_survives_resume_and_human_correction(
     waiting = resumed.resume()
     if event == "decision":
         assert "Konkreter Review-Befund" in inbox.prompts[-1]
-        inbox.answers[waiting["attempt"]] = '{"event":"correct"}'
+        inbox.answers[waiting["attempt"]] = CORRECT
         waiting = resumed.resume()
     assert waiting["state"] == f"{phase}.correction"
     assert waiting["data"]["verdict"] == verdict

@@ -110,6 +110,7 @@ def test_resume_keeps_revisions_from_stored_profile(
     answer = json.dumps({
         "attempt": store.load_record()["pending"]["attempt"],
         "event": "correct",
+        "decision_text": "Weiter mit Variante B",
     })
     kwargs = {
         "build": build, "read_issue": cli.read_issue,

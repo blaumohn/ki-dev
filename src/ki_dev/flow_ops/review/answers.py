@@ -22,6 +22,11 @@ from ki_dev.flow.binding import OperationFailure, OperationSpec
 from ki_dev.flow.model import Transition
 from ki_dev.flow.review_flow import ReviewFlow
 from ki_dev.flow_ops.review.baseline import initial_run_base
+from ki_dev.flow_ops.review.decision_answer import (
+    DECISION_TEXT,
+    decision_schema,
+    read_decision,
+)
 from ki_dev.flow_ops.review.model import (
     CHECKS_DEFERRED,
     FACTS,
@@ -34,7 +39,6 @@ from ki_dev.flow_ops.review.model import (
 )
 from ki_dev.flow_ops.review.write_answer import (
     phase_feedback_limit,
-    read_json,
     read_write,
     reject_null_characters,
     review_detail_limit,
@@ -168,7 +172,8 @@ class ReviewOps:
     ) -> tuple[dict, str]:
         """Schreibereignisse und Rückmeldung nach dem Ablauf prüfen,
         das Review endet mit einem geprüften Urteil,
-        Entscheidung und Quelle mit einem ihrer Ereignisse."""
+        Entscheidung und Quelle mit einem ihrer Ereignisse (bei
+        ``correct`` samt Entscheidungstext)."""
         kind = self._kind(handoff.state)
         if "\x00" in raw:
             raise AnswerError("Antwort abgeschnitten")
@@ -178,7 +183,11 @@ class ReviewOps:
             )
         if kind == REVIEW_KIND:
             return self._verdict(raw, call, handoff.state)
-        return {}, self._chosen(handoff.state, raw)
+        return read_decision(
+            raw,
+            decision_schema(self.flow.flow, handoff.state),
+            f"Antwort in {handoff.state}",
+        )
 
     @property
     def output_schemas(self) -> Mapping[str, Mapping[str, object]]:
@@ -195,13 +204,7 @@ class ReviewOps:
         if kind == REVIEW_KIND:
             limit = review_detail_limit(self.flow.flow, state)
             return cli_schema(self.flow.flow, limit, state)
-        events = sorted({t.event for t in self.flow.outgoing(state)})
-        return {
-            "type": "object",
-            "required": ["event"],
-            "additionalProperties": False,
-            "properties": {"event": {"enum": events}},
-        }
+        return decision_schema(self.flow.flow, state)
 
     def subject(
         self,
@@ -221,6 +224,7 @@ class ReviewOps:
             report=None if report is None else report_of(report),
             finding=finding,
             feedback=cast(str | None, data.get(FEEDBACK)),
+            decision_text=cast(str | None, data.get(DECISION_TEXT)),
             feedback_limit=(
                 None
                 if finding is None
@@ -311,14 +315,6 @@ class ReviewOps:
             raise AnswerError(
                 f"Review-Antwort ungültig: {exc}"
             ) from exc
-
-    def _chosen(self, state: str, raw: str) -> str:
-        """Entscheidung des Menschen: ``{"event": …}`` mit einem
-        Ereignis, das aus ``state`` führt."""
-        value = read_json(
-            raw, self._output_schema(state), f"Antwort in {state}"
-        )
-        return str(value["event"])
 
     def _answered(
         self, path: Sequence[Transition]

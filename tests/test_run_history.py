@@ -18,6 +18,10 @@ from tests.test_runner_history_human import (
     _shown,
 )
 
+CORRECT = (
+    '{"event":"correct","decision_text":"Weiter mit Variante B"}'
+)
+
 
 @pytest.fixture
 def project(tmp_path, monkeypatch):
@@ -64,7 +68,7 @@ def test_history_shows_halt_then_human_answer_before_next_review(
     assert any("Review    decision:" in line for line in before)
     assert before[-1].split() == ["Halt", "awaiting_input"]
     assert _continue(
-        tmp_path, "--answer", '{"event":"correct"}',
+        tmp_path, "--answer", CORRECT,
     )["status"] == "finished"
     lines = _shown(tmp_path)
     relevant = [line.strip() for line in lines if any(

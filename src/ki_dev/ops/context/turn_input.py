@@ -43,7 +43,8 @@ class TurnInput:
     Laufdaten bei der Übergabe, etwa Felder, die eine Paket-Op neben
     ``event`` zurückgab; eigene Bausteine eines Pakets lesen daraus.
     ``sources`` sind die aufgelösten ``source_refs`` des Vorgangs für
-    den Empfänger."""
+    den Empfänger. ``decision_text`` ist die Entscheidung des Menschen
+    aus der Antwort am Halt, die zur Folgeübergabe führte."""
 
     issue: BeadInput
     flow: Flow
@@ -56,6 +57,7 @@ class TurnInput:
     report: PreflightReport | None = None
     feedback: str | None = None
     feedback_limit: int | None = None
+    decision_text: str | None = None
     review_detail_limit: int | None = None
     finding: str | None = None
     pass_allowed: bool = True

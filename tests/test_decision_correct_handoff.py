@@ -9,6 +9,10 @@ from tests.test_runner_cli_package import project as project_fixture
 from tests.test_runner_cli_resume import start, store
 from tests.test_runner_history_human import _agents, _continue
 
+CORRECT = (
+    '{"event":"correct","decision_text":"Weiter mit Variante B"}'
+)
+
 
 @pytest.fixture
 def project(tmp_path, monkeypatch):
@@ -32,11 +36,10 @@ def test_correction_handoff_after_review(
             "implement.decision"
         )
         assert len(_prompts(tmp_path, "worker")) == 1
-        result = _continue(tmp_path, "--answer", '{"event":"correct"}')
+        result = _continue(tmp_path, "--answer", CORRECT)
     assert result["status"] == "finished"
     prompt = _prompts(tmp_path, "worker")[1]
     assert "Konkreter Review-Befund" in prompt
-    hint = "Die Entscheidung des Menschen steht im Bead"
-    assert (hint in prompt) == (event == "decision")
-    if event == "decision":
-        assert "lies dessen aktuellen Stand vor der Korrektur" in prompt
+    assert "steht im Bead" not in prompt
+    decision = "Entscheidung des Menschen:\n| Weiter mit Variante B"
+    assert (decision in prompt) == (event == "decision")

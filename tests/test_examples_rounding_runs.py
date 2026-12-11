@@ -20,6 +20,10 @@ from ki_dev.run_store import RunStore
 from ki_dev.runner import beads_base, cli
 from tests.guideline_fixtures import write_guidelines
 
+CORRECT = (
+    '{"event":"correct","decision_text":"Weiter mit Variante B"}'
+)
+
 REPO = Path(__file__).resolve().parents[1]
 EXAMPLE = REPO / "examples" / "rounding"
 SOLUTION = EXAMPLE / "versions" / "half_up.py"
@@ -216,7 +220,7 @@ def test_contradiction_halts_and_resumes_with_the_answer(
 
     result = json.loads(invoke(
         capsys, tmp_path, "resume", "example",
-        "--profile", str(profile), "--answer", '{"event":"correct"}',
+        "--profile", str(profile), "--answer", CORRECT,
     ))
     assert result["status"] == "finished"
     assert git(target, "show", "refs/heads/main:test_rounding.py") == (

@@ -20,11 +20,29 @@ _ESCALATION_ANSWER = {
 
 
 def _answer_examples(schema: dict) -> list[str]:
-    """Erlaubte Ereignisse als direkt verwendbare JSON-Antworten."""
+    """Erlaubte Ereignisse als direkt verwendbare JSON-Antworten; ein
+    Feld, das das Schema für ein Ereignis verlangt, steht mit
+    Platzhalter darin."""
     event_schema = schema.get("properties", {}).get("event", {})
     return [
-        json.dumps({"event": event}, ensure_ascii=True)
+        json.dumps(
+            {"event": event}
+            | dict.fromkeys(_required_for(schema, event), "…"),
+            ensure_ascii=True,
+        )
         for event in event_schema.get("enum", [])
+    ]
+
+
+def _required_for(schema: dict, event: str) -> list[str]:
+    """Felder, die ``allOf``/``if``/``then`` für ``event`` verlangen."""
+    return [
+        name
+        for rule in schema.get("allOf", [])
+        if rule.get("if", {}).get("properties", {}).get("event", {})
+        .get("const") == event
+        for name in rule.get("then", {}).get("required", [])
+        if name != "event"
     ]
 
 
@@ -93,8 +111,7 @@ def validate_state_answer(
     examples = ", ".join(_answer_examples(schema))
     hint = f"\nErlaubte Antworten: {examples}" if examples else ""
     event = _validate_answer(
-        raw, schema, f"Antwort in {state}",
-        property_paths=flow.state(state).answer_schema is not None,
+        raw, schema, f"Antwort in {state}", property_paths=True,
         hint=hint,
     )
     _check_answer_guards(flow, model, state, event)

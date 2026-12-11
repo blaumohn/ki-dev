@@ -43,7 +43,7 @@ def test_phase_limit_applies_to_write_and_correction(
         assert schema["properties"]["feedback"]["maxLength"] == 2000
         payload = {"feedback": "ä" * 2000, "event": "done"}
         assert read_write(json.dumps(payload), schema)[0] == {
-            "feedback": payload["feedback"]
+            "feedback": payload["feedback"], "decision_text": None,
         }
         payload["feedback"] += "x"
         with pytest.raises(AnswerError, match="feedback: maxLength"):

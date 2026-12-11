@@ -12,6 +12,10 @@ from ki_dev.flow import model
 from ki_dev.ops.context.bead_input import BeadInput
 from ki_dev.runner import cli
 
+CORRECT = (
+    '{"event":"correct","decision_text":"Weiter mit Variante B"}'
+)
+
 runner = CliRunner()
 
 
@@ -230,7 +234,7 @@ def test_resume_passes_bound_answer(capsys, monkeypatch, tmp_path):
         return {"status": "awaiting_input"}
 
     monkeypatch.setattr(cli, "resume_run", resume)
-    answer = '{"event":"correct"}'
+    answer = CORRECT
     code, _, _ = _main(
         capsys, "-f", "implement", "resume", "run-1",
         "--answer", answer, "--accept-beads", "b2",

@@ -138,7 +138,9 @@ def test_invalid_review_answer_hides_raw_value(project):
 
 
 def test_human_decision_takes_its_edge(project):
-    entscheidung = json.dumps({"event": "correct"})
+    entscheidung = json.dumps(
+        {"event": "correct", "decision_text": "Weiter mit Variante B"}
+    )
     review = json.dumps(_verdict("decision"))
     result = project_turn(
         "map",

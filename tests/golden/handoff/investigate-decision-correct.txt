@@ -9,7 +9,8 @@ Bitte beheben. Auch nach Korrekturen gehört der vollständige, aktuelle Befund 
 
 Zum Schluss genau ein JSON-Objekt: {"feedback": "vollständiger Befund und Vorschläge"} (done); bei fehlender Voraussetzung {"event": "blocked", "feedback": "konkrete fehlende Voraussetzung"}. Der Mensch gibt es als Antwort dieses Zustands an ki-dev weiter.
 
-Die Entscheidung des Menschen steht im Bead; lies dessen aktuellen Stand vor der Korrektur.
+Entscheidung des Menschen:
+| Weiter mit Variante B
 
 Hinweis für den Menschen: Zustand investigate.correction; Folgeschritte laut investigate.toml (Adapter manual, du trägst sie weiter):
 - blocked → investigate.blocked: Fehlende Voraussetzung oder Auftragswiderspruch: Entscheidung erforderlich

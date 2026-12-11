@@ -19,12 +19,13 @@ it becomes assert is_newer('1.10.0', '1.9.0'); no other test is added or changed
 3. [error] not applicable: versions here are always well-formed"
 ki-dev -f implement resume version-fix || true  # startet nichts, zeigt das Beads-Diff
 STAND=$(bd vc status --json | sed -n 's/.*"commit": "\(.*\)".*/\1/p')
-ki-dev -f implement resume version-fix --accept-beads "$STAND" --answer '{"event":"correct"}'
+ki-dev -f implement resume version-fix --accept-beads "$STAND" --answer '{"event":"correct","decision_text":"criterion 2 rewritten: the test checks the new behaviour"}'
 # ```
 #
 # - Weicht der Beads-Stand von der Laufbasis ab, startet `resume` keinen
 #   Agenten, zeigt das Diff und wartet auf deine Bestätigung genau dieses
 #   Stands. Der Stand steht auch in der Ausgabe.
 # - `resume` liest den geänderten Bead neu. Das Ereignis `correct`
-#   führt zu `worker`, der die Entscheidung umsetzt; Tests und `review`
-#   prüfen danach das Ergebnis anhand der geänderten Kriterien.
+#   führt zu `worker`; die Übergabe nennt den `decision_text` als
+#   Entscheidung des Menschen. Was dauerhaft gilt, steht in den
+#   Kriterien; Tests und `review` prüfen danach das Ergebnis daran.

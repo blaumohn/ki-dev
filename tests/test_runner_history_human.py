@@ -17,6 +17,10 @@ from tests.test_runner_cli_package import invoke, profile, writing_mock
 from tests.test_runner_cli_package import project as project_fixture
 from tests.test_runner_cli_resume import start, store
 
+CORRECT = (
+    '{"event":"correct","decision_text":"Weiter mit Variante B"}'
+)
+
 
 @pytest.fixture
 def project(tmp_path, monkeypatch):
@@ -82,7 +86,7 @@ def test_review_decision_bead_change_and_following_verdicts(
     _bead_change(tmp_path, monkeypatch)
     assert _continue(
         tmp_path, "--accept-beads", "new",
-        "--answer", '{"event":"correct"}',
+        "--answer", CORRECT,
     )["status"] == "finished"
     lines = _shown(tmp_path)
     relevant = [line.strip() for line in lines if any(
@@ -118,7 +122,7 @@ def test_history_shows_each_check_after_resume(
         tmp_path, "--answer",
         '{"event":"blocked","feedback":"Kriterium widersprüchlich"}',
     )["state"] == "implement.blocked"
-    resumed = _continue(tmp_path, "--answer", '{"event":"correct"}')
+    resumed = _continue(tmp_path, "--answer", CORRECT)
     assert resumed["state"] == "implement"
     (project / "result.txt").write_text("Ergebnis\n")
     result = _continue(tmp_path, "--answer", "{}")
@@ -155,7 +159,7 @@ def test_blocked_reason_wraps_then_human_answers(
         assert wrapped == [f"  Runde 1  Umsetzer  blocked: {reason}"]
     assert all(len(line) <= WIDTH for line in before)
     assert not any("(implementer)hold" in line for line in before)
-    assert _continue(tmp_path, "--answer", '{"event":"correct"}')[
+    assert _continue(tmp_path, "--answer", CORRECT)[
         "status"
     ] == "finished"
     lines = _shown(tmp_path)
@@ -176,12 +180,12 @@ def test_each_resumption_follows_its_halt_without_a_round_counter(
     start(tmp_path, profile(tmp_path, project))
     _bead_change(tmp_path, monkeypatch, "Erste Klärung")
     assert _continue(
-        tmp_path, "--answer", '{"event":"correct"}',
+        tmp_path, "--answer", CORRECT,
         "--accept-beads", "new",
     )["state"] == "implement.decision"
     _bead_change(tmp_path, monkeypatch, "Zweite Klärung", ref="newer")
     assert _continue(
-        tmp_path, "--answer", '{"event":"correct"}',
+        tmp_path, "--answer", CORRECT,
         "--accept-beads", "newer",
     )["status"] == "finished"
     relevant = [line.strip() for line in _shown(tmp_path) if any(

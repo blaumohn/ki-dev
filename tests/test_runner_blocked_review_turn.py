@@ -10,6 +10,10 @@ from tests.test_runner_cli_package import project as project
 from tests.test_runner_cli_resume import continued, start, store
 from tests.test_runner_halt_hint import verdict
 
+CORRECT = (
+    '{"event":"correct","decision_text":"Weiter mit Variante B"}'
+)
+
 
 def _agents(monkeypatch, workers, reviews):
     writing_mock(monkeypatch)
@@ -40,9 +44,9 @@ def test_review_after_blocked_uses_review_template(
     assert initial["state"] == "implement.blocked"
     assert initial["status"] == "awaiting_input"
 
-    _, result = continued(tmp_path, "--answer", '{"event":"correct"}')
+    _, result = continued(tmp_path, "--answer", CORRECT)
     assert result["status"] == "finished"
-    assert "Setze den Auftrag fort." in agents["worker"].prompts[1]
+    assert "Setze den Auftrag fort;" in agents["worker"].prompts[1]
     text, = _review_texts(tmp_path, agents)
     assert "Schritt: review\n" in text
     assert "Rolle: Review-Agent" in text

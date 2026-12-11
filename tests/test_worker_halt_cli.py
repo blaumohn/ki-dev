@@ -7,6 +7,10 @@ import pytest
 
 from tests.test_review_gate_cli import _implement, _target_ref
 
+CORRECT = (
+    '{"event":"correct","decision_text":"Weiter mit Variante B"}'
+)
+
 REASON = "Vorgaben widersprechen sich; Entscheidung erforderlich."
 BLOCKED = json.dumps({"event": "blocked", "feedback": REASON})
 
@@ -53,7 +57,7 @@ def test_history_names_worker_question_in_full_before_halt(sandbox):
     assert "Halt" in history
 
     _command(sandbox, run, "resume", "r", "--answer",
-             '{"event":"correct"}')
+             CORRECT)
     (run["work"] / "MOCK.md").write_text("Änderung nach Antwort\n")
     finished = _resume(sandbox, run, answer="{}")
     assert finished["status"] == "finished"
@@ -97,14 +101,14 @@ def test_worker_halt_resumes_at_worker_not_reviewer(sandbox):
     run = _implement(
         sandbox, "+", worker_answer=BLOCKED, worker_changes=False,
     )
-    resumed = _resume(sandbox, run, decision='{"event":"correct"}')
+    resumed = _resume(sandbox, run, decision=CORRECT)
     assert resumed["status"] == "awaiting_input"
     assert resumed["state"] == "implement"
     assert not any(e["event"] == "PASS" for e in _events(run["run"]))
     inputs = sorted((run["run"] / "inbox").glob("*worker*.input.md"))
     assert len(inputs) == 2
-    assert '{"event":"correct"}' not in inputs[1].read_text()
-    assert "lies dessen aktuellen Stand" in inputs[1].read_text()
+    assert CORRECT not in inputs[1].read_text()
+    assert "| Weiter mit Variante B" in inputs[1].read_text()
     (run["work"] / "MOCK.md").write_text("Änderung des Workers\n")
     finished = _resume(sandbox, run, answer="{}")
     assert finished["status"] == "finished"

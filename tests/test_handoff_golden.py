@@ -31,6 +31,10 @@ from tests.handoff_fixtures import (
 )
 from tests.turn_helpers import project_turn
 
+CORRECT = (
+    '{"event":"correct","decision_text":"Weiter mit Variante B"}'
+)
+
 GOLDEN = Path(__file__).parent / "golden" / "handoff"
 
 FAIL = "import sys; sys.exit(1)"
@@ -95,7 +99,7 @@ INVESTIGATE_CASES = [
         "investigate",
         "investigate.decision",
         {"investigate": RESULT,
-         "investigate.decision": '{"event":"correct"}',
+         "investigate.decision": CORRECT,
          "investigate.review": _verdict("decision")},
     ),
 ]
@@ -176,7 +180,7 @@ CASES = [
         None,
         "implement",
         "implement.decision",
-        {"implement.decision": '{"event":"correct"}',
+        {"implement.decision": CORRECT,
          "implement.review": _verdict("decision", answers=True)},
     ),
     *(

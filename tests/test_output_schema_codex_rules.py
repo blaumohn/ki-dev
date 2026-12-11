@@ -7,6 +7,7 @@ import pytest
 from ki_dev.flow.model import load_flow
 from ki_dev.flow_ops.review.write_answer import read_write, write_schema
 from ki_dev.handoff.package import AnswerError, load_package_ops
+from ki_dev.runner.call_schema import role_of
 
 FLOW_DIR = Path(__file__).resolve().parents[1] / "src/ki_dev/flow"
 FORBIDDEN = ("oneOf", "anyOf", "allOf", "enum", "not")
@@ -24,7 +25,8 @@ def test_all_agent_output_schemas_follow_codex_rules(path):
     schemas = load_package_ops(flow).output_schemas
     states = [
         state for state in flow.states.values()
-        if any(
+        if role_of(flow, state.id) is not None
+        and any(
             op.turn is not None and op.do not in flow.bindings
             for op in state.operations
         )
@@ -47,4 +49,4 @@ def test_writer_reader_requires_feedback_for_blocked():
         read_write('{"event": "blocked", "feedback": null}', schema)
     assert read_write(
         '{"event": "done", "feedback": null}', schema
-    ) == ({"feedback": None}, "done")
+    ) == ({"feedback": None, "decision_text": None}, "done")

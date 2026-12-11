@@ -69,7 +69,7 @@ context = [
   "finding_classes", "parent_sections", "source_refs", "criteria",
   "next_steps", "attempt", "reading_hint", "report", "report_followup",
   "guidelines", "feedback_review", "feedback_repair", "human_note",
-  "finding", "control", "decision_bead", "checks",
+  "finding", "control", "human_decision", "checks",
   "criteria_commands",
 ]
 
@@ -205,10 +205,12 @@ source = "blocked"
 event = "correct"
 target = "write"
 actions = ["count_round", "count_attempt", "reset_failed_corrections", "authorize_write"]
-hint = "Schreiben nach Entscheidung im Bead fortsetzen (bisherige Sitzung)"
+hint = "Schreiben mit der Entscheidung aus der Antwort fortsetzen (bisherige Sitzung)"
+input = { decision_text = "blocked" }
 template = "write-again"
 context = [
-  { use = "human_note" }, { use = "next_steps" }, { use = "attempt" },
+  { use = "human_decision" }, { use = "human_note" }, { use = "next_steps" },
+  { use = "attempt" },
 ]
 
 [[pattern.review_core.transition]]
@@ -337,9 +339,10 @@ source = "decision"
 event = "correct"
 target = "correction"
 actions = ["count_round", "count_attempt", "reset_failed_corrections"]
+input = { decision_text = "decision" }
 template = "@correction"
 context = [
-  { use = "decision_bead" }, { use = "next_steps" },
+  { use = "human_decision" }, { use = "next_steps" },
   { use = "control" }, { use = "attempt" },
 ]
 

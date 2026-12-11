@@ -28,6 +28,10 @@ from tests.test_runner_history_human import (
     _continue,
 )
 
+CORRECT = (
+    '{"event":"correct","decision_text":"Weiter mit Variante B"}'
+)
+
 OLD = "1. [error] Version prüfen\n2. test_version.py bleibt unverändert"
 NEW = (
     "1. [error] Version prüfen\n2. Zweite Assertion anpassen\n"
@@ -60,7 +64,7 @@ def test_worker_decision_resumes_in_new_runtime(
     )
     assert _prompts(tmp_path, "review") == []
     assert _continue(
-        tmp_path, "--answer", '{"event":"correct"}',
+        tmp_path, "--answer", CORRECT,
     )["status"] == "finished"
     prompts = _prompts(tmp_path, "worker")
     assert len(prompts) == 2
@@ -96,7 +100,7 @@ def test_changed_bead_reaches_review_worker_and_binding(
     criteria["text"] = NEW
     _bead_change(tmp_path, monkeypatch, "AC2 geändert")
     assert _continue(
-        tmp_path, "--answer", '{"event":"correct"}',
+        tmp_path, "--answer", CORRECT,
         "--accept-beads", "new",
     )["status"] == "finished"
     assert observed == [
@@ -136,7 +140,7 @@ def test_resume_without_decision_keeps_waiting(
     )
 
 
-@pytest.mark.parametrize("answer", [None, '{"event":"correct"}'])
+@pytest.mark.parametrize("answer", [None, CORRECT])
 def test_bead_change_moves_beads_boundaries_of_the_run(
     tmp_path, project, monkeypatch, answer,
 ):
@@ -184,7 +188,7 @@ def test_changed_beads_start_no_agent_without_confirmation(
     for options in ((), ("--accept-beads", "wrong")):
         result = invoke(
             tmp_path, "resume", "r7", "--answer",
-            '{"event":"correct"}', *options,
+            CORRECT, *options,
         )
         assert result.exit_code == 2, result.output
         assert "+ Added: neuer Bead" in result.output
@@ -192,7 +196,7 @@ def test_changed_beads_start_no_agent_without_confirmation(
         assert store(tmp_path).record_path.read_bytes() == before
         assert _prompts(tmp_path, "worker") == prompts
     assert _continue(
-        tmp_path, "--answer", '{"event":"correct"}',
+        tmp_path, "--answer", CORRECT,
         "--accept-beads", "new",
     )["status"] == "finished"
 

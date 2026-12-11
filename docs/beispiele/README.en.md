@@ -301,7 +301,7 @@ it becomes assert is_newer('1.10.0', '1.9.0'); no other test is added or changed
 3. [error] not applicable: versions here are always well-formed"
 ki-dev -f implement resume version-fix || true  # starts nothing, shows the beads diff
 STAND=$(bd vc status --json | sed -n 's/.*"commit": "\(.*\)".*/\1/p')
-ki-dev -f implement resume version-fix --accept-beads "$STAND" --answer '{"event":"correct"}'
+ki-dev -f implement resume version-fix --accept-beads "$STAND" --answer '{"event":"correct","decision_text":"criterion 2 rewritten: the test checks the new behaviour"}'
 ```
 
 ```text
@@ -319,8 +319,9 @@ Lauf version-fix: awaiting_input nach 1 Runde
   agent, shows the diff and waits for you to confirm exactly this
   state. The state is also in the output.
 - `resume` reads the changed bead again. The `correct` event sends
-  the run to `worker` to implement the decision; tests and `review`
-  then check the result against the changed criteria.
+  the run to `worker`; the handoff quotes the `decision_text` as the
+  human decision. What holds permanently is in the criteria; tests
+  and `review` then check the result against them.
 <!-- /readme-script -->
 
 <p align="right"><a href="#contents">↑ Back to contents</a></p>

@@ -81,7 +81,10 @@ def test_status_command_releases_then_cli_takes_decision(
         row["answer"] for row in run.load_messages() if "answer" in row
     ] == [answer]
 
-    _, document = continued(tmp_path, "--answer", '{"event":"correct"}')
+    _, document = continued(
+        tmp_path, "--answer",
+        '{"event":"correct","decision_text":"Variante B"}',
+    )
     assert document["status"] == "finished"
     history = invoke(tmp_path, "history", "r7")
     assert history.exit_code == 0, history.output

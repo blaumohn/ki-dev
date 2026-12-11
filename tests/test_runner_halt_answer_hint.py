@@ -31,9 +31,15 @@ def test_status_shows_ready_commands(tmp_path, project, monkeypatch):
     ]
     assert commands == [
         ["ki-dev", "-f", "implement", "resume", "r7", "--answer",
-         json.dumps({"event": event})]
+         _example(event)]
         for event in document["answers"]
     ]
+
+
+def _example(event):
+    """Beispielantwort; ``correct`` verlangt den Entscheidungstext."""
+    extra = {"decision_text": "…"} if event == "correct" else {}
+    return json.dumps({"event": event} | extra)
 
 
 @pytest.mark.parametrize("answer", ["correct", '{"event": "unknown"}'])
@@ -44,4 +50,4 @@ def test_invalid_answer_shows_allowed_json(
     result = invoke(tmp_path, "resume", "r7", "--answer", answer)
     assert result.exit_code != 0
     for event in ("accept", "approve", "correct", "source"):
-        assert json.dumps({"event": event}) in result.stderr
+        assert _example(event) in result.stderr

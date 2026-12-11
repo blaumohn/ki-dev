@@ -276,13 +276,16 @@ def _feedback(header: str) -> Callable[[TurnInput], list[str]]:
     def lines(turn: TurnInput) -> list[str]:
         if turn.feedback is None:
             return []
-        quoted = [
-            f"| {_quoted(line)}".rstrip()
-            for line in turn.feedback.splitlines()
-        ]
-        return ["", text(TEXTS, header), *quoted]
+        return ["", text(TEXTS, header), *_quoted_lines(turn.feedback)]
 
     return lines
+
+
+def _quoted_lines(value: str) -> list[str]:
+    """Nutzertext zeilenweise als Zitat (``| …``)."""
+    return [
+        f"| {_quoted(line)}".rstrip() for line in value.splitlines()
+    ]
 
 
 def _quoted(line: str) -> str:
@@ -303,8 +306,15 @@ def _human_note(turn: TurnInput) -> list[str]:
     return ["", text(TEXTS, "human-note")]
 
 
-def _decision_bead(_turn: TurnInput) -> list[str]:
-    return ["", text(TEXTS, "decision-bead")]
+def _human_decision(turn: TurnInput) -> list[str]:
+    """Entscheidung des Menschen aus seiner Antwort am Halt."""
+    if turn.decision_text is None:
+        raise MissingTurnData("decision_text")
+    return [
+        "",
+        text(TEXTS, "human-decision"),
+        *_quoted_lines(turn.decision_text),
+    ]
 
 
 def _finding(turn: TurnInput) -> list[str]:
@@ -344,7 +354,7 @@ BLOCKS: dict[str, Callable[[TurnInput], Sequence[str]]] = {
     "feedback_review": _feedback("feedback-header-review"),
     "feedback_repair": _feedback("feedback-header"),
     "human_note": _human_note,
-    "decision_bead": _decision_bead,
+    "human_decision": _human_decision,
     "finding": _finding,
     "control": _control,
 }

@@ -279,7 +279,7 @@ def test_human_answer_resumes_through_package_runner(
         store(tmp_path).save_record(record)
     rejected = invoke(tmp_path, "resume", "r7")
     assert rejected.exit_code == 2
-    answer = '{"event":"correct"}'
+    answer = '{"event":"correct","decision_text":"Variante B"}'
     _, document = continued(tmp_path, "--answer", '{"event":"answer"}')
     assert document["status"] == "awaiting_input"
     _, document = continued(tmp_path, "--answer", answer)
