@@ -66,6 +66,8 @@ _EXPECTED = {
     "materialize": _PLANNING,
     "implement": _IMPLEMENT,
 }
+# Turns, die über ihren Ablauf hinaus Einträge erhalten.
+_EXTRA = {"materialize.review": ((), ("wirkorte",), ())}
 
 
 def _turn_keys(phase):
@@ -97,8 +99,10 @@ def _selected_ids(turn):
 )
 def test_turn_selects_exactly_its_entries(phase, turn):
     assert turn.startswith(f"{phase}.")
+    extra = _EXTRA.get(turn, ((),) * len(SOURCES))
     assert _selected_ids(turn) == tuple(
-        sorted(ids) for ids in _EXPECTED[phase]
+        sorted((*ids, *more))
+        for ids, more in zip(_EXPECTED[phase], extra, strict=True)
     )
 
 

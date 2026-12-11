@@ -9,7 +9,8 @@ common: [einleitung, sprache, sprache-beispiel-1, validierung, validierung-beisp
 roles:
   # Die Schlüssel sind Turn-IDs der Leitlinienauswahl, keine Ablaufrollen.
   # Das common eines Turns ersetzt das gemeinsame common der Quelle.
-  # Je Ablauf gilt dieselbe Auswahl für write, review und again.
+  # Je Ablauf gilt dieselbe Auswahl für write, review und again;
+  # nur materialize.review erhält zusätzlich den Verweis auf die Wirkorte.
   map.write: &bereichsneutral
     common: []
     sections: []
@@ -19,12 +20,14 @@ roles:
   investigate.review: *bereichsneutral
   investigate.again: *bereichsneutral
   graph.write: &planung
-    common: [sprache, validierung, validierung-beziehungen, prozesse, ablaeufe, ausnahmen]
+    common: &planung-common [sprache, validierung, validierung-beziehungen, prozesse, ablaeufe, ausnahmen]
     sections: []
   graph.review: *planung
   graph.again: *planung
   materialize.write: *planung
-  materialize.review: *planung
+  materialize.review:
+    common: *planung-common
+    sections: [wirkorte]
   materialize.again: *planung
   implement.write: &umsetzung
     common: [einleitung, sprache, validierung, validierung-beziehungen, prozesse, ablaeufe, ausnahmen]
@@ -156,6 +159,12 @@ sections:
       **Beispiel:** Im Muster `review_core` (`review.toml`) löst der Wächter
       `!rounds_left` beim Ereignis `fix` im Zustand `review` die Eskalation
       `changes_rounds_exhausted` aus.
+  - id: wirkorte
+    text: |-
+      ## Wirkorte
+
+      Wirkorte belegt der [Systementwurf](systementwurf.de.md)
+      (`docs/systementwurf.de.md`); er nennt je Teil die ausführende Stelle.
   - id: ausnahmen
     text: |-
       ## Ausnahmen

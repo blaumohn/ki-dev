@@ -119,6 +119,11 @@ Plumbum mit getrennten Argumenten, angegebenem Arbeitsverzeichnis und
 `!rounds_left` beim Ereignis `fix` im Zustand `review` die Eskalation
 `changes_rounds_exhausted` aus.
 
+## Wirkorte
+
+Wirkorte belegt der [Systementwurf](systementwurf.de.md)
+(`docs/systementwurf.de.md`); er nennt je Teil die ausführende Stelle.
+
 ## Ausnahmen
 
 Abweichende Werkzeuge benötigen eine konkrete technische Begründung an der

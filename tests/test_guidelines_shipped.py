@@ -239,6 +239,46 @@ def test_shipped_flow_turn_without_entry_fails(
     assert "roles.second.write: Eintrag fehlt" in err
 
 
+# Wirkorte: Leseverweis auf den Systementwurf nur in materialize.review
+
+SYSTEMENTWURF = "docs/systementwurf.de.md"
+
+
+def _wirkorte(documents, role):
+    sections = select_guidelines(documents, role)
+    assert sections, role
+    return [s for s in sections if SYSTEMENTWURF in s.text]
+
+
+def test_only_materialize_review_points_to_system_design():
+    documents = load_guidelines(REPO)
+    (section,) = _wirkorte(documents, "materialize.review")
+    assert section.id == "wirkorte"
+    assert section.source.endswith("technikleitlinie.de.yaml")
+    for role in ("materialize.write", "materialize.again",
+                 "implement.review", "investigate.review"):
+        assert _wirkorte(documents, role) == [], role
+
+
+def test_repo_without_technical_guideline_gets_no_system_design(
+    tmp_path,
+):
+    names = ("programmierleitlinie", "arbeitsregeln")
+    entries = []
+    for name in names:
+        yaml = f".ki-dev/leitlinien/{name}.de.yaml"
+        (tmp_path / yaml).parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy(REPO / yaml, tmp_path / yaml)
+        entries.append(f'{{ yaml = "{yaml}", document = "{name}.md" }}')
+    entries.append(f'{{ shipped = "{SHIPPED}" }}')
+    (tmp_path / ".ki-dev/config.toml").write_text(
+        f"[guidelines]\nsources = [{', '.join(entries)}]\n", "utf-8"
+    )
+    documents = load_guidelines(tmp_path)
+    assert len(documents) == 3
+    assert _wirkorte(documents, "materialize.review") == []
+
+
 # AC9: unbekannte Quelle ki_dev:NAME
 
 def _unknown(root: Path) -> Path:
