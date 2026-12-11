@@ -22,6 +22,7 @@ from ki_dev.runner.history import status_document
 from ki_dev.runner.package import PackageRunner
 from ki_dev.runner.protocol import RUN_DOC
 from ki_dev.runner.session_handoff import held_guards
+from tests.source_helpers import verbatim_sources
 
 
 def make_runner(tmp_path, finalizer=None, *, manual=False):
@@ -125,6 +126,7 @@ def test_step_stops_before_freeze_without_git_inputs(tmp_path):
     rendering = Rendering(
         lambda: issue, run.flow, ReviewOps(ReviewFlow(run.flow)),
         lambda _turn, _issue: (),
+        resolve_sources=verbatim_sources,
     )
     # Wie Package.run: die Wächter am Laufmodell zum Ergebnis.
     guards = held_guards(run.flow, run.model)

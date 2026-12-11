@@ -26,6 +26,7 @@ from ki_dev.review_decision import ReviewVerdict
 from ki_dev.run_store import RunStoreError
 from ki_dev.runner.call_schema import role_of
 from ki_dev.runner.recipient import relayed
+from tests.source_helpers import TRANSCRIPTS, verbatim_sources
 from tests.turn_helpers import TEST_CHECKS
 
 FLOWS = ("map", "graph", "materialize", "investigate", "implement")
@@ -94,6 +95,7 @@ def _render(
         state,
         relay=relay, subagents_locked=False,
         checks=TEST_CHECKS,
+        sources=verbatim_sources(ISSUE, TRANSCRIPTS),
         guidelines=(GuidelineSection("q.yaml", "regel", "Regel"),),
         feedback="Rückmeldung",
         feedback_limit=1000,

@@ -22,6 +22,7 @@ from ki_dev.runner.dispatch import Dispatch
 from ki_dev.runner.handoff import Handoff
 from tests.agent_session_factory import agent_session
 from tests.context_pause_helpers import SPEC, Transport
+from tests.source_helpers import TRANSCRIPTS, verbatim_sources
 from tests.test_runner_dispatch import _read
 
 _SMALL = """
@@ -118,6 +119,7 @@ def _rendering(flow):
         bind_package(flow),
         _guidelines,
         checks=CheckList("Profil", ()),
+        resolve_sources=verbatim_sources,
     )
 
 
@@ -129,7 +131,7 @@ def _text(flow, state, path=(), data=DATA, renewed=True):
         "lauf:7",
         guards=frozenset(),
         relay=False,
-        subagents_locked=False,
+        subagents_locked=False, transcripts=TRANSCRIPTS,
         renewed=renewed,
     )
 
@@ -214,7 +216,8 @@ def test_missing_input_of_the_assignment_stops_before_the_call(
         },
         render=lambda h: rendering.text(
             h.state, h.data, h.path, h.attempt, guards=h.guards,
-            relay=False, subagents_locked=False, renewed=h.renewed,
+            relay=False, subagents_locked=False,
+            transcripts=TRANSCRIPTS, renewed=h.renewed,
         ),
         read=_read,
         workdir=tmp_path,
@@ -248,7 +251,8 @@ def test_dispatch_sends_the_assignment_to_the_renewed_session(
         flow,
         executors,
         render=partial(
-            handoff_text, _rendering(flow), executors, flow, store
+            handoff_text, _rendering(flow), executors, flow, store,
+            container=False,
         ),
         read=lambda _handoff, _answer: ({}, "done"),
         workdir=tmp_path,

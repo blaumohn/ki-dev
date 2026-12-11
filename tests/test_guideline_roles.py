@@ -27,6 +27,7 @@ from tests.guideline_fixtures import (
     guideline_data,
     write_guidelines,
 )
+from tests.source_helpers import TRANSCRIPTS, verbatim_sources
 from tests.turn_helpers import WRITE_STATES, select_for
 
 REPO = Path(__file__).resolve().parents[1]
@@ -325,10 +326,11 @@ def test_edge_turn_selects_its_own_role(tmp_path, monkeypatch):
     rendering = Rendering(
         lambda: issue, flow, load_package_ops(flow),
         guideline_choice(flow, BeadInput()),
+        resolve_sources=verbatim_sources,
     )
     text = rendering.text(
         edge.target, {}, [edge], guards=frozenset(), relay=True,
-        subagents_locked=False,
+        subagents_locked=False, transcripts=TRANSCRIPTS,
     )
     assert _ids(rendering.subject.guidelines) == ["graph-task"]
     assert "Q0:graph-task" in text
@@ -370,10 +372,11 @@ def test_again_handoff_ends_with_again_block(
     rendering = Rendering(
         lambda: issue, flow, load_package_ops(flow),
         guideline_choice(flow, BeadInput()),
+        resolve_sources=verbatim_sources,
     )
     text = rendering.text(
         f"{phase}.review", {}, [edge], guards=frozenset(), relay=True,
-        subagents_locked=False,
+        subagents_locked=False, transcripts=TRANSCRIPTS,
     )
     selected = select_guidelines(
         load_guidelines(tmp_path), f"{phase}.again"

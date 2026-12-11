@@ -43,6 +43,7 @@ from ki_dev.ops.context.recipient_fields import (
     no_subagents,
     relay_answer,
 )
+from ki_dev.ops.context.source_refs import ref_line
 from ki_dev.ops.context.turn_input import MissingTurnData, TurnInput
 from ki_dev.review_decision import ReviewVerdict
 
@@ -145,10 +146,12 @@ def finding_class_lines(flow: Flow, *, pass_allowed: bool) -> list[str]:
 
 
 def _source_refs(turn: TurnInput) -> list[str]:
+    if turn.issue.source_refs and not turn.sources:
+        raise MissingTurnData("sources")
     return [
         "",
-        "Quellenreferenzen (unaufgelöst):",
-        *(f"- {one_line(ref)}" for ref in turn.issue.source_refs),
+        "Quellenreferenzen:",
+        *(f"- {ref_line(source)}" for source in turn.sources),
     ]
 
 
@@ -376,8 +379,9 @@ def base_fields(
     ]
     fields += parent_section_sizes(issue)
     if "source_refs" in context:
-        for index, ref in enumerate(issue.source_refs):
-            fields.append((f"source_refs[{index}]", len(one_line(ref))))
+        for index, source in enumerate(turn.sources):
+            size = len(ref_line(source))
+            fields.append((f"source_refs[{index}]", size))
     if "criteria" in context:
         size = len(criterion_line(issue))
         fields.append(("acceptance_criteria", size))

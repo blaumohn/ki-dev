@@ -13,10 +13,15 @@ from __future__ import annotations
 
 import argparse
 import os
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 
 DATA_DEFAULT = ".local/share"
 TRANSCRIPTS_SUBDIR = "ki-dev/transcripts"
+CONTAINER_TRANSCRIPTS = (
+    PurePosixPath("/home/agent") / DATA_DEFAULT / TRANSCRIPTS_SUBDIR
+)
+"""Ort der Transkripte im Agenten-Container, schreibgeschützt
+eingebunden (``compose.transcripts.yaml``)."""
 
 
 def transcripts_dir() -> Path:

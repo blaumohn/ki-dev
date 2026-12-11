@@ -16,6 +16,9 @@ Code-Einstiege. Verteile den aktuellen Auftrag auf die Bead-Felder.
 
 - `description` enthält Ziel, Anlass und relevante Entscheidungen,
   einschließlich der einschlägigen ADR-Festlegungen.
+
+Zitierte Nachrichten des Menschen (Quellenreferenzen, selbst lesen)
+gehen der Umschreibung im Vorgang vor; bei Widerspruch blocked.
 - `design` enthält Umfang, Schnittstellen und Prüfanweisungen.
 - `acceptance_criteria` enthält die Abnahmekriterien. Nummeriere sie
   fortlaufend (`1. …`) und nenne genau ein Verhalten je Kriterium.
@@ -40,9 +43,9 @@ Beschreibung.
 
 Zum Schluss genau ein JSON-Objekt: {} oder {"feedback": "…"} (done); bei fehlender Voraussetzung oder nötigen Änderungen, die der Auftrag nicht nennt: {"event": "blocked", "feedback": "…"} melden und aufhören. feedback nur, was aus Diff und Prüfergebnissen nicht hervorgeht (offene Entscheidungen, Hindernisse); sonst {}. Der Mensch gibt es als Antwort dieses Zustands an ki-dev weiter.
 
-Quellenreferenzen (unaufgelöst):
+Quellenreferenzen:
 - a.md#L1-L2
-- bd:k
+- bd:k: nicht auflösbar (Quellen-Bead fehlt)
 
 Befehle in den Abnahmekriterien: Jeder Befehl und jeder einzelne
 Testpfad in Backticks in `acceptance_criteria` braucht einen passenden

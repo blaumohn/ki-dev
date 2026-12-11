@@ -15,6 +15,7 @@ from ki_dev.ops.context.guidelines import GuidelineSection
 from ki_dev.ops.context.turn_input import MissingTurnData, TurnInput
 from tests.handoff_fixtures import _preflight_project
 from tests.handoff_fixtures import bd as bd
+from tests.source_helpers import TRANSCRIPTS, verbatim_sources
 from tests.turn_helpers import handoff_of
 
 
@@ -108,6 +109,7 @@ def _review_rendering(*issues, criteria_checks=None):
         lambda _turn, _issue: (section,),
         criteria_checks=criteria_checks,
         checks=CheckList("Profil", ()),
+        resolve_sources=verbatim_sources,
     )
 
 
@@ -130,7 +132,7 @@ def test_rendering_rereads_issue_but_vets_criteria_once():
             _stand("Stand", UNCOVERED), criteria_checks=()
         ).text(
             "materialize.review", {}, [], guards=frozenset(),
-            relay=True, subagents_locked=False,
+            relay=True, subagents_locked=False, transcripts=TRANSCRIPTS,
         )
 
     rendering = _review_rendering(
@@ -141,9 +143,11 @@ def test_rendering_rereads_issue_but_vets_criteria_once():
     review = "materialize.review"
     no = frozenset()
     first = rendering.text(review, {}, [], guards=no, relay=True,
-    subagents_locked=False)
+    subagents_locked=False,
+    transcripts=TRANSCRIPTS)
     second = rendering.text(review, {}, [], guards=no, relay=True,
-    subagents_locked=False)
+    subagents_locked=False,
+    transcripts=TRANSCRIPTS)
     assert "Erster Stand" in first
     assert "Zweiter Stand" in second
 

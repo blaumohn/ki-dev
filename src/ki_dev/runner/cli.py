@@ -62,6 +62,7 @@ from ki_dev.ops.checks.source import command_specs, resolve_preflight
 from ki_dev.ops.context.beads_reader import read_issue
 from ki_dev.ops.context.beads_scope import read_set
 from ki_dev.ops.context.blocks import next_step_lines
+from ki_dev.ops.context.source_refs import source_resolver
 from ki_dev.ops.git.finalizer import RepositoryFinalizer
 from ki_dev.ops.git.identity import git_identity
 from ki_dev.ops.git.support import FinalizationFailure
@@ -98,6 +99,7 @@ from ki_dev.runner.resume import (
 from ki_dev.runner.start_checks import criteria_checks, missing_recheck
 from ki_dev.runner.status_wait import WAIT, wait_until_released
 from ki_dev.runner.worktree_base import WorktreeBase
+from ki_dev.xdg_paths import transcripts_dir
 
 RUNS = Annotated[Path | None, typer.Option("--runs-dir")]
 
@@ -321,6 +323,7 @@ def _runner(
         missing_recheck=missing_recheck(flow, call.recheck, RECHECK)
         if vet else False,
         checks=handoff_checks(flow, resolve_checks, preflight),
+        resolve_sources=source_resolver(Path.cwd(), transcripts_dir()),
     )
     agents = executors(profile, store, process=process)
     agents[None] = manual.ManualRelay(
@@ -331,7 +334,8 @@ def _runner(
     dispatch = Dispatch(
         flow, agents,
         render=rejected.watch(
-            partial(handoff_text, rendering, agents, flow, store)),
+            partial(handoff_text, rendering, agents, flow, store,
+                    container=process is not None)),
         read=lambda h, raw: ops.read(
             _rendered(call, rendering), h, raw
         ),

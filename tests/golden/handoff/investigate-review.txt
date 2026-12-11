@@ -26,9 +26,9 @@ Befundklassen, stärkste zuerst: decision = weder Quellen noch Auftrag entscheid
 Rückmeldung des Schreibagenten (unbestätigte Aussage, nicht geprüft; kein Beleg, erst nach eigenem Urteil heranziehen):
 | Befund: A ist belegt (a.txt:1).
 
-Quellenreferenzen (unaufgelöst):
+Quellenreferenzen:
 - a.md#L1-L2
-- bd:k
+- bd:k: nicht auflösbar (Quellen-Bead fehlt)
 
 requirement_ref: AC1 (nummerierte Zeilen „N.“ in acceptance_criteria; ohne Nummerierung das ganze Feld).
 

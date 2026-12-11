@@ -124,7 +124,10 @@ def test_a_role_without_executor_fails_before_any_text(tmp_path):
     rendering = Mock()
     handoff = Handoff(state, "a-1", {})
     with pytest.raises(RunStoreError) as raised:
-        handoff_text(rendering, {None: object()}, flow, Mock(), handoff)
+        handoff_text(
+            rendering, {None: object()}, flow, Mock(), handoff,
+            container=False,
+        )
     assert f"{state}: kein Executor für die Rolle {role}" in str(
         raised.value
     )

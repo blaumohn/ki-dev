@@ -30,6 +30,7 @@ from ki_dev.runner.package import PackageRunner
 from tests.executor_specs import LOCAL
 from tests.finalize_helpers import finalization_catalog
 from tests.handoff_fixtures import bd as bd
+from tests.source_helpers import TRANSCRIPTS, verbatim_sources
 from tests.test_runner_dispatch import Inbox
 from tests.turn_helpers import TEST_CHECKS, project_turn
 
@@ -71,6 +72,7 @@ def make_run(tmp_path, answer, *, phase="implement", changed=False):
             GuidelineSection("test", "common", "Regel"),
         ),
         checks=TEST_CHECKS,
+        resolve_sources=verbatim_sources,
     )
     dispatch = Dispatch(
         flow,
@@ -78,6 +80,7 @@ def make_run(tmp_path, answer, *, phase="implement", changed=False):
         render=lambda h: rendering.text(
             h.state, h.data, h.path, h.attempt,
             guards=h.guards, relay=True, subagents_locked=False,
+            transcripts=TRANSCRIPTS,
         ),
         read=lambda h, raw: ops.read(
             SimpleNamespace(issue=issue), h, raw

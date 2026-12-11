@@ -17,6 +17,7 @@ from ki_dev.runner.beads_base import BeadsBase, beads_drift
 from ki_dev.runner.handoff import Handoff
 from ki_dev.runner.package import PackageRunner
 from tests import test_flow_map_start as map_start
+from tests.source_helpers import verbatim_sources
 
 FLOW = load_flow("materialize")
 WRITE, READ = "materialize", "materialize.review"
@@ -275,6 +276,10 @@ def _manual_run(tmp_path, project, monkeypatch, changes):
     Korrekturzug, danach ändert der Worker den Ziel-Vorgang."""
     monkeypatch.setattr(map_start.cli, "read_issue", _with_source(
         map_start._written(tmp_path), tmp_path))
+    # Die Quelle zählt hier für die Drift, nicht für die Auflösung.
+    monkeypatch.setattr(
+        map_start.cli, "source_resolver", lambda *_: verbatim_sources
+    )
     ref = map_start._refs(monkeypatch)
     start = PackageRunner.start
 

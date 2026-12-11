@@ -23,6 +23,7 @@ from ki_dev.runner.bound import BoundOperations
 from ki_dev.runner.package import PackageRunner
 from ki_dev.runner.protocol import AwaitingAnswer
 from tests.review_second_fixtures import second_flow, second_raw
+from tests.source_helpers import TRANSCRIPTS, verbatim_sources
 
 BOTH = ("map.review", "map.second")
 ISSUE = BeadInput(
@@ -143,6 +144,7 @@ def _run(tmp_path, answers):
     rendering = Rendering(
         lambda: ISSUE, flow, load_package_ops(flow),
         lambda _turn, _issue: (), checks=CheckList("Profil", ()),
+        resolve_sources=verbatim_sources,
     )
     handed = {}
 
@@ -151,7 +153,7 @@ def _run(tmp_path, answers):
             handed["text"] = rendering.text(
                 handoff.state, handoff.data, handoff.path,
                 guards=handoff.guards, relay=True,
-                subagents_locked=False,
+                subagents_locked=False, transcripts=TRANSCRIPTS,
             )
             raise AwaitingAnswer
         if handoff.state in answers:

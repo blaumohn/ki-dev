@@ -28,6 +28,7 @@ from ki_dev.ops.context.guidelines import select_guidelines
 from ki_dev.ops.context.guidelines_source import load_guidelines
 from ki_dev.runner.turns import declared_turns
 from tests.guideline_fixtures import REPO, SOURCES, write_guidelines
+from tests.source_helpers import TRANSCRIPTS, verbatim_sources
 from tests.test_runner_cli_package import (
     project,
 )
@@ -157,10 +158,11 @@ def _render(issue, state="implement", flow=None, data=None):
         lambda: issue, flow, load_package_ops(flow),
         guideline_choice(flow, issue),
         checks=CheckList("Profil", ()),
+        resolve_sources=verbatim_sources,
     )
     text = rendering.text(
         state, data or {}, [], guards=frozenset(), relay=True,
-        subagents_locked=False,
+        subagents_locked=False, transcripts=TRANSCRIPTS,
     )
     return rendering, text
 
@@ -247,11 +249,12 @@ def test_choice_checks_the_issue_it_is_called_with(
         lambda: broken, flow, load_package_ops(flow),
         guideline_choice(flow, _issue()),
         checks=CheckList("Profil", ()),
+        resolve_sources=verbatim_sources,
     )
     with pytest.raises(BeadInputInvalidError):
         rendering.text(
             "implement", {}, [], guards=frozenset(), relay=True,
-            subagents_locked=False,
+            subagents_locked=False, transcripts=TRANSCRIPTS,
         )
 
 

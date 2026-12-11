@@ -15,6 +15,7 @@ from ki_dev.ops.checks.preflight import PreflightReport
 from ki_dev.ops.context.bead_input import BeadInput
 from ki_dev.ops.context.checks import CheckList
 from ki_dev.ops.context.guidelines import GuidelineSection
+from ki_dev.ops.context.source_refs import ResolvedRef
 from ki_dev.review_decision import ReviewVerdict
 
 
@@ -40,7 +41,9 @@ class TurnInput:
     wahr, wenn der Executor Unter-Agenten technisch sperrt; dann
     entfällt die Bitte, keine zu starten. ``data`` sind die
     Laufdaten bei der Übergabe, etwa Felder, die eine Paket-Op neben
-    ``event`` zurückgab; eigene Bausteine eines Pakets lesen daraus."""
+    ``event`` zurückgab; eigene Bausteine eines Pakets lesen daraus.
+    ``sources`` sind die aufgelösten ``source_refs`` des Vorgangs für
+    den Empfänger."""
 
     issue: BeadInput
     flow: Flow
@@ -63,3 +66,4 @@ class TurnInput:
     guards: frozenset[str] = frozenset()
     checks: CheckList | None = None
     data: Mapping[str, object] = field(default_factory=dict)
+    sources: tuple[ResolvedRef, ...] = ()

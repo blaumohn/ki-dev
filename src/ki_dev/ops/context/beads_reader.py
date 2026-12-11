@@ -17,6 +17,11 @@ from ki_dev.ops.context.contract import (
     PARENT_CONTEXT_SCHEMA,
 )
 from ki_dev.ops.context.guidelines import ID_SCHEMA
+from ki_dev.ops.context.source_bead import (
+    SOURCE_SCHEMA,
+    SourceBead,
+    source_bead,
+)
 
 BD_PROGRAM = "bd"
 BD_TIMEOUT_S = 10
@@ -103,6 +108,22 @@ def bead_exists(bead_id: str, workdir: Path) -> bool:
     if not isinstance(found, str):
         raise BeadsReadError("bd lieferte einen Bead ohne id")
     return found == bead_id
+
+
+def read_source(bead_id: str, workdir: Path) -> SourceBead | None:
+    """Quellenangaben eines Beads; ``None``, wenn bd ihn nicht kennt.
+    Liefert bd zu einer Kurzform einen anderen Bead, gilt er wie bei
+    :func:`bead_exists` als nicht vorhanden. Jeder andere Fehler bleibt
+    :class:`BeadsReadError`."""
+    try:
+        raw = _only_object(_show(bead_id, workdir))
+    except BeadNotFoundError:
+        return None
+    if raw.get("id") != bead_id:
+        return None
+    _check_metadata(raw, _METADATA_SCHEMA)
+    _check_metadata(raw, SOURCE_SCHEMA)
+    return source_bead(raw)
 
 
 def _issue_of(raw: dict, workdir: Path) -> BeadInput:

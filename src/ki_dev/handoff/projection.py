@@ -43,6 +43,7 @@ from ki_dev.ops.checks.options import PreflightOptionError
 from ki_dev.ops.checks.preflight import PreflightConfigError
 from ki_dev.ops.checks.source import resolve_preflight
 from ki_dev.ops.context.beads_reader import read_issue
+from ki_dev.ops.context.source_refs import source_resolver
 from ki_dev.run_store import RunStore
 from ki_dev.runner.bound import BoundOperations
 from ki_dev.runner.call_schema import role_of
@@ -50,6 +51,7 @@ from ki_dev.runner.dispatch import Dispatch
 from ki_dev.runner.handoff import Handoff
 from ki_dev.runner.package import PackageRunner
 from ki_dev.runner.session_handoff import held_guards
+from ki_dev.xdg_paths import transcripts_dir
 
 
 class Output(NamedTuple):
@@ -130,6 +132,7 @@ def step_output(
             flow, partial(resolve_preflight, Path.cwd(), call.checks),
             call.preflight,
         ),
+        resolve_sources=source_resolver(Path.cwd(), transcripts_dir()),
     )
     messenger = Messenger(request.answer)
     result = package.run(request, rendering, messenger)
@@ -262,7 +265,7 @@ class Package:
             return rendering.text(
                 handoff.state, handoff.data, handoff.path,
                 guards=handoff.guards, relay=True,
-                subagents_locked=False,
+                subagents_locked=False, transcripts=transcripts_dir(),
             ) or ""
 
         def read(handoff: Handoff, raw: str) -> tuple[dict, str]:
@@ -330,7 +333,7 @@ def _output(
         guards = cast(frozenset[str], result["guards"])
         text = rendering.text(
             state, data, path, guards=guards, relay=True,
-            subagents_locked=False,
+            subagents_locked=False, transcripts=transcripts_dir(),
         ) or (
             f"Ende: {state} (keine weitere Übergabe)\n"
         )

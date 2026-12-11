@@ -29,6 +29,11 @@ from plumbum.commands.processes import (
 )
 
 from ki_dev.commit_msg import ISSUE_PREFIX
+from ki_dev.transcript_files import (
+    key_digest,
+    session_snapshots,
+    snapshot_digest,
+)
 from ki_dev.xdg_paths import transcripts_dir
 
 BD_TIMEOUT_S = 30
@@ -295,24 +300,6 @@ def _looks_like_id(token: str) -> bool:
     )
 
 
-def _transcript_digests(
-    directory: Path, session: str
-) -> list[str] | None:
-    """Prüfsummen der Transkripte einer Sitzung; ``None`` ohne Datei."""
-    paths = [
-        *directory.glob(f"*_{session}.jsonl"),
-        *directory.glob(f"*_{session}-*.jsonl"),
-    ]
-    if not paths:
-        return None
-    digests = []
-    for path in paths:
-        with path.open(encoding="utf-8") as handle:
-            head = json.loads(handle.readline())
-        digests.append(head.get("source_digest"))
-    return digests
-
-
 def _classify(row: dict, config: Config, into: Inventory) -> None:
     """Ordnet eine zitierte Quelle einem Zustand zu."""
     short = short_id(row["id"])
@@ -324,13 +311,14 @@ def _classify(row: dict, config: Config, into: Inventory) -> None:
         target = into.present if any(documents) else into.missing
         target.append(short)
     else:
-        digests = _transcript_digests(config.transcripts, session)
+        paths = session_snapshots(config.transcripts, session)
         key = (row.get("metadata") or {}).get("handoff", {})
-        key = key.get("source_key", "")
-        parts = key.split(":")
-        if digests is None:
+        key = key.get("source_key")
+        if not paths:
             into.missing.append(short)
-        elif len(parts) == 4 and parts[2] not in digests:
+        elif key is not None and key_digest(key) not in {
+            snapshot_digest(path) for path in paths
+        } - {None}:
             into.changed.append(short)
         else:
             into.present.append(short)

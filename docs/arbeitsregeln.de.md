@@ -52,6 +52,10 @@ Jede zitierte Quelle außerhalb der Versionierung hat einen Quellen-Bead
 `external_ref`). Wer eine Sitzung zitiert, nennt diesen Bead: im Text
 „Quellen-Bead <Kurz-ID>“, in Metadaten `bd:<Kurz-ID>#L<von>-L<bis>`.
 `python -m ki_dev.source_citations --sitzung ID` liefert den Verweis.
+`L<n>` ist die 1-basierte Zeile der Transkriptdatei einschließlich
+Kopfzeile, nicht das Feld `position` einer Nachricht. Problemstellen
+und Lösungsstellen erhalten getrennte Verweise; der Vorgang fasst sie
+nur kurz zusammen, die Übergabe nennt Datei und Zeilen.
 Sitzungen haben keine eigene Verweisform, weil Planungssitzungen in den
 Zielstand verflacht werden und die Doku dafür keine eigene Quellenart
 führen soll.

@@ -3,8 +3,9 @@
 from __future__ import annotations
 
 from collections.abc import Callable, Collection, Mapping, Sequence
-from dataclasses import dataclass, replace
+from dataclasses import dataclass, field, replace
 from functools import partial
+from pathlib import PurePath
 
 from ki_dev.flow.model import Flow, Operation, Transition, Turn
 from ki_dev.flow.origins import Origin, origin_names, origin_text
@@ -21,6 +22,7 @@ from ki_dev.ops.checks.preflight_config import (
 from ki_dev.ops.context.bead_input import BeadInput
 from ki_dev.ops.context.checks import CheckList
 from ki_dev.ops.context.guidelines import GuidelineSection
+from ki_dev.ops.context.source_refs import ResolveSources
 from ki_dev.ops.context.turn_input import MissingTurnData, TurnInput
 
 Guidelines = Callable[[Turn, BeadInput], Sequence[GuidelineSection]]
@@ -46,12 +48,15 @@ class Rendering:
     """Übergaben dieses Aufrufs aus ihrer Deklaration; ``subject``
     ist die Eingabe der zuletzt gerenderten. ``read_issue`` liest den
     Vorgang je gerenderter Übergabe neu, damit sie den Stand nach
-    einem Schreibzug zeigt; ein Lesefehler bleibt sichtbar."""
+    einem Schreibzug zeigt; ein Lesefehler bleibt sichtbar.
+    ``resolve_sources`` löst die Quellenverweise für eine Übergabe mit
+    dem Baustein ``source_refs`` auf."""
 
     read_issue: Callable[[], BeadInput]
     flow: Flow
     ops: PackageOps
     guidelines: Guidelines
+    resolve_sources: ResolveSources = field(kw_only=True)
     limit: int | None = None
     subject: TurnInput | None = None
     criteria_checks: Sequence[CommandSpec] | None = None
@@ -68,6 +73,7 @@ class Rendering:
         guards: frozenset[str],
         relay: bool,
         subagents_locked: bool,
+        transcripts: PurePath,
         renewed: bool = False,
     ) -> str | None:
         """Übergabe in ``state`` nach dem Weg ``path``; ``None``, wenn
@@ -75,7 +81,8 @@ class Rendering:
         ``guards`` sind die am Laufmodell geltenden Wächter, ``relay``
         ist wahr, wenn ein Bote (Adapter manual) die Übergabe
         überbringt, ``subagents_locked``, wenn der Executor
-        Unter-Agenten technisch sperrt, ``renewed``, wenn die Sitzung
+        Unter-Agenten technisch sperrt, ``transcripts`` der
+        Transkriptordner des Empfängers, ``renewed``, wenn die Sitzung
         nach einer Pause neu ist (:mod:`ki_dev.handoff.renewal`)."""
         declared = _declared_turn(self.flow, state, path)
         if declared is None:
@@ -101,7 +108,7 @@ class Rendering:
         )
         self.subject = self._subject(
             base(state, checks=checks), turn, data,
-            path if relay else (),
+            path if relay else (), transcripts,
         )
         rendered = self._hand_over(state, turn, self.subject)
         if not renewed:
@@ -116,7 +123,8 @@ class Rendering:
             )
             checks = turn_checks(assigned.context, self.checks)
             subject = self._subject(
-                base(target, checks=checks), assigned, data, ()
+                base(target, checks=checks), assigned, data, (),
+                transcripts,
             )
             return self._hand_over(target, assigned, subject)
 
@@ -131,8 +139,15 @@ class Rendering:
         turn: Turn,
         data: Mapping[str, object],
         path: Sequence[Transition],
+        transcripts: PurePath,
     ) -> TurnInput:
-        """Eingaben der Übergabe ``turn`` samt ihren Leitlinien."""
+        """Eingaben der Übergabe ``turn`` samt ihren Leitlinien und
+        den Quellen unter dem Transkriptordner ``transcripts``."""
+        if "source_refs" in turn.context:
+            base = replace(
+                base,
+                sources=self.resolve_sources(base.issue, transcripts),
+            )
         if "guidelines" in turn.context:
             base = replace(
                 base, guidelines=self.guidelines(turn, base.issue)

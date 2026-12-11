@@ -8,7 +8,11 @@ from pathlib import Path, PurePosixPath
 
 import yaml
 
-from ki_dev.xdg_paths import DATA_DEFAULT, TRANSCRIPTS_SUBDIR
+from ki_dev.xdg_paths import (
+    CONTAINER_TRANSCRIPTS,
+    DATA_DEFAULT,
+    TRANSCRIPTS_SUBDIR,
+)
 
 ROOT = Path(__file__).parents[1]
 AGENT = ROOT / "docker/agent"
@@ -39,6 +43,13 @@ def test_compose_file_binds_the_default_location_read_only():
     assert PurePosixPath(volume["target"]) == target()
     assert volume["read_only"] is True
     assert volume["bind"] == {"create_host_path": False}
+
+
+def test_container_path_of_the_code_matches_the_mount_target():
+    compose = yaml.safe_load(read("compose.transcripts.yaml"))
+    [volume] = compose["services"]["agent"]["volumes"]
+    assert PurePosixPath(volume["target"]) == CONTAINER_TRANSCRIPTS
+    assert target() == CONTAINER_TRANSCRIPTS
 
 
 def test_image_creates_only_the_parent_owned_by_the_agent():

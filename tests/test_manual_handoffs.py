@@ -38,9 +38,13 @@ def test_every_step_prints_plain_handoff(bd, step, tmp_path):
     assert "Bead: x-1 - Titel [red]rot[/red]\n" in result.text
     assert "\x1b" not in result.text
     assert "GEHEIME" not in result.text
-    # Einmal vor Call (require_valid), einmal je gerenderter Übergabe.
+    # Einmal vor Call (require_valid), einmal je gerenderter Übergabe;
+    # Abläufe mit dem Baustein source_refs lesen dazu die bd:-Quelle.
     show = ["bd", "--readonly", "show", "x-1", "--json"]
-    assert bd.calls == [show, show]
+    source = ["bd", "--readonly", "show", "x-k", "--json"]
+    with_refs = {"map", "graph", "materialize"}
+    sources = [source] if step in with_refs else []
+    assert bd.calls == [show, show, *sources]
 
 
 def test_same_input_gives_same_output(bd, tmp_path):

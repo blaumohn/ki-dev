@@ -165,6 +165,28 @@ def test_inventory_states(tmp_path):
     assert result.invalid == []
 
 
+DIGEST = "a" * 64
+
+
+@pytest.mark.parametrize(
+    ("key", "state"),
+    [
+        (None, "present"),
+        (f"claude:aaaaaaaa:{DIGEST}:p", "present"),
+        (f"claude:aaaaaaaa:{'b' * 64}:p", "changed"),
+        (f"claude:aaaaaaaa:{DIGEST}", "changed"),
+        ("", "changed"),
+    ],
+)
+def test_inventory_judges_the_source_key(tmp_path, key, state):
+    cfg = config(tmp_path)
+    transcript(cfg, "aaaaaaaa", DIGEST)
+    metadata = None if key is None else {"handoff": {"source_key": key}}
+    row = quelle("q1", "aaaaaaaa", metadata=metadata)
+    result = sc.inventory([row], ["Quellen-Bead q1"], cfg)
+    assert getattr(result, state) == ["q1"]
+
+
 @pytest.mark.parametrize(
     "text",
     [

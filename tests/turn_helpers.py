@@ -35,6 +35,7 @@ from ki_dev.ops.context.guidelines import (
     select_guidelines,
 )
 from ki_dev.ops.context.turn_input import TurnInput
+from tests.source_helpers import TRANSCRIPTS, verbatim_sources
 
 # Pflichtfelder der Review-Antwort von ``-f implement`` ohne Befund.
 REVIEW_FINDINGS = {
@@ -128,6 +129,7 @@ def render_handoff(
         flow.flow,
         state,
         relay=relay, subagents_locked=False,
+        sources=verbatim_sources(issue, TRANSCRIPTS),
         guidelines=guidelines,
         reading_hint=reading_hint,
         report=report,
@@ -218,6 +220,7 @@ def render_review_turn(
         flow.flow,
         f"{phase}.review",
         relay=True, subagents_locked=False,
+        sources=verbatim_sources(issue, TRANSCRIPTS),
         report=report,
         feedback=feedback,
         pass_allowed=pass_allowed,

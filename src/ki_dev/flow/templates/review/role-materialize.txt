@@ -10,6 +10,9 @@ Code-Einstiege. Verteile den aktuellen Auftrag auf die Bead-Felder.
 
 - `description` enthält Ziel, Anlass und relevante Entscheidungen,
   einschließlich der einschlägigen ADR-Festlegungen.
+
+Zitierte Nachrichten des Menschen (Quellenreferenzen, selbst lesen)
+gehen der Umschreibung im Vorgang vor; bei Widerspruch blocked.
 - `design` enthält Umfang, Schnittstellen und Prüfanweisungen.
 - `acceptance_criteria` enthält die Abnahmekriterien. Nummeriere sie
   fortlaufend (`1. …`) und nenne genau ein Verhalten je Kriterium.

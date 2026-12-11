@@ -27,6 +27,7 @@ from ki_dev.run_store import RunStore
 from ki_dev.runner import cli
 from ki_dev.runner.handoff import Handoff
 from tests.handoff_fixtures import _command, _preflight_project
+from tests.source_helpers import verbatim_sources
 from tests.test_flow_map_start import _add_cut_review
 
 BASE = 5000
@@ -185,6 +186,10 @@ def _run_materialize(tmp_path, monkeypatch, reviews):
         )
     monkeypatch.chdir(tmp_path)
     monkeypatch.setattr(cli, "read_issue", lambda *_: ISSUE)
+    # Quellen ohne bd: der Test prüft die Grenze von detail.
+    monkeypatch.setattr(
+        cli, "source_resolver", lambda *_: verbatim_sources
+    )
     monkeypatch.setattr(cli, "_finalizer", lambda _: StaticFinalizer())
     profile = tmp_path / "materialize.toml"
     profile.write_text(

@@ -17,6 +17,7 @@ und mindestens eines beginnt mit `[error]` (Fehlerfall oder
 `[error] entfällt: Grund`). Unterscheide bestätigte
 Entscheidungen von Umsetzungsvorschlägen und offenen
 Produktfragen. Formal gefüllte Felder allein rechtfertigen kein PASS.
+Menschenzitate gehen vor; Widerspruch: source statt fix.
 Benenne widersprüchliche Nachträge mit betroffenem
 Abschnitt. Jeder Befund im Block
 „Befehle in den Abnahmekriterien“ ist ein Befund der Klasse fix;

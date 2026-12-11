@@ -29,6 +29,7 @@ from ki_dev.ops.context.checks import CheckList
 from ki_dev.ops.context.criteria_checks import criteria_without_checks
 from ki_dev.ops.context.guidelines import GuidelineSection
 from ki_dev.runner import cli
+from tests.source_helpers import TRANSCRIPTS, verbatim_sources
 from tests.test_flow_map_start import (  # noqa: F401
     PASS,
     _review_handoffs,
@@ -69,13 +70,14 @@ def _rendering(*issues, checks=PROFILE, limit=None) -> Rendering:
     return Rendering(
         lambda: next(reads), flow, load_package_ops(flow),
         lambda _turn, _issue: (section,), limit, checks=checks,
+        resolve_sources=verbatim_sources,
     )
 
 
 def _text(state: str, issue: BeadInput, checks=PROFILE) -> str:
     text = _rendering(issue, checks=checks).text(
         state, {}, [], guards=NO_GUARDS, relay=True,
-        subagents_locked=False,
+        subagents_locked=False, transcripts=TRANSCRIPTS,
     )
     assert text is not None
     return text
@@ -153,6 +155,7 @@ def test_findings_show_issue_state_of_each_handoff():
 
     kwargs = {
         "guards": NO_GUARDS, "relay": True, "subagents_locked": False,
+        "transcripts": TRANSCRIPTS,
     }
     write = rendering.text(WRITE, {}, [], **kwargs)
     review = rendering.text(REVIEW, {}, [], **kwargs)
@@ -276,7 +279,7 @@ def test_real_review_handoff_with_real_project_table(tmp_path):
 
     text = _rendering(issue, checks=checks, limit=5000).text(
         REVIEW, {}, [], guards=NO_GUARDS, relay=True,
-        subagents_locked=False,
+        subagents_locked=False, transcripts=TRANSCRIPTS,
     )
 
     assert isinstance(checks, CheckList)
