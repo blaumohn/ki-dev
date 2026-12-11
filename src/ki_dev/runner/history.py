@@ -34,6 +34,7 @@ from ki_dev.runner.session_handoff import answer_commands, next_command
 
 def status_document(store: RunStore) -> dict:
     """Datensatz, Halt-Notiz, Manifest und Verbrauch nur lesen."""
+    writer_before = store.writer_active()
     record = store.load_record()
     if not isinstance(record, dict):
         raise RunStoreError(f"Lauf {store.run_id}: Datensatz fehlt")
@@ -84,7 +85,12 @@ def status_document(store: RunStore) -> dict:
         )
         if retry:
             hints.pop("commands", None)
-    if status in DRIVEN and not store.writer_active():
+    # Die Abfrage vor dem Datensatz schließt einen gerade endenden
+    # Lauf aus, die danach einen gerade beginnenden.
+    if (
+        status in DRIVEN and not writer_before
+        and not store.writer_active()
+    ):
         # Prozess endete ohne Halt (Strg-C, kill, Absturz): Der
         # Datensatz bleibt stehen, nur das Statusdokument leitet ab.
         status = "aborted"

@@ -112,3 +112,54 @@ def test_status_of_live_writer_stays_running(
     document = json.loads(result.stdout)
     assert document["status"] == "running"
     assert "next" not in document
+
+
+def _after_record_read(monkeypatch, action):
+    """Nach dem ersten Lesen des Datensatzes ``action`` ausführen."""
+    load_record = RunStore.load_record
+    calls = []
+
+    def wrapped(self):
+        record = load_record(self)
+        if not calls:
+            calls.append(action())
+        return record
+
+    monkeypatch.setattr(RunStore, "load_record", wrapped)
+    return calls
+
+
+def test_status_of_ending_run_stays_running(
+    tmp_path, project, monkeypatch,
+):
+    aborted(tmp_path, project, monkeypatch)
+    handle = store(tmp_path).acquire_writer()
+    try:
+        calls = _after_record_read(monkeypatch, handle.close)
+        result = invoke(tmp_path, "status", "r7")
+    finally:
+        handle.close()
+    assert calls, "Datensatz wurde nicht gelesen"
+    assert result.exit_code == 0, result.output
+    document = json.loads(result.stdout)
+    assert document["status"] == "running"
+    assert "next" not in document
+
+
+def test_status_of_starting_run_stays_running(
+    tmp_path, project, monkeypatch,
+):
+    aborted(tmp_path, project, monkeypatch)
+    calls = _after_record_read(
+        monkeypatch, store(tmp_path).acquire_writer
+    )
+    try:
+        result = invoke(tmp_path, "status", "r7")
+    finally:
+        for handle in calls:
+            handle.close()
+    assert calls, "Datensatz wurde nicht gelesen"
+    assert result.exit_code == 0, result.output
+    document = json.loads(result.stdout)
+    assert document["status"] == "running"
+    assert "next" not in document
