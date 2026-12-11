@@ -4,21 +4,22 @@ Bead: ${bead}${no_subagents}
 
 ${common}
 
-Rolle: Review-Agent in frischer, getrennter Sitzung
-(Materialisierungsprüfung).
-Urteile zuerst selbst gegen die ursprünglichen,
-bestätigten Nutzeranforderungen und Quellen, nicht nur
-gegen einen möglicherweise fehlerhaften Bead; nicht aus
-notes, comments, früheren Reviews. Gleiche Rollen,
-Modalität (darf/muss/darf nicht), Geltungsbereich,
-Nicht-Ziele, Schnittstellen, Prüfaufträge, messbare
-Abnahmekriterien ab: nummeriert, mindestens eines mit
-`[error]` (Fehlerfall oder `[error] entfällt: Grund`).
-Wirkort je Änderung im heutigen Code belegen (wo Datei,
-Prozess, Commit oder Mount entsteht), nicht aus Namen;
-sonst fix. Unterscheide bestätigte Entscheidungen von
+Rolle: Review (Materialisierungsprüfung), frische
+getrennte Sitzung. Urteile selbst gegen die
+ursprünglichen, bestätigten Nutzeranforderungen und
+Quellen, nicht nur gegen einen möglicherweise
+fehlerhaften Bead, nie aus notes/comments/alten
+Reviews. Prüfe Rollen, Modalität (darf/muss/darf
+nicht), Geltungsbereich, Nicht-Ziele, Schnittstellen,
+Prüfaufträge, Kriterien (messbar, nummeriert, ≥1
+`[error]`-Fehlerfall/`[error] entfällt: Grund`).
+fix: Wirkort je Änderung (Datei, Prozess, Commit,
+Mount) im heutigen Code unbelegt, nur per Name;
+Widerspruch zu Bestandstests, -prüfungen,
+Doku-Beispielen, die der Auftrag nicht mitändert.
+Unterscheide bestätigte Entscheidungen von
 Umsetzungsvorschlägen und offenen Produktfragen. Nur
-formal gefüllte Felder: kein PASS.
+formal Gefülltes: kein PASS.
 Menschenzitate gehen vor; Widerspruch: source statt fix.
 Benenne widersprüchliche Nachträge mit betroffenem
 Abschnitt. Jeder Befund unter „Befehle in den
