@@ -7,6 +7,7 @@ der Ausführer selbst bleibt unabhängig von dieser Zusammenstellung.
 from __future__ import annotations
 
 import os
+import sys
 import uuid
 from collections.abc import Mapping
 from contextlib import chdir
@@ -98,6 +99,7 @@ from ki_dev.runner.resume import (
     snapshot,
 )
 from ki_dev.runner.start_checks import criteria_checks, missing_recheck
+from ki_dev.runner.start_manifest import start_manifest
 from ki_dev.runner.status_wait import WAIT, wait_until_released
 from ki_dev.runner.worktree_base import WorktreeBase
 from ki_dev.xdg_paths import transcripts_dir
@@ -218,6 +220,7 @@ def start_run(
 ) -> dict:
     """Profil prüfen und den Paket-Ausführer vollständig verbinden."""
     profile = load_profile(profile_path(profile_name))
+    manifest = start_manifest(profile, sys.prefix)
     validate_params(profile.params, flow.bindings)
     overrides = resolve(adapter or [], profile.roles)
     image = (agent_image(profile.container, os.environ)
@@ -273,12 +276,7 @@ def start_run(
         if profile.usage_task is not None:
             data["usage_task"] = profile.usage_task
         runner.start(
-            data, limits=limits(profile), manifest_extra={
-                "profile": {
-                    "path": str(profile.path),
-                    "sha256": profile.sha256,
-                },
-            },
+            data, limits=limits(profile), manifest_extra=manifest,
         )
     return status_document(store)
 

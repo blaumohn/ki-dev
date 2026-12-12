@@ -41,6 +41,16 @@ MARKER_SCHEMA = Draft202012Validator({
     "additionalProperties": False,
 })
 
+# Feld ``runtime`` in ``manifest.json``: Version des Starts oder
+# ``null`` für einen Prozess ohne Version. Bei ``null`` greifen die
+# Objektregeln nicht; Fehler in ``id`` tragen so ihren Pfad.
+RUN_RUNTIME_SCHEMA = Draft202012Validator({
+    "type": ["object", "null"],
+    "properties": {"id": {"type": "string", "pattern": ID_PATTERN}},
+    "required": ["id"],
+    "additionalProperties": False,
+})
+
 
 class RuntimeVersionError(Exception):
     """Vorhandener Marker verletzt seinen Vertrag; Meldung mit Feldpfad.
@@ -78,6 +88,26 @@ def read_runtime(prefix: Path) -> Runtime | None:
         raise RuntimeVersionError(f"{MARKER}: kein JSON") from None
     validate_marker(data, root.name)
     return Runtime(data["id"], root)
+
+
+def process_runtime(prefix: str) -> Runtime | None:
+    """Version des laufenden Prozesses aus ``sys.prefix`` des Aufrufers.
+
+    ``prefix`` wird aufgelöst, damit ein Start über ``current`` die
+    Kennung des Versionsordners liefert. Ein ungültiger Marker bleibt
+    ``RuntimeVersionError``.
+    """
+    return read_runtime(Path(prefix).resolve())
+
+
+def run_runtime_field(runtime: Runtime | None) -> dict | None:
+    """Manifestfeld ``runtime``: ``{"id": ID}`` oder ``None``."""
+    field = None if runtime is None else {"id": runtime.id}
+    error = next(RUN_RUNTIME_SCHEMA.iter_errors(field), None)
+    if error is not None:
+        path = ".".join(map(str, error.absolute_path)) or "(Wurzel)"
+        raise RuntimeVersionError(f"manifest.runtime: {path}")
+    return field
 
 
 def validate_marker(data: object, name: str) -> None:

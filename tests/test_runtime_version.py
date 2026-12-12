@@ -11,11 +11,21 @@ from ki_dev.adapter.executors import ContainerProcess, default_launcher
 from ki_dev.runner.container import container_process
 from ki_dev.runtime_version import (
     ID_PATTERN,
+    RUN_RUNTIME_SCHEMA,
+    Runtime,
     RuntimeVersionError,
     activate,
     main,
+    process_runtime,
     read_runtime,
+    run_runtime_field,
     write_marker,
+)
+from tests.usage_runner_helpers import (
+    connect_runner,
+    start_profile,
+    usage_store,
+    write_profile,
 )
 
 pytestmark = pytest.mark.usefixtures("image_present")
@@ -180,3 +190,69 @@ def test_setup_script_has_no_own_id_pattern():
     assert "[0-9" not in script
     assert "{12}" not in script
     assert "ki_dev.runtime_version write" in script
+
+
+def test_start_records_runtime_of_process(data, tmp_path, monkeypatch):
+    root = make_version(data, FIRST)
+    monkeypatch.setattr(sys, "prefix", str(root / "venv"))
+    connect_runner(monkeypatch)
+    start_profile(tmp_path, write_profile(tmp_path))
+    manifest = usage_store(tmp_path).load_manifest()
+    assert manifest["runtime"] == {"id": FIRST}
+    assert "runtime" not in usage_store(tmp_path).load_record()["data"]
+
+
+def test_start_without_marker_records_null(data, tmp_path, monkeypatch):
+    (tmp_path / "plain/venv").mkdir(parents=True)
+    connect_runner(monkeypatch)
+    start_profile(tmp_path, write_profile(tmp_path))
+    assert usage_store(tmp_path).load_manifest()["runtime"] is None
+
+
+def test_start_with_invalid_marker_aborts_before_run_folder(
+    data, tmp_path, monkeypatch
+):
+    root = make_version(data, FIRST)
+    marker = root / "runtime.json"
+    marker.write_text(json.dumps({
+        **json.loads(marker.read_text()), "id": "geheim",
+    }))
+    monkeypatch.setattr(sys, "prefix", str(root / "venv"))
+    connect_runner(monkeypatch)
+    with pytest.raises(ValueError) as caught:
+        start_profile(tmp_path, write_profile(tmp_path))
+    assert str(caught.value) == "runtime: runtime.json: id"
+    assert not (tmp_path / "runs/run-a").exists()
+
+
+def test_process_runtime_over_current_names_version(data):
+    activate(make_version(data, FIRST))
+    runtime = process_runtime(str(data / "current/venv"))
+    assert runtime.id == FIRST
+
+
+def test_process_runtime_keeps_invalid_marker_error(data):
+    root = make_version(data, FIRST)
+    (root / "runtime.json").write_text("{")
+    with pytest.raises(RuntimeVersionError, match="kein JSON"):
+        process_runtime(str(root / "venv"))
+
+
+def test_run_runtime_field(tmp_path):
+    runtime = Runtime(FIRST, tmp_path / "versions" / FIRST)
+    assert run_runtime_field(runtime) == {"id": FIRST}
+    assert run_runtime_field(None) is None
+
+
+def test_run_runtime_schema_uses_id_pattern():
+    schema = RUN_RUNTIME_SCHEMA.schema
+    assert schema["properties"]["id"]["pattern"] is ID_PATTERN
+    assert RUN_RUNTIME_SCHEMA.is_valid(None)
+
+
+def test_run_runtime_schema_rejects_other_id_with_path():
+    errors = list(RUN_RUNTIME_SCHEMA.iter_errors({"id": "geheim"}))
+    assert [list(error.absolute_path) for error in errors] == [["id"]]
+    with pytest.raises(RuntimeVersionError) as caught:
+        run_runtime_field(Runtime("geheim", Path("versions/geheim")))
+    assert str(caught.value) == "manifest.runtime: id"
