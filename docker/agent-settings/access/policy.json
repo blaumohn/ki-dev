@@ -6,7 +6,8 @@
       "disableAllHooks": true,
       "autoMemoryEnabled": false,
       "idleCompaction": false,
-      "remoteControlAtStartup": false
+      "remoteControlAtStartup": false,
+      "bashOutputMaxChars": 8000
     }
   },
   "codex": {

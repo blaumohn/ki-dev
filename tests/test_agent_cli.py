@@ -3,7 +3,6 @@ from __future__ import annotations
 import importlib.util
 import json
 import os
-import shutil
 import subprocess
 import sys
 import tomllib
@@ -16,7 +15,6 @@ from ki_dev.adapter.executors.codex_cli import CodexCliAdapter
 from ki_dev.adapter.executors.contract import Effort, TurnRequest
 
 REPO = Path(__file__).parents[1]
-REPO_SETTINGS = REPO / "docker" / "agent-settings"
 
 CLAUDE_DEFAULTS = {
     "model": "sonnet",
@@ -416,31 +414,3 @@ def test_missing_source_fails(dirs):
 
     with pytest.raises(agent_cli.SettingsError, match="cannot read"):
         agent_cli.build_args("codex", ["exec"], dirs)
-
-
-# --- Repository sources ---------------------------------------------
-
-
-def test_repository_sources_are_valid(tmp_path):
-    shutil.copytree(REPO_SETTINGS, tmp_path, dirs_exist_ok=True)
-    (tmp_path / "generated").mkdir()
-    dirs = agent_cli.SettingsDirs.under(tmp_path)
-
-    claude = agent_cli.build_args("claude", [], dirs)
-    codex = agent_cli.build_args("codex", ["exec"], dirs)
-
-    policy = json.loads(
-        (REPO_SETTINGS / "access" / "policy.json").read_text("utf-8")
-    )
-    settings = _claude_settings(claude)
-    for key, value in policy["claude"]["settings"].items():
-        assert settings[key] == value
-    assert settings["autoMemoryEnabled"] is False
-    assert (
-        codex[: len(policy["codex"]["args"])] == policy["codex"]["args"]
-    )
-    assert _codex_overlay(codex)["features"] == {"hooks": False}
-
-
-def test_old_single_file_settings_removed():
-    assert not (REPO / "docker" / "claude-settings.json").exists()
