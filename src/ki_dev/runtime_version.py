@@ -103,20 +103,38 @@ def process_runtime(prefix: str) -> Runtime | None:
 def run_runtime_field(runtime: Runtime | None) -> dict | None:
     """Manifestfeld ``runtime``: ``{"id": ID}`` oder ``None``."""
     field = None if runtime is None else {"id": runtime.id}
-    error = next(RUN_RUNTIME_SCHEMA.iter_errors(field), None)
-    if error is not None:
-        path = ".".join(map(str, error.absolute_path)) or "(Wurzel)"
-        raise RuntimeVersionError(f"manifest.runtime: {path}")
+    validate_run_runtime(field)
     return field
+
+
+def recorded_runtime(manifest: Mapping) -> str | None:
+    """Runtime-Version eines Laufs aus dem geladenen ``manifest.json``.
+
+    Fehlendes Feld und ``null`` bedeuten gleichermaßen „ohne Version“
+    (Altlauf oder Start ohne Version). Ein vorhandener ungültiger Wert
+    bleibt ``RuntimeVersionError`` mit Feldpfad.
+    """
+    field = manifest.get("runtime")
+    validate_run_runtime(field)
+    return None if field is None else field["id"]
+
+
+def validate_run_runtime(field: object) -> None:
+    """Manifestfeld ``runtime`` prüfen.
+
+    Fehler lauten „manifest.json: runtime…“ wie beim Marker „Datei:
+    Feldpfad“, ohne Rohwerte.
+    """
+    error = first_error(RUN_RUNTIME_SCHEMA, field)
+    if error is not None:
+        parts = field_parts(error, field, RUN_RUNTIME_SCHEMA.schema)
+        path = ".".join(["runtime", *parts])
+        raise RuntimeVersionError(f"manifest.json: {path}")
 
 
 def validate_marker(data: object, name: str) -> None:
     """Schema und Beziehung ``id`` == Name des Versionsordners."""
-    error = min(
-        MARKER_SCHEMA.iter_errors(data),
-        key=lambda item: list(map(str, item.absolute_path)),
-        default=None,
-    )
+    error = first_error(MARKER_SCHEMA, data)
     if error is not None:
         path = field_path(error, data)
         raise RuntimeVersionError(f"{MARKER}: {path}")
@@ -124,17 +142,35 @@ def validate_marker(data: object, name: str) -> None:
         raise RuntimeVersionError(f"{MARKER}: id")
 
 
+def first_error(validator: Draft202012Validator, data: object):
+    """Erster Schemafehler nach sortiertem Feldpfad oder ``None``."""
+    return min(
+        validator.iter_errors(data),
+        key=lambda item: list(map(str, item.absolute_path)),
+        default=None,
+    )
+
+
 def field_path(error, data: object) -> str:
     """Feldpfad eines Schemafehlers, ohne Rohwerte des Markers."""
+    parts = field_parts(error, data, MARKER_SCHEMA.schema)
+    return ".".join(parts) or "(Wurzel)"
+
+
+def field_parts(error, data: object, schema: Mapping) -> list[str]:
+    """Pfadteile eines Schemafehlers ohne Rohwerte; ``[]``: Wurzel.
+
+    Bei ``required`` und ``additionalProperties`` auf der Wurzel nennt
+    der Pfad das fehlende beziehungsweise unbekannte Feld.
+    """
     if error.absolute_path:
-        return ".".join(map(str, error.absolute_path))
-    schema = MARKER_SCHEMA.schema
+        return list(map(str, error.absolute_path))
     if error.validator == "required":
         missing = [key for key in schema["required"] if key not in data]
-        return missing[0]
+        return [missing[0]]
     if error.validator == "additionalProperties":
-        return sorted(set(data) - set(schema["properties"]))[0]
-    return "(Wurzel)"
+        return [sorted(set(data) - set(schema["properties"]))[0]]
+    return []
 
 
 def write_marker(root: Path, commit: str, dirty: bool) -> None:

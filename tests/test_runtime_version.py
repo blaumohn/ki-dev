@@ -18,6 +18,7 @@ from ki_dev.runtime_version import (
     main,
     process_runtime,
     read_runtime,
+    recorded_runtime,
     run_runtime_field,
     write_marker,
 )
@@ -255,4 +256,62 @@ def test_run_runtime_schema_rejects_other_id_with_path():
     assert [list(error.absolute_path) for error in errors] == [["id"]]
     with pytest.raises(RuntimeVersionError) as caught:
         run_runtime_field(Runtime("geheim", Path("versions/geheim")))
-    assert str(caught.value) == "manifest.runtime: id"
+    assert str(caught.value) == "manifest.json: runtime.id"
+    assert "geheim" not in str(caught.value)
+
+
+def test_recorded_runtime_reads_id():
+    assert recorded_runtime({"runtime": {"id": FIRST}}) == FIRST
+
+
+def test_recorded_runtime_null_is_without_version():
+    assert recorded_runtime({"runtime": None}) is None
+
+
+def test_recorded_runtime_missing_field_is_without_version():
+    assert recorded_runtime({"started": "x"}) is None
+
+
+def test_recorded_runtime_reads_field_written_by_start(tmp_path):
+    runtime = Runtime(FIRST, tmp_path / "versions" / FIRST)
+    manifest = {"runtime": run_runtime_field(runtime)}
+    assert recorded_runtime(manifest) == FIRST
+
+
+@pytest.mark.parametrize(
+    "field",
+    [7, "geheim", ["geheim"]],
+    ids=["zahl", "text", "liste"],
+)
+def test_recorded_runtime_rejects_wrong_type(field):
+    with pytest.raises(RuntimeVersionError) as caught:
+        recorded_runtime({"runtime": field})
+    assert str(caught.value) == "manifest.json: runtime"
+    assert "7" not in str(caught.value)
+    assert "geheim" not in str(caught.value)
+
+
+def test_recorded_runtime_rejects_missing_id():
+    with pytest.raises(RuntimeVersionError) as caught:
+        recorded_runtime({"runtime": {}})
+    assert str(caught.value) == "manifest.json: runtime.id"
+
+
+@pytest.mark.parametrize(
+    "value",
+    [7, ["geheim"], "geheim"],
+    ids=["zahl", "liste", "muster"],
+)
+def test_recorded_runtime_rejects_invalid_id(value):
+    with pytest.raises(RuntimeVersionError) as caught:
+        recorded_runtime({"runtime": {"id": value}})
+    assert str(caught.value) == "manifest.json: runtime.id"
+    assert "7" not in str(caught.value)
+    assert "geheim" not in str(caught.value)
+
+
+def test_recorded_runtime_rejects_unknown_key_without_value():
+    with pytest.raises(RuntimeVersionError) as caught:
+        recorded_runtime({"runtime": {"id": FIRST, "extra": "geheim"}})
+    assert str(caught.value) == "manifest.json: runtime.extra"
+    assert "geheim" not in str(caught.value)
