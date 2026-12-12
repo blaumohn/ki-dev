@@ -229,8 +229,6 @@ class Dispatch:
 
     def _prompt(self, handoff: Handoff) -> str:
         prompt = self.render(handoff)
-        if self.flow.state(handoff.state).answer_schema is None:
-            return prompt
         # Jede offene Operation beginnt mit "hold"; frühere Turns
         # dürfen ihre Fehlermeldung nicht an diesen Turn weitergeben.
         for row in reversed(self.store.load_events()):

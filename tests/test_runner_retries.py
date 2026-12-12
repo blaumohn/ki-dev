@@ -100,3 +100,45 @@ def test_retry_guards_stop_on_the_configured_error(limit):
     model.reset_error_counts()
     assert model.pending["process_retry"] == 0
     assert model.pending["protocol_attempt"] == 0
+
+
+@pytest.mark.parametrize("answer_error", [False, True])
+def test_rejection_reaches_the_next_attempt_without_answer_schema(
+    tmp_path, answer_error,
+):
+    assert FLOW.state("implement.review").answer_schema is None
+    review = MockAnswers(LOCAL, ["Fließtext", _answer("PASS")])
+    run = _runner(tmp_path, {"review": review})
+    if answer_error:
+        def read(handoff, answer):
+            if answer == "Fließtext":
+                raise AnswerError("Fließtext statt Antwort")
+            return {}, "PASS"
+
+        object.__setattr__(run.turns, "read", read)
+    halt = run.start({"facts": ["full_checks"]}, "implement.review")
+    assert halt["status"] == "finished"
+    first, second = review.prompts
+    assert "Protokollfehler" not in first
+    [error] = [
+        e for e in run.store.load_events()
+        if e["event"] == "protocol_error"
+    ]
+    assert second == (
+        f"{first.rstrip()}\n\nProtokollfehler: {error['reason']}\n"
+    )
+    if answer_error:
+        assert "Fließtext statt Antwort" in second
+
+
+def test_rejection_of_an_earlier_turn_stays_with_its_operation(
+    tmp_path,
+):
+    worker = MockAnswers(LOCAL, ["Fließtext", _answer("done")])
+    review = MockAnswers(LOCAL, [_answer("PASS")])
+    run = _runner(tmp_path, {"worker": worker, "review": review})
+    assert run.start({})["status"] == "finished"
+    assert "Protokollfehler: " in worker.prompts[1]
+    [prompt] = review.prompts
+    assert prompt.split()[1] == "implement.review"
+    assert "Protokollfehler" not in prompt

@@ -61,7 +61,7 @@ class Transport:
         if session is None:
             self.created += 1
             session = f"{self.role}-{self.created}"
-        attempt = request.message.split()[-1]
+        attempt = request.message.splitlines()[0].split()[-1]
         answer = (
             "kein JSON"
             if event == "invalid"

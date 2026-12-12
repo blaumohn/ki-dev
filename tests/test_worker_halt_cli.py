@@ -82,19 +82,24 @@ def test_completed_worker_still_runs_checks_review_and_integration(
 def test_invalid_worker_protocol_does_not_become_decision_or_success(
     sandbox, answer,
 ):
+    # Die abgewiesene Antwort wird nicht erneut gelesen: der zweite
+    # Versuch geht mit der Meldung an den Boten und wartet.
     run = _implement(sandbox, "+", worker_answer=answer)
-    assert run["result"]["status"] == "stopped"
-    assert "Protokollfehler (3/3)" in run["result"]["reason"]
-    assert "Schreibantwort ungültig" in run["result"]["reason"]
+    assert run["result"]["status"] == "awaiting_input"
     assert run["result"]["state"] == "implement"
-    inputs = sorted((run["run"] / "inbox").glob("*.input.md"))
-    assert len(inputs) == 1
+    inputs = [
+        path.read_text()
+        for path in (run["run"] / "inbox").glob("*.input.md")
+    ]
+    assert len(inputs) == 2
+    [retry] = [text for text in inputs if "Protokollfehler: " in text]
+    assert "Schreibantwort ungültig" in retry
     assert run["before"] == run["after"]
     assert run["checks"] == []
     assert not run["test_marker"].exists()
     assert sum(event["event"] == "protocol_error"
                and event["region"] == "operation"
-               for event in run["events"]) == 3
+               for event in run["events"]) == 1
 
 
 def test_worker_halt_resumes_at_worker_not_reviewer(sandbox):
