@@ -14,7 +14,10 @@ Rollen und offene Eingaben
 sind gueltig und werden gezaehlt. Unbekannte Herkunft, ungueltiges JSON
 und leere Transkripte sind Fehler. Claude kennt keine Quellordinals;
 ``ordinal`` bleibt ``None``. Keine Rekonstruktion von Resume-/Fork-
-Zweigen. Diagnosen nennen nur Zeile, Feldpfad, Regel, bekannte
+Zweigen. Ein erneut geschriebener Eintrag mit schon gesehener ``uuid``
+wird ausgelassen und gezaehlt, wenn er nur in ``parentUuid`` und
+``message.usage`` vom ersten abweicht; jede andere Abweichung ist ein
+Fehler. Diagnosen nennen nur Zeile, Feldpfad, Regel, bekannte
 Kennzeichen und Zaehler -- nie Gespraechsinhalte.
 """
 
@@ -137,7 +140,7 @@ def _message_records(
     session_id: str,
     stats: Counter[str],
 ) -> Iterator[tuple[int, dict]]:
-    seen: set[str] = set()
+    seen: dict[str, str] = {}
     parents: list[str] = []
     for number, raw in enumerate(lines, 1):
         if not raw.strip():
@@ -147,7 +150,9 @@ def _message_records(
         )
         validate_record(ENVELOPE, entry, number)
         stats["records"] += 1
-        _check_lineage(entry, number, seen, parents)
+        if _check_lineage(entry, number, seen, parents):
+            stats["repeated_uuid_records_skipped"] += 1
+            continue
         if _is_queued_command(entry):
             validate_record(QUEUED_COMMAND, entry, number)
             _check_session(entry, number, session_id)
@@ -228,20 +233,46 @@ def _parse(raw: str, number: int, last: bool, ends_with_newline: bool):
 
 
 def _check_lineage(
-    entry: dict, number: int, seen: set[str], parents: list[str]
-) -> None:
+    entry: dict, number: int, seen: dict[str, str], parents: list[str]
+) -> bool:
+    """Abstammung pruefen; True, wenn der Eintrag eine Wiederholung ist.
+
+    Eine Wiederholung hat eine schon gesehene ``uuid`` und denselben
+    Vergleichsschluessel wie der erste Eintrag; ihr ``parentUuid``
+    wird weder geprueft noch gezaehlt.
+    """
     if "uuid" not in entry:
-        return
-    if entry["uuid"] in seen:
-        raise line_error(number, "doppelte uuid")
+        return False
+    uuid = entry["uuid"]
+    key = _repeat_key(entry)
+    if uuid in seen:
+        if seen[uuid] != key:
+            raise line_error(number, "doppelte uuid")
+        return True
     parent = entry.get("parentUuid")
     if parent is not None and parent not in seen:
         raise line_error(
             number, "parentUuid fehlt oder steht nicht davor"
         )
-    seen.add(entry["uuid"])
+    seen[uuid] = key
     if parent is not None:
         parents.append(parent)
+    return False
+
+
+def _repeat_key(entry: dict) -> str:
+    """Hash des Eintrags ohne ``parentUuid`` und ``message.usage``.
+
+    Der Eintrag bleibt unveraendert; gespeichert wird nur der Hash.
+    """
+    rest = {k: v for k, v in entry.items() if k != "parentUuid"}
+    message = rest.get("message")
+    if isinstance(message, dict):
+        rest["message"] = {
+            k: v for k, v in message.items() if k != "usage"
+        }
+    canonical = json.dumps(rest, sort_keys=True)
+    return hashlib.sha256(canonical.encode("ascii")).hexdigest()
 
 
 def _check_session(entry: dict, number: int, session_id: str) -> None:

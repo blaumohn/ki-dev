@@ -1,3 +1,4 @@
+import copy
 import hashlib
 import json
 from pathlib import Path
@@ -151,6 +152,47 @@ def test_broken_lineage_and_mixed_sessions_are_errors():
     rows = dialog(1)
     rows[1]["sessionId"] = "andere"
     assert "sessionId passt nicht" in problems_of(rows)
+
+
+def _dialog_texts(transcript):
+    return [
+        (m.role, m.text, m.source_line) for m in transcript.messages
+    ]
+
+
+def test_verbatim_repeat_of_a_record_is_skipped_and_counted():
+    rows = dialog(2)
+    transcript = extract(rows + [copy.deepcopy(rows[1])])
+    assert _dialog_texts(transcript) == _dialog_texts(extract(rows))
+    assert transcript.messages[1].source_line == 2
+    assert transcript.diagnostics["repeated_uuid_records_skipped"] == 1
+
+
+def test_repeat_with_other_parent_and_zeroed_usage_is_skipped():
+    rows = dialog(2)
+    usage = {"input_tokens": 5, "output_tokens": 7}
+    rows[1]["message"]["usage"] = usage
+    repeat = copy.deepcopy(rows[1])
+    repeat["parentUuid"] = "u3"
+    repeat["message"]["usage"] = dict.fromkeys(usage, 0)
+    transcript = extract(rows + [repeat])
+    assert _dialog_texts(transcript) == _dialog_texts(extract(rows))
+    assert transcript.diagnostics["repeated_uuid_records_skipped"] == 1
+    assert transcript.diagnostics["branch_points"] == 0
+
+
+def test_repeat_with_other_text_is_a_duplicate_uuid_error():
+    rows = dialog(2)
+    repeat = copy.deepcopy(rows[1])
+    repeat["message"]["content"][0]["text"] = SECRET
+    text = problems_of(rows + [repeat])
+    assert "Zeile 5" in text and "doppelte uuid" in text
+    assert SECRET not in text
+
+
+def test_session_without_repeat_has_no_repeat_counter():
+    diagnostics = extract(dialog(2)).diagnostics
+    assert "repeated_uuid_records_skipped" not in diagnostics
 
 
 def test_session_must_match_the_requested_id():
