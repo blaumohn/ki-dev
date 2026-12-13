@@ -155,11 +155,11 @@ def take(ctx: Context) -> dict:
     validate(
         ctx.params, _TAKE_PARAMS, "op.take.params", property_paths=True,
     )
-    packages = _packages(ctx.workdir, ctx.params["pakete"])
+    packages = package_paths(ctx.workdir, ctx.params["pakete"])
     current = next(
         (path for path in packages
          if path not in ctx.inputs["skipped"]
-         and not _result_path(ctx.workdir, path).is_file()),
+         and not result_path(ctx.workdir, path).is_file()),
         None,
     )
     assignment = _work_path(ctx.workdir, ctx.params["auftrag"])
@@ -220,7 +220,7 @@ def sample(ctx: Context) -> dict:
         "sample": [
             {
                 "package": package,
-                "result": _result_path(ctx.workdir, package)
+                "result": result_path(ctx.workdir, package)
                 .relative_to(ctx.workdir).as_posix(),
             }
             for package in sorted(chosen)
@@ -228,7 +228,7 @@ def sample(ctx: Context) -> dict:
     }
 
 
-def _packages(workdir: Path, pattern: str) -> list[str]:
+def package_paths(workdir: Path, pattern: str) -> list[str]:
     _work_path(workdir, pattern)
     paths = (
         path.relative_to(workdir)
@@ -251,7 +251,7 @@ def _work_path(workdir: Path, value: str | Path) -> Path:
     return path
 
 
-def _result_path(workdir: Path, package: str) -> Path:
+def result_path(workdir: Path, package: str) -> Path:
     relative = _work_path(workdir, package)
     output = _work_path(
         workdir, _RESULTS / "accepted" / relative.parent
@@ -261,7 +261,7 @@ def _result_path(workdir: Path, package: str) -> Path:
 
 
 def _publish(workdir: Path, package: str, answer: object) -> dict:
-    replace_json(_result_path(workdir, package), answer)
+    replace_json(result_path(workdir, package), answer)
     return {}
 
 
@@ -269,7 +269,7 @@ def _discard(workdir: Path, findings: list) -> dict:
     # Die Operation ist wiederholbar: nach einem Abbruch fehlen bereits
     # verworfene Ergebnisse.
     for package in {item["package"] for item in findings}:
-        _result_path(workdir, package).unlink(missing_ok=True)
+        result_path(workdir, package).unlink(missing_ok=True)
     return {}
 
 
@@ -291,7 +291,7 @@ def _merge(
 
 
 def _read_result(workdir: Path, package: str) -> object:
-    path = _result_path(workdir, package)
+    path = result_path(workdir, package)
     return json.loads(path.read_text(encoding="utf-8"))
 
 

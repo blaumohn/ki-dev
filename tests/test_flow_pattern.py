@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import copy
 import re
+import tomllib
 from pathlib import Path
 
 import pytest
@@ -272,3 +273,55 @@ def test_only_check_operations_are_repeatable(local, repeatable):
     flow = parse_flow(read_raw("implement"))
     (operation,) = flow.state(f"implement.{local}").operations
     assert operation.repeatable is repeatable
+
+
+def _reihe(**own):
+    path = Path(__file__).parents[1] / "workflows/reihe/reihe.toml"
+    return tomllib.loads(path.read_text("utf-8")) | own
+
+
+def test_flow_adds_own_roles_and_final_to_catalog():
+    role = {"beads": "none", "worktree": "read"}
+    raw = with_pattern_catalog(
+        _reihe(roles={"leser": role}, final=["abbruch"])
+    )
+    assert list(raw["roles"]) == ["worker", "review", "leser"]
+    assert raw["roles"]["leser"] == role
+    assert raw["final"] == ["finished", "abbruch"]
+
+
+@pytest.mark.parametrize(
+    ("own", "message"),
+    [
+        (
+            {"roles": {"worker": {"beads": "read"}}},
+            "roles: worker steht schon in pattern_catalog "
+            "ki_dev:reihe",
+        ),
+        (
+            {"final": ["finished"]},
+            "final: finished steht schon in pattern_catalog "
+            "ki_dev:reihe",
+        ),
+        (
+            {"final": {"abbruch": {}}},
+            "final: andere Form als in pattern_catalog ki_dev:reihe",
+        ),
+    ],
+)
+def test_flow_repeating_catalog_role_or_final_fails(own, message):
+    with pytest.raises(FlowError, match=re.escape(message)):
+        with_pattern_catalog(_reihe(**own))
+
+
+def test_flow_overriding_other_catalog_part_fails():
+    raw = copy.deepcopy(read_raw("map"))
+    raw["finding_class"] = {}
+    with pytest.raises(
+        FlowError,
+        match=re.escape(
+            "finding_class: überschreibt gemeinsamen Teil aus "
+            "pattern_catalog ki_dev:review"
+        ),
+    ):
+        with_pattern_catalog(raw)

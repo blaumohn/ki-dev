@@ -1,0 +1,7 @@
+Das Paket ${package} hat das Versuchslimit erreicht: Die Antwort der
+Abflachungsrolle bestand die Prüfung nicht; nichts wurde
+veröffentlicht.
+Prüfmeldung: ${check_message}
+
+Antworte mit {"event":"skip"} zum Überspringen oder mit {"event":"retry"}
+für weitere Versuche dieses Pakets.

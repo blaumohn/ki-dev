@@ -1,0 +1,9 @@
+Die Stichprobe hat diese Ergebnisse abgelehnt:
+${sample_rejection}
+
+Antworte mit {"event":"correct"}, um sie neu abflachen zu lassen: ki-dev
+verwirft dann jedes genannte Ergebnis und alle Ergebnisse späterer
+Pakete, weil spätere Deltas auf Kennungen der verworfenen zeigen
+können. Antworte mit {"event":"accept"}, um die Befunde festzuhalten;
+sie stehen dann in results/summary.json unter
+accepted_sample_rejection.

@@ -49,3 +49,26 @@ def merge_vocabulary(
                 )
             known.append(name)
     return result
+
+
+def merge_names(
+    shared: object, own: object, key: str, catalog: str
+) -> object:
+    """``roles`` (Tabelle) oder ``final`` (Liste) des Katalogs um neue
+    Namen des Ablaufs ergänzen. Ein Name, den der Katalog schon führt,
+    ist ein Ladefehler wie bei :func:`merge_vocabulary`."""
+    if type(own) is not type(shared) or not isinstance(
+        own, (dict, list)
+    ):
+        raise FlowError(
+            f"{key}: andere Form als in pattern_catalog {catalog}"
+        )
+    for name in own:
+        if name in shared:
+            raise FlowError(
+                f"{key}: {name} steht schon in pattern_catalog "
+                f"{catalog}"
+            )
+    if isinstance(own, dict):
+        return {**shared, **own}
+    return [*shared, *own]

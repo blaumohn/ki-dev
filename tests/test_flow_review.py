@@ -91,8 +91,8 @@ def test_new_source_starts_again_at_the_existing_map(name):
 
 def test_catalog_part_must_not_be_overridden():
     raw = read_raw("map")
-    raw["final"] = ["anders"]
-    with pytest.raises(FlowError, match="final: überschreibt"):
+    raw["final"] = ["finished"]
+    with pytest.raises(FlowError, match="final: finished steht schon"):
         parse_flow(raw)
 
 

@@ -13,6 +13,7 @@ from jsonschema import Draft202012Validator
 
 from ki_dev.flow.binding import parse_bindings
 from ki_dev.flow.catalog import (
+    merge_names,
     merge_shared,
     merge_vocabulary,
     require_patterns,
@@ -148,7 +149,10 @@ def with_pattern_catalog(
     darf der Ablauf nicht überschreiben. Ausnahme: ``ops`` kann das
     Katalogmodul durch ein Paketmodul mit zusätzlichen CLI-Befehlen
     ergänzen. ``vocabulary`` ergänzt der Ablauf um eigene Namen
-    (:func:`~ki_dev.flow.catalog.merge_vocabulary`)."""
+    (:func:`~ki_dev.flow.catalog.merge_vocabulary`), ``roles`` um
+    eigene Rollen und ``final`` um eigene Endzustände
+    (:func:`~ki_dev.flow.catalog.merge_names`); ein Name des Katalogs
+    ist dabei ein Ladefehler."""
     return _merge_catalogs(raw, root)[0]
 
 
@@ -209,6 +213,10 @@ def _merge_catalogs(
                 shared[key] = raw[key] = merge_vocabulary(
                     value, raw[key], name
                 )
+            elif key in _OWN_NAMES and key in raw:
+                shared[key] = raw[key] = merge_names(
+                    value, raw[key], key, name
+                )
             elif key in raw:
                 raise FlowError(
                     f"{key}: überschreibt gemeinsamen Teil aus "
@@ -228,6 +236,8 @@ def _merge_catalogs(
 
 
 _SHARED_LISTS = ("state", "transition")
+# Der Ablauf ergänzt sie um eigene Namen (merge_names).
+_OWN_NAMES = ("roles", "final")
 
 
 def _catalog(name: str, root: Traversable) -> Traversable:

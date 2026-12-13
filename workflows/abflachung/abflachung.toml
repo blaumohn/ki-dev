@@ -9,6 +9,13 @@
 # units zerlegt jede Nachricht in nummerierte Einheiten (Satz,
 # Listenpunkt, Zeile; nie über eine Abschnittsgrenze) und schreibt
 # daten/einheiten.jsonl und je Menschnachricht daten/pakete/NNNNNN.md.
+# series (Muster reihe, urq.15.2) gibt je Paketdatei der Rolle
+# abflachung den Pakettext und den Stand-Ausschnitt aus den Deltas
+# älterer Nachrichten (auch nach daten/ausgang/ unter dem Namen der
+# Paketdatei); pruefen übersetzt die Antwort mit Einheitsnummern in ein
+# Delta und prüft es, publish schreibt es nach results/accepted. Die
+# Stichprobe (Rolle review) prüft Paket, Ausgangsstand und Delta;
+# verwirft sie ein Ergebnis, verwirft discard auch alle späteren.
 # state (urq.14) prüft die Deltas unter results/accepted je gegen den
 # Stand davor, wendet sie an und schreibt daten/stand.json und
 # daten/stand.md; maßgeblich bleiben die Deltadateien.
@@ -17,13 +24,35 @@
 #     [params.inventory]
 #     snapshot = "sitzungen/261213T10_name_aaaa1111.jsonl"
 # Die Grenzen des Textabgleichs überschreibt [params.segments].
+#
+# (c) Profil: Die Rolle abflachung braucht einen Executor ohne Werkzeuge
+#     (executor = "openai-http" mit base_url, model, max_tokens): Sie
+#     sieht nur Pakettext und Stand-Ausschnitt, nie Roharchive. review
+#     ist ein Agent mit Lesezugriff auf den Arbeitsordner.
+#     [params.take] inline_chars begrenzt Paketdatei und
+#     Stand-Ausschnitt je einzeln; ist der Ausschnitt länger, hält der
+#     Lauf, statt zu kürzen. Die ganze Übergabe begrenzt base_max_chars
+#     in pyproject.toml des Arbeitsordners:
+#         [tool.ki-dev.handoff]
+#         base_max_chars = 20000
 name = "abflachung"
 ops = "./abflachung"
 start = "inventory"
-final = ["finished", "rejected"]
+final = ["rejected"]
+pattern_catalog = ["ki_dev:reihe"]
+
+[roles.abflachung]
+beads = "none"
+worktree = "read"
+
+[[phase]]
+id = "series"
+use = "reihe"
+next = "state"
+template = { work = "work", decision = "decision", review = "review", sample_decision = "sample-decision" }
+role = { work = "abflachung" }
 
 [vocabulary]
-kinds = ["machine", "final"]
 events = ["inventoried", "segmented", "unitized", "applied", "invalid"]
 operations = ["inventory", "segments", "units", "state"]
 
@@ -46,6 +75,48 @@ do = "build_units"
 input = []
 output = {}
 events = ["unitized", "invalid"]
+
+# Je Menschnachricht eine Paketdatei aus units; take gibt der Rolle
+# den Stand aus den Deltas älterer Nachrichten.
+[op.take]
+do = "take_message"
+input = ["skipped"]
+output = { package = ["package"], assignment = ["assignment"], package_text = ["package_text"], assignment_text = ["assignment_text"], attempt_limit = ["attempt_limit"], usage_group = ["package"], packages = ["packages"] }
+events = ["selected", "exhausted"]
+params = { pakete = "daten/pakete/*.md", versuche = 2, inline_chars = 20000 }
+
+[op.pruefen]
+do = "check_package"
+input = ["package", "answer"]
+output = "check"
+events = ["passed", "rejected"]
+
+[op.publish]
+do = "publish_delta"
+input = ["package", "answer"]
+output = {}
+success = "published"
+
+[op.sample]
+do = "sample"
+input = ["packages", "skipped"]
+output = { sample = ["sample"] }
+events = ["drawn", "empty"]
+params = { n = 3 }
+
+# Verwirft die genannten und alle späteren Ergebnisse: spätere Deltas
+# können auf Kennungen der verworfenen zeigen.
+[op.discard]
+do = "discard_from"
+input = ["sample_rejection"]
+output = {}
+success = "discarded"
+
+[op.merge]
+do = "series.merge"
+input = ["packages", "skipped", "accepted_sample_rejection"]
+output = {}
+success = "merged"
 
 [op.state]
 do = "build_state"
@@ -75,10 +146,6 @@ kind = "machine"
 operation = [{ do = "state" }]
 
 [[state]]
-id = "finished"
-kind = "final"
-
-[[state]]
 id = "rejected"
 kind = "final"
 
@@ -105,7 +172,7 @@ target = "rejected"
 [[transition]]
 source = "units"
 event = "unitized"
-target = "state"
+target = "series"
 
 [[transition]]
 source = "units"

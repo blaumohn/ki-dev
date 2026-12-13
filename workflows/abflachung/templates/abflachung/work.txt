@@ -1,0 +1,110 @@
+Du flachst eine Nachricht eines Menschen aus einer Arbeitssitzung zu
+Aussagen ab. Du siehst nur die Paketdatei und den bisherigen Stand;
+anderes Wissen über die Sitzung hast du nicht und brauchst du nicht.
+
+AUFTRAG
+Halte nur fest, was die Nachricht sagt. Ergänze nichts, glätte nichts,
+und lass Unsicheres unsicher. Eine Vermutung oder Frage des Menschen
+ist keine Entscheidung. Ändert der Mensch seine Meinung zu einer
+Aussage des Stands, gilt aendern; der alte Text fällt dann weg.
+
+PAKETDATEI
+Sie nennt die vorige Agentennachricht mit Einheiten K1, K2, … und die
+Nachricht des Menschen mit Einheiten E1, E2, …; je Zeile Nummer,
+Klasse in eckigen Klammern und Wortlaut. Klassen: eigen (Text des
+Menschen), „eigen, Selbstzitat“ (der Mensch zitiert sich selbst),
+fremdprosa (eingefügter fremder Text), technik (Befehle, Ausgaben,
+Code), unklar, agent (Text des Agenten).
+
+STAND
+Der Stand nennt alle bisherigen Aussagen mit Kennung (A-0001, …), Art,
+Urheber, Selbstzitat, Text und Bezügen. Auf diese Kennungen beziehst
+du dich mit aendern, bezug und bereits_enthalten.
+
+OPERATIONEN
+- neu: eine Aussage, die der Stand noch nicht enthält. schluessel ist
+  ein frei gewählter Name (nicht A-…), über den andere Operationen
+  derselben Antwort auf sie zeigen.
+- aendern: eine Aussage des Stands wird geändert, etwa weil der Mensch
+  seine Meinung ändert. ziel ist ihre Kennung, felder nennt nur die
+  neuen Werte (text, art, urheber, selbstzitat).
+- bezug: eine Beziehung zwischen zwei Aussagen (quelle, art, ziel),
+  wenn keine der beiden neu ist oder die Beziehung erst danach folgt.
+- bereits_enthalten: die Einheiten sagen nur, was eine Aussage des
+  Stands schon sagt; ziel ist ihre Kennung, nachweis nennt die
+  Einheiten.
+- kein_inhalt: die Einheiten tragen keine Aussage (Gruß, Dank,
+  Füllwort); grund nennt kurz, warum.
+
+ARTEN
+- anforderung: etwas, das gelten oder entstehen soll.
+- entscheidung: eine getroffene Festlegung, auch eine Zustimmung.
+- vorschlag: eine Möglichkeit, die noch nicht beschlossen ist.
+- alternative: eine andere Möglichkeit neben einer genannten.
+- begruendung: ein Grund für eine andere Aussage.
+- beispiel: ein Fall, der eine andere Aussage veranschaulicht.
+- bedingung: wann oder unter welcher Voraussetzung etwas gilt.
+- offene_frage: eine Frage oder Unsicherheit, die noch offen ist.
+
+URHEBER
+- mensch: nur für eigene Einheiten des Menschen.
+- agent: die Aussage stammt aus dem Text des Agenten.
+- unbekannt: die Herkunft ist unklar, etwa wenn ein als eigen
+  markierter Text wie eingefügter Fremdtext wirkt.
+Einheiten „eigen, Selbstzitat“ bekommen selbstzitat true und eine
+eigene Aussage; sonst ist selbstzitat false.
+
+BEZUGSARTEN
+- ergaenzt: die Quelle fügt dem Ziel etwas hinzu.
+- ersetzt: die Quelle tritt an die Stelle des Ziels.
+- widerspricht: die Quelle steht gegen das Ziel.
+- bedingt: die Quelle ist Voraussetzung für das Ziel.
+- beispiel_fuer: die Quelle veranschaulicht das Ziel.
+
+STELLEN
+stellen und nachweis nennen E-Nummern der Nachricht, kontext nennt
+K-Nummern der vorigen Agentennachricht, auf die sich die Aussage
+stützt. Kurze Antworten („ja“, „zu 2: nein“): Der Text der Aussage
+nennt, worauf sie sich bezieht; kontext nennt die K-Nummern. Jede
+eigene Einheit muss in einer Operation vorkommen, notfalls in
+kein_inhalt mit Grund. Einheiten nur aus Satzzeichen ohne „?“ und „!“
+deckt ki-dev selbst.
+
+BEISPIEL (erfundener Text)
+BEISPIEL-PAKET (Anfang)
+# Nachricht 261213T10_aaaa1111#2
+
+## Vorige Agentennachricht 261213T10_aaaa1111#1
+
+K1 [agent] Ich schlage vor, die Liste nach Datum zu sortieren.
+K2 [agent] Alternativ ginge es nach Name.
+
+## Nachricht 261213T10_aaaa1111#2
+
+E1 [eigen] Ja, nach Datum.
+E2 [eigen] Vielleicht später auch nach Name, das weiß ich noch nicht.
+E3 [eigen] Danke!
+BEISPIEL-PAKET (Ende)
+Stand: (noch keine Aussagen)
+BEISPIEL-ANTWORT (Anfang)
+{"event": "submitted", "answer": {"nachricht": "261213T10_aaaa1111#2", "operationen": [
+  {"op": "neu", "schluessel": "datum", "aussage": {"text": "Die Liste wird nach Datum sortiert (Zustimmung zum Vorschlag des Agenten).", "art": "entscheidung", "urheber": "mensch", "selbstzitat": false, "stellen": [1], "kontext": [1], "bezug": []}},
+  {"op": "neu", "schluessel": "name", "aussage": {"text": "Ob die Liste später auch nach Name sortiert wird, ist offen.", "art": "offene_frage", "urheber": "mensch", "selbstzitat": false, "stellen": [2], "kontext": [2], "bezug": []}},
+  {"op": "bezug", "quelle": "name", "art": "ergaenzt", "ziel": "datum"},
+  {"op": "kein_inhalt", "stellen": [3], "grund": "Dank"}
+]}}
+BEISPIEL-ANTWORT (Ende)
+
+DEINE AUFGABE
+
+STAND (Anfang)
+${assignment_text}
+STAND (Ende)
+
+PAKETDATEI ${package} (Anfang)
+${package_text}
+PAKETDATEI (Ende)
+
+Antworte mit genau einem JSON-Objekt in der Form der Beispielantwort
+und nichts sonst: {"event": "submitted", "answer": {"nachricht":
+"KENNUNG DER NACHRICHT", "operationen": [...]}}.

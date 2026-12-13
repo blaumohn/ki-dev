@@ -1,0 +1,28 @@
+Prüfe eine Stichprobe der Abflachung. Je Menschnachricht hat eine Rolle
+ohne Werkzeuge aus der Paketdatei und dem Stand davor ein Delta
+erzeugt; ki-dev hat ihre Einheitsnummern in Stellen übersetzt und das
+Delta geprüft. Einen Diff gibt es nicht.
+
+Lies je Paar drei Dateien:
+- die Paketdatei (Paket), etwa daten/pakete/000003.md: Einheiten der
+  Nachricht (E1, …) und der vorigen Agentennachricht (K1, …) mit
+  Klasse und Wortlaut;
+- den Ausgangsstand unter daten/ausgang/ mit gleichem Namen, etwa
+  daten/ausgang/000003.md: den Stand, den die Rolle gesehen hat;
+- das Ergebnis (Delta).
+Stellen im Ergebnis nennen nachricht, von und bis. Ordne jede Stelle
+über daten/einheiten.jsonl (nachricht, von, bis → nr) ihrer Einheit zu
+und gleiche sie mit Nummer und Wortlaut der Paketdatei ab: Eigene
+Einheiten stehen dort als E-Nummer, Einheiten der vorigen
+Agentennachricht als K-Nummer.
+
+Prüfe, ob jede Aussage nur festhält, was ihre Einheiten sagen (nichts
+ergänzt, nichts geglättet, Unsicheres unsicher), ob Art, Urheber und
+Selbstzitat stimmen, ob aendern, bezug und bereits_enthalten auf die
+richtige Aussage des Ausgangsstands zeigen und ob kein_inhalt nur
+Einheiten ohne Aussage deckt.
+
+Antworte als JSON mit {"event":"PASS"}, wenn jedes Ergebnis stimmt.
+Sonst antworte mit event = "rejected" und im Feld findings je
+abgelehntem Paket {"package": "PFAD DER PAKETDATEI", "reason": "GRUND"};
+der Grund nennt Operation, Feld und was falsch ist.

@@ -5,7 +5,9 @@
 Bericht. ``build_units`` zerlegt jede Nachricht in nummerierte
 Einheiten und schreibt je Menschnachricht eine Paketdatei.
 ``build_state`` prüft und wendet die Deltas an und schreibt
-``stand.json`` und ``stand.md``. Alle schreiben erst nach voller
+``stand.json`` und ``stand.md``. Die Ops der Phase series stehen in
+``series_ops``; ``PLUG`` und ``sample`` kommen aus dem Muster reihe.
+Alle schreiben erst nach voller
 Prüfung; ein verletzter Vertrag ergibt ``invalid`` mit einer Meldung
 aus Dateiname, Zeile, Feldpfad oder Kennung, nie mit Nachrichtentext.
 """
@@ -13,10 +15,10 @@ aus Dateiname, Zeile, Feldpfad oder Kennung, nie mit Nachrichtentext.
 from __future__ import annotations
 
 import json
-import os
 from collections.abc import Iterable
 from pathlib import Path
 
+from ki_dev.flow_ops.reihe import PLUG, sample
 from ki_dev.session_snapshot import SnapshotError, read_snapshot
 from ki_dev.utterances import UtteranceError, id_prefix
 
@@ -31,19 +33,29 @@ from .contract import (
     check,
     check_lines,
 )
+from .files import (
+    DATA,
+    MESSAGES,
+    PACKAGES,
+    SEGMENTS,
+    UNITS,
+    read_jsonl,
+    write_file,
+)
 from .package_text import PACKAGE_NAME, package_name, package_text
 from .render import render_stand
 from .segments import build_segments, check_coverage, check_unique_ids
+from .series_ops import (
+    check_package,
+    discard_from,
+    publish_delta,
+    take_message,
+)
 from .state_contract import STAND, STATE_PARAMS
 from .units import agent_units, previous_agent, units
 from .units_contract import PACKAGE_POSITION, UNIT
 
-DATA = "daten"
-MESSAGES = "nachrichten.jsonl"
-SEGMENTS = "abschnitte.jsonl"
 REPORT_FILE = "bericht.json"
-UNITS = "einheiten.jsonl"
-PACKAGES = "pakete"
 STAND_FILE = "stand.json"
 STAND_TEXT = "stand.md"
 
@@ -58,7 +70,7 @@ def build_inventory(ctx):
         check_lines(MESSAGE, records, MESSAGES)
     except ContractError as exc:
         return _invalid(str(exc))
-    _write(ctx.workdir / DATA / MESSAGES, _jsonl(records))
+    write_file(ctx.workdir / DATA / MESSAGES, _jsonl(records))
     return "inventoried"
 
 
@@ -66,7 +78,7 @@ def split_segments(ctx):
     """Abschnitte der Menschnachrichten und Bericht."""
     try:
         check(SEGMENTS_PARAMS, dict(ctx.params), "params.segments")
-        messages = _read_jsonl(ctx.workdir / DATA / MESSAGES)
+        messages = read_jsonl(ctx.workdir / DATA / MESSAGES)
         check_lines(MESSAGE, messages, MESSAGES)
         check_unique_ids(messages, MESSAGES)
         segments, report = build_segments(messages, ctx.params)
@@ -74,8 +86,8 @@ def split_segments(ctx):
         check(REPORT, report, REPORT_FILE)
     except ContractError as exc:
         return _invalid(str(exc))
-    _write(ctx.workdir / DATA / SEGMENTS, _jsonl(segments))
-    _write(
+    write_file(ctx.workdir / DATA / SEGMENTS, _jsonl(segments))
+    write_file(
         ctx.workdir / DATA / REPORT_FILE,
         json.dumps(report, ensure_ascii=False, indent=2) + "\n",
     )
@@ -86,21 +98,21 @@ def build_units(ctx):
     """Einheiten aller Nachrichten und je Menschnachricht eine
     Paketdatei; die Paketdateien entstehen aus den Einheiten."""
     try:
-        messages = _read_jsonl(ctx.workdir / DATA / MESSAGES)
+        messages = read_jsonl(ctx.workdir / DATA / MESSAGES)
         check_lines(MESSAGE, messages, MESSAGES)
         check_lines(PACKAGE_POSITION, messages, MESSAGES)
         check_unique_ids(messages, MESSAGES)
-        segments = _read_jsonl(ctx.workdir / DATA / SEGMENTS)
+        segments = read_jsonl(ctx.workdir / DATA / SEGMENTS)
         check_lines(SEGMENT, segments, SEGMENTS)
         records = _unit_records(messages, segments)
         check_lines(UNIT, records, UNITS)
     except ContractError as exc:
         return _invalid(str(exc))
     packages = _packages(messages, records)
-    _write(ctx.workdir / DATA / UNITS, _jsonl(records))
+    write_file(ctx.workdir / DATA / UNITS, _jsonl(records))
     directory = ctx.workdir / DATA / PACKAGES
     for name, text in packages:
-        _write(directory / name, text)
+        write_file(directory / name, text)
     _remove_stale_packages(directory, {name for name, _ in packages})
     return "unitized"
 
@@ -170,9 +182,9 @@ def build_state(ctx):
     try:
         check(STATE_PARAMS, dict(ctx.params), "params.state")
         deltas = _read_deltas(ctx.workdir, ctx.params["deltas"])
-        messages = _read_jsonl(ctx.workdir / DATA / MESSAGES)
+        messages = read_jsonl(ctx.workdir / DATA / MESSAGES)
         check_lines(MESSAGE, messages, MESSAGES)
-        segments = _read_jsonl(ctx.workdir / DATA / SEGMENTS)
+        segments = read_jsonl(ctx.workdir / DATA / SEGMENTS)
         check_lines(SEGMENT, segments, SEGMENTS)
         stand = apply_deltas(deltas, segments, messages)
         check(STAND, stand, STAND_FILE)
@@ -181,11 +193,11 @@ def build_state(ctx):
     text = render_stand(
         stand, messages, segments, [delta for _, delta in deltas]
     )
-    _write(
+    write_file(
         ctx.workdir / DATA / STAND_FILE,
         json.dumps(stand, ensure_ascii=False, indent=2) + "\n",
     )
-    _write(ctx.workdir / DATA / STAND_TEXT, text)
+    write_file(ctx.workdir / DATA / STAND_TEXT, text)
     return "applied"
 
 
@@ -232,26 +244,6 @@ def _snapshot_records(path: Path) -> list[dict]:
     ]
 
 
-def _read_jsonl(path: Path) -> list:
-    try:
-        content = path.read_text(encoding="utf-8")
-    except (OSError, UnicodeDecodeError) as exc:
-        raise ContractError(
-            f"{path.name}: {type(exc).__name__}"
-        ) from None
-    # Nur an \n trennen: splitlines trennt auch an U+2028 im Text.
-    lines = content.removesuffix("\n").split("\n") if content else []
-    records = []
-    for number, line in enumerate(lines, start=1):
-        try:
-            records.append(json.loads(line))
-        except ValueError:
-            raise ContractError(
-                f"{path.name}: Zeile {number}: kein JSON"
-            ) from None
-    return records
-
-
 def _invalid(meldung: str) -> dict:
     return {"event": "invalid", "meldung": meldung}
 
@@ -263,10 +255,15 @@ def _jsonl(records: Iterable[dict]) -> str:
     )
 
 
-def _write(path: Path, content: str) -> None:
-    """Über eine Nachbardatei ersetzen, damit keine halbe Datei
-    stehen bleibt."""
-    path.parent.mkdir(parents=True, exist_ok=True)
-    partial = path.with_name(path.name + ".tmp")
-    partial.write_text(content, encoding="utf-8")
-    os.replace(partial, path)
+__all__ = [
+    "PLUG",
+    "build_inventory",
+    "build_state",
+    "build_units",
+    "check_package",
+    "discard_from",
+    "publish_delta",
+    "sample",
+    "split_segments",
+    "take_message",
+]
