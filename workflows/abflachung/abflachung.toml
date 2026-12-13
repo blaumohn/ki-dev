@@ -1,0 +1,74 @@
+# Abflachung (ki-dev-ablauf-urq.12): Bestand einer Sitzung und
+# Abschnitte je Nachricht des Menschen, ohne KI.
+#
+# inventory liest einen Snapshot (Format von ki_dev.session_snapshot)
+# und schreibt daten/nachrichten.jsonl mit allen Nachrichten beider
+# Rollen. segments teilt jede Menschnachricht lückenlos in Abschnitte
+# (eigen, fremdprosa, technik, unklar) und schreibt
+# daten/abschnitte.jsonl und daten/bericht.json (nur Zählungen).
+#
+# Das Profil nennt den Snapshot relativ zu workdir:
+#     [params.inventory]
+#     snapshot = "sitzungen/261213T10_name_aaaa1111.jsonl"
+# Die Grenzen des Textabgleichs überschreibt [params.segments].
+name = "abflachung"
+ops = "./abflachung"
+start = "inventory"
+final = ["finished", "rejected"]
+
+[vocabulary]
+kinds = ["machine", "final"]
+events = ["inventoried", "segmented", "invalid"]
+operations = ["inventory", "segments"]
+
+[op.inventory]
+do = "build_inventory"
+input = []
+output = {}
+events = ["inventoried", "invalid"]
+params = { snapshot = "" }
+
+[op.segments]
+do = "split_segments"
+input = []
+output = {}
+events = ["segmented", "invalid"]
+params = { min_words = 18, shingle_words = 6, gap_words = 10, quote_min_words = 3 }
+
+[[state]]
+id = "inventory"
+kind = "machine"
+operation = [{ do = "inventory" }]
+
+[[state]]
+id = "segments"
+kind = "machine"
+operation = [{ do = "segments" }]
+
+[[state]]
+id = "finished"
+kind = "final"
+
+[[state]]
+id = "rejected"
+kind = "final"
+
+[[transition]]
+source = "inventory"
+event = "inventoried"
+target = "segments"
+
+[[transition]]
+source = "inventory"
+event = "invalid"
+target = "rejected"
+
+[[transition]]
+source = "segments"
+event = "segmented"
+target = "finished"
+
+[[transition]]
+source = "segments"
+event = "invalid"
+target = "rejected"

@@ -159,7 +159,7 @@ def read_utterances(directory: Path) -> Corpus:
 def snapshot_messages(path: Path) -> list[Message]:
     """user-Nachrichten eines Snapshots mit Kennung."""
     transcript = read_snapshot(path).transcript
-    prefix = _id_prefix(path, transcript.session_id)
+    prefix = id_prefix(path, transcript.session_id)
     return [
         Message(
             id=f"{prefix}#{message.position}",
@@ -261,7 +261,7 @@ def summary_line(corpus: Corpus) -> str:
     return f"{line}; unreadable {corpus.unreadable().count} Dateien"
 
 
-def _id_prefix(path: Path, session_id: str) -> str:
+def id_prefix(path: Path, session_id: str) -> str:
     """Zeitteil des Dateinamens und Sitzungskennung ab ``sid8``."""
     stem = path.stem
     time_part = stem[:9]

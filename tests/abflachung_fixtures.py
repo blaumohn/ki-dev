@@ -1,0 +1,125 @@
+"""Erfundene Sitzungen für die Tests des Pakets abflachung."""
+
+from __future__ import annotations
+
+import json
+from pathlib import Path
+
+from ki_dev.adapter.executors.session_transcript import (
+    SessionTranscript,
+    TranscriptMessage,
+)
+from ki_dev.flow.model import load_flow_file
+from ki_dev.flow.package import import_ops
+from ki_dev.handoff.package_functions import Context
+from ki_dev.session_snapshot import serialize_snapshot
+
+PACKAGE = Path(__file__).parents[1] / "workflows" / "abflachung"
+SID = "aaaa1111-0000-4000-8000-000000000001"
+NAME = "261213T10_versuch_aaaa1111.jsonl"
+PREFIX = "261213T10_aaaa1111"
+# Markerwort: steht in jedem Testtext und nie in Bericht oder Meldung.
+MARK = "Zitronenfalter"
+AGENT = (
+    f"Der Planer liest zuerst den Auftrag, danach prüft er jede offene "
+    f"Frage gegen die Leitlinie und schreibt am Ende eine kurze Liste "
+    f"der Schritte, die der Umsetzer ohne Rückfrage ausführen kann. "
+    f"Die Durchlaufzeit sinkt deutlich, sagt der {MARK}."
+)
+SHORTENED = (
+    "Der Planer liest zuerst den Auftrag, danach prüft er\n"
+    "jede offene Frage gegen die Leitlinie, eine kurze Liste der\n"
+    "Schritte, die der Umsetzer ohne Rückfrage ausführen kann."
+)
+OWN = (
+    f"Ich möchte, dass jeder {MARK} im Garten bleibt, solange die "
+    "Sonne scheint und der Wind nicht über die Hecke weht, denn sonst "
+    "fliegen alle davon."
+)
+PARAMS = {
+    "min_words": 18,
+    "shingle_words": 6,
+    "gap_words": 10,
+    "quote_min_words": 3,
+}
+
+
+def write_snapshot(directory: Path, messages, name: str = NAME) -> Path:
+    """Snapshot aus (Rolle, Text) mit Positionen ab 1."""
+    entries = tuple(
+        TranscriptMessage(
+            ordinal=None,
+            role=role,
+            text=text,
+            source_line=index,
+            position=index,
+            timestamp=f"2026-12-13T10:{index:02d}:00+00:00",
+        )
+        for index, (role, text) in enumerate(messages, start=1)
+    )
+    transcript = SessionTranscript(
+        agent="claude",
+        session_id=SID,
+        source_digest="a" * 64,
+        parser_version="t1",
+        started_at=entries[0].timestamp,
+        last_activity_at=entries[-1].timestamp,
+        messages=entries,
+        diagnostics={},
+    )
+    path = directory / name
+    path.write_bytes(serialize_snapshot(transcript, None))
+    return path
+
+
+def ops():
+    return import_ops(load_flow_file(PACKAGE / "abflachung.toml"))
+
+
+def run_ops(tmp_path, messages, **params):
+    write_snapshot(tmp_path, messages)
+    inventory = ops().build_inventory(
+        Context(tmp_path, {}, {"snapshot": NAME})
+    )
+    assert inventory == "inventoried"
+    event = ops().split_segments(Context(tmp_path, {}, PARAMS | params))
+    assert event == "segmented"
+    return {
+        name: read_jsonl(tmp_path / "daten" / f"{name}.jsonl")
+        for name in ("nachrichten", "abschnitte")
+    } | {
+        "bericht": json.loads(
+            (tmp_path / "daten" / "bericht.json").read_text("utf-8")
+        )
+    }
+
+
+def read_jsonl(path: Path) -> list[dict]:
+    lines = path.read_text("utf-8").removesuffix("\n").split("\n")
+    return [json.loads(line) for line in lines]
+
+
+def of(result, position):
+    """Abschnitte einer Nachricht als (Text, Klasse, Stufe, Quelle,
+    Vermerk)."""
+    kennung = f"{PREFIX}#{position}"
+    (text,) = [
+        m["text"]
+        for m in result["nachrichten"]
+        if m["kennung"] == kennung
+    ]
+    return [
+        (
+            text[s["von"] : s["bis"]],
+            s["klasse"],
+            s["stufe"],
+            s["quelle"],
+            s.get("vermerk"),
+        )
+        for s in result["abschnitte"]
+        if s["nachricht"] == kennung
+    ]
+
+
+def classes(result, position):
+    return [(part[1], part[3]) for part in of(result, position)]
