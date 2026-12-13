@@ -102,13 +102,17 @@ spec-test: setup
 
 # Baut das Prüfimage und startet einen neuen Wegwerf-Container (--rm).
 # Arbeitsdateien pro Lauf auf Platte; Download-/Build-Caches bleiben erhalten.
+# Die Caches (go-mod, go-build, pip) teilen alle Klone mit dem Agent-
+# Container: derselbe Ordner nach derselben Regel wie cache_dir in
+# scripts/agent-container. Go und pip sperren bzw. ersetzen ihre Einträge
+# selbst, gleichzeitige Läufe zweier Klone brauchen keine eigene Sperre.
 # Danach setzt der Renderer (Host-venv) Statuszeile und Ausgabe jedes
 # README-Blocks aus den Ergebnissen genau dieses Laufs, auch bei rotem
 # Test oder gescheitertem Imagebau (dann überall „nicht ausgeführt“).
 # Exit: der von Build oder Container, wenn ≠ 0, sonst der des Renderers.
 readme-check: .venv/bin/ki-dev
 readme-check: export READMECHECK_USER := $(shell id -u):$(shell id -g)
-readme-check: export READMECHECK_CACHE_DIR := $(CURDIR)/.local/cache/readme-check
+readme-check: export READMECHECK_CACHE_DIR := $(or $(XDG_CACHE_HOME),$(HOME)/.cache)/agent-container
 # Schlanke Variante des Python-Images aus tool-versions.json (eine Quelle).
 readme-check: export PYTHON_IMAGE := $(subst -bookworm,-slim-bookworm,$(call version,PYTHON_IMAGE))
 readme-check: export GO_VERSION      := $(call version,GO_VERSION)
@@ -116,7 +120,10 @@ readme-check: export GO_SHA256_AMD64 := $(call version,GO_SHA256_AMD64)
 readme-check: export GO_SHA256_ARM64 := $(call version,GO_SHA256_ARM64)
 readme-check:
 	@set -eu; \
-	mkdir -p .local/var/readme-check "$$READMECHECK_CACHE_DIR"; \
+	mkdir -p .local/var/readme-check; \
+	mkdir -p -- "$$READMECHECK_CACHE_DIR" || { echo \
+		"readme-check: Cache-Ordner $$READMECHECK_CACHE_DIR nicht anlegbar" >&2; \
+		exit 1; }; \
 	READMECHECK_TMP_DIR=$$(mktemp -d "$(CURDIR)/.local/var/readme-check/run-XXXXXX"); \
 	export READMECHECK_TMP_DIR; \
 	trap 'rm -rf -- "$$READMECHECK_TMP_DIR"' EXIT; \

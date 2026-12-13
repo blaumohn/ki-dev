@@ -2,7 +2,8 @@
 # Nur lesbares Dateisystem und Repo.
 # /tmp: pro Lauf unter .local/var/readme-check (Projektordner).
 # TMPDIR=/tool-tmp: Docker-Volume auf der VM-Platte, nicht im Shared Folder.
-# Projektlokale Download-/Build-Caches bleiben erhalten. Kein Docker-Socket.
+# Download-/Build-Caches (READMECHECK_CACHE_DIR) teilen alle Klone mit dem
+# Agent-Container und bleiben erhalten. Kein Docker-Socket.
 services:
   check:
     image: ki-dev-readme-check:local
