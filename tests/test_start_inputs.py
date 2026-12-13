@@ -6,10 +6,10 @@ import sys
 
 import pytest
 
-from ki_dev.adapter.executors import container as container_module
 from ki_dev.ops.git.finalizer import StaticFinalizer
 from ki_dev.runner import cli
 from tests import test_runner_cli_package as base
+from tests.container_probe import patch_container_run
 from tests.fake_bd_command import BdScript
 from tests.handoff_fixtures import _preflight_project
 from tests.start_input_helpers import (
@@ -172,9 +172,7 @@ def test_missing_project_programs_halt(tmp_path, project, monkeypatch):
 
 @pytest.mark.usefixtures("without_setup", "image_present")
 def test_container_checks_no_program(tmp_path, project, monkeypatch):
-    monkeypatch.setattr(
-        container_module, "run_cli_turn", lambda *_, **__: _result()
-    )
+    patch_container_run(monkeypatch, lambda *_, **__: _result())
     (project / ".beads").mkdir()  # der Container bindet ihn ein
     path = use_test_program(base.profile(tmp_path, project), MISSING)
     add_recheck(path, [MISSING])

@@ -14,6 +14,7 @@ from ki_dev.runner import cli
 from ki_dev.runner import container as runner_container
 from ki_dev.runner.container import agent_image, container_process
 from ki_dev.runner.profile import executors
+from tests.container_probe import patch_container_run
 from tests.test_container_process import _result
 from tests.test_runner_cli_package import (
     invoke,
@@ -56,7 +57,7 @@ def test_executor_uses_given_process(
         seen.append((argv, kwargs))
         return _result(stdout="Antwort")
 
-    monkeypatch.setattr(container_module, "run_cli_turn", process)
+    patch_container_run(monkeypatch, process)
     loaded = load_test_profile(tmp_path)
     loaded = replace(
         loaded,
@@ -107,7 +108,7 @@ def test_profile_checks_use_same_launcher(
             spec.name, spec.argv, "pass", 0, "host bestanden", False,
         )
 
-    monkeypatch.setattr(container_module, "run_cli_turn", process)
+    patch_container_run(monkeypatch, process)
     monkeypatch.setattr(preflight, "_run_command", host)
     result = invoke(tmp_path, "start", "x-1", "--profile", str(path),
                     "--run-id", "checks")
@@ -193,7 +194,7 @@ def launched(launcher, monkeypatch):
         seen.append(kwargs["env"][VARIABLE])
         return _result(stdout="bestanden")
 
-    monkeypatch.setattr(container_module, "run_cli_turn", run)
+    patch_container_run(monkeypatch, run)
     return seen
 
 

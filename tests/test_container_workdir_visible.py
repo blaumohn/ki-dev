@@ -12,6 +12,7 @@ from ki_dev.adapter.executors.contract import (
     TurnRequest,
     TurnStatus,
 )
+from tests.container_probe import patch_container_run
 from tests.test_container_process import LAUNCHER, _result
 
 
@@ -40,7 +41,7 @@ def test_invisible_workdir_blocks_probe_and_turn(
                     if exit_code == 125 else ""),
         )
 
-    monkeypatch.setattr(container_module, "run_cli_turn", run)
+    patch_container_run(monkeypatch, run)
     process = ContainerProcess(LAUNCHER, "agent:test")
     adapter = ClaudeCliAdapter(runner=process)
     for _ in range(2):
@@ -71,7 +72,7 @@ def test_visible_workdir_is_checked_once_per_path_and_process(
             stdout=f"{adapter.cli_version_pin} (Claude Code)"
         )
 
-    monkeypatch.setattr(container_module, "run_cli_turn", run)
+    patch_container_run(monkeypatch, run)
     process = ContainerProcess(LAUNCHER, "agent:test")
     adapter = ClaudeCliAdapter(runner=process)
     other = tmp_path / "other"
@@ -109,7 +110,7 @@ def test_failed_version_probe_reports_exit_and_first_stderr_line(
             exit_code=42, stderr="Probe kaputt\nWeitere Details",
         )
 
-    monkeypatch.setattr(container_module, "run_cli_turn", run)
+    patch_container_run(monkeypatch, run)
     runner = (
         ContainerProcess(LAUNCHER, "agent:test") if container else run
     )
@@ -144,7 +145,7 @@ def test_visibility_process_errors_stay_distinct(
             exit_code=exit_code, stderr="Docker nicht erreichbar",
         )
 
-    monkeypatch.setattr(container_module, "run_cli_turn", run)
+    patch_container_run(monkeypatch, run)
     result = ContainerProcess(LAUNCHER, "agent:test")(
         ["claude"], stdin="", cwd=tmp_path
     )
@@ -159,7 +160,7 @@ def test_visibility_check_shares_the_process_deadline(
     tmp_path, monkeypatch, timeout_s
 ):
     calls = []
-    clock = iter([100.0, 102.0])
+    clock = iter([100.0, 102.0, 102.0])
     monkeypatch.setattr(container_module.time, "monotonic",
                         lambda: next(clock))
 
@@ -167,7 +168,7 @@ def test_visibility_check_shares_the_process_deadline(
         calls.append((argv, kwargs))
         return _result()
 
-    monkeypatch.setattr(container_module, "run_cli_turn", run)
+    patch_container_run(monkeypatch, run)
     result = ContainerProcess(LAUNCHER, "agent:test")(
         ["true"], stdin="", cwd=tmp_path, timeout_s=timeout_s
     )
@@ -186,7 +187,7 @@ def test_marker_is_removed_on_interrupt(tmp_path, monkeypatch):
             return _result()
         raise KeyboardInterrupt
 
-    monkeypatch.setattr(container_module, "run_cli_turn", run)
+    patch_container_run(monkeypatch, run)
     with pytest.raises(KeyboardInterrupt):
         ContainerProcess(LAUNCHER, "agent:test")(
             ["true"], stdin="", cwd=tmp_path

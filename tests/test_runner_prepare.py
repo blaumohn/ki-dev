@@ -9,11 +9,11 @@ import json
 import pytest
 
 from ki_dev.adapter.executors import TurnResult, TurnStatus
-from ki_dev.adapter.executors import container as container_module
 from ki_dev.adapter.mock import MockAnswers
 from ki_dev.run_store import RunStore, RunStoreError
 from ki_dev.runner.prepare import PrepareError, prepare_run
 from ki_dev.runner.profile import ProfileError
+from tests.container_probe import patch_container_run
 from tests.test_container_process import _result
 from tests.test_runner_cli_package import invoke, writing_mock
 from tests.test_runner_cli_package import project as project
@@ -61,7 +61,7 @@ def log(tmp_path, monkeypatch):
         return seen.outcome.get(command, _result(stdout="bestanden"))
 
     monkeypatch.setattr(MockAnswers, "ask", agent)
-    monkeypatch.setattr(container_module, "run_cli_turn", run)
+    patch_container_run(monkeypatch, run)
     return seen
 
 

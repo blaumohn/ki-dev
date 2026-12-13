@@ -13,6 +13,7 @@ from ki_dev.runner.profile import (
     load_profile,
     profile_schema,
 )
+from tests.container_probe import patch_container_run
 from tests.test_container_process import _result
 from tests.test_runner_cli_package import invoke, profile
 from tests.test_runner_cli_package import project as project
@@ -50,7 +51,7 @@ def test_references_reach_visibility_check_and_command(
         seen.append(argv)
         return _result()
 
-    monkeypatch.setattr(container_module, "run_cli_turn", run)
+    patch_container_run(monkeypatch, run)
     process = container_process(loaded.container, "agent:test")
     process(["agent", "argument"], stdin="", cwd=tmp_path)
     assert len(seen) == 2
@@ -80,7 +81,7 @@ def test_no_implicit_reference_mount(tmp_path, monkeypatch, references):
         seen.append(argv)
         return _result()
 
-    monkeypatch.setattr(container_module, "run_cli_turn", run)
+    patch_container_run(monkeypatch, run)
     container_process(values, "agent:test")(
         ["true"], stdin="", cwd=tmp_path
     )

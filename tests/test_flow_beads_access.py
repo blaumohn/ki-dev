@@ -10,6 +10,7 @@ from ki_dev.flow import templates
 from ki_dev.flow.model import FlowError, load_flow, parse_flow, read_raw
 from ki_dev.runner import beads as beads_module
 from ki_dev.runner.beads import BeadsMount
+from tests.container_probe import patch_container_run
 from tests.test_agent_container import _worktree
 
 
@@ -269,7 +270,6 @@ def test_dispatch_passes_mount_to_actual_container_command(
 ):
     from ki_dev.adapter.agent import AgentSession
     from ki_dev.adapter.executors import Effort, build_executor
-    from ki_dev.adapter.executors import container as container_module
     from ki_dev.adapter.executors.contract import TurnBudget
     from ki_dev.run_store import RunStore
     from ki_dev.runner.dispatch import Dispatch
@@ -299,7 +299,7 @@ def test_dispatch_passes_mount_to_actual_container_command(
                 runner=local_forbidden,
             ).send_turn(replace(request, budget=None))
 
-    monkeypatch.setattr(container_module, "run_cli_turn", run)
+    patch_container_run(monkeypatch, run)
     agent = AgentSession(
         UnmeteredExecutor(),
         "12345678-1234-1234-1234-123456789abc",

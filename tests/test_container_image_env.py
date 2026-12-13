@@ -7,9 +7,9 @@ from pathlib import Path
 import pytest
 
 from ki_dev.adapter.executors import ContainerProcess
-from ki_dev.adapter.executors import container as container_module
 from ki_dev.adapter.executors.contract import TurnStatus
 from ki_dev.runner.container import agent_image, container_process
+from tests.container_probe import patch_container_run
 from tests.test_container_process import _result
 from tests.test_runner_profile import BASE
 from tests.test_runner_profile import profile as load_test_profile
@@ -29,7 +29,7 @@ def _launches(monkeypatch, failure):
             raise KeyboardInterrupt
         return _result(TurnStatus.TIMEOUT, error="Zeit")
 
-    monkeypatch.setattr(container_module, "run_cli_turn", run)
+    patch_container_run(monkeypatch, run)
     return calls
 
 

@@ -7,11 +7,11 @@ import sys
 import pytest
 
 from ki_dev.adapter.executors import TurnStatus
-from ki_dev.adapter.executors import container as container_module
 from ki_dev.adapter.mock import MockAnswers
 from ki_dev.run_store import RunStore
 from ki_dev.runner import cli
 from tests import test_runner_cli_package as base
+from tests.container_probe import patch_container_run
 from tests.start_input_helpers import (
     add_container,
     assert_finished,
@@ -203,7 +203,7 @@ def test_container_runs_base_checks_after_prepare(
             return _result()
         return _result(TurnStatus.NONZERO_EXIT, stdout="im Container")
 
-    monkeypatch.setattr(container_module, "run_cli_turn", run)
+    patch_container_run(monkeypatch, run)
     (project / ".beads").mkdir()  # der Container bindet ihn ein
     path = _profile(tmp_path, project, _check("unit", GREEN))
     add_container(tmp_path, path)

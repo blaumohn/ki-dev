@@ -28,12 +28,47 @@ validate_readonly_workdir() {
   fi
 }
 
+# Paket ki_dev für den Container: das aus KI_DEV_AGENT_PACKAGE (ein Lauf
+# nennt dort das Paket seines Prozesses), sonst das dieses Launchers: in
+# einer installierten Version das eine Paket im venv derselben Version,
+# sonst src/ki_dev des Checkouts. Ohne genau einen Treffer endet der
+# Launcher vor docker.
+find_launcher_package() {
+  local searched candidates=() candidate
+  if [[ -n "${KI_DEV_AGENT_PACKAGE:-}" ]]; then
+    searched="$KI_DEV_AGENT_PACKAGE"
+    if [[ -d "$searched" ]]; then candidates+=("$searched"); fi
+  elif [[ -f "${repo_dir%/*}/runtime.json" ]]; then
+    searched="${repo_dir%/*}/venv/lib/python*/site-packages/ki_dev"
+    for candidate in "${repo_dir%/*}"/venv/lib/python*/site-packages/ki_dev; do
+      if [[ -d "$candidate" ]]; then candidates+=("$candidate"); fi
+    done
+  else
+    searched="$repo_dir/src/ki_dev"
+    if [[ -d "$searched" ]]; then candidates+=("$searched"); fi
+  fi
+  if [[ ${#candidates[@]} == 0 ]]; then
+    echo "agent-container: Paket ki_dev des Launchers nicht gefunden: $searched" >&2
+    exit 1
+  fi
+  if [[ ${#candidates[@]} != 1 ]]; then
+    echo "agent-container: Paket ki_dev des Launchers mehrdeutig: $searched" >&2
+    exit 1
+  fi
+  launcher_package="${candidates[0]}"
+}
+
 # Mount order does not matter: Docker sorts mounts by target depth.
 add_workdir_args() {
   compose_files+=(-f "$repo_dir/compose.workdir.yaml")
   run_args+=(-w "$workdir")
+  # Das ki_dev des Launchers geht einer älteren Kopie im venv vor; ein
+  # eigenes src/ki_dev des Arbeitsordners (ki-dev selbst) behält Vorrang.
+  run_args+=(-v "$launcher_package:/opt/ki-dev/ki_dev:ro")
   if [[ -d "$workdir/src" ]]; then
-    run_args+=(-e "PYTHONPATH=$workdir/src")
+    run_args+=(-e "PYTHONPATH=$workdir/src:/opt/ki-dev")
+  else
+    run_args+=(-e "PYTHONPATH=/opt/ki-dev")
   fi
   if [[ "$workdir_readonly" == true ]]; then
     bind_ro "$workdir"

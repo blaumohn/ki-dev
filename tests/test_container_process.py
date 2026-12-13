@@ -1,7 +1,5 @@
 """ki-dev startet Executor und Prüfbefehle über den Launcher (j3vc)."""
 
-from __future__ import annotations
-
 import subprocess
 from pathlib import Path
 from types import SimpleNamespace
@@ -21,6 +19,7 @@ from ki_dev.adapter.executors.contract import (
 )
 from ki_dev.deltas import checkpoint_git_step
 from ki_dev.ops.git.support import _git
+from tests.container_probe import patch_container_run
 
 LAUNCHER = Path("/rt/agent-container")
 
@@ -45,7 +44,7 @@ def calls(monkeypatch):
         seen.append((argv, kwargs))
         return _result()
 
-    monkeypatch.setattr(container_module, "run_cli_turn", run)
+    patch_container_run(monkeypatch, run)
     return seen
 
 
@@ -79,6 +78,7 @@ def test_cli_call_gets_launcher_workdir_and_only_call_env(
     assert kwargs["stdin"] == "auftrag"
     assert kwargs["env"] == {
         "B": "2", "A": "1", "KI_DEV_AGENT_IMAGE": "agent:test",
+        "KI_DEV_AGENT_PACKAGE": str(container_module.PACKAGE_DIR),
     }
     assert "cwd" not in kwargs
 
@@ -131,7 +131,7 @@ def _timed_launcher(monkeypatch, *steps):
         elapsed += duration
         return result
 
-    monkeypatch.setattr(container_module, "run_cli_turn", run)
+    patch_container_run(monkeypatch, run)
     return calls
 
 
@@ -267,7 +267,7 @@ def test_timeout_stops_the_named_container(monkeypatch, tmp_path):
             return _result()
         return _result(TurnStatus.TIMEOUT, error="Zeit")
 
-    monkeypatch.setattr(container_module, "run_cli_turn", run)
+    patch_container_run(monkeypatch, run)
     result = ContainerProcess(LAUNCHER, "agent:test")(
         ["claude"], stdin="", cwd=tmp_path
     )
@@ -287,7 +287,7 @@ def test_interrupt_stops_the_container_and_stays_an_interrupt(
             return _result()
         raise KeyboardInterrupt
 
-    monkeypatch.setattr(container_module, "run_cli_turn", run)
+    patch_container_run(monkeypatch, run)
     with pytest.raises(KeyboardInterrupt):
         ContainerProcess(LAUNCHER, "agent:test")(
             ["claude"], stdin="", cwd=tmp_path
@@ -303,7 +303,7 @@ def test_failed_stop_is_named_in_the_error(monkeypatch, tmp_path):
             return _result(TurnStatus.NONZERO_EXIT, error="docker weg")
         return _result(TurnStatus.TIMEOUT, error="Zeit")
 
-    monkeypatch.setattr(container_module, "run_cli_turn", run)
+    patch_container_run(monkeypatch, run)
     result = ContainerProcess(LAUNCHER, "agent:test")(
         ["claude"], stdin="", cwd=tmp_path
     )

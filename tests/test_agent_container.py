@@ -1052,7 +1052,7 @@ def test_workdir_binds_only_the_worktree_and_guards_git(
         f"{git_dir}/gitdir:{git_dir}/gitdir:ro",
     } <= mounts
     assert not any(item.startswith(f"{main}:") for item in mounts)
-    assert args[args.index("-e") + 1] == "FOO"
+    assert args[args.index("FOO") - 1] == "-e"
     assert args[args.index("--name") + 1] == "lauf-1"
     assert args[-2:] == ["claude", "-p"]
 

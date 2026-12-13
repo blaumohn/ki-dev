@@ -2,19 +2,26 @@
 
 Liegt unter dem Executor: Adapter und Prüfbefehle bauen ihren Aufruf
 wie sonst, nur der Prozessstart setzt den Launcher davor. Der Launcher
-bindet den Worktree ``cwd`` ein.
+bindet den Worktree ``cwd`` und sein eigenes Paket ki_dev ein; vor dem
+ersten Aufruf je ``cwd`` prüft der Prozess, ob der Container den Ordner
+sieht und dieselbe Fassung von ki_dev importiert.
 """
 
 from __future__ import annotations
 
+import json
 import sys
 import time
 from dataclasses import dataclass, field, replace
+from functools import cache
 from pathlib import Path
 from typing import ClassVar
 from uuid import uuid4
 
+from jsonschema import Draft202012Validator
+
 from ki_dev.deltas import HOST_GIT, run_command
+from ki_dev.package_digest import PACKAGE_DIR, package_digest
 from ki_dev.runtime_version import read_runtime
 from ki_dev.xdg_paths import data_home
 
@@ -24,6 +31,19 @@ from .process import DEFAULT_TIMEOUT_S, run_cli_turn
 STOP_TIMEOUT_S = 30.0
 # Unterordner des Git-Verzeichnisses für Dateien eines Aufrufs.
 CALL_FILES = "ki-dev-calls"
+# Setzt der Prozess für den Launcher selbst; nicht in den Container.
+LAUNCHER_VARIABLES = ("KI_DEV_AGENT_IMAGE", "KI_DEV_AGENT_PACKAGE")
+# Meldet Pfad und Prüfsumme des ki_dev, das der Container importiert.
+PACKAGE_PROBE = ("python", "-m", "ki_dev.package_digest")
+_PACKAGE_REPORT = Draft202012Validator({
+    "type": "object",
+    "required": ["path", "sha256"],
+    "additionalProperties": False,
+    "properties": {
+        "path": {"type": "string", "minLength": 1},
+        "sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+    },
+})
 
 
 def default_launcher() -> Path:
@@ -67,6 +87,9 @@ class ContainerProcess:
     _visibility: dict[Path, TurnResult | None] = field(
         default_factory=dict, init=False, compare=False, repr=False
     )
+    _package: dict[Path, TurnResult | None] = field(
+        default_factory=dict, init=False, compare=False, repr=False
+    )
 
     def __call__(
         self,
@@ -81,20 +104,35 @@ class ContainerProcess:
             raise ValueError("Lauf im Container braucht ein workdir")
         cwd = cwd.resolve()
         start = time.monotonic()
-        if cwd not in self._visibility:
-            problem = self._check_workdir(cwd, timeout_s, env or {})
-            if problem is not None:
-                return problem
-        problem = self._visibility[cwd]
+        problem = self._check_start(cwd, timeout_s, start, env or {})
         if problem is not None:
             return problem
         remaining = timeout_s - (time.monotonic() - start)
         if remaining <= 0:
-            return TurnResult(
-                TurnStatus.TIMEOUT, None, "", "", (), timeout_s,
-                "Sichtbarkeitsprüfung hat die Zeitgrenze verbraucht",
-            )
+            return _deadline_spent(timeout_s)
         return self._run(argv, stdin, remaining, cwd, env or {})
+
+    def _check_start(
+        self, cwd: Path, timeout_s: float, start: float,
+        env: dict[str, str],
+    ) -> TurnResult | None:
+        """Sichtbarkeit, dann Fassung von ki_dev; beide teilen die
+        Zeitgrenze des Aufrufs. Eindeutige Ergebnisse gelten je
+        ``cwd``."""
+        if cwd not in self._visibility:
+            problem = self._check_workdir(cwd, timeout_s, env)
+            if problem is not None:
+                return problem
+        if self._visibility[cwd] is not None:
+            return self._visibility[cwd]
+        if cwd not in self._package:
+            remaining = timeout_s - (time.monotonic() - start)
+            if remaining <= 0:
+                return _deadline_spent(timeout_s)
+            problem = self._check_package(cwd, remaining, env)
+            if problem is not None:
+                return problem
+        return self._package[cwd]
 
     def _check_workdir(
         self, cwd: Path, timeout_s: float, env: dict[str, str]
@@ -140,13 +178,56 @@ class ContainerProcess:
             self._visibility[cwd] = result
         return result
 
+    def _check_package(
+        self, cwd: Path, timeout_s: float, env: dict[str, str]
+    ) -> TurnResult | None:
+        """Nimmt das ki_dev im Container an, wenn es dieselbe Prüfsumme
+        hat wie das des Prozesses.
+
+        Ein Arbeitsordner mit eigenem ``src/ki_dev`` (ki-dev selbst)
+        gilt ohne Aufruf: Dort zählt sein Stand, und ein älterer kennt
+        das Prüfmodul nicht.
+        """
+        if (cwd / "src/ki_dev").is_dir():
+            self._package[cwd] = None
+            return None
+        result = self._run(
+            list(PACKAGE_PROBE), "", timeout_s, cwd, env
+        )
+        if result.status in (
+            TurnStatus.TIMEOUT, TurnStatus.START_ERROR
+        ):
+            return result
+        report = _package_report(result)
+        if report is not None and report["sha256"] == _own_digest():
+            self._package[cwd] = None
+            return None
+        detail = (
+            f"Paket im Container: {report['path']}"
+            if report is not None
+            else "Prüfmodul ki_dev.package_digest fehlt oder liefert "
+            f"keine gültige Ausgabe (Exitcode {result.exit_code})"
+        )
+        problem = replace(
+            result, status=TurnStatus.START_ERROR,
+            error=(
+                "ki-dev im Container weicht von der Fassung des Laufs "
+                f"ab; {detail}"
+            ),
+        )
+        self._package[cwd] = problem
+        return problem
+
     def _run(
         self, argv: list[str], stdin: str, timeout_s: float,
         cwd: Path, env: dict[str, str],
     ) -> TurnResult:
         name = f"ki-dev-{uuid4().hex[:12]}"
         command = self._command(argv, cwd, name, env)
-        launcher_env = {**env, "KI_DEV_AGENT_IMAGE": self.image}
+        launcher_env = {
+            **env, "KI_DEV_AGENT_IMAGE": self.image,
+            "KI_DEV_AGENT_PACKAGE": str(PACKAGE_DIR),
+        }
         try:
             result = run_cli_turn(
                 command, stdin=stdin, timeout_s=timeout_s,
@@ -201,7 +282,7 @@ class ContainerProcess:
         forwarded = [
             argument
             for variable in sorted(env)
-            if variable != "KI_DEV_AGENT_IMAGE"
+            if variable not in LAUNCHER_VARIABLES
             for argument in ("--env", variable)
         ]
         return [
@@ -234,3 +315,30 @@ class ContainerProcess:
         if result.status is TurnStatus.OK:
             return None
         return f"Container {name} nicht entfernt: {result.error}"
+
+
+def _deadline_spent(timeout_s: float) -> TurnResult:
+    return TurnResult(
+        TurnStatus.TIMEOUT, None, "", "", (), timeout_s,
+        "Startprüfungen haben die Zeitgrenze verbraucht",
+    )
+
+
+def _package_report(result: TurnResult) -> dict[str, str] | None:
+    """Ausgabe der Paketprüfung; ``None`` bei Fehlschlag oder ungültiger
+    Ausgabe, die beide als Abweichung gelten."""
+    if result.status is not TurnStatus.OK:
+        return None
+    try:
+        report = json.loads(result.stdout)
+    except ValueError:
+        return None
+    if not _PACKAGE_REPORT.is_valid(report):
+        return None
+    return report
+
+
+@cache
+def _own_digest() -> str:
+    """Prüfsumme des ki_dev, das dieser Prozess geladen hat."""
+    return package_digest(PACKAGE_DIR)

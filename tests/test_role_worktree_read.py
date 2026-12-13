@@ -5,12 +5,12 @@ from dataclasses import replace
 import pytest
 
 from ki_dev.adapter.executors import ContainerProcess
-from ki_dev.adapter.executors import container as container_module
 from ki_dev.adapter.executors.contract import Access
 from ki_dev.flow.model import parse_flow, read_raw
 from ki_dev.run_store import RunStore
 from ki_dev.runner.dispatch import Dispatch
 from ki_dev.runner.handoff import Handoff
+from tests.container_probe import patch_container_run
 from tests.executor_specs import LOCAL
 from tests.test_agent_container import _worktree
 from tests.test_agent_container import sandbox as sandbox
@@ -51,7 +51,7 @@ def test_dispatch_mounts_each_role_with_effective_access(
         sandbox.run(*argv[1:])
         return _result()
 
-    monkeypatch.setattr(container_module, "run_cli_turn", launch)
+    patch_container_run(monkeypatch, launch)
     process = ContainerProcess(
         sandbox.repo / "scripts/agent-container", "agent:test"
     )

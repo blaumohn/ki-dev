@@ -18,6 +18,7 @@ from ki_dev.runner.profile import (
     _validate,
     profile_schema,
 )
+from tests.container_probe import patch_container_run
 from tests.test_agent_container import (
     Sandbox,
     compose_files,
@@ -104,7 +105,7 @@ def recorded(monkeypatch):
         seen.append(argv)
         return _result(stdout="bestanden")
 
-    monkeypatch.setattr(container_module, "run_cli_turn", run)
+    patch_container_run(monkeypatch, run)
     return seen
 
 
@@ -353,9 +354,11 @@ def _worktree(tmp_path):
 
 
 def test_real_launcher_brings_mount_file_into_compose(
-    sandbox, host_launcher, tmp_path
+    sandbox, host_launcher, tmp_path, monkeypatch
 ):
     bau = _worktree(tmp_path)
+    # Das nachgestellte docker gibt nichts aus; die Paketprüfung nicht.
+    patch_container_run(monkeypatch, container_module.run_cli_turn)
     process = ContainerProcess(host_launcher, "x:1", mounts=("devkit",))
     result = process(["true"], stdin="", cwd=bau)
     assert result.error is None, result.stderr
