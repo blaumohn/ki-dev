@@ -80,77 +80,84 @@ def _relation(target: Mapping) -> dict:
     return _object({"art": {"enum": list(RELATIONS)}, "ziel": target})
 
 
-def _statement(relation_target: Mapping) -> dict:
+def _statement(
+    relation_target: Mapping, stellen: Mapping, kontext: Mapping
+) -> dict:
     return {
         "text": _TEXT,
         "art": {"enum": list(KINDS)},
         "urheber": {"enum": list(AUTHORS)},
         "selbstzitat": {"type": "boolean"},
-        "stellen": _PLACES,
-        "kontext": _CONTEXT,
+        "stellen": stellen,
+        "kontext": kontext,
         "bezug": {"type": "array", "items": _relation(relation_target)},
     }
 
 
-_CHANGES = {
-    "type": "object",
-    "additionalProperties": False,
-    "minProperties": 1,
-    "properties": {
-        name: _statement(_TARGET)[name] for name in CHANGEABLE
-    },
-}
-_OPERATIONS = {
-    "neu": {
-        "schluessel": _KEY,
-        "aussage": _object(_statement(_TARGET)),
-    },
-    "aendern": {
-        "ziel": _TARGET,
-        "felder": _CHANGES,
-        "stellen": _PLACES,
-        "kontext": _CONTEXT,
-    },
-    "bezug": {
-        "quelle": _TARGET,
-        "art": {"enum": list(RELATIONS)},
-        "ziel": _TARGET,
-    },
-    "bereits_enthalten": {"ziel": _TARGET, "nachweis": _PLACES},
-    "kein_inhalt": {"stellen": _PLACES, "grund": _TEXT},
-}
-# if/then je op statt oneOf: so nennt ein Fehler das betroffene Feld.
-_OPERATION = {
-    "type": "object",
-    "required": ["op"],
-    "properties": {"op": {"enum": list(_OPERATIONS)}},
-    "allOf": [
-        {
-            "if": {
-                "properties": {"op": {"const": op}},
-                "required": ["op"],
-            },
-            "then": _object({"op": {"const": op}} | fields),
-        }
-        for op, fields in _OPERATIONS.items()
-    ],
-}
-DELTA_SCHEMA = _object(
-    {
-        "nachricht": _ID,
-        "operationen": {
-            "type": "array",
-            "items": _OPERATION,
-            "minItems": 1,
-        },
+def delta_schema(stellen: Mapping, kontext: Mapping) -> dict:
+    """Delta mit ``stellen`` für neue Stellen und ``kontext`` für
+    kontext; die Antwortform (``answer_contract``) setzt dort
+    Einheitsnummern ein."""
+    statement = _statement(_TARGET, stellen, kontext)
+    changes = {
+        "type": "object",
+        "additionalProperties": False,
+        "minProperties": 1,
+        "properties": {name: statement[name] for name in CHANGEABLE},
     }
-)
+    operations = {
+        "neu": {"schluessel": _KEY, "aussage": _object(statement)},
+        "aendern": {
+            "ziel": _TARGET,
+            "felder": changes,
+            "stellen": stellen,
+            "kontext": kontext,
+        },
+        "bezug": {
+            "quelle": _TARGET,
+            "art": {"enum": list(RELATIONS)},
+            "ziel": _TARGET,
+        },
+        "bereits_enthalten": {"ziel": _TARGET, "nachweis": stellen},
+        "kein_inhalt": {"stellen": stellen, "grund": _TEXT},
+    }
+    # if/then je op statt oneOf: so nennt ein Fehler das betroffene
+    # Feld.
+    operation = {
+        "type": "object",
+        "required": ["op"],
+        "properties": {"op": {"enum": list(operations)}},
+        "allOf": [
+            {
+                "if": {
+                    "properties": {"op": {"const": op}},
+                    "required": ["op"],
+                },
+                "then": _object({"op": {"const": op}} | fields),
+            }
+            for op, fields in operations.items()
+        ],
+    }
+    return _object(
+        {
+            "nachricht": _ID,
+            "operationen": {
+                "type": "array",
+                "items": operation,
+                "minItems": 1,
+            },
+        }
+    )
+
+
+DELTA_SCHEMA = delta_schema(_PLACES, _CONTEXT)
 STAND_SCHEMA = _object(
     {
         "aussagen": {
             "type": "array",
             "items": _object(
-                {"id": _STATEMENT_ID} | _statement(_STATEMENT_ID)
+                {"id": _STATEMENT_ID}
+                | _statement(_STATEMENT_ID, _PLACES, _CONTEXT)
             ),
         }
     }

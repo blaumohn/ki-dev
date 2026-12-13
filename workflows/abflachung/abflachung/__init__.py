@@ -2,7 +2,9 @@
 
 ``build_inventory`` liest einen Snapshot und schreibt den Bestand,
 ``split_segments`` liest den Bestand und schreibt Abschnitte und
-Bericht. ``build_state`` prüft und wendet die Deltas an und schreibt
+Bericht. ``build_units`` zerlegt jede Nachricht in nummerierte
+Einheiten und schreibt je Menschnachricht eine Paketdatei.
+``build_state`` prüft und wendet die Deltas an und schreibt
 ``stand.json`` und ``stand.md``. Alle schreiben erst nach voller
 Prüfung; ein verletzter Vertrag ergibt ``invalid`` mit einer Meldung
 aus Dateiname, Zeile, Feldpfad oder Kennung, nie mit Nachrichtentext.
@@ -29,14 +31,19 @@ from .contract import (
     check,
     check_lines,
 )
+from .package_text import PACKAGE_NAME, package_name, package_text
 from .render import render_stand
-from .segments import build_segments, check_unique_ids
+from .segments import build_segments, check_coverage, check_unique_ids
 from .state_contract import STAND, STATE_PARAMS
+from .units import agent_units, previous_agent, units
+from .units_contract import PACKAGE_POSITION, UNIT
 
 DATA = "daten"
 MESSAGES = "nachrichten.jsonl"
 SEGMENTS = "abschnitte.jsonl"
 REPORT_FILE = "bericht.json"
+UNITS = "einheiten.jsonl"
+PACKAGES = "pakete"
 STAND_FILE = "stand.json"
 STAND_TEXT = "stand.md"
 
@@ -73,6 +80,89 @@ def split_segments(ctx):
         json.dumps(report, ensure_ascii=False, indent=2) + "\n",
     )
     return "segmented"
+
+
+def build_units(ctx):
+    """Einheiten aller Nachrichten und je Menschnachricht eine
+    Paketdatei; die Paketdateien entstehen aus den Einheiten."""
+    try:
+        messages = _read_jsonl(ctx.workdir / DATA / MESSAGES)
+        check_lines(MESSAGE, messages, MESSAGES)
+        check_lines(PACKAGE_POSITION, messages, MESSAGES)
+        check_unique_ids(messages, MESSAGES)
+        segments = _read_jsonl(ctx.workdir / DATA / SEGMENTS)
+        check_lines(SEGMENT, segments, SEGMENTS)
+        records = _unit_records(messages, segments)
+        check_lines(UNIT, records, UNITS)
+    except ContractError as exc:
+        return _invalid(str(exc))
+    packages = _packages(messages, records)
+    _write(ctx.workdir / DATA / UNITS, _jsonl(records))
+    directory = ctx.workdir / DATA / PACKAGES
+    for name, text in packages:
+        _write(directory / name, text)
+    _remove_stale_packages(directory, {name for name, _ in packages})
+    return "unitized"
+
+
+def _remove_stale_packages(directory: Path, current: set[str]) -> None:
+    """Paketdateien früherer Läufe entfernen, die nicht mehr zum
+    Bestand gehören; andere Dateien bleiben unberührt."""
+    if not directory.is_dir():
+        return
+    for path in directory.iterdir():
+        if (
+            PACKAGE_NAME.fullmatch(path.name)
+            and path.name not in current
+        ):
+            path.unlink()
+
+
+def _unit_records(messages: list, segments: list) -> list[dict]:
+    """Zeilen von ``einheiten.jsonl`` in Positionsfolge; die
+    Abschnitte einer Menschnachricht müssen sie lückenlos überdecken."""
+    records = []
+    for message in sorted(messages, key=lambda m: m["position"]):
+        if message["rolle"] == "user":
+            own = [
+                s
+                for s in segments
+                if s["nachricht"] == message["kennung"]
+            ]
+            check_coverage(own, message)
+            found = units(message["text"], own)
+        else:
+            found = agent_units(message["text"])
+        records += [
+            {"nachricht": message["kennung"]} | u for u in found
+        ]
+    return records
+
+
+def _packages(messages: list, records: list) -> list[tuple[str, str]]:
+    """Name und Text der Paketdatei je Menschnachricht."""
+    by_message: dict[str, list] = {}
+    for record in records:
+        by_message.setdefault(record["nachricht"], []).append(record)
+    packages = []
+    for message in messages:
+        if message["rolle"] != "user":
+            continue
+        previous = previous_agent(messages, message)
+        packages.append(
+            (
+                package_name(message),
+                package_text(
+                    message,
+                    by_message.get(message["kennung"], []),
+                    previous,
+                    []
+                    if previous is None
+                    else by_message.get(previous["kennung"], []),
+                ),
+            )
+        )
+    return packages
 
 
 def build_state(ctx):

@@ -6,6 +6,9 @@
 # Rollen. segments teilt jede Menschnachricht lückenlos in Abschnitte
 # (eigen, fremdprosa, technik, unklar) und schreibt
 # daten/abschnitte.jsonl und daten/bericht.json (nur Zählungen).
+# units zerlegt jede Nachricht in nummerierte Einheiten (Satz,
+# Listenpunkt, Zeile; nie über eine Abschnittsgrenze) und schreibt
+# daten/einheiten.jsonl und je Menschnachricht daten/pakete/NNNNNN.md.
 # state (urq.14) prüft die Deltas unter results/accepted je gegen den
 # Stand davor, wendet sie an und schreibt daten/stand.json und
 # daten/stand.md; maßgeblich bleiben die Deltadateien.
@@ -21,8 +24,8 @@ final = ["finished", "rejected"]
 
 [vocabulary]
 kinds = ["machine", "final"]
-events = ["inventoried", "segmented", "applied", "invalid"]
-operations = ["inventory", "segments", "state"]
+events = ["inventoried", "segmented", "unitized", "applied", "invalid"]
+operations = ["inventory", "segments", "units", "state"]
 
 [op.inventory]
 do = "build_inventory"
@@ -37,6 +40,12 @@ input = []
 output = {}
 events = ["segmented", "invalid"]
 params = { min_words = 18, shingle_words = 6, gap_words = 10, quote_min_words = 3 }
+
+[op.units]
+do = "build_units"
+input = []
+output = {}
+events = ["unitized", "invalid"]
 
 [op.state]
 do = "build_state"
@@ -54,6 +63,11 @@ operation = [{ do = "inventory" }]
 id = "segments"
 kind = "machine"
 operation = [{ do = "segments" }]
+
+[[state]]
+id = "units"
+kind = "machine"
+operation = [{ do = "units" }]
 
 [[state]]
 id = "state"
@@ -81,10 +95,20 @@ target = "rejected"
 [[transition]]
 source = "segments"
 event = "segmented"
-target = "state"
+target = "units"
 
 [[transition]]
 source = "segments"
+event = "invalid"
+target = "rejected"
+
+[[transition]]
+source = "units"
+event = "unitized"
+target = "state"
+
+[[transition]]
+source = "units"
 event = "invalid"
 target = "rejected"
 

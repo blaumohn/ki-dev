@@ -28,6 +28,7 @@ from tests.abflachung_fixtures import (
     new,
     ops,
     place,
+    read_jsonl,
     write_deltas,
     write_snapshot,
 )
@@ -209,6 +210,29 @@ def test_real_run_applies_two_deltas_and_reaches_finished(
     ]
     assert f"{PREFIX}#2:0-{len(AGENT)}" in (
         real / "daten" / "stand.md"
+    ).read_text("utf-8")
+    artifacts = tmp_path / "runs" / "abflachung" / "artifacts"
+    assert {"event": "unitized"} in [
+        json.loads(path.read_text("utf-8"))["result"]
+        for path in artifacts.glob("op-*.json")
+    ]
+    units = [
+        (unit["nachricht"], unit["nr"], unit["klasse"])
+        for unit in read_jsonl(real / "daten" / "einheiten.jsonl")
+    ]
+    assert units == [
+        (f"{PREFIX}#1", 1, "eigen"),
+        (f"{PREFIX}#2", 1, "agent"),
+        (f"{PREFIX}#2", 2, "agent"),
+        (f"{PREFIX}#3", 1, "eigen"),
+    ]
+    packages = real / "daten" / "pakete"
+    assert sorted(path.name for path in packages.iterdir()) == [
+        "000001.md",
+        "000003.md",
+    ]
+    assert f"\nE1 [eigen] {answer}\n" in (
+        packages / "000003.md"
     ).read_text("utf-8")
 
 
