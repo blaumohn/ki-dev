@@ -13,7 +13,7 @@ from ki_dev.flow.package import import_ops
 from ki_dev.handoff.package import PackageOps, load_package_ops
 from ki_dev.handoff.package_functions import module_location
 from ki_dev.handoff_limit import check_base_length
-from ki_dev.ops.checks.preflight_config import CommandSpec
+from ki_dev.ops.checks.preflight_config import CONFIG_TABLE, CommandSpec
 from ki_dev.ops.context.bead_input import (
     BeadInput,
     BeadInputInvalidError,
@@ -28,9 +28,19 @@ from ki_dev.ops.context.blocks import (
 )
 from ki_dev.ops.context.criteria_checks import criteria_without_checks
 from ki_dev.ops.context.turn_input import TurnInput
+from ki_dev.runner.start_checks import CheckSource
 from ki_dev.runner.turns import Plug, bind_turns, render_turn
 
 PLUG = Plug(FIELDS, BLOCKS)
+MISSING_RECHECK = "Ablauf nutzt checks.recheck, Profil ohne [recheck]"
+PROFILE_REMEDY = (
+    "Das Profil gilt ab Start: Eintrag im Profil ergänzen und einen "
+    "neuen Lauf starten, oder das Kriterium anpassen"
+)
+PYPROJECT_REMEDY = (
+    f"Eintrag in [{CONFIG_TABLE}.checks] ergänzen oder das Kriterium "
+    "anpassen, dann resume"
+)
 
 
 def bind_flow(flow: Flow) -> None:
@@ -90,12 +100,14 @@ def require_valid(
     state: str,
     checks: Sequence[CommandSpec] | None = None,
     missing_recheck: bool = False,
+    source: CheckSource | None = None,
 ) -> None:
     """Formal unvollständige Beads lehnt jede erste Übergabe ab: der
     Ablauf nennt am Zustand die Bead-Felder (``require``), der
     Baustein ``criteria`` verlangt zerlegbare Abnahmekriterien.
     Mit ``checks`` (``None``: nicht prüfen) braucht zudem jeder
-    Befehl in den Kriterien einen passenden Prüfeintrag."""
+    Befehl in den Kriterien einen passenden Prüfeintrag. Befunde zu
+    Prüfeinträgen schließt genau ein Ausweg nach ihrer ``source``."""
     operation = _turn_operation(flow, state)
     problems = validate_bead_input(
         issue,
@@ -105,15 +117,23 @@ def require_valid(
     )
     if not problems and flow.criteria_markers:
         problems = criteria_form(issue, flow.criteria_markers)
+    uncovered: tuple[str, ...] = ()
     if not problems and checks is not None:
-        problems = criteria_without_checks(issue, checks)
+        uncovered = problems = criteria_without_checks(issue, checks)
     if missing_recheck:
-        problems = (
-            *problems,
-            "Ablauf nutzt checks.recheck, Profil ohne [recheck]",
-        )
+        problems = (*problems, MISSING_RECHECK)
+    if uncovered or missing_recheck:
+        problems = (*problems, _remedy(missing_recheck, source))
     if problems:
         raise BeadInputInvalidError(problems)
+
+
+def _remedy(missing_recheck: bool, source: CheckSource | None) -> str:
+    """Ausweg für fehlende Prüfeinträge: Profil und ``[recheck]``
+    gelten ab Start, die Projekttabelle liest resume neu."""
+    if missing_recheck or source != "pyproject":
+        return PROFILE_REMEDY
+    return PYPROJECT_REMEDY
 
 
 def hand_over(

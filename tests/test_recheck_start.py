@@ -7,6 +7,7 @@ from dataclasses import replace
 
 from ki_dev.flow.binding import Binding
 from ki_dev.flow.model import Operation, load_flow, parse_flow
+from ki_dev.handoff.turn import MISSING_RECHECK, PROFILE_REMEDY
 from ki_dev.ops.checks.recheck import recheck_spec
 from ki_dev.runner import cli
 from tests import test_runner_cli_package as base
@@ -40,7 +41,7 @@ def _invoke(tmp_path, flow, *args):
     )
 
 
-def test_missing_table_stops_before_agent_and_resume_skips_check(
+def test_missing_table_stops_before_agent_and_resume_stops_again(
     tmp_path,
     project,
     monkeypatch,
@@ -64,8 +65,19 @@ def test_missing_table_stops_before_agent_and_resume_skips_check(
     assert "checks.recheck" in document["reason"]
     assert "[recheck]" in document["reason"]
     assert not calls
+    for reason in (document["reason"], _resumed(tmp_path, flow)):
+        assert reason.endswith(
+            f"{MISSING_RECHECK}; {PROFILE_REMEDY}"
+        ), reason
+    assert not calls
+
+
+def _resumed(tmp_path, flow):
     result = _invoke(tmp_path, flow, "resume", "r1")
-    assert calls, (result.output, result.exception)
+    assert result.exit_code == 2, (result.output, result.exception)
+    document = json.loads(result.stdout)
+    assert document["status"] == "stopped"
+    return document["reason"]
 
 
 def test_valid_table_allows_start(tmp_path, project, monkeypatch):
@@ -133,6 +145,7 @@ def test_missing_check_entry_and_recheck_are_both_reported(
     assert "sh -n missing.sh" in document["reason"]
     assert "checks.recheck" in document["reason"]
     assert "[recheck]" in document["reason"]
+    assert document["reason"].count(PROFILE_REMEDY) == 1
     assert not calls
 
 

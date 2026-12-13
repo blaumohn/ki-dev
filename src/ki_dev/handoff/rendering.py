@@ -25,6 +25,7 @@ from ki_dev.ops.context.guidelines import GuidelineSection
 from ki_dev.ops.context.named_files import named_file_thresholds
 from ki_dev.ops.context.source_refs import ResolveSources
 from ki_dev.ops.context.turn_input import MissingTurnData, TurnInput
+from ki_dev.runner.start_checks import CheckSource
 
 Guidelines = Callable[[Turn, BeadInput], Sequence[GuidelineSection]]
 """Leitlinien des gerenderten Turns (Zustand oder Kante) für den
@@ -64,6 +65,7 @@ class Rendering:
     subject: TurnInput | None = None
     criteria_checks: Sequence[CommandSpec] | None = None
     missing_recheck: bool = False
+    check_source: CheckSource | None = None
     checks: CheckList | PreflightConfigError | None = None
     flow_limits: Mapping[str, object] = field(default_factory=dict)
 
@@ -110,7 +112,7 @@ class Rendering:
         if handoff_operation(self.flow, state) is not None:
             require_valid(
                 issue, self.flow, state, self.criteria_checks,
-                self.missing_recheck,
+                self.missing_recheck, self.check_source,
             )
             self.criteria_checks = None  # nur die erste Übergabe
             self.missing_recheck = False

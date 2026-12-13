@@ -98,7 +98,7 @@ from ki_dev.runner.resume import (
     run_flow_limits,
     snapshot,
 )
-from ki_dev.runner.start_checks import criteria_checks, missing_recheck
+from ki_dev.runner.start_checks import first_handoff_checks
 from ki_dev.runner.start_manifest import start_manifest
 from ki_dev.runner.status_wait import WAIT, wait_until_released
 from ki_dev.runner.worktree_base import WorktreeBase
@@ -288,10 +288,9 @@ def _runner(
     skip: Mapping[str, str] | None = None, vet: bool = True,
     rejected: InputRejections | None = None,
 ) -> tuple[PackageRunner, Rendering]:
-    """Gemeinsame Zusammenstellung für Start und Fortsetzung; die
-    Fortsetzung übergibt ``vet=False``: nur der Start prüft Eingaben
-    und die Befehle der Kriterien. ``image`` ist der festgehaltene
-    Tag des Laufs, ohne Container-Tabelle ``None``."""
+    """Zusammenstellung für Start und Fortsetzung; nur ``vet`` (Start)
+    prüft Quellen und Programme, die Kriterien die erste Übergabe.
+    ``image``: festgehaltener Tag, ohne Container-Tabelle ``None``."""
     preflight = PreflightRequest(dict(extra or {}), dict(skip or {}))
     process = container_process(profile.container, image)
     call = Call(
@@ -311,17 +310,18 @@ def _runner(
         )
     call = replace(call, finalizer=_finalizer(profile.finalization))
     package = Package.create(flow, ops, call, params=profile.params)
+    gate = first_handoff_checks(
+        flow, store.run_dir, lambda: resolve_checks().config.checks,
+        profile_checks=call.checks is not None, recheck=call.recheck,
+        operations=(PREFLIGHT, RECHECK),
+        errors=(PreflightConfigMissing, PreflightConfigError),
+    )
     rendering = Rendering(
         partial(read_issue, issue.id, Path.cwd()), flow, ops,
         guideline_choice(flow, issue),
         load_base_max_chars(Path.cwd()),
-        criteria_checks=criteria_checks(
-            flow, lambda: resolve_checks().config.checks,
-            operation=PREFLIGHT, missing=PreflightConfigMissing,
-            invalid=PreflightConfigError,
-        ) if vet else None,
-        missing_recheck=missing_recheck(flow, call.recheck, RECHECK)
-        if vet else False,
+        criteria_checks=gate.criteria_checks,
+        missing_recheck=gate.missing_recheck, check_source=gate.source,
         checks=handoff_checks(flow, resolve_checks, preflight),
         resolve_sources=source_resolver(Path.cwd(), transcripts_dir()),
     )

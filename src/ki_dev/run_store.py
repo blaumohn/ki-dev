@@ -16,6 +16,7 @@ from typing import IO, cast
 from jsonschema import Draft202012Validator
 
 RECORD_FILE = "record.json"
+TURN_HANDOFFS = Path("handoffs", "turns")
 REJECTED_ANSWER_LIMIT = 20_000
 # Von ki-dev angelegte Sitzung einer Rolle (sessions/<rolle>.json).
 _SESSION = Draft202012Validator(
@@ -104,7 +105,7 @@ class RunStore:
             if (not name or Path(name).name != name
                     or name in {".", ".."}):
                 raise RunStoreError("ungültiger Übergabebezug")
-        directory = self.run_dir / "handoffs" / "turns"
+        directory = self.run_dir / TURN_HANDOFFS
         stem = f"{operation_id}-{role_name}"
         encoded = text.encode("utf-8")
         number = 1

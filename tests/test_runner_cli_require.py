@@ -7,6 +7,7 @@ import pytest
 from typer.testing import CliRunner
 
 from ki_dev.flow.model import load_flow
+from ki_dev.handoff.turn import PROFILE_REMEDY, PYPROJECT_REMEDY
 from ki_dev.ops.context.bead_input import BeadInput
 from ki_dev.runner import cli
 from tests.test_investigate_flow import project as project
@@ -37,11 +38,17 @@ def _start(tmp_path, path, flow="investigate"):
     )
 
 
+def _remedies(reason):
+    remedies = (PROFILE_REMEDY, PYPROJECT_REMEDY)
+    return [text for text in remedies if text in reason]
+
+
 def _assert_rejected(result):
     assert result.exit_code == 2, result.output
     document = json.loads(result.stdout)
     assert document["status"] == "stopped"
     assert "source_refs" in document["reason"]
+    assert not _remedies(document["reason"])
 
 
 def test_start_and_resume_without_source_refs_exit_2(
@@ -68,6 +75,7 @@ def test_criteria_without_error_marker_exit_2(
     document = json.loads(result.stdout)
     assert document["status"] == "stopped"
     assert "kein Kriterium mit [error]" in document["reason"]
+    assert not _remedies(document["reason"])
     assert not calls
 
 

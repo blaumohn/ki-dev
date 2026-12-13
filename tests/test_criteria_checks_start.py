@@ -8,16 +8,19 @@ import pytest
 from typer.testing import CliRunner
 
 from ki_dev.flow.model import load_flow
+from ki_dev.handoff.turn import PROFILE_REMEDY, PYPROJECT_REMEDY
 from ki_dev.ops.context.bead_input import BeadInput
 from ki_dev.ops.git.finalizer import StaticFinalizer
+from ki_dev.run_store import RunStore
 from ki_dev.runner import cli
+from ki_dev.runner.start_checks import turn_handoff_written
 from tests import test_runner_cli_package as base
 from tests.guideline_fixtures import (
     REPO,
     SOURCES,
     write_guideline_config,
 )
-from tests.handoff_fixtures import _preflight_project
+from tests.handoff_fixtures import _command, _preflight_project
 from tests.test_runner_cli_package import invoke, profile, writing_mock
 
 runner = CliRunner()
@@ -92,19 +95,92 @@ def test_each_missing_command_is_named(tmp_path, project, monkeypatch):
     assert findings == [
         "Kriterium 1: `sh -n a.sh` ohne [[tests]]-Eintrag",
         "Kriterium 1: `sh -n b.sh` ohne [[tests]]-Eintrag",
+        PROFILE_REMEDY,
     ]
 
 
-def test_resume_does_not_recheck_criteria(
+def _findings(document):
+    return document["reason"].removeprefix(
+        "BeadInputInvalidError: "
+    ).split("; ")
+
+
+def test_resume_after_rejected_start_rechecks_criteria(
     tmp_path, project, monkeypatch
 ):
     calls = writing_mock(monkeypatch)
     _issue(monkeypatch, "`sh -n x.sh` ist grün", NO_ERROR)
-    document = json.loads(_start(tmp_path, project).stdout)
+    expected = [
+        "Kriterium 1: `sh -n x.sh` ohne [[tests]]-Eintrag",
+        PROFILE_REMEDY,
+    ]
+    started = json.loads(_start(tmp_path, project).stdout)
+    assert _findings(started) == expected
+    result = invoke(tmp_path, "resume", "r1")
+    assert result.exit_code == 2, result.output
+    document = json.loads(result.stdout)
     assert document["status"] == "stopped"
+    assert _findings(document) == expected
     assert not calls
+
+
+def test_resume_calls_agent_once_criterion_has_no_command(
+    tmp_path, project, monkeypatch
+):
+    calls = writing_mock(monkeypatch)
+    _issue(monkeypatch, "`sh -n x.sh` ist grün", NO_ERROR)
+    assert json.loads(_start(tmp_path, project).stdout)["status"] == (
+        "stopped"
+    )
+    _issue(monkeypatch, "Skript ist geprüft", NO_ERROR)
     result = invoke(tmp_path, "resume", "r1")
     assert calls, result.output
+
+
+def test_resume_after_written_handoff_skips_criteria_check(
+    tmp_path, project, monkeypatch
+):
+    calls = writing_mock(monkeypatch)
+    _issue(monkeypatch, "Ergebnis liegt vor", NO_ERROR)
+    path = profile(tmp_path, project, bound=1)
+    invoke(tmp_path, "start", "x-1", "--profile", str(path),
+           "--run-id", "r1")
+    assert len(calls) == 1
+    run_dir = RunStore(tmp_path / "runs", "r1").run_dir
+    assert turn_handoff_written(run_dir)
+    _issue(monkeypatch, "`sh -n x.sh` ist grün", NO_ERROR)
+    path.write_text(path.read_text().replace(
+        "max_agent_calls = 1", "max_agent_calls = 6"
+    ))
+    result = invoke(tmp_path, "resume", "r1", "--profile", str(path))
+    assert len(calls) > 1, result.output
+
+
+def test_resume_with_changed_profile_tests_is_rejected(
+    tmp_path, project, monkeypatch
+):
+    calls = writing_mock(monkeypatch)
+    _issue(monkeypatch, "`sh -n x.sh` ist grün", NO_ERROR)
+    _start(tmp_path, project)
+    record = RunStore(tmp_path / "runs", "r1").record_path
+    before = record.read_bytes()
+    path = tmp_path / "profile.toml"
+    path.write_text(
+        path.read_text()
+        + '[[tests]]\nname="x"\nargv=["sh", "-n", "x.sh"]\n'
+    )
+    result = invoke(tmp_path, "resume", "r1", "--profile", str(path))
+    assert result.exit_code == 2, result.output
+    assert "tests: anderer Lauf" in result.output
+    assert record.read_bytes() == before
+    assert not calls
+
+
+def test_turn_handoff_written_after_first_handoff(tmp_path):
+    store = RunStore(tmp_path / "runs", "r1")
+    assert not turn_handoff_written(store.run_dir)
+    store.write_turn_handoff("implement", "worker", "Übergabe")
+    assert turn_handoff_written(store.run_dir)
 
 
 def test_investigate_start_without_tests_calls_agent(
@@ -160,6 +236,33 @@ def test_missing_project_table_stops_before_first_agent_call(
     assert not calls
 
 
+def test_pyproject_entries_name_resume_remedy(
+    tmp_path, project, monkeypatch
+):
+    calls = writing_mock(monkeypatch)
+    command = f"{sys.executable} -c print(2)"
+    _issue(monkeypatch, f"`{command}` ist grün", NO_ERROR)
+    path = _without_profile_tests(tmp_path, project)
+    started = json.loads(invoke(
+        tmp_path, "start", "x-1", "--profile", str(path),
+        "--run-id", "r5",
+    ).stdout)
+    assert _findings(started) == [
+        f"Kriterium 1: `{command}` ohne [[tests]]-Eintrag",
+        PYPROJECT_REMEDY,
+    ]
+    resumed = invoke(tmp_path, "resume", "r5")
+    assert resumed.exit_code == 2, resumed.output
+    assert _findings(json.loads(resumed.stdout)) == _findings(started)
+    assert not calls
+    pyproject = project / "pyproject.toml"
+    pyproject.write_text(pyproject.read_text().replace(
+        "checks = [", f"checks = [{_command('zwei', 'print(2)')}, ", 1,
+    ))
+    result = invoke(tmp_path, "resume", "r5")
+    assert calls, result.output
+
+
 @pytest.mark.parametrize("checks", ["7", "[]"])
 def test_invalid_project_table_stays_an_error(
     tmp_path, project, monkeypatch, checks,
@@ -175,6 +278,7 @@ def test_invalid_project_table_stays_an_error(
     assert result.exit_code == 2
     assert "preflight.checks" in document["reason"]
     assert "ohne [[tests]]-Eintrag" not in document["reason"]
+    assert PYPROJECT_REMEDY not in document["reason"]
     assert not calls
 
 
