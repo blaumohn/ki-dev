@@ -6,6 +6,9 @@
 # Rollen. segments teilt jede Menschnachricht lückenlos in Abschnitte
 # (eigen, fremdprosa, technik, unklar) und schreibt
 # daten/abschnitte.jsonl und daten/bericht.json (nur Zählungen).
+# state (urq.14) prüft die Deltas unter results/accepted je gegen den
+# Stand davor, wendet sie an und schreibt daten/stand.json und
+# daten/stand.md; maßgeblich bleiben die Deltadateien.
 #
 # Das Profil nennt den Snapshot relativ zu workdir:
 #     [params.inventory]
@@ -18,8 +21,8 @@ final = ["finished", "rejected"]
 
 [vocabulary]
 kinds = ["machine", "final"]
-events = ["inventoried", "segmented", "invalid"]
-operations = ["inventory", "segments"]
+events = ["inventoried", "segmented", "applied", "invalid"]
+operations = ["inventory", "segments", "state"]
 
 [op.inventory]
 do = "build_inventory"
@@ -35,6 +38,13 @@ output = {}
 events = ["segmented", "invalid"]
 params = { min_words = 18, shingle_words = 6, gap_words = 10, quote_min_words = 3 }
 
+[op.state]
+do = "build_state"
+input = []
+output = {}
+events = ["applied", "invalid"]
+params = { deltas = "results/accepted/**/*.json" }
+
 [[state]]
 id = "inventory"
 kind = "machine"
@@ -44,6 +54,11 @@ operation = [{ do = "inventory" }]
 id = "segments"
 kind = "machine"
 operation = [{ do = "segments" }]
+
+[[state]]
+id = "state"
+kind = "machine"
+operation = [{ do = "state" }]
 
 [[state]]
 id = "finished"
@@ -66,9 +81,19 @@ target = "rejected"
 [[transition]]
 source = "segments"
 event = "segmented"
-target = "finished"
+target = "state"
 
 [[transition]]
 source = "segments"
+event = "invalid"
+target = "rejected"
+
+[[transition]]
+source = "state"
+event = "applied"
+target = "finished"
+
+[[transition]]
+source = "state"
 event = "invalid"
 target = "rejected"

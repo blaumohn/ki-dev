@@ -148,21 +148,24 @@ def check_lines(
 
 
 def _field_path(where: str, error) -> str:
-    """Feldpfad des Fehlers; bei fehlenden Pflichtfeldern deren Namen,
-    bei unbekannten nur die Regel."""
+    return ", ".join(
+        _join(where, path) + rule for path, rule in error_rules(error)
+    )
+
+
+def error_rules(error) -> list[tuple[list[str], str]]:
+    """Feldpfade und Regel eines Fehlers; bei fehlenden Pflichtfeldern
+    deren Namen, bei unbekannten nur die Regel, nie der Wert."""
     path = [str(part) for part in error.absolute_path]
     if error.validator == "required":
-        missing = [
-            name
+        return [
+            ([*path, name], " fehlt")
             for name in error.validator_value
             if name not in error.instance
         ]
-        return ", ".join(
-            _join(where, [*path, name]) + " fehlt" for name in missing
-        )
     if error.validator == "additionalProperties":
-        return _join(where, path) + ": unbekanntes Feld"
-    return _join(where, path) + f": verletzt {error.validator}"
+        return [(path, ": unbekanntes Feld")]
+    return [(path, f": verletzt {error.validator}")]
 
 
 def _join(where: str, path: list[str]) -> str:

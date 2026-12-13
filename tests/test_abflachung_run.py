@@ -23,9 +23,12 @@ from tests.abflachung_fixtures import (
     OWN,
     PACKAGE,
     PARAMS,
-    SHORTENED,
+    PREFIX,
+    delta,
+    new,
     ops,
-    read_jsonl,
+    place,
+    write_deltas,
     write_snapshot,
 )
 
@@ -171,14 +174,62 @@ def start(capsys, tmp_path, work, snapshot):
     return raised.value.code, json.loads(out), err
 
 
-def test_real_run_reaches_finished(real, tmp_path, capsys):
-    write_snapshot(real, [("assistant", AGENT), ("user", SHORTENED)])
+def test_real_run_applies_two_deltas_and_reaches_finished(
+    real, tmp_path, capsys
+):
+    answer = "Ja, so machen wir das."
+    write_snapshot(
+        real, [("user", OWN), ("assistant", AGENT), ("user", answer)]
+    )
+    write_deltas(
+        real,
+        eins=delta(1, new("w", "Garten", [place(1, 0, len(OWN))])),
+        zwei=delta(
+            3,
+            new(
+                "z",
+                "Zustimmung",
+                [place(3, 0, len(answer))],
+                art="entscheidung",
+                kontext=[place(2, 0, len(AGENT))],
+                bezug=[{"art": "ergaenzt", "ziel": "A-0001"}],
+            ),
+        ),
+    )
 
     code, status, err = start(capsys, tmp_path, real, NAME)
 
     assert (code, status["state"]) == (0, "finished"), err
-    assert (real / "daten" / "bericht.json").is_file()
-    assert len(read_jsonl(real / "daten" / "abschnitte.jsonl")) == 1
+    stand = json.loads(
+        (real / "daten" / "stand.json").read_text("utf-8")
+    )
+    assert [item["id"] for item in stand["aussagen"]] == [
+        "A-0001",
+        "A-0002",
+    ]
+    assert f"{PREFIX}#2:0-{len(AGENT)}" in (
+        real / "daten" / "stand.md"
+    ).read_text("utf-8")
+
+
+def test_real_run_without_delta_file_is_rejected(
+    real, tmp_path, capsys
+):
+    write_snapshot(real, [("user", OWN)])
+
+    _, status, _ = start(capsys, tmp_path, real, NAME)
+
+    assert status["state"] == "rejected"
+    artifacts = tmp_path / "runs" / "abflachung" / "artifacts"
+    results = [
+        json.loads(path.read_text("utf-8"))["result"]
+        for path in sorted(artifacts.glob("op-*.json"))
+    ]
+    assert {
+        "event": "invalid",
+        "meldung": "params.state.deltas: keine Deltadatei",
+    } in results
+    assert not (real / "daten" / "stand.json").exists()
 
 
 def test_real_run_with_violated_snapshot_is_rejected(

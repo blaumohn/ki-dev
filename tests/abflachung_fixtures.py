@@ -123,3 +123,62 @@ def of(result, position):
 
 def classes(result, position):
     return [(part[1], part[3]) for part in of(result, position)]
+
+
+DELTAS = "results/accepted/**/*.json"
+
+
+def place(position, von, bis):
+    return {"nachricht": f"{PREFIX}#{position}", "von": von, "bis": bis}
+
+
+def statement(text, stellen, **fields):
+    """Aussage ohne Kennung; Vorgabe: Anforderung des Menschen."""
+    return {
+        "text": text,
+        "art": "anforderung",
+        "urheber": "mensch",
+        "selbstzitat": False,
+        "stellen": stellen,
+        "kontext": [],
+        "bezug": [],
+    } | fields
+
+
+def new(key, text, stellen, **fields):
+    return {
+        "op": "neu",
+        "schluessel": key,
+        "aussage": statement(text, stellen, **fields),
+    }
+
+
+def delta(position, *operationen):
+    return {
+        "nachricht": f"{PREFIX}#{position}",
+        "operationen": list(operationen),
+    }
+
+
+def write_deltas(directory: Path, **deltas) -> None:
+    """Deltas als ``results/accepted/NAME.json``."""
+    target = directory / "results" / "accepted"
+    target.mkdir(parents=True, exist_ok=True)
+    for name, content in deltas.items():
+        (target / f"{name}.json").write_text(
+            json.dumps(content, ensure_ascii=False), "utf-8"
+        )
+
+
+def build_state(directory: Path, pattern: str = DELTAS):
+    return ops().build_state(
+        Context(directory, {}, {"deltas": pattern})
+    )
+
+
+def stand_files(directory: Path) -> tuple[bytes, bytes]:
+    data = directory / "daten"
+    return (
+        (data / "stand.json").read_bytes(),
+        (data / "stand.md").read_bytes(),
+    )
