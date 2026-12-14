@@ -36,7 +36,10 @@ def env(tmp_path, monkeypatch):
 
 def claude_part(work, project, question, second, mtime=None):
     rows = claude.chain(
-        [claude.human(question), claude.reply("Antwort")],
+        [
+            claude.human(question),
+            claude.reply("Antwort", message_id="msg_1"),
+        ],
         start_second=second,
     )
     path = claude.write_session(work / "claude", SID, rows, project)

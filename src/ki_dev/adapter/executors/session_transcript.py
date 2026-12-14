@@ -11,7 +11,7 @@ from __future__ import annotations
 import math
 import re
 from collections.abc import Mapping, Sequence
-from dataclasses import dataclass
+from dataclasses import asdict, dataclass
 from datetime import datetime
 
 from jsonschema import Draft202012Validator
@@ -30,6 +30,15 @@ class TranscriptMessage:
 
 
 @dataclass(frozen=True)
+class ModelUse:
+    """Zahl der Modellantworten je Paar aus Modell-ID und Stärke."""
+
+    model: str
+    effort: str | None
+    responses: int
+
+
+@dataclass(frozen=True)
 class SessionTranscript:
     agent: str
     session_id: str
@@ -44,6 +53,8 @@ class SessionTranscript:
     # Startart aus der Rohquelle (automatisch gestartet); ``None``,
     # wenn unbekannt. Kein Teil der Identitaet.
     automatic: bool | None = None
+    # None: Adapter liefert keine Angabe; kein Teil der Identitaet.
+    model_usage: tuple[ModelUse, ...] | None = None
 
 
 class TranscriptError(ValueError):
@@ -86,6 +97,16 @@ _COMPONENT = {
     "type": "string",
     "pattern": r"^[A-Za-z0-9][A-Za-z0-9_-]{0,127}$",
 }
+_MODEL_USE = {
+    "type": "object",
+    "additionalProperties": False,
+    "required": ["model", "effort", "responses"],
+    "properties": {
+        "model": TEXT_SCHEMA,
+        "effort": TEXT_SCHEMA | {"type": ["string", "null"]},
+        "responses": {"type": "integer", "minimum": 1},
+    },
+}
 
 _SCHEMA = {
     "type": "object",
@@ -112,6 +133,7 @@ _SCHEMA = {
         "last_activity_at": _OPTIONAL_TIMESTAMP,
         "project": {"anyOf": [TEXT_SCHEMA, {"type": "null"}]},
         "automatic": {"type": ["boolean", "null"]},
+        "model_usage": {"type": ["array", "null"], "items": _MODEL_USE},
         "messages": {
             "type": "array",
             "minItems": 1,
@@ -251,6 +273,7 @@ def _as_document(transcript: SessionTranscript) -> dict:
     scheitern so an der Schemapruefung statt an der Umwandlung."""
     messages = transcript.messages
     diagnostics = transcript.diagnostics
+    usage = transcript.model_usage
     return {
         "agent": transcript.agent,
         "session_id": transcript.session_id,
@@ -260,6 +283,11 @@ def _as_document(transcript: SessionTranscript) -> dict:
         "last_activity_at": transcript.last_activity_at,
         "project": transcript.project,
         "automatic": transcript.automatic,
+        "model_usage": (
+            [_model_use_document(use) for use in usage]
+            if isinstance(usage, tuple | list)
+            else usage
+        ),
         "messages": (
             [_message_document(message) for message in messages]
             if isinstance(messages, tuple | list)
@@ -287,6 +315,15 @@ def _message_document(message: object) -> object:
     }
 
 
+def model_use_key(use: ModelUse) -> tuple[str, bool, str]:
+    """Sortierung: Modell, dann Stärke; fehlende Stärke zuerst."""
+    return use.model, use.effort is not None, use.effort or ""
+
+
+def _model_use_document(use: object) -> object:
+    return asdict(use) if isinstance(use, ModelUse) else _FOREIGN
+
+
 def schema_problem(error) -> str:
     # Nur Pfad und Regel; error.message/instance enthalten Rohwerte.
     path = "".join(
@@ -307,7 +344,17 @@ def _relation_problems(transcript: SessionTranscript) -> list[str]:
         )
     problems += _ordinal_problems(messages)
     problems += _timestamp_problems(transcript)
+    problems += _model_usage_problems(transcript.model_usage)
     return problems
+
+
+def _model_usage_problems(usage: tuple | None) -> list[str]:
+    pairs = [model_use_key(use) for use in usage or ()]
+    if len(set(pairs)) != len(pairs):
+        return ["Vertrag: model_usage nennt ein Paar doppelt"]
+    if pairs != sorted(pairs):
+        return ["Vertrag: model_usage nicht nach Paar sortiert"]
+    return []
 
 
 def _ordinal_problems(

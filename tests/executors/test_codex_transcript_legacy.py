@@ -61,6 +61,7 @@ def test_legacy_phases_keep_inputs_and_final_answers_in_file_order():
     ]
     assert transcript.parser_version != "codex-dialog-2"
     assert transcript.parser_version == "codex-legacy-1"
+    assert transcript.model_usage is None
     assert transcript.started_at == "2026-09-17T09:10:35Z"
     assert transcript.diagnostics[SKIPPED_KEY] == 0
 

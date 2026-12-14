@@ -1,8 +1,9 @@
 """Datierte JSONL-Snapshots: Metadatenkopf, dann Nachrichten.
 
 Identität: (agent, session_id, source_digest, parser_version). Der
-Projektordner (``project``) und die Startart (``automatic``) stehen im
-Kopf, gehören aber nicht dazu;
+Projektordner (``project``), die Startart (``automatic``) und die
+antwortenden Modelle (``model_usage``) stehen im Kopf, gehören aber
+nicht dazu;
 Ablage und Dateiname stehen in ``session_snapshot_store``.
 """
 
@@ -11,7 +12,7 @@ from __future__ import annotations
 import json
 import re
 import unicodedata
-from dataclasses import dataclass
+from dataclasses import asdict, dataclass
 from pathlib import Path
 
 from jsonschema import Draft202012Validator
@@ -19,6 +20,7 @@ from jsonschema import Draft202012Validator
 from ki_dev.adapter.executors.session_transcript import (
     TEXT_SCHEMA,
     TIMESTAMP_SCHEMA,
+    ModelUse,
     SessionTranscript,
     TranscriptError,
     TranscriptMessage,
@@ -38,6 +40,7 @@ _MESSAGE_FIELDS = (
     "source_line",
     "timestamp",
 )
+_MODEL_USE_FIELDS = {"model", "effort", "responses"}
 _TRANSLITERATION = str.maketrans(
     {"ä": "ae", "ö": "oe", "ü": "ue", "ß": "ss"}
 )
@@ -75,6 +78,7 @@ _HEADER_SCHEMA = {
         # Optional, damit Snapshots ohne diese Felder lesbar bleiben.
         "project": {},
         "automatic": {},
+        "model_usage": {},
         "source_digest": {},
         "parser_version": {},
         "diagnostics": {},
@@ -203,10 +207,15 @@ def _header(transcript: SessionTranscript, title: str | None) -> dict:
         "title": title,
         "project": transcript.project,
         "automatic": transcript.automatic,
+        "model_usage": _model_usage_lines(transcript.model_usage),
         "source_digest": transcript.source_digest,
         "parser_version": transcript.parser_version,
         "diagnostics": dict(transcript.diagnostics),
     }
+
+
+def _model_usage_lines(usage: tuple[ModelUse, ...] | None):
+    return None if usage is None else [asdict(use) for use in usage]
 
 
 def _message_fields(message: TranscriptMessage) -> dict:
@@ -273,6 +282,7 @@ def _snapshot_v1(lines: list, path: Path) -> Snapshot:
         diagnostics=header["diagnostics"],
         project=header.get("project"),
         automatic=header.get("automatic"),
+        model_usage=_model_usage(header.get("model_usage")),
     )
     _validate(transcript, path)
     return Snapshot(f"v{FORMAT_VERSION}", header["title"], transcript)
@@ -297,6 +307,19 @@ def _snapshot_legacy(lines: list, path: Path) -> Snapshot:
     )
     _validate(transcript, path)
     return Snapshot(LEGACY_FORMAT, None, transcript)
+
+
+def _model_usage(value: object) -> object:
+    """Kopfangabe in ``ModelUse``; Ungültiges bleibt roh und scheitert
+    am Transkriptvertrag (mit Feldpfad) statt an der Umwandlung."""
+    if not isinstance(value, list):
+        return value
+    return tuple(
+        ModelUse(**item)
+        if isinstance(item, dict) and set(item) == _MODEL_USE_FIELDS
+        else item
+        for item in value
+    )
 
 
 def _messages(lines: list) -> tuple[TranscriptMessage, ...]:

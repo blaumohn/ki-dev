@@ -64,7 +64,7 @@ def test_extracts_normalized_messages_and_ignores_known_noise():
         (4, 4, "assistant", "Antwort 1"),
     ]
     assert transcript.messages[0].source_line == 4
-    assert transcript.agent == "codex"
+    assert (transcript.agent, transcript.model_usage) == ("codex", None)
     assert transcript.diagnostics == {
         "lines": len(rows),
         "user_messages": 2,

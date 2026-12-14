@@ -28,6 +28,7 @@ import json
 from collections import Counter
 from collections.abc import Iterator
 
+from .claude_model_usage import ModelUsage
 from .claude_transcript_content import classify_content
 from .claude_transcript_schema import (
     ENVELOPE,
@@ -50,7 +51,7 @@ from .session_transcript import (
 )
 
 AGENT = "claude"
-PARSER_VERSION = "claude-dialog-2"
+PARSER_VERSION = "claude-dialog-3"
 
 
 def transcript_from_bytes(
@@ -60,8 +61,9 @@ def transcript_from_bytes(
     digest = hashlib.sha256(data).hexdigest()
     lines = decode_utf8(data).split("\n")
     stats: Counter[str] = Counter()
+    usage = ModelUsage()
     rows, stamps = _extract(
-        lines, data.endswith(b"\n"), session_id, stats
+        lines, data.endswith(b"\n"), session_id, stats, usage
     )
     messages = tuple(
         TranscriptMessage(
@@ -91,6 +93,7 @@ def transcript_from_bytes(
             **dialog_advisories([m.role for m in messages]),
             **stats,
         },
+        model_usage=usage.result(),
     )
     validate_transcript(transcript)
     return transcript
@@ -101,8 +104,12 @@ def _extract(
     ends_with_newline: bool,
     session_id: str,
     stats: Counter[str],
+    usage: ModelUsage,
 ) -> tuple[list[tuple[int, str, str, str | None]], list[str]]:
     """Dialogzeilen und vorhandene Zeitstempel der Sitzungsbeitraege.
+
+    Jede gelieferte assistant-Zeile geht an ``usage``, auch ohne
+    Dialogtext (etwa nur tool_use oder thinking).
 
     Die Zeitstempel stammen aus den Beitraegen der Sitzung selbst
     (``timestamp`` je user-/assistant-Eintrag), nie aus Datei- oder
@@ -117,6 +124,8 @@ def _extract(
             stamps.append(entry["timestamp"])
         else:
             stats["records_without_timestamp"] += 1
+        if entry["type"] == "assistant":
+            usage.add(entry, number, stats)
         result = (
             _classify_queued(entry, stats)
             if entry["type"] == "attachment"

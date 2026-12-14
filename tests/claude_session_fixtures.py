@@ -1,5 +1,6 @@
 """Kleine synthetische Claude-Sitzungen (keine echten Inhalte)."""
 
+import itertools
 import json
 from pathlib import Path
 
@@ -39,10 +40,21 @@ def human(text="Frage", **overrides):
     return entry | overrides
 
 
-def reply(text="Antwort", stop_reason="end_turn"):
+_reply_ids = itertools.count(1)
+
+
+def reply(
+    text="Antwort",
+    stop_reason="end_turn",
+    effort="high",
+    message_id=None,
+):
+    """Modellantwort; ohne ``message_id`` je Aufruf eine eigene."""
     return {
         "type": "assistant",
+        "effort": effort,
         "message": {
+            "id": message_id or f"msg_{next(_reply_ids)}",
             "role": "assistant",
             "model": "claude-test",
             "stop_reason": stop_reason,

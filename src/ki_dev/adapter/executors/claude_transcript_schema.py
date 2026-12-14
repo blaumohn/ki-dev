@@ -2,7 +2,7 @@
 
 from jsonschema import Draft202012Validator
 
-from .session_transcript import TranscriptError
+from .session_transcript import TEXT_SCHEMA, TranscriptError
 
 _STRING = {"type": "string", "minLength": 1}
 SDK_INPUT = Draft202012Validator(
@@ -68,12 +68,15 @@ MESSAGE = Draft202012Validator(
             },
             "turnOrigin": _STRING,
             "promptSource": _STRING,
+            # Modellangaben sind optional; vorhanden nie Leertext.
+            "effort": TEXT_SCHEMA,
             "message": {
                 "type": "object",
                 "required": ["role", "content"],
                 "properties": {
                     "role": {"enum": ["user", "assistant"]},
-                    "model": _STRING,
+                    "model": TEXT_SCHEMA,
+                    "id": TEXT_SCHEMA,
                     "stop_reason": {"type": ["string", "null"]},
                     "content": {
                         "oneOf": [

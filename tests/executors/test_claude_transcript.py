@@ -329,7 +329,7 @@ def test_queued_human_prompts_are_user_inputs_in_place():
     ]
     assert transcript.messages[1].timestamp == rows[1]["timestamp"]
     assert transcript.diagnostics["queued_human_prompts"] == 1
-    assert transcript.parser_version == "claude-dialog-2"
+    assert transcript.parser_version == "claude-dialog-3"
 
 
 @pytest.mark.parametrize(

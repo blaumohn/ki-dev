@@ -7,6 +7,7 @@ from ki_dev import session_snapshot_store
 from ki_dev.adapter.executors import codex_transcript
 from ki_dev.session_snapshot import (
     LEGACY_FORMAT,
+    SnapshotContractError,
     SnapshotError,
     SnapshotTitleError,
     read_snapshot,
@@ -14,6 +15,7 @@ from ki_dev.session_snapshot import (
     title_slug,
 )
 from ki_dev.session_snapshot_store import snapshot_stem, store_snapshot
+from tests import claude_session_fixtures as claude
 from tests.codex_session_fixtures import (
     SECRET,
     dialog,
@@ -117,6 +119,7 @@ def test_header_comes_first_and_is_not_a_message(tmp_path):
         "title": "Titel",
         "project": None,
         "automatic": None,
+        "model_usage": None,
         "source_digest": transcript.source_digest,
         "parser_version": transcript.parser_version,
         "diagnostics": dict(transcript.diagnostics),
@@ -125,7 +128,55 @@ def test_header_comes_first_and_is_not_a_message(tmp_path):
     snapshot = read_snapshot(path)
     assert snapshot.title == "Titel"
     assert snapshot.transcript == transcript
+    assert snapshot.transcript.model_usage is None
     assert len(snapshot.transcript.messages) == 4
+
+
+def test_claude_model_usage_survives_the_snapshot(tmp_path):
+    no_effort = claude.reply()
+    del no_effort["effort"]
+    rows = claude.chain(
+        [
+            claude.human(),
+            claude.reply(message_id="m1"),
+            claude.reply(message_id="m1"),
+            claude.human(),
+            claude.reply(effort="low"),
+            claude.human(),
+            no_effort,
+        ]
+    )
+    transcript = claude.extract(rows)
+    path = tmp_path / "s.jsonl"
+    path.write_bytes(serialize_snapshot(transcript, None))
+    assert lines(path)[0]["model_usage"] == [
+        {"model": "claude-test", "effort": None, "responses": 1},
+        {"model": "claude-test", "effort": "high", "responses": 1},
+        {"model": "claude-test", "effort": "low", "responses": 1},
+    ]
+    read = read_snapshot(path).transcript
+    assert read.model_usage == transcript.model_usage
+    assert read == transcript
+
+
+def test_v1_snapshot_without_model_usage_stays_readable(tmp_path):
+    path = store_snapshot(make(), None, tmp_path)
+    header, *rest = lines(path)
+    del header["model_usage"]
+    _write(path, [header, *rest])
+    assert read_snapshot(path).transcript.model_usage is None
+
+
+@pytest.mark.parametrize(
+    "usage",
+    [[{"model": "m", "effort": "high"}], [{"model": "m"}], "high"],
+)
+def test_invalid_model_usage_in_header_names_the_field(tmp_path, usage):
+    path = store_snapshot(make(), None, tmp_path)
+    header, *rest = lines(path)
+    _write(path, [header | {"model_usage": usage}, *rest])
+    with pytest.raises(SnapshotContractError, match="model_usage"):
+        read_snapshot(path)
 
 
 def test_serialization_is_deterministic():
