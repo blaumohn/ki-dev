@@ -148,8 +148,8 @@ def volumes():
 
 FRESH_CHECKS = """
 test ! -e ~/dev-marker && echo home-frisch
-test ! -e /workspace/.venv/dev-marker \
-  && /workspace/.venv/bin/python -c 1 && echo venv-frisch
+test ! -e /opt/venv/dev-marker \
+  && /opt/venv/bin/python -c 1 && echo venv-frisch
 test -z "$(ls -A ~/.cache/go-build)" && echo go-build-leer
 test -z "$(ls -A /lebens/node_modules)" \
   && touch /lebens/node_modules/x && echo node_modules-frisch
@@ -169,7 +169,7 @@ def test_dev_persists_fresh_is_temporary(checkout):
         "run",
         "sh",
         "-c",
-        "touch ~/dev-marker /workspace/.venv/dev-marker"
+        "touch ~/dev-marker /opt/venv/dev-marker"
         " /lebens/node_modules/dev && echo treffer > ~/.npm/shared",
     )
     (cache / "go-build/host-marker").write_text("")

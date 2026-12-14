@@ -35,7 +35,7 @@ services:
         target: /home/agent
       - type: volume
         source: agent-venv
-        target: /workspace/.venv
+        target: /opt/venv
       # Download caches, shared by all repos and both modes; host folders
       # under ${XDG_CACHE_HOME:-~/.cache}/agent-container, created by the script.
       - type: bind

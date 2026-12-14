@@ -123,6 +123,15 @@ aus `-v`-Argumenten, die es an `docker compose … run` anhängt:
 | Überlagerung für Abhängigkeitsordner | `add_dependency_volumes` mit `python -m ki_dev.agent_dev_volumes` | eine Mount-Datei ist gewählt |
 | Referenzordner per `-v …:/references/NAME:ro` | `run_agent` | `--mount-ro`, gesetzt aus `container.references` im Profil |
 
+Das Image installiert ki-dev als Runtime in das venv `/opt/venv`
+([`docker/agent/Dockerfile`](../docker/agent/Dockerfile)); `compose.yaml`
+und für `--fresh` [`compose.fresh.yaml`](../compose.fresh.yaml) legen das
+venv-Volume dorthin, `VIRTUAL_ENV` und `PATH` nennen es.
+[`docker/agent/entrypoint.sh`](../docker/agent/entrypoint.sh) bricht vor dem
+Start ab, wenn die Shebang von `pip` nicht mit `$VIRTUAL_ENV/bin/` beginnt
+(altes venv-Volume), und verweist auf `scripts/agent-container reset`
+(prüfend).
+
 **Ausführende Stelle:** Den Agentenprozess startet `run_cli_turn` in
 [`adapter/executors/process.py`](../src/ki_dev/adapter/executors/process.py)
 über Plumbum; die Ordner bindet `scripts/agent-container` über die

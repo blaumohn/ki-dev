@@ -7,6 +7,6 @@ services:
       - type: volume
         target: /home/agent
       - type: volume
-        target: /workspace/.venv
+        target: /opt/venv
       - type: volume
         target: /home/agent/.cache/go-build

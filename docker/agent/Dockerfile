@@ -97,10 +97,10 @@ RUN --mount=type=cache,id=npm,target=/root/.npm,sharing=locked \
         /usr/local/bin/codex /usr/local/bin/claude
 COPY project /opt/project
 RUN --mount=type=cache,id=pip,target=/root/.cache/pip,sharing=locked \
-    python -m venv /workspace/.venv \
-    && /workspace/.venv/bin/pip install hatchling '/opt/project[test]' \
-    && mkdir -p /home/agent/.claude /home/agent/.codex /home/agent/.gemini \
-    && chown -R ${AGENT_UID}:${AGENT_GID} /workspace /home/agent
+    python -m venv /opt/venv \
+    && /opt/venv/bin/pip install hatchling '/opt/project[test]' \
+    && mkdir -p /workspace /home/agent/.claude /home/agent/.codex /home/agent/.gemini \
+    && chown -R ${AGENT_UID}:${AGENT_GID} /workspace /opt/venv /home/agent
 # Bind targets of the download caches (compose.yaml) and the parent of the
 # transcripts mount (compose.transcripts.yaml). Created here so a fresh
 # home (--fresh) does not get root-owned parents from Docker.
@@ -127,8 +127,8 @@ RUN chmod +x /usr/local/bin/agent-entrypoint /opt/agent-bin/agent_cli.py \
 # diesem Label; erst hier, damit es den Layer-Cache davor nicht berührt.
 LABEL ki-dev.image=agent
 ENV HOME=/home/agent \
-    VIRTUAL_ENV=/workspace/.venv \
-    PATH=/opt/agent-bin:/workspace/.venv/bin:/usr/local/cargo/bin:/usr/local/go/bin:/home/agent/go/bin:/usr/local/bin:/usr/bin:/bin \
+    VIRTUAL_ENV=/opt/venv \
+    PATH=/opt/agent-bin:/opt/venv/bin:/usr/local/cargo/bin:/usr/local/go/bin:/home/agent/go/bin:/usr/local/bin:/usr/bin:/bin \
     GOTOOLCHAIN=local \
     KI_DEV_AGENT_CONTAINER=1 \
     PYTHONPATH=/workspace/src
