@@ -4,6 +4,10 @@ services:
     # Das Image baut der Launcher lokal; fehlt es, meldet er das, statt
     # dass Docker aus einer Registry zu laden versucht.
     pull_policy: never
+    # Vorhandenes Standardnetz statt ki-dev-agent-<Schlüssel>_default:
+    # run --rm entfernt nur den Container, ein Projektnetz bliebe je
+    # Checkout liegen und verbrauchte die Adressbereiche von Docker.
+    network_mode: bridge
     working_dir: /workspace
     stdin_open: true
     tty: true

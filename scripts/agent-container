@@ -8,6 +8,8 @@ source "$(dirname -- "${BASH_SOURCE[0]}")/lib/agent-container-mounts.sh"
 source "$(dirname -- "${BASH_SOURCE[0]}")/lib/agent-container-workdir.sh"
 # shellcheck source=lib/agent-container-image.sh
 source "$(dirname -- "${BASH_SOURCE[0]}")/lib/agent-container-image.sh"
+# shellcheck source=lib/agent-container-networks.sh
+source "$(dirname -- "${BASH_SOURCE[0]}")/lib/agent-container-networks.sh"
 
 main() {
   refuse_inside_container
@@ -109,7 +111,7 @@ main() {
     reset) reset_volumes ;;
     prune)
       shift
-      prune_volumes "$@"
+      prune_checkouts "$@"
       ;;
     stop)
       shift
@@ -147,7 +149,8 @@ Without a command, shell starts bash in the sandbox; mounts lists the
 names usable with --mount; stop removes a named container. reset removes the home and venv volumes of
 this checkout and the dependency volumes of the repos chosen with --mount.
 prune entfernt Home- und venv-Volumes anderer Checkouts, deren Pfad es
-nicht mehr gibt, nach Rückfrage (--yes: ohne). build entfernt danach
+nicht mehr gibt, und ungenutzte Netze ki-dev-agent-*_default älterer
+Versionen nach Rückfrage (--yes: ohne). build entfernt danach
 namenlose Vorgänger und andere Tags des Agent-Images, löscht Build-Cache,
 den seit KI_DEV_AGENT_BUILD_CACHE_KEEP (Standard 336h) kein Build nutzte,
 außer Download-Caches (npm, pip, Go-Module), und trimmt unter Colima den
@@ -556,16 +559,25 @@ reset_volumes() {
   fi
 }
 
-# Dev volumes of other checkouts whose recorded path is gone. Volumes without
-# a record (created before record_checkout, or by plain docker compose) are
-# only listed; this checkout's own volumes are never candidates.
-prune_volumes() {
-  local assume_yes=0
+# Netze zuerst; scheitern sie, räumt prune trotzdem die Volumes auf und
+# endet danach mit Exit 1.
+prune_checkouts() {
+  local assume_yes=0 networks=0
   case "$#:${1:-}" in
     0:) ;;
     1:-y | 1:--yes) assume_yes=1 ;;
     *) usage_error "prune kennt nur --yes" ;;
   esac
+  prune_networks "$assume_yes" || networks=$?
+  prune_volumes "$assume_yes"
+  return "$networks"
+}
+
+# Dev volumes of other checkouts whose recorded path is gone. Volumes without
+# a record (created before record_checkout, or by plain docker compose) are
+# only listed; this checkout's own volumes are never candidates.
+prune_volumes() {
+  local assume_yes="$1"
   local existing volume key owner users answer index
   local orphans=() owners=() busy=() unknown=()
   existing="$(docker volume ls -q)"

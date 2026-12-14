@@ -7,6 +7,10 @@
 services:
   check:
     image: ki-dev-readme-check:local
+    # Vorhandenes Standardnetz: run --rm entfernt den Container, ein
+    # eigenes Projektnetz <klon>_default bliebe je Klon liegen und
+    # verbrauchte die Adressbereiche von Docker.
+    network_mode: bridge
     build:
       context: docker/readme-check
       args:
