@@ -1,0 +1,93 @@
+# Trennung (ki-dev-ablauf-urq.13): Trennungsmaß M1 der Abschnitte aus
+# abflachung gegen die Markierung des Menschen, ohne KI.
+#
+# template schreibt die Markiervorlage (Standard markierung.txt) mit
+# allen Menschnachrichten des Bestands von abflachung und endet in
+# marking_open. Der Mensch umschließt fremde Stellen mit §{ … }§ und
+# Selbstzitate mit §[ … ]§ und setzt je Nachricht „geprüft: ja“. Der
+# nächste Start findet die Vorlage, lässt sie byte-gleich und misst:
+# measure schreibt den Bericht (Standard m1.json, nur Zahlen) mit
+# Ergebnis bestanden, nicht_bestanden oder nenner_null.
+#
+# Das Gold liegt nie im Arbeitsordner von abflachung, weil dessen
+# Review-Rolle ihn lesen darf. Das Profil nennt deshalb ein eigenes
+# workdir (Git-Repo) und den Arbeitsordner von abflachung:
+#     workdir = "/pfad/trennung"
+#     [params.template]
+#     abflachung = "/pfad/abflachung"
+# Die gemeinsamen Werte (abflachung, vorlage, Markierzeichen) stehen
+# nur an template und gehen als Laufdatum markierung an measure.
+# [params.measure] überschreibt abschnitte (relativ zu abflachung,
+# jede Datei der Form der Abschnitte), bericht und die Schwellen.
+name = "trennung"
+ops = "./abflachung/trennung"
+start = "template"
+final = ["finished", "marking_open", "rejected"]
+
+[vocabulary]
+kinds = ["machine", "final"]
+events = ["written", "present", "reported", "invalid"]
+operations = ["template", "measure"]
+
+[op.template]
+do = "write_template"
+input = []
+output = { markierung = ["markierung"] }
+events = ["written", "present", "invalid"]
+params = { abflachung = "", vorlage = "markierung.txt", fremd_anfang = "§{", fremd_ende = "}§", selbst_anfang = "§[", selbst_ende = "]§" }
+
+# Satzlänge gleich shingle_words des Textabgleichs; ausbeute_min ist
+# die untere 95-%-Grenze des Stilmodells (a) am Mischtest, vorläufig.
+[op.measure]
+do = "measure_split"
+input = ["markierung"]
+output = {}
+events = ["reported", "invalid"]
+params = { abschnitte = "daten/abschnitte.jsonl", bericht = "m1.json", satz_woerter = 6, fremd_als_eigen_max = 0, ausbeute_min = 0.8 }
+
+[[state]]
+id = "template"
+kind = "machine"
+operation = [{ do = "template" }]
+
+[[state]]
+id = "measure"
+kind = "machine"
+operation = [{ do = "measure" }]
+
+[[state]]
+id = "finished"
+kind = "final"
+
+[[state]]
+id = "marking_open"
+kind = "final"
+
+[[state]]
+id = "rejected"
+kind = "final"
+
+[[transition]]
+source = "template"
+event = "written"
+target = "marking_open"
+
+[[transition]]
+source = "template"
+event = "present"
+target = "measure"
+
+[[transition]]
+source = "template"
+event = "invalid"
+target = "rejected"
+
+[[transition]]
+source = "measure"
+event = "reported"
+target = "finished"
+
+[[transition]]
+source = "measure"
+event = "invalid"
+target = "rejected"
