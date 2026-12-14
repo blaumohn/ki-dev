@@ -132,6 +132,12 @@ def test_byte_equal_sources_in_two_folders_give_one_file(env):
     assert result.stdout.splitlines() == [
         str(transcripts_dir() / TEIL1)
     ] * 2
+    before = path.read_bytes()
+    again = invoke("transcript", SID, "--agent", "claude")
+    assert again.exit_code == 0, again.stderr
+    assert again.stdout == result.stdout
+    assert snapshots(env) == [path]
+    assert path.read_bytes() == before
 
 
 def test_transcript_by_id_prints_one_path_per_part(env):

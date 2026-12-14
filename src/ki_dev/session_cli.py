@@ -9,36 +9,25 @@ ausschliesslich nach stderr und nennen nie Inhalte.
 
 from __future__ import annotations
 
-from collections.abc import Callable
 from enum import StrEnum
 from pathlib import Path
-from typing import Annotated, NoReturn
+from typing import Annotated
 
 import typer
 
-from ki_dev.adapter.executors.session_parts import SessionPartsError
 from ki_dev.adapter.executors.session_transcript import (
     SessionTranscript,
-    TranscriptError,
-    TranscriptRequestError,
 )
-from ki_dev.adapter.executors.transcript import (
-    read_ref,
-    read_session_parts,
-    read_session_transcript,
-    validate_session_request,
-)
+from ki_dev.adapter.executors.transcript import read_session_parts
 from ki_dev.session_archive import ArchivePeriod, archive_sessions
 from ki_dev.session_filter import (
     configured_exclude_cwd,
-    with_automatic,
     with_automatic_parts,
 )
 from ki_dev.session_list import (
     INCLUDE_TESTS_OPTION,
     NR_OPTION,
     list_sessions,
-    pick_ref,
 )
 from ki_dev.session_output import (
     OutputExistsError,
@@ -48,10 +37,10 @@ from ki_dev.session_output import (
     write_bytes,
     write_new_files,
 )
+from ki_dev.session_select import check_request, loaded, select_session
 from ki_dev.session_snapshot import (
     SnapshotError,
     SnapshotTitleError,
-    read_snapshot,
     serialize_snapshot,
     validate_title,
 )
@@ -157,8 +146,10 @@ def transcript(
     Ohne Titel: YYMMDDTHH_agent_sid8.jsonl; liegt eine Claude-ID in
     mehreren Projektordnern, je Teil ein Snapshot mit -teilN.
     --since/--until wählen nach letzter protokollierter Aktivität,
-    --all ohne Zeitgrenze. Gleicher Stand wird wiederverwendet, ein
-    neuer erhält ein Suffix, nie überschreibend. Gibt die Pfade aus.
+    --all ohne Zeitgrenze. Gleicher Stand wird um neue Metadaten
+    ergänzt, ohne Dateiname und Titel zu ändern; ein neuer Stand
+    erhält ein Suffix. Abweichende Nachrichtenzeilen werden gemeldet.
+    Gibt die Pfade aus.
     """
     directory = directory or transcripts_dir()
     period = ArchivePeriod.parse(since, until)
@@ -179,25 +170,20 @@ def transcript(
         )
     if include_tests:
         fail("--include-tests gilt für --since/--until/--all", code=2)
-    _check_request(agent, session_id)
-    parts = _loaded(
+    check_request(agent, session_id)
+    parts = loaded(
         with_automatic_parts,
-        _loaded(read_session_parts, agent, session_id),
-        _loaded(configured_exclude_cwd),
+        loaded(read_session_parts, agent, session_id),
+        loaded(configured_exclude_cwd),
     )
-    for loaded, part in parts:
+    for part_transcript, part in parts:
         try:
-            path = store_snapshot(loaded, title, directory, part)
+            path = store_snapshot(
+                part_transcript, title, directory, part
+            )
         except SnapshotError as exc:
             fail(f"Snapshot fehlgeschlagen: {exc}", code=1)
         typer.echo(path.as_posix())
-
-
-def _check_request(agent: str, session_id: str) -> None:
-    try:
-        validate_session_request(agent, session_id)
-    except TranscriptRequestError as exc:
-        fail(str(exc), code=2)
 
 
 def _check_title(title: str) -> None:
@@ -205,34 +191,6 @@ def _check_title(title: str) -> None:
         validate_title(title)
     except SnapshotTitleError as exc:
         fail(str(exc), code=2)
-
-
-def _read(agent: str, session_id: str) -> SessionTranscript:
-    try:
-        return read_session_transcript(agent, session_id)
-    except SessionPartsError as exc:
-        fail(
-            f"Sitzung liegt in {exc.count} Teilen (je Projektordner "
-            "einer): `session transcript SESSION_ID --agent "
-            f"{agent}` legt je Teil einen Snapshot an; diesen mit "
-            "--snapshot DATEI anzeigen oder exportieren",
-            code=1,
-        )
-    except TranscriptError as exc:
-        _unusable(exc)
-
-
-def _loaded[T](read: Callable[..., T], *args: object) -> T:
-    """Leser aufrufen; Lesefehler enden mit Exit 1."""
-    try:
-        return read(*args)
-    except TranscriptError as exc:
-        _unusable(exc)
-
-
-def _unusable(exc: TranscriptError) -> NoReturn:
-    details = "\n".join(f"  {problem}" for problem in exc.problems)
-    fail(f"Sitzung nicht verwendbar:\n{details}", code=1)
 
 
 @app.command("show")
@@ -256,10 +214,12 @@ def show(
     Markdown-Beiträge. Umgeleitete Ausgabe ist ungekürzt und ohne
     Farbcodes; --pager wirkt nur am Terminal.
     """
-    loaded, title = _select(
+    chosen, title, recorded = select_session(
         session_id, agent, snapshot, nr, include_tests
     )
-    print_rich(transcript_renderable(loaded, title), pager=pager)
+    print_rich(
+        transcript_renderable(chosen, title, recorded), pager=pager
+    )
 
 
 @app.command("export")
@@ -299,14 +259,16 @@ def export(
     """
     if title is not None:
         _check_title(title)
-    loaded, stored_title = _select(
+    selected, stored_title, recorded = select_session(
         session_id, agent, snapshot, nr, include_tests
     )
     chosen = title or stored_title
     if output_format is ExportFormat.JSONL:
-        data = _serialized(loaded, chosen)
+        data = _serialized(selected, chosen, recorded)
     else:
-        data = transcript_markdown(loaded, chosen).encode("utf-8")
+        data = transcript_markdown(selected, chosen, recorded).encode(
+            "utf-8"
+        )
     try:
         write_bytes(data, output)
     except OutputExistsError as exc:
@@ -315,50 +277,13 @@ def export(
         fail(f"Ausgabe nicht schreibbar ({type(exc).__name__})", code=1)
 
 
-def _select(
-    session_id: str | None,
-    agent: str | None,
-    snapshot: Path | None,
-    nr: int | None,
-    include_tests: bool = False,
-) -> tuple[SessionTranscript, str | None]:
-    """Genau eine Auswahl: ID mit Anbieter, Nummer oder Snapshot."""
-    if nr is not None:
-        if session_id is not None or snapshot is not None:
-            fail("-n nicht mit SESSION_ID/--snapshot mischen", code=2)
-        ref = pick_ref(agent, nr, include_tests)
-        loaded = _loaded(read_ref, ref)
-        excludes = _loaded(configured_exclude_cwd)
-        return with_automatic(loaded, ref, excludes), None
-    if include_tests:
-        fail("--include-tests gilt bei show/export nur mit -n", code=2)
-    if snapshot is not None:
-        if session_id is not None or agent is not None:
-            fail(
-                "--snapshot nicht mit SESSION_ID/--agent mischen",
-                code=2,
-            )
-        try:
-            stored = read_snapshot(snapshot)
-        except SnapshotError as exc:
-            fail(f"Snapshot nicht verwendbar: {exc}", code=1)
-        return stored.transcript, stored.title
-    if session_id is None or agent is None:
-        fail(
-            "SESSION_ID mit --agent, -n NR oder --snapshot DATEI "
-            "angeben",
-            code=2,
-        )
-    _check_request(agent, session_id)
-    parts = ((_read(agent, session_id), None),)
-    excludes = _loaded(configured_exclude_cwd)
-    [(loaded, _)] = _loaded(with_automatic_parts, parts, excludes)
-    return loaded, None
-
-
-def _serialized(loaded: SessionTranscript, title: str | None) -> bytes:
+def _serialized(
+    transcript: SessionTranscript, title: str | None, recorded: bool
+) -> bytes:
     try:
-        return serialize_snapshot(loaded, title)
+        return serialize_snapshot(
+            transcript, title, model_usage_recorded=recorded
+        )
     except SnapshotError as exc:
         fail(f"Export fehlgeschlagen: {exc}", code=1)
 

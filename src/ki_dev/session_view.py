@@ -17,8 +17,10 @@ from rich.rule import Rule
 from rich.table import Table
 from rich.text import Text
 
+from ki_dev.adapter.executors.claude_model_usage import MISSING_KEY
 from ki_dev.adapter.executors.session_catalog import SessionRef
 from ki_dev.adapter.executors.session_transcript import (
+    ModelUse,
     SessionTranscript,
     TranscriptMessage,
 )
@@ -53,13 +55,49 @@ def subtitle(transcript: SessionTranscript) -> str:
     )
 
 
+def model_usage_line(
+    transcript: SessionTranscript, recorded: bool
+) -> str:
+    """Antwortende Modelle; unterscheidet fehlende, nicht erfasste und
+    vorhandene Angabe (``recorded``: Kopf nennt ``model_usage``)."""
+    line = f"Modelle: {_model_usage_text(transcript, recorded)}"
+    missing = transcript.diagnostics.get(MISSING_KEY, 0)
+    if missing > 0:
+        line += f" · {missing} Zeilen ohne Modellangabe"
+    return line
+
+
+def _model_usage_text(
+    transcript: SessionTranscript, recorded: bool
+) -> str:
+    usage = transcript.model_usage
+    if not recorded:
+        return "Angabe fehlt (älterer Snapshot)"
+    if usage is None:
+        return "vom Anbieter nicht erfasst"
+    if not usage:
+        return "keine Modellantwort"
+    return ", ".join(_model_use_text(use) for use in usage)
+
+
+def _model_use_text(use: ModelUse) -> str:
+    effort = use.effort if use.effort is not None else "Stärke fehlt"
+    return f"{use.model} {effort} ×{use.responses}"
+
+
 def transcript_renderable(
-    transcript: SessionTranscript, title: str | None
+    transcript: SessionTranscript,
+    title: str | None,
+    model_usage_recorded: bool,
 ) -> RenderableType:
     """Kopf einmal, danach Rolle und Markdown je Beitrag."""
     parts: list[RenderableType] = [
         Text(heading(transcript, title), style="bold"),
         Text(subtitle(transcript), style="dim"),
+        Text(
+            model_usage_line(transcript, model_usage_recorded),
+            style="dim",
+        ),
     ]
     for message in transcript.messages:
         parts.append(Text())
@@ -77,12 +115,15 @@ def message_renderable(message: TranscriptMessage) -> RenderableType:
 
 
 def transcript_markdown(
-    transcript: SessionTranscript, title: str | None
+    transcript: SessionTranscript,
+    title: str | None,
+    model_usage_recorded: bool,
 ) -> str:
     """Derselbe Inhalt als Markdown; Beitragstexte unverändert."""
     blocks = [
         f"# {heading(transcript, title)}",
         f"_{subtitle(transcript)}_",
+        f"_{model_usage_line(transcript, model_usage_recorded)}_",
     ]
     for message in transcript.messages:
         blocks.append(f"## {_message_label(message)}")

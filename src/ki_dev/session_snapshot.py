@@ -1,9 +1,11 @@
 """Datierte JSONL-Snapshots: Metadatenkopf, dann Nachrichten.
 
-Identität: (agent, session_id, source_digest, parser_version). Der
-Projektordner (``project``), die Startart (``automatic``) und die
-antwortenden Modelle (``model_usage``) stehen im Kopf, gehören aber
-nicht dazu;
+Identität eines Stands: (agent, session_id, source_digest). Die
+Parserversion (``parser_version``), der Projektordner (``project``),
+die Startart (``automatic``) und die antwortenden Modelle
+(``model_usage``) stehen im Kopf, gehören aber nicht dazu. Ein Kopf
+ohne Schlüssel ``model_usage`` heißt: Angabe fehlt (älterer Snapshot);
+``null`` heißt: der Anbieter erfasst sie nicht.
 Ablage und Dateiname stehen in ``session_snapshot_store``.
 """
 
@@ -119,17 +121,29 @@ class SnapshotTitleError(SnapshotError):
 
 @dataclass(frozen=True)
 class Snapshot:
-    """Gelesener Snapshot mit optionalem Titel."""
+    """Gelesener Snapshot mit optionalem Titel.
+
+    ``model_usage_recorded`` ist wahr, wenn der Kopf den Schlüssel
+    ``model_usage`` enthält (auch mit ``null``); im Altformat falsch.
+    """
 
     format: str
     title: str | None
     transcript: SessionTranscript
+    model_usage_recorded: bool
 
 
 def serialize_snapshot(
-    transcript: SessionTranscript, title: str | None
+    transcript: SessionTranscript,
+    title: str | None,
+    *,
+    model_usage_recorded: bool = True,
 ) -> bytes:
-    """Geprüften Kopf und Nachrichten deterministisch serialisieren."""
+    """Geprüften Kopf und Nachrichten deterministisch serialisieren.
+
+    Ohne ``model_usage_recorded`` fehlt der Schlüssel ``model_usage`` im
+    Kopf, damit ein älterer Snapshot nicht als „nicht erfasst“ gilt.
+    """
     if title is not None:
         validate_title(title)
     try:
@@ -140,7 +154,7 @@ def serialize_snapshot(
             "Transkript verletzt den Vertrag: "
             + "; ".join(exc.problems)
         ) from None
-    lines = [_header(transcript, title)] + [
+    lines = [_header(transcript, title, model_usage_recorded)] + [
         {"type": "message"} | _message_fields(message)
         for message in transcript.messages
     ]
@@ -196,8 +210,12 @@ def read_snapshot(path: Path) -> Snapshot:
     )
 
 
-def _header(transcript: SessionTranscript, title: str | None) -> dict:
-    return {
+def _header(
+    transcript: SessionTranscript,
+    title: str | None,
+    model_usage_recorded: bool,
+) -> dict:
+    header = {
         "type": "transcript_meta",
         "version": FORMAT_VERSION,
         "agent": transcript.agent,
@@ -212,6 +230,9 @@ def _header(transcript: SessionTranscript, title: str | None) -> dict:
         "parser_version": transcript.parser_version,
         "diagnostics": dict(transcript.diagnostics),
     }
+    if not model_usage_recorded:
+        del header["model_usage"]
+    return header
 
 
 def _model_usage_lines(usage: tuple[ModelUse, ...] | None):
@@ -285,7 +306,12 @@ def _snapshot_v1(lines: list, path: Path) -> Snapshot:
         model_usage=_model_usage(header.get("model_usage")),
     )
     _validate(transcript, path)
-    return Snapshot(f"v{FORMAT_VERSION}", header["title"], transcript)
+    return Snapshot(
+        f"v{FORMAT_VERSION}",
+        header["title"],
+        transcript,
+        model_usage_recorded="model_usage" in header,
+    )
 
 
 def _snapshot_legacy(lines: list, path: Path) -> Snapshot:
@@ -306,7 +332,9 @@ def _snapshot_legacy(lines: list, path: Path) -> Snapshot:
         diagnostics={},
     )
     _validate(transcript, path)
-    return Snapshot(LEGACY_FORMAT, None, transcript)
+    return Snapshot(
+        LEGACY_FORMAT, None, transcript, model_usage_recorded=False
+    )
 
 
 def _model_usage(value: object) -> object:

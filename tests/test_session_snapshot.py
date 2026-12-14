@@ -216,14 +216,22 @@ def test_short_suffix_collision_is_extended(tmp_path):
 
 
 def test_same_key_with_different_content_is_an_error(tmp_path):
-    path = store_snapshot(make(), "T", tmp_path)
-    rows = lines(path)
-    rows[1]["text"] = "veraendert"
-    path.write_text("".join(json.dumps(r) + "\n" for r in rows))
+    transcript = claude.extract(claude.dialog())
+    path = store_snapshot(transcript, "T", tmp_path)
+    header, *rows = lines(path)
+    header["parser_version"] = "claude-dialog-2"
+    del header["model_usage"]
+    rows[0]["text"] = "veraendert"
+    _write(path, [header, *rows])
     before = path.read_bytes()
-    with pytest.raises(SnapshotError, match="abweichender Inhalt"):
-        store_snapshot(make(), "T", tmp_path)
+    with pytest.raises(
+        SnapshotError,
+        match=f"{path.name}: Nachrichtenzeilen weichen ab; "
+        "nicht ersetzt",
+    ):
+        store_snapshot(transcript, "T", tmp_path)
     assert path.read_bytes() == before
+    assert list(tmp_path.iterdir()) == [path]
 
 
 def test_failed_publication_leaves_no_file(tmp_path, monkeypatch):
