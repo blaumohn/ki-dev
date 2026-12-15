@@ -19,8 +19,6 @@ from collections.abc import Iterable
 from pathlib import Path
 
 from ki_dev.flow_ops.reihe import PLUG, sample
-from ki_dev.session_snapshot import SnapshotError, read_snapshot
-from ki_dev.utterances import UtteranceError, id_prefix
 
 from .apply import apply_deltas
 from .contract import (
@@ -44,13 +42,19 @@ from .files import (
 )
 from .package_text import PACKAGE_NAME, package_name, package_text
 from .render import render_stand
-from .segments import build_segments, check_coverage, check_unique_ids
+from .segments import (
+    build_segments,
+    check_coverage,
+    check_unique_ids,
+    session_prefilter,
+)
 from .series_ops import (
     check_package,
     discard_from,
     publish_delta,
     take_message,
 )
+from .sources import foreign_sources, snapshot_records
 from .state_contract import STAND, STATE_PARAMS
 from .units import agent_units, previous_agent, units
 from .units_contract import PACKAGE_POSITION, UNIT
@@ -64,9 +68,7 @@ def build_inventory(ctx):
     """Alle Nachrichten beider Rollen mit unverändertem Text."""
     try:
         check(INVENTORY_PARAMS, dict(ctx.params), "params.inventory")
-        records = _snapshot_records(
-            ctx.workdir / ctx.params["snapshot"]
-        )
+        records = snapshot_records(ctx.workdir / ctx.params["snapshot"])
         check_lines(MESSAGE, records, MESSAGES)
     except ContractError as exc:
         return _invalid(str(exc))
@@ -75,13 +77,20 @@ def build_inventory(ctx):
 
 
 def split_segments(ctx):
-    """Abschnitte der Menschnachrichten und Bericht."""
+    """Abschnitte der Menschnachrichten und Bericht; Quellen sind auch
+    ältere Nachrichten der Snapshots unter ``sitzungen``."""
     try:
         check(SEGMENTS_PARAMS, dict(ctx.params), "params.segments")
         messages = read_jsonl(ctx.workdir / DATA / MESSAGES)
         check_lines(MESSAGE, messages, MESSAGES)
         check_unique_ids(messages, MESSAGES)
-        segments, report = build_segments(messages, ctx.params)
+        foreign = foreign_sources(
+            ctx.workdir,
+            ctx.params["sitzungen"],
+            messages,
+            session_prefilter(messages, ctx.params).keeps,
+        )
+        segments, report = build_segments(messages, ctx.params, foreign)
         check_lines(SEGMENT, segments, SEGMENTS)
         check(REPORT, report, REPORT_FILE)
     except ContractError as exc:
@@ -221,27 +230,6 @@ def _read_deltas(
                 f"{name}: {type(exc).__name__}"
             ) from None
     return deltas
-
-
-def _snapshot_records(path: Path) -> list[dict]:
-    """Nachrichten des Snapshots mit Kennung ``Präfix#position``."""
-    try:
-        transcript = read_snapshot(path).transcript
-        prefix = id_prefix(path, transcript.session_id)
-    except (SnapshotError, UtteranceError) as exc:
-        raise ContractError(
-            f"{path.name}: {type(exc).__name__}"
-        ) from None
-    return [
-        {
-            "kennung": f"{prefix}#{message.position}",
-            "rolle": message.role,
-            "position": message.position,
-            "zeit": message.timestamp,
-            "text": message.text,
-        }
-        for message in transcript.messages
-    ]
 
 
 def _invalid(meldung: str) -> dict:

@@ -1,4 +1,5 @@
-"""Stufe 2: Textabgleich gegen ältere Nachrichten derselben Sitzung.
+"""Stufe 2: Textabgleich gegen ältere Nachrichten derselben und
+anderer Sitzungen.
 
 Wörter sind ``\\w+`` in Kleinschreibung (casefold) mit ihrem
 Zeichenbereich im Original; Leerraum, Umbrüche und Markdown zählen
@@ -6,14 +7,20 @@ nicht. Der Index enthält Wortfolgen der Länge ``shingle_words`` aller
 bisher hinzugefügten Nachrichten; Quellen stehen in der Reihenfolge,
 in der sie hinzukommen, also nach Alter. Ein Treffer nennt den
 Quellbereich seiner Ketten, damit die Klasse der Quellstelle bestimmbar
-bleibt.
+bleibt. Die Quellart nennt allein ``Source.rolle``.
+
+Fremde Quellen hält :class:`Prefilter` nur, wenn sie eine Wortfolge
+der Länge ``shingle_words`` der Menschnachrichten oder eine kürzere
+Anführung daraus am Stück enthalten (ki-dev-ablauf-urq.19.2).
 """
 
 from __future__ import annotations
 
 import re
 from collections import defaultdict
+from collections.abc import Iterable, Iterator, Sequence
 from dataclasses import dataclass
+from datetime import datetime
 
 _WORD = re.compile(r"\w+")
 
@@ -34,6 +41,23 @@ class Source:
     rolle: str
     words: tuple[str, ...]
     classes: tuple[str, ...] | None = None
+
+
+@dataclass(frozen=True)
+class Dated:
+    """Nachricht einer anderen Sitzung mit zeitzonenbehafteter Zeit."""
+
+    zeit: datetime
+    source: Source
+
+
+@dataclass(frozen=True)
+class Foreign:
+    """Gehaltene fremde Quellen, nach Zeit sortiert, und die Zahl
+    gelesener fremder Sitzungen."""
+
+    sessions: int
+    sources: tuple[Dated, ...]
 
 
 @dataclass(frozen=True)
@@ -70,9 +94,8 @@ class SourceIndex:
     def add(self, source: Source) -> None:
         number = len(self.sources)
         self.sources.append(source)
-        norms = source.words
-        for j in range(len(norms) - self.shingle_words + 1):
-            key = norms[j : j + self.shingle_words]
+        shingles = _shingles(source.words, self.shingle_words)
+        for j, key in enumerate(shingles):
             self._shingles[key].append((number, j))
 
     def chains(
@@ -116,6 +139,42 @@ class SourceIndex:
                 span = tuple(range(j, j + len(norms)))
                 return Hit(0, len(found), source, span)
         return None
+
+
+class Prefilter:
+    """Entscheidet, ob eine fremde Quelle in den Speicher kommt."""
+
+    def __init__(
+        self,
+        shingle_words: int,
+        texts: Iterable[Sequence[str]],
+        quotes: Iterable[Sequence[str]],
+    ) -> None:
+        self.shingle_words = shingle_words
+        self._shingles = {
+            key
+            for norms in texts
+            for key in _shingles(norms, shingle_words)
+        }
+        self._quotes = [list(quote) for quote in quotes]
+
+    def keeps(self, norms: tuple[str, ...]) -> bool:
+        """Eine gemeinsame Wortfolge oder eine kurze Anführung am Stück,
+        mit denselben Randregeln wie :meth:`SourceIndex.whole`."""
+        return any(
+            key in self._shingles
+            for key in _shingles(norms, self.shingle_words)
+        ) or any(
+            _find(norms, quote) is not None for quote in self._quotes
+        )
+
+
+def _shingles(
+    norms: Sequence[str], k: int
+) -> Iterator[tuple[str, ...]]:
+    """Wortfolgen der Länge ``k`` in Reihenfolge ihres Anfangs."""
+    for j in range(len(norms) - k + 1):
+        yield tuple(norms[j : j + k])
 
 
 def _merge(

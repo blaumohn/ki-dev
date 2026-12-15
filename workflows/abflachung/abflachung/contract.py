@@ -6,6 +6,7 @@ Diagnosen nennen Datei, Zeile und Feldpfad, nie Rohwerte.
 from __future__ import annotations
 
 from collections.abc import Iterable, Mapping
+from datetime import datetime
 
 from jsonschema import Draft202012Validator
 
@@ -87,6 +88,8 @@ REPORT_SCHEMA = {
         "stufen",
         "selbstzitate",
         "marken",
+        "quellen",
+        "eigen_ohne_treffer",
     ],
     "properties": {
         "nachrichten": _table(("user", "assistant"), _COUNT),
@@ -94,6 +97,8 @@ REPORT_SCHEMA = {
         "stufen": _table(STAGES, _TALLY),
         "selbstzitate": _TALLY,
         "marken": _table(MARK_KINDS, _COUNT),
+        "quellen": _table(("sitzungen", "gehalten"), _COUNT),
+        "eigen_ohne_treffer": _TALLY,
     },
 }
 _POSITIVE = {"type": "integer", "minimum": 1}
@@ -107,6 +112,11 @@ SEGMENTS_PARAMS_SCHEMA = _table(
     _POSITIVE,
 ) | {"additionalProperties": True}
 SEGMENTS_PARAMS_SCHEMA["properties"]["gap_words"] = _COUNT
+SEGMENTS_PARAMS_SCHEMA["required"].append("sitzungen")
+SEGMENTS_PARAMS_SCHEMA["properties"]["sitzungen"] = {
+    "type": "array",
+    "items": {"type": "string", "minLength": 1},
+}
 
 MESSAGE = Draft202012Validator(MESSAGE_SCHEMA)
 SEGMENT = Draft202012Validator(SEGMENT_SCHEMA)
@@ -135,6 +145,23 @@ def check(
     )
     if problems:
         raise ContractError("; ".join(problems))
+
+
+def aware_time(message: Mapping) -> datetime:
+    """Zeit einer Nachricht mit Zeitzone; fehlt sie oder ist sie
+    ungültig, nennt der Fehler Kennung und Feld ``zeit``."""
+    value = message["zeit"]
+    if value is None:
+        raise ContractError(f"{message['kennung']}: zeit fehlt")
+    try:
+        found = datetime.fromisoformat(value)
+    except ValueError:
+        found = None
+    if found is None or found.tzinfo is None:
+        raise ContractError(
+            f"{message['kennung']}: zeit verletzt Format mit Zeitzone"
+        )
+    return found
 
 
 def check_lines(

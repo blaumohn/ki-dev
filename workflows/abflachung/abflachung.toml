@@ -24,6 +24,11 @@
 #     [params.inventory]
 #     snapshot = "sitzungen/261213T10_name_aaaa1111.jsonl"
 # Die Grenzen des Textabgleichs überschreibt [params.segments].
+# sitzungen nennt Globs auf Snapshots anderer Sitzungen, relativ zu
+# workdir (ki-dev-ablauf-urq.19.2); ihre Nachrichten sind Quellen,
+# soweit sie älter sind als die Menschnachricht:
+#     [params.segments]
+#     sitzungen = ["sitzungen/*.jsonl"]
 #
 # (c) Profil: Die Rolle abflachung braucht einen Executor ohne Werkzeuge
 #     (executor = "openai-http" mit base_url, model, max_tokens): Sie
@@ -68,7 +73,7 @@ do = "split_segments"
 input = []
 output = {}
 events = ["segmented", "invalid"]
-params = { min_words = 18, shingle_words = 6, gap_words = 10, quote_min_words = 3 }
+params = { min_words = 18, shingle_words = 6, gap_words = 10, quote_min_words = 3, sitzungen = [] }
 
 [op.units]
 do = "build_units"

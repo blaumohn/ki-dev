@@ -5,14 +5,22 @@ Stufe 1 (:mod:`.markers`) teilt die Nachricht in Bereiche, Stufe 2
 Treffer in einer Agentennachricht ergibt ``fremdprosa``. Ein Treffer
 in einer früheren eigenen Nachricht übernimmt die Klasse der
 getroffenen Stelle dort: ``eigen`` mit Vermerk ``selbstzitat``, sonst
-deren Klasse ohne Vermerk, bei mehreren Klassen ``unklar``. Die
-Quelle ist die Kennung, die früheste gilt. ``stufe`` ist 2 genau dann,
-wenn ein Treffer die Klasse bestimmt.
+deren Klasse ohne Vermerk, bei mehreren Klassen ``unklar``. Ein
+Treffer in einer Menschnachricht einer anderen Sitzung ergibt
+``unklar``, weil deren Abschnitte nicht bestimmt sind. Die Quelle ist
+die Kennung, die früheste gilt. ``stufe`` ist 2 genau dann, wenn ein
+Treffer die Klasse bestimmt.
+
+Fremde Quellen (ki-dev-ablauf-urq.19.2) kommen zeitlich verschränkt in
+den Index: vor jeder eigenen Nachricht alle, deren Zeit strikt davor
+liegt. Sind ``sitzungen`` genannt, braucht jede eigene Nachricht
+eine Zeit. Text ohne Treffer bleibt ``eigen``; der Bericht nennt
+dafür den Abgleichsumfang und ``eigen_ohne_treffer``.
 """
 
 from __future__ import annotations
 
-from collections import Counter
+from collections import Counter, deque
 from collections.abc import Iterable, Mapping, Sequence
 
 from .contract import (
@@ -21,29 +29,66 @@ from .contract import (
     SELF_QUOTE,
     STAGES,
     ContractError,
+    aware_time,
 )
 from .markers import PLAIN, QUOTE, SHORT, Region, find_marks
-from .matching import Hit, Source, SourceIndex, Word, words
+from .matching import (
+    Dated,
+    Foreign,
+    Hit,
+    Prefilter,
+    Source,
+    SourceIndex,
+    Word,
+    words,
+)
 
 # Ersatz für Text ohne Treffer je Bereichsart.
 _FALLBACK = {QUOTE: "unklar", SHORT: "eigen", PLAIN: "eigen"}
 
 
 def build_segments(
-    messages: Sequence[Mapping], params: Mapping[str, int]
+    messages: Sequence[Mapping], params: Mapping, foreign: Foreign
 ) -> tuple[list[dict], dict]:
     """Abschnitte aller Menschnachrichten und den Bericht."""
     index = SourceIndex(params["shingle_words"])
+    pending = deque(foreign.sources)
     segments: list[dict] = []
     kinds: Counter = Counter()
     for message in sorted(messages, key=lambda m: m["position"]):
+        if params["sitzungen"]:
+            _add_older(index, pending, message)
         found = None
         if message["rolle"] == "user":
             found = _message_segments(message, index, params, kinds)
             check_coverage(found, message)
             segments += found
         index.add(_source(message, found))
-    return segments, _report(messages, segments, kinds)
+    return segments, _report(messages, segments, kinds, foreign)
+
+
+def session_prefilter(
+    messages: Iterable[Mapping], params: Mapping
+) -> Prefilter:
+    """Vorfilter aus den Wortfolgen aller Menschnachrichten und ihren
+    Anführungen, die kürzer als ``shingle_words`` und lang genug für
+    einen Treffer sind."""
+    k = params["shingle_words"]
+    texts, quotes = [], []
+    for message in messages:
+        if message["rolle"] != "user":
+            continue
+        text = message["text"]
+        texts.append([word.norm for word in words(text)])
+        for region in find_marks(text).regions:
+            if region.mode not in (QUOTE, SHORT):
+                continue
+            found = [
+                w.norm for w in words(text, region.von, region.bis)
+            ]
+            if params["quote_min_words"] <= len(found) < k:
+                quotes.append(found)
+    return Prefilter(k, texts, quotes)
 
 
 def check_unique_ids(messages: Iterable[Mapping], file: str) -> None:
@@ -75,6 +120,16 @@ def check_coverage(
         f"Abschnitte von {message['kennung']} überdecken die Nachricht "
         "nicht lückenlos"
     )
+
+
+def _add_older(
+    index: SourceIndex, pending: deque[Dated], message: Mapping
+) -> None:
+    """Fremde Quellen mit Zeit strikt vor der Nachricht in den Index;
+    jede eigene Nachricht braucht dafür eine Zeit."""
+    zeit = aware_time(message)
+    while pending and pending[0].zeit < zeit:
+        index.add(pending.popleft().source)
 
 
 def _message_segments(message, index, params, kinds) -> list[dict]:
@@ -162,6 +217,8 @@ def _hit_part(von: int, bis: int, hit: Hit) -> dict:
         "quelle": hit.source.kennung,
     }
     if hit.source.classes is None:
+        if hit.source.rolle == "user":
+            return part | {"klasse": "unklar"}
         return part
     found = {hit.source.classes[j] for j in hit.source_words}
     if found == {"eigen"}:
@@ -187,9 +244,10 @@ def _same(left: Mapping, right: Mapping) -> bool:
     return all(left.get(key) == right.get(key) for key in keys)
 
 
-def _report(messages, segments, kinds) -> dict:
+def _report(messages, segments, kinds, foreign: Foreign) -> dict:
     """Nur Zählungen: Nachrichten je Rolle, Abschnitte und Zeichen je
-    Klasse und Stufe, Selbstzitate, Marken je Art."""
+    Klasse und Stufe, Selbstzitate, Marken je Art, gelesene Sitzungen
+    und gehaltene Quellen, eigene Abschnitte ohne Treffer."""
     roles = Counter(message["rolle"] for message in messages)
     return {
         "nachrichten": {
@@ -207,6 +265,15 @@ def _report(messages, segments, kinds) -> dict:
         },
         "selbstzitate": _tally(s for s in segments if "vermerk" in s),
         "marken": {kind: kinds[kind] for kind in MARK_KINDS},
+        "quellen": {
+            "sitzungen": foreign.sessions,
+            "gehalten": len(foreign.sources),
+        },
+        "eigen_ohne_treffer": _tally(
+            s
+            for s in segments
+            if (s["klasse"], s["stufe"]) == ("eigen", 1)
+        ),
     }
 
 

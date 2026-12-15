@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
 from ki_dev.adapter.executors.session_transcript import (
@@ -41,11 +42,25 @@ PARAMS = {
     "shingle_words": 6,
     "gap_words": 10,
     "quote_min_words": 3,
+    "sitzungen": [],
 }
+START = datetime(2026, 12, 13, 10, 1, tzinfo=UTC)
 
 
-def write_snapshot(directory: Path, messages, name: str = NAME) -> Path:
-    """Snapshot aus (Rolle, Text) mit Positionen ab 1."""
+def write_snapshot(
+    directory: Path,
+    messages,
+    name: str | None = None,
+    *,
+    session_id: str = SID,
+    start: datetime = START,
+    step: timedelta = timedelta(minutes=1),
+) -> Path:
+    """Snapshot aus (Rolle, Text) mit Positionen ab 1; die Zeit beginnt
+    bei ``start`` und wächst je Nachricht um ``step``. Ohne ``name``
+    trägt der Dateiname Startstunde und sid8 von ``session_id``."""
+    if name is None:
+        name = f"{start:%y%m%dT%H}_versuch_{session_id[:8]}.jsonl"
     entries = tuple(
         TranscriptMessage(
             ordinal=None,
@@ -53,13 +68,13 @@ def write_snapshot(directory: Path, messages, name: str = NAME) -> Path:
             text=text,
             source_line=index,
             position=index,
-            timestamp=f"2026-12-13T10:{index:02d}:00+00:00",
+            timestamp=(start + (index - 1) * step).isoformat(),
         )
         for index, (role, text) in enumerate(messages, start=1)
     )
     transcript = SessionTranscript(
         agent="claude",
-        session_id=SID,
+        session_id=session_id,
         source_digest="a" * 64,
         parser_version="t1",
         started_at=entries[0].timestamp,
