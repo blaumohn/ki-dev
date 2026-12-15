@@ -45,7 +45,8 @@ class Source:
 
 @dataclass(frozen=True)
 class Dated:
-    """Nachricht einer anderen Sitzung mit zeitzonenbehafteter Zeit."""
+    """Nachricht einer anderen Sitzung oder Zeilen einer Datei mit
+    zeitzonenbehafteter Zeit."""
 
     zeit: datetime
     source: Source
@@ -54,9 +55,10 @@ class Dated:
 @dataclass(frozen=True)
 class Foreign:
     """Gehaltene fremde Quellen, nach Zeit sortiert, und die Zahl
-    gelesener fremder Sitzungen."""
+    gelesener fremder Sitzungen und Dateien."""
 
     sessions: int
+    files: int
     sources: tuple[Dated, ...]
 
 

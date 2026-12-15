@@ -27,8 +27,14 @@
 # sitzungen nennt Globs auf Snapshots anderer Sitzungen, relativ zu
 # workdir (ki-dev-ablauf-urq.19.2); ihre Nachrichten sind Quellen,
 # soweit sie älter sind als die Menschnachricht:
+# dateien nennt Globs auf Dateien in Git-Arbeitsbäumen, relativ zu
+# workdir (ki-dev-ablauf-urq.19.3); ihre Zeilen sind Quellen, soweit
+# ihr Commit (committer-time laut git blame) älter ist als die
+# Menschnachricht. blame_timeout_s begrenzt git blame je Datei:
 #     [params.segments]
 #     sitzungen = ["sitzungen/*.jsonl"]
+#     dateien = ["docs/**/*.md", "../anderes-repo/README.md"]
+#     blame_timeout_s = 30
 #
 # (c) Profil: Die Rolle abflachung braucht einen Executor ohne Werkzeuge
 #     (executor = "openai-http" mit base_url, model, max_tokens): Sie
@@ -73,7 +79,7 @@ do = "split_segments"
 input = []
 output = {}
 events = ["segmented", "invalid"]
-params = { min_words = 18, shingle_words = 6, gap_words = 10, quote_min_words = 3, sitzungen = [] }
+params = { min_words = 18, shingle_words = 6, gap_words = 10, quote_min_words = 3, sitzungen = [], dateien = [], blame_timeout_s = 30 }
 
 [op.units]
 do = "build_units"

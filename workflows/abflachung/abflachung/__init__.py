@@ -78,7 +78,8 @@ def build_inventory(ctx):
 
 def split_segments(ctx):
     """Abschnitte der Menschnachrichten und Bericht; Quellen sind auch
-    ältere Nachrichten der Snapshots unter ``sitzungen``."""
+    ältere Nachrichten der Snapshots unter ``sitzungen`` und ältere
+    Zeilen der Dateien unter ``dateien``."""
     try:
         check(SEGMENTS_PARAMS, dict(ctx.params), "params.segments")
         messages = read_jsonl(ctx.workdir / DATA / MESSAGES)
@@ -86,7 +87,7 @@ def split_segments(ctx):
         check_unique_ids(messages, MESSAGES)
         foreign = foreign_sources(
             ctx.workdir,
-            ctx.params["sitzungen"],
+            ctx.params,
             messages,
             session_prefilter(messages, ctx.params).keeps,
         )

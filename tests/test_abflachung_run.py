@@ -103,7 +103,11 @@ def test_segments_report_invalid_inventory_line_without_text(tmp_path):
 
 
 def test_package_imports_no_code_of_ki_dev_stimme():
-    allowed = set(sys.stdlib_module_names) | {"jsonschema", "ki_dev"}
+    allowed = set(sys.stdlib_module_names) | {
+        "jsonschema",
+        "ki_dev",
+        "plumbum",
+    }
     for path in PACKAGE.rglob("*.py"):
         for node in ast.walk(ast.parse(path.read_text("utf-8"))):
             if isinstance(node, ast.Import):

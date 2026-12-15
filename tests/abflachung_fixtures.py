@@ -43,6 +43,8 @@ PARAMS = {
     "gap_words": 10,
     "quote_min_words": 3,
     "sitzungen": [],
+    "dateien": [],
+    "blame_timeout_s": 30,
 }
 START = datetime(2026, 12, 13, 10, 1, tzinfo=UTC)
 

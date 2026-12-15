@@ -13,6 +13,8 @@ from jsonschema import Draft202012Validator
 CLASSES = ("eigen", "fremdprosa", "technik", "unklar")
 STAGES = ("1", "2")
 SELF_QUOTE = "selbstzitat"
+# Quellart einer Dateizeile (ki-dev-ablauf-urq.19.3).
+FILE_ROLE = "datei"
 MARK_KINDS = (
     "zaun",
     "zaun_offen",
@@ -28,6 +30,11 @@ MARK_KINDS = (
 
 _COUNT = {"type": "integer", "minimum": 0}
 _ID = {"type": "string", "pattern": r"^[0-9]{6}T[0-9]{2}_.+#[0-9]+$"}
+# Dateiverweis Pfad#L<von>-L<bis>, Pfad relativ zu workdir.
+_FILE_REF = {
+    "type": "string",
+    "pattern": r"^[^#\s]+#L[1-9][0-9]*-L[1-9][0-9]*$",
+}
 _TALLY = {
     "type": "object",
     "additionalProperties": False,
@@ -75,7 +82,7 @@ SEGMENT_SCHEMA = {
         "bis": _COUNT,
         "klasse": {"enum": list(CLASSES)},
         "stufe": {"enum": [int(stage) for stage in STAGES]},
-        "quelle": {"anyOf": [_ID, {"type": "null"}]},
+        "quelle": {"anyOf": [_ID, _FILE_REF, {"type": "null"}]},
         "vermerk": {"const": SELF_QUOTE},
     },
 }
@@ -97,7 +104,7 @@ REPORT_SCHEMA = {
         "stufen": _table(STAGES, _TALLY),
         "selbstzitate": _TALLY,
         "marken": _table(MARK_KINDS, _COUNT),
-        "quellen": _table(("sitzungen", "gehalten"), _COUNT),
+        "quellen": _table(("sitzungen", "dateien", "gehalten"), _COUNT),
         "eigen_ohne_treffer": _TALLY,
     },
 }
@@ -112,10 +119,16 @@ SEGMENTS_PARAMS_SCHEMA = _table(
     _POSITIVE,
 ) | {"additionalProperties": True}
 SEGMENTS_PARAMS_SCHEMA["properties"]["gap_words"] = _COUNT
-SEGMENTS_PARAMS_SCHEMA["required"].append("sitzungen")
-SEGMENTS_PARAMS_SCHEMA["properties"]["sitzungen"] = {
-    "type": "array",
-    "items": {"type": "string", "minLength": 1},
+_GLOBS = {"type": "array", "items": {"type": "string", "minLength": 1}}
+SEGMENTS_PARAMS_SCHEMA["required"] += [
+    "sitzungen",
+    "dateien",
+    "blame_timeout_s",
+]
+SEGMENTS_PARAMS_SCHEMA["properties"] |= {
+    "sitzungen": _GLOBS,
+    "dateien": _GLOBS,
+    "blame_timeout_s": _POSITIVE,
 }
 
 MESSAGE = Draft202012Validator(MESSAGE_SCHEMA)

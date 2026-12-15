@@ -2,7 +2,8 @@
 
 Stufe 1 (:mod:`.markers`) teilt die Nachricht in Bereiche, Stufe 2
 (:mod:`.matching`) sucht darin Treffer in älteren Nachrichten. Ein
-Treffer in einer Agentennachricht ergibt ``fremdprosa``. Ein Treffer
+Treffer in einer Agentennachricht oder in Zeilen einer Datei
+(ki-dev-ablauf-urq.19.3) ergibt ``fremdprosa``. Ein Treffer
 in einer früheren eigenen Nachricht übernimmt die Klasse der
 getroffenen Stelle dort: ``eigen`` mit Vermerk ``selbstzitat``, sonst
 deren Klasse ohne Vermerk, bei mehreren Klassen ``unklar``. Ein
@@ -11,11 +12,12 @@ Treffer in einer Menschnachricht einer anderen Sitzung ergibt
 die Kennung, die früheste gilt. ``stufe`` ist 2 genau dann, wenn ein
 Treffer die Klasse bestimmt.
 
-Fremde Quellen (ki-dev-ablauf-urq.19.2) kommen zeitlich verschränkt in
-den Index: vor jeder eigenen Nachricht alle, deren Zeit strikt davor
-liegt. Sind ``sitzungen`` genannt, braucht jede eigene Nachricht
-eine Zeit. Text ohne Treffer bleibt ``eigen``; der Bericht nennt
-dafür den Abgleichsumfang und ``eigen_ohne_treffer``.
+Fremde Quellen (ki-dev-ablauf-urq.19.2) und Dateizeilen kommen
+zeitlich verschränkt in den Index: vor jeder eigenen Nachricht alle,
+deren Zeit strikt davor liegt. Sind ``sitzungen`` oder ``dateien``
+genannt, braucht jede eigene Nachricht eine Zeit. Text ohne Treffer
+bleibt ``eigen``; der Bericht nennt dafür den Abgleichsumfang und
+``eigen_ohne_treffer``.
 """
 
 from __future__ import annotations
@@ -25,6 +27,7 @@ from collections.abc import Iterable, Mapping, Sequence
 
 from .contract import (
     CLASSES,
+    FILE_ROLE,
     MARK_KINDS,
     SELF_QUOTE,
     STAGES,
@@ -56,7 +59,7 @@ def build_segments(
     segments: list[dict] = []
     kinds: Counter = Counter()
     for message in sorted(messages, key=lambda m: m["position"]):
-        if params["sitzungen"]:
+        if params["sitzungen"] or params["dateien"]:
             _add_older(index, pending, message)
         found = None
         if message["rolle"] == "user":
@@ -216,6 +219,8 @@ def _hit_part(von: int, bis: int, hit: Hit) -> dict:
         "stufe": 2,
         "quelle": hit.source.kennung,
     }
+    if hit.source.rolle == FILE_ROLE:
+        return part
     if hit.source.classes is None:
         if hit.source.rolle == "user":
             return part | {"klasse": "unklar"}
@@ -247,7 +252,7 @@ def _same(left: Mapping, right: Mapping) -> bool:
 def _report(messages, segments, kinds, foreign: Foreign) -> dict:
     """Nur Zählungen: Nachrichten je Rolle, Abschnitte und Zeichen je
     Klasse und Stufe, Selbstzitate, Marken je Art, gelesene Sitzungen
-    und gehaltene Quellen, eigene Abschnitte ohne Treffer."""
+    und Dateien, gehaltene Quellen, eigene Abschnitte ohne Treffer."""
     roles = Counter(message["rolle"] for message in messages)
     return {
         "nachrichten": {
@@ -267,6 +272,7 @@ def _report(messages, segments, kinds, foreign: Foreign) -> dict:
         "marken": {kind: kinds[kind] for kind in MARK_KINDS},
         "quellen": {
             "sitzungen": foreign.sessions,
+            "dateien": foreign.files,
             "gehalten": len(foreign.sources),
         },
         "eigen_ohne_treffer": _tally(
