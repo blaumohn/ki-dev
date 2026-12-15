@@ -7,7 +7,7 @@ import shutil
 import pytest
 import yaml
 
-from ki_dev.tool_versions import image_tag
+from ki_dev.tool_versions import image_tag, load_tool_versions
 from tests.test_agent_container import FAKE_DOCKER, ROOT
 from tests.test_agent_container import sandbox as sandbox  # noqa: F401
 
@@ -28,7 +28,9 @@ fi
 """ + FAKE_DOCKER.split("\n", 1)[1]
 
 COMMANDS = [["check-image"], ["shell"], ["run", "true"]]
-INSPECT = "image inspect ki-dev-agent:test"
+LABEL_FORMAT = '{{index .Config.Labels "ki-dev.bd-commit"}}'
+INSPECT = f"image inspect --format {LABEL_FORMAT} ki-dev-agent:test"
+PINNED = load_tool_versions()["BD_COMMIT"]
 NO_NEW_COMPOSE = ("args", "config-args")
 
 
@@ -69,11 +71,6 @@ def test_missing_image_exits_4_with_tag_and_build_command(box, command):
 
 
 def test_derived_tag_needs_no_environment_prefix(box):
-    package = box.repo / "src/ki_dev"
-    for name in (
-        "tool_versions.py", "config_sources.py", "tool-versions.json"
-    ):
-        shutil.copy(ROOT / "src/ki_dev" / name, package)
     image_missing(box)
     _, _, stderr = box.run(
         "check-image", retcode=4, env={"KI_DEV_AGENT_IMAGE": ""}
@@ -165,6 +162,42 @@ def test_image_command_prints_tag_when_image_is_missing(box):
 def test_help_names_check_image_and_exit_codes(box):
     _, stdout, _ = box.run("--help")
     assert "check-image" in stdout
-    for code in ("Exit 0", "Exit 3", "Exit 4"):
+    for code in ("Exit 0", "Exit 3", "Exit 4", "Exit 5"):
         assert code in stdout
 
+
+
+def stale_label(box, label):
+    (box.log / "bd-commit").write_text(label)
+
+
+@pytest.mark.parametrize("command", COMMANDS)
+def test_stale_bd_label_exits_5_with_both_commits_and_build_command(
+    box, command
+):
+    stale_label(box, "0123456789abcdef")
+    _, _, stderr = box.run(*command, retcode=5)
+    first = stderr.splitlines()[0]
+    launcher = str(box.repo / "scripts/agent-container")
+    assert "Agent-Image ki-dev-agent:test ist veraltet" in first
+    assert f"bd 0123456, gepinnt {PINNED[:7]}" in first
+    assert "0123456789" not in first
+    assert first.endswith(
+        f"KI_DEV_AGENT_IMAGE=ki-dev-agent:test {launcher} build"
+    )
+    assert box.logged("image-calls") == [INSPECT]
+    assert not (box.log / "info-calls").exists()
+    no_compose(box)
+
+
+def test_image_without_bd_label_is_stale(box):
+    stale_label(box, "")
+    _, _, stderr = box.run("check-image", retcode=5)
+    assert f"bd ohne Label, gepinnt {PINNED[:7]}" in stderr
+
+
+def test_unreadable_pinned_commit_stops_before_compose(box):
+    (box.repo / "src/ki_dev/tool-versions.json").unlink()
+    _, _, stderr = box.run("run", "true", retcode=1)
+    assert "gepinnte bd-Fassung nicht lesbar" in stderr
+    no_compose(box)

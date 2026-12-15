@@ -106,7 +106,7 @@ der Agent im Agent-Container:
 
 | Stelle | Aufgabe |
 |---|---|
-| [`runner/container.py`](../src/ki_dev/runner/container.py) | prüfend: Launcher, Image (`check-image`) und Mount-Namen vor dem ersten Aufruf |
+| [`runner/container.py`](../src/ki_dev/runner/container.py) | prüfend: Launcher, Image (`check-image`: Exit 4 fehlt, Exit 5 veraltet) und Mount-Namen vor dem ersten Aufruf |
 | [`adapter/executors/container.py`](../src/ki_dev/adapter/executors/container.py) | weiterreichend: setzt `agent-container run` vor den Aufruf und übergibt ihn an `run_cli_turn` |
 | [`scripts/agent-container`](../scripts/agent-container) | ausführend: `run_agent` startet `docker compose … run` und bindet die Ordner ein |
 
@@ -117,7 +117,6 @@ aus `-v`-Argumenten, die es an `docker compose … run` anhängt:
 |---|---|---|
 | [`compose.yaml`](../compose.yaml) | `run_agent` | immer |
 | [`compose.workdir.yaml`](../compose.workdir.yaml); Arbeitsbaum und Git-Verzeichnis per `-v` (`bind_rw`, `bind_ro`) | `add_workdir_args` in [`scripts/lib/agent-container-workdir.sh`](../scripts/lib/agent-container-workdir.sh) | `--workdir` |
-| [`compose.beads.yaml`](../compose.beads.yaml) | `add_beads_mount` | ein Beads-Checkout ist vorhanden |
 | [`compose.transcripts.yaml`](../compose.transcripts.yaml) | `add_transcripts_mount` | der Transkriptordner ist vorhanden |
 | Mount-Dateien `NAME.yaml` | `add_mounts` in [`scripts/lib/agent-container-mounts.sh`](../scripts/lib/agent-container-mounts.sh) | `--mount NAME` |
 | Überlagerung für Abhängigkeitsordner | `add_dependency_volumes` mit `python -m ki_dev.agent_dev_volumes` | eine Mount-Datei ist gewählt |
@@ -131,6 +130,17 @@ venv-Volume dorthin, `VIRTUAL_ENV` und `PATH` nennen es.
 Start ab, wenn die Shebang von `pip` nicht mit `$VIRTUAL_ENV/bin/` beginnt
 (altes venv-Volume), und verweist auf `scripts/agent-container reset`
 (prüfend).
+
+bd gibt es im Container nur als Binary aus dem Image, gebaut aus
+`BD_REPOSITORY` und `BD_COMMIT` in
+[`src/ki_dev/tool-versions.json`](../src/ki_dev/tool-versions.json); das
+Label `ki-dev.bd-commit` hält die Fassung fest. Den Beads-Fork bindet
+eine Mount-Datei wie jedes andere Repo ein, kein eigener Mount nach
+`/beads`. `check_image` in
+[`scripts/lib/agent-container-image.sh`](../scripts/lib/agent-container-image.sh)
+liest mit einem Docker-Aufruf Vorhandensein und Label; weicht das Label
+vom gepinnten `BD_COMMIT` ab, endet der Launcher vor `docker compose run`
+mit Exit 5 und nennt den Baubefehl (prüfend).
 
 **Ausführende Stelle:** Den Agentenprozess startet `run_cli_turn` in
 [`adapter/executors/process.py`](../src/ki_dev/adapter/executors/process.py)

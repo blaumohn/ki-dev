@@ -140,6 +140,8 @@ def installed_sandbox(tmp_path):
         python.parent.mkdir(parents=True)
         python.write_text(
             '#!/bin/sh\necho "$0 $*" >> "$FAKE_LOG/python"\n'
+            'if [ "$*" = "-I -m ki_dev.tool_versions" ]; then\n'
+            "  echo BD_COMMIT=pinned; exit 0\nfi\n"
             "echo ki-dev-agent:tag\n"
         )
         python.chmod(0o755)
@@ -153,6 +155,7 @@ def installed_sandbox(tmp_path):
     for name in (".claude", ".codex", ".gemini"):
         (box.auth / name).mkdir(parents=True)
     box.log.mkdir()
+    (box.log / "bd-commit").write_text("pinned\n")
     marker = '> "$FAKE_LOG/cache"\n'
     volumes = (
         'echo "$KI_DEV_AGENT_HOME_VOLUME $KI_DEV_AGENT_VENV_VOLUME" '
@@ -197,6 +200,7 @@ def test_host_python_of_version_through_current(tmp_path):
     python = f"{data}/versions/{SECOND}/venv/bin/python -I -m"
     assert calls == [
         f"{python} ki_dev.tool_versions image-tag",
+        f"{python} ki_dev.tool_versions",
         f"{python} ki_dev.xdg_paths",
     ]
     assert Path(calls[0].split()[0]).is_file()

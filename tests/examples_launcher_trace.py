@@ -61,7 +61,7 @@ elif command == ["claude", "--version"]:
 elif command[:1] == ["claude"]:
     env = {{name: os.environ[name] for name in (
         "HOME", "KI_DEV_AGENT_REPO", "KI_DEV_AGENT_CACHE_DIR",
-        "KI_DEV_AGENT_AUTH_HOME", "KI_DEV_AGENT_BEADS_REPO",
+        "KI_DEV_AGENT_AUTH_HOME",
         "KI_DEV_CLAUDE_STATE",
     ) if name in os.environ}}
     Path({str(trace)!r}).write_text(json.dumps([args, env]))
@@ -75,7 +75,6 @@ else:
     monkeypatch.setenv("XDG_CONFIG_HOME", str(home / ".config"))
     monkeypatch.setenv("XDG_CACHE_HOME", str(tmp_path / "cache"))
     monkeypatch.setenv("KI_DEV_AGENT_CONTAINER", "0")
-    monkeypatch.setenv("KI_DEV_AGENT_BEADS_REPO", "")
     monkeypatch.setattr(
         container, "default_launcher",
         lambda: ROOT / "scripts/agent-container",

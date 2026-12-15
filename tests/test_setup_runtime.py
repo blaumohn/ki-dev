@@ -15,7 +15,6 @@ ROOT = Path(__file__).resolve().parents[1]
 # kommt per .pth aus der Testumgebung, hinter den Paketen des venv.
 COMPOSE_FILES = (
     "compose.yaml",
-    "compose.beads.yaml",
     "compose.fresh.yaml",
     "compose.transcripts.yaml",
     "compose.workdir.yaml",

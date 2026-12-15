@@ -71,7 +71,6 @@ def checkout(shared_tmp, request):
     for name in (
         "compose.yaml",
         "compose.fresh.yaml",
-        "compose.beads.yaml",
         "compose.transcripts.yaml",
     ):
         shutil.copy(ROOT / name, repo)

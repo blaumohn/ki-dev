@@ -37,8 +37,9 @@ RUN arch="${TARGETARCH:-$(dpkg --print-architecture)}" \
     && tar -xzf /tmp/dolt.tar.gz -C /tmp \
     && install -m 0755 "/tmp/dolt-linux-${arch}/bin/dolt" /usr/local/bin/dolt \
     && rm -rf /tmp/dolt.tar.gz "/tmp/dolt-linux-${arch}"
-# Go toolchain for beads development in /beads (compose.beads.yaml).
-# Go matches the toolchain line in ../beads/go.mod; golangci-lint matches its CI.
+# Go toolchain for the bd build below and for work on the beads fork, which a
+# mount file binds like any other repo. Go matches the toolchain line in the
+# fork's go.mod; golangci-lint matches its CI.
 # golangci-lint is built from source so it knows the go.mod language version.
 ARG GO_VERSION
 ARG GO_SHA256_AMD64

@@ -19,6 +19,7 @@ IMAGE_CHECK_TIMEOUT_S = 30.0
 # Exitcodes von ``LAUNCHER check-image``
 # (scripts/lib/agent-container-image.sh).
 IMAGE_MISSING_EXIT = 4
+IMAGE_STALE_EXIT = 5
 DOCKER_UNREACHABLE_EXIT = 3
 _STDERR_LIMIT = 300
 
@@ -92,10 +93,11 @@ def container_process(
 
 
 def check_image(launcher: Path, image: str) -> None:
-    """Fehlendes Agent-Image vor dem ersten Agentenaufruf melden.
+    """Fehlendes oder veraltetes Agent-Image vor dem Start melden.
 
-    ``LAUNCHER check-image`` prüft, ob Docker das Image lokal hat.
-    Nur Exit 4 (Image fehlt) und Exit 3 (Docker nicht erreichbar) haben
+    ``LAUNCHER check-image`` prüft, ob Docker das Image lokal hat und
+    sein bd der gepinnten Fassung entspricht. Nur Exit 4 (Image fehlt),
+    Exit 5 (Image veraltet) und Exit 3 (Docker nicht erreichbar) haben
     eine eigene Meldung; jeder andere Exitcode, auch 1 und 2, endet als
     allgemeiner Fehler der Startprüfung.
     """
@@ -122,6 +124,8 @@ def check_image(launcher: Path, image: str) -> None:
     line = _first_line(stderr)
     if exit_code == IMAGE_MISSING_EXIT:
         raise ValueError(f"container.image: {line}")
+    if exit_code == IMAGE_STALE_EXIT:
+        raise ValueError(f"container.image: Image veraltet: {line}")
     if exit_code == DOCKER_UNREACHABLE_EXIT:
         raise ValueError(
             f"container.image: Docker nicht erreichbar: {line}"

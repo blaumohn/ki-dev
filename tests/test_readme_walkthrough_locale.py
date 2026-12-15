@@ -27,5 +27,5 @@ def test_root_names_use_byte_order(tmp_path, revision):
     roots = (Path(result.stdout.strip()) / "techlead/root.txt")
     names = roots.read_bytes().splitlines()
     assert b"LICENSE" in names
-    assert b"compose.beads.yaml" in names
+    assert b"compose.fresh.yaml" in names
     assert names == sorted(set(names))

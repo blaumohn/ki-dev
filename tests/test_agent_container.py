@@ -13,6 +13,7 @@ from pathlib import Path
 import pytest
 from plumbum import local
 
+from ki_dev.tool_versions import load_tool_versions
 from tests.test_agent_container_docker import (
     docker_ready,
     docker_requested,
@@ -70,7 +71,6 @@ for arg; do
 done
 printf '%s\\n' "$@" > "$FAKE_LOG/args"
 printf '%s\\n' "${KI_DEV_CLAUDE_STATE-<unset>}" > "$FAKE_LOG/claude"
-printf '%s\\n' "${KI_DEV_AGENT_BEADS_REPO-<unset>}" > "$FAKE_LOG/beads"
 printf '%s\\n' "${KI_DEV_AGENT_CACHE_DIR-<unset>}" > "$FAKE_LOG/cache"
 printf '%s\\n' "${KI_DEV_AGENT_TRANSCRIPTS-<unset>}" \\
   > "$FAKE_LOG/transcripts"
@@ -146,7 +146,8 @@ def sandbox(tmp_path):
     (repo / "src/ki_dev").mkdir(parents=True)
     (repo / "src/ki_dev/__init__.py").write_text("")
     for module in ("agent_repo_contract.py", "agent_dev_volumes.py",
-                   "xdg_paths.py"):
+                   "xdg_paths.py", "tool_versions.py",
+                   "config_sources.py", "tool-versions.json"):
         shutil.copy(ROOT / "src/ki_dev" / module, repo / "src/ki_dev")
     for name in ("pyproject.toml", "README.md", "LICENSE"):
         (repo / name).write_text("")
@@ -156,6 +157,8 @@ def sandbox(tmp_path):
     (auth / ".gemini").mkdir()
     log = tmp_path / "log"
     log.mkdir()
+    # Label des Images wie gebaut; Abweichungstests überschreiben es.
+    (log / "bd-commit").write_text(load_tool_versions()["BD_COMMIT"])
     box = Sandbox(
         repo, auth, tmp_path / "bin", log, tmp_path / "config",
         tmp_path / "cache", tmp_path / "state",
@@ -375,64 +378,17 @@ def test_shell_starts_bash_with_arguments(sandbox):
     assert sandbox.logged("args")[-3:] == ["bash", "-lc", "pwd"]
 
 
-@pytest.mark.parametrize("source", ["sibling", "variable", "absent"])
-def test_beads_mount(sandbox, source):
-    beads = sandbox.repo.parent / "beads"
-    env = {}
-    if source == "sibling":
-        beads.mkdir()
-    elif source == "variable":
-        beads = sandbox.repo.parent / "elsewhere"
-        env["KI_DEV_AGENT_BEADS_REPO"] = str(beads)
-    sandbox.run("run", "true", env=env)
-    beads_file = str(sandbox.repo / "compose.beads.yaml")
-    if source == "absent":
-        assert beads_file not in compose_files(sandbox.logged("args"))
-        assert sandbox.logged("beads") == ["<unset>"]
-    else:
-        assert compose_files(sandbox.logged("args"))[-1] == beads_file
-        assert sandbox.logged("beads") == [str(beads)]
-
-
-@pytest.mark.parametrize("config, setup, label, retcode", [
-    ("lint:\n  max-chars:\n    notes: 600\n", "absent", "pinned", 0),
-    ("lint:\n  max-chars:\n    notes: 600\n", "runtime", "pinned", 0),
-    ("lint:\n  max-chars:\n    notes: 600\n", "absent", "", 1),
-    ("lint:\n  max-chars:\n    notes: 600\n", "absent", "old", 1),
-    ("lint:\n  max-chars:\n    notes: 600\n", "unbuilt", "", 1),
-    ("lint:\n  max-chars:\n    notes: 600\n", "built", "old", 0),
-    ("lint.max-chars.notes: 600\n", "absent", "", 1),
-    ("# lint.max-chars.notes: 600\n", "absent", "", 0),
-    ("export.auto: false\n", "absent", "", 0),
-])
-def test_max_chars_requires_compatible_bd(
-    sandbox, config, setup, label, retcode,
-):
-    path = sandbox.repo / ".beads/config.yaml"
-    path.parent.mkdir()
-    path.write_text(config)
-    (sandbox.log / "bd-commit").write_text(label)
-    python = sandbox.repo / ".venv/bin/python"
-    fake_python(sandbox, python, "BD_COMMIT=pinned")
-    if setup == "runtime":
-        version = sandbox.repo.parent
-        (version / "venv/bin").mkdir(parents=True)
-        (version / "runtime.json").write_text("{}\n")
-        python.rename(version / "venv/bin/python")
-    beads = sandbox.repo.parent / "beads"
-    if setup == "unbuilt":
-        beads.mkdir()
-    elif setup == "built":
-        sandbox.add_executable(beads / ".build/linux/bd", "exit 0")
-    _, _, stderr = sandbox.run(
-        "run", "true", retcode=retcode,
-        env={"XDG_DATA_HOME": str(sandbox.state)},
+def test_no_beads_checkout_is_mounted(sandbox):
+    (sandbox.repo.parent / "beads").mkdir()
+    elsewhere = sandbox.repo.parent / "elsewhere"
+    elsewhere.mkdir()
+    sandbox.run(
+        "run", "true", env={"KI_DEV_AGENT_BEADS_REPO": str(elsewhere)}
     )
-    if retcode:
-        assert "uses lint.max-chars" in stderr
-        assert not (sandbox.log / "args").exists()
-    else:
-        assert sandbox.logged("args")[-1] == "true"
+    args = sandbox.logged("args")
+    names = [Path(a).name for a in compose_files(args)]
+    assert "compose.beads.yaml" not in names
+    assert not [a for a in args if ":/beads" in a]
 
 
 @pytest.mark.parametrize("present", [True, False])
@@ -501,7 +457,7 @@ def test_build_prefers_project_venv(sandbox):
 
 
 def test_build_stops_when_versions_fail(sandbox):
-    sandbox.add_executable(sandbox.bin / "python3", "exit 1")
+    (sandbox.repo / "src/ki_dev/tool-versions.json").unlink()
     sandbox.run("build", retcode=1)
     assert not (sandbox.log / "args").exists()
     assert not (sandbox.log / "image-calls").exists()
@@ -904,44 +860,6 @@ def test_reset_reports_volume_in_use(sandbox):
     assert "Stop running agent containers" in stderr
 
 
-def run_git(cwd, *args):
-    with local.cwd(cwd):
-        local["git"].run(args=list(args), retcode=0, timeout=10)
-
-
-@pytest.mark.parametrize("git", ["dir", "worktree", "none"])
-def test_beads_build_is_git_excluded(sandbox, git):
-    beads = sandbox.repo.parent / "beads"
-    beads.mkdir()
-    if git == "dir":
-        run_git(beads.parent, "init", "-q", str(beads))
-        exclude = beads / ".git/info/exclude"
-    elif git == "worktree":
-        main = sandbox.repo.parent / "beads-main"
-        run_git(main.parent, "init", "-q", str(main))
-        run_git(
-            main,
-            "-c",
-            "user.name=t",
-            "-c",
-            "user.email=t@t",
-            "commit",
-            "-q",
-            "--allow-empty",
-            "-m",
-            "x",
-        )
-        beads.rmdir()
-        run_git(main, "worktree", "add", "-q", str(beads))
-        exclude = main / ".git/info/exclude"
-    for _ in range(2):
-        sandbox.run("run", "true")
-    if git == "none":
-        assert not (beads / ".git").exists()
-    else:
-        assert exclude.read_text().splitlines().count(".build/") == 1
-
-
 def test_login_shell_keeps_container_path():
     dockerfile = (ROOT / "docker/agent/Dockerfile").read_text()
     assert (
@@ -952,7 +870,7 @@ def test_login_shell_keeps_container_path():
         'export KI_DEV_AGENT_PATH="$PATH"'
         in (ROOT / "docker/agent/entrypoint.sh").read_text()
     )
-    saved = "/beads/.build/linux:/usr/bin"
+    saved = "/opt/agent-bin:/usr/bin"
     _, out, err = source_profile_path(
         "KI_DEV_AGENT_CONTAINER=1", f"KI_DEV_AGENT_PATH={saved}"
     )
@@ -1055,19 +973,6 @@ def test_workdir_binds_only_the_worktree_and_guards_git(
     assert args[args.index("FOO") - 1] == "-e"
     assert args[args.index("--name") + 1] == "lauf-1"
     assert args[-2:] == ["claude", "-p"]
-
-
-def test_workdir_keeps_a_neighbouring_beads_checkout_read_only(
-    sandbox, tmp_path
-):
-    _, bau = _worktree(tmp_path)
-    beads = tmp_path / "beads"
-    beads.mkdir()
-    sandbox.run(
-        "--workdir", str(bau), "run", "true",
-        env={"KI_DEV_AGENT_BEADS_REPO": str(beads)},
-    )
-    assert f"{beads}:/beads:ro" in sandbox.logged("args")
 
 
 def test_workdir_refuses_a_directory_outside_git(sandbox, tmp_path):

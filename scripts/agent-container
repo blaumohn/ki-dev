@@ -138,10 +138,13 @@ Usage: scripts/agent-container [OPTION]... [shell [ARGS...]]
        scripts/agent-container prune [--yes]
        scripts/agent-container build | image | check-image | mounts | stop NAME
 
-check-image prüft, ob das Agent-Image lokal vorhanden ist; shell und run
-prüfen es vor dem Start. Docker lädt es nie aus einer Registry.
-  Exit 0  Image vorhanden
+check-image prüft, ob das Agent-Image lokal vorhanden ist und bd in der
+gepinnten Fassung enthält (Label ki-dev.bd-commit gleich BD_COMMIT aus
+src/ki_dev/tool-versions.json); shell und run prüfen es vor dem Start.
+Docker lädt es nie aus einer Registry.
+  Exit 0  Image vorhanden und aktuell
   Exit 4  Image fehlt (Meldung mit Tag und Baubefehl)
+  Exit 5  Image veraltet: bd-Fassung weicht ab (Meldung mit Baubefehl)
   Exit 3  Docker nicht erreichbar
 
 Build the agent image or start the agent sandbox from the host.
@@ -178,10 +181,9 @@ Download caches: \${XDG_CACHE_HOME:-~/.cache}/agent-container
 Mount files: \${XDG_CONFIG_HOME:-~/.config}/ki-dev/agent-container/mounts/NAME.yaml
 Template:    docker/agent/mount.example.yaml
 
-../beads is always mounted at /beads when present; KI_DEV_AGENT_BEADS_REPO
-selects another checkout. For lint.max-chars, the image must have the pinned
-bd commit in its ki-dev.bd-commit label, or the checkout must provide
-.build/linux/bd.
+bd kommt nur aus dem Image; eine neue bd-Fassung in tool-versions.json
+verlangt einen Neubau (build). Arbeit am Beads-Fork bindet ihn wie jedes
+andere Repo über eine Mount-Datei ein.
 
 Transcripts: \${XDG_DATA_HOME:-~/.local/share}/ki-dev/transcripts (absolute
 XDG_DATA_HOME only) is mounted read-only at
@@ -378,7 +380,6 @@ run_agent() {
   if [[ $mode == test ]]; then
     compose_files+=(-f "$repo_dir/compose.fresh.yaml")
   fi
-  add_beads_mount
   add_transcripts_mount
   local guard=() progress=()
   if [[ -n "$workdir" ]]; then
@@ -465,43 +466,6 @@ prepare_caches() {
   mkdir -p "$cache_dir"/{npm,pip,go-mod,go-build}
 }
 
-# Optional beads checkout for Go development and local bd builds, mounted at
-# /beads whenever ../beads exists or KI_DEV_AGENT_BEADS_REPO is set.
-add_beads_mount() {
-  local beads_home="${target_repo:-$repo_dir}"
-  if [[ -z "${KI_DEV_AGENT_BEADS_REPO:-}" && -d "$beads_home/../beads" ]]; then
-    KI_DEV_AGENT_BEADS_REPO="$(cd -- "$beads_home/../beads" && pwd)"
-  fi
-  if [[ -n "${KI_DEV_AGENT_BEADS_REPO:-}" ]]; then
-    export KI_DEV_AGENT_BEADS_REPO
-    exclude_beads_build "$KI_DEV_AGENT_BEADS_REPO"
-    compose_files+=(-f "$repo_dir/compose.beads.yaml")
-    # The host's bd may live in that checkout; agents must not replace it.
-    if [[ -n "$workdir" ]]; then
-      run_args+=(-v "$KI_DEV_AGENT_BEADS_REPO:/beads:ro")
-    fi
-  fi
-  require_local_bd "$beads_home"
-}
-
-# Ein ausgewähltes Image kann älter als der gepinnte bd-Fork sein.
-require_local_bd() {
-  local config="$1/.beads/config.yaml"
-  if ! grep -Eq '^[^#]*max-chars' "$config" 2>/dev/null; then return; fi
-  local bd="${KI_DEV_AGENT_BEADS_REPO:-../beads}/.build/linux/bd"
-  if [[ -n "${KI_DEV_AGENT_BEADS_REPO:-}" && -x "$bd" ]]; then return; fi
-  local expected actual
-  if expected="$(tool_version_build_args | sed -n 's/^BD_COMMIT=//p')" &&
-     [[ -n "$expected" ]] &&
-     actual="$(docker image inspect --format '{{index .Config.Labels "ki-dev.bd-commit"}}' "$image_name" 2>/dev/null)" &&
-     [[ "$actual" == "$expected" ]]; then
-    return
-  fi
-  echo "Missing $bd; .beads/config.yaml uses lint.max-chars, which needs" \
-    "a local bd build. Build bd in ../beads or set KI_DEV_AGENT_BEADS_REPO." >&2
-  exit 1
-}
-
 # Transcript snapshots of the host, read-only for the roles whenever the
 # folder exists. The path rule (XDG) lives once in ki_dev.xdg_paths; the
 # read-only flag is in compose.transcripts.yaml, so --workdir needs no -v.
@@ -516,18 +480,6 @@ add_transcripts_mount() {
     compose_files+=(-f "$repo_dir/compose.transcripts.yaml")
   else
     unset KI_DEV_AGENT_TRANSCRIPTS
-  fi
-}
-
-# The local bd build lands in /beads/.build/linux; keep it out of git status.
-# A checkout without .git has no status to keep clean.
-exclude_beads_build() {
-  local beads="$1" exclude
-  if [[ ! -e "$beads/.git" ]]; then return; fi
-  exclude="$(git -C "$beads" rev-parse --path-format=absolute --git-path info/exclude)"
-  mkdir -p "$(dirname -- "$exclude")"
-  if ! grep -qxF '.build/' "$exclude" 2>/dev/null; then
-    echo '.build/' >> "$exclude"
   fi
 }
 

@@ -165,7 +165,7 @@ def test_docker_unreachable_is_own_message(tmp_path):
     )
 
 
-@pytest.mark.parametrize("code", [1, 2, 5, 127])
+@pytest.mark.parametrize("code", [1, 2, 127])
 def test_other_exit_codes_are_generic(tmp_path, code):
     launcher, _ = _logging_double(
         tmp_path,
@@ -180,6 +180,20 @@ def test_other_exit_codes_are_generic(tmp_path, code):
     )
     assert "fehlt" not in message
     assert "Docker nicht erreichbar" not in message
+
+
+def test_stale_image_is_own_message(tmp_path):
+    launcher, _ = _logging_double(
+        tmp_path,
+        'echo "agent-container: Agent-Image x:1 ist veraltet" >&2\n'
+        'echo "Baubefehl: y" >&2\nexit 5',
+    )
+    with pytest.raises(ValueError) as error:
+        check_image(launcher, "x:1")
+    assert str(error.value) == (
+        "container.image: Image veraltet: "
+        "agent-container: Agent-Image x:1 ist veraltet"
+    )
 
 
 def test_timeout_is_own_message(tmp_path, monkeypatch):
@@ -248,9 +262,21 @@ def test_real_launcher_accepts_present_image(
     values = {"launcher": str(host_launcher)}
     process = container_process(values, "x:1")
     assert process is not None
-    assert "image inspect x:1" in (
-        real_docker.log / "image-calls"
-    ).read_text()
+    assert (real_docker.log / "image-calls").read_text().endswith(
+        " x:1\n"
+    )
+
+
+def test_real_launcher_reports_stale_image(real_docker, host_launcher):
+    (real_docker.log / "bd-commit").write_text("0123456789")
+    with pytest.raises(ValueError) as error:
+        container_process({"launcher": str(host_launcher)}, "x:1")
+    message = str(error.value)
+    assert message.startswith(
+        "container.image: Image veraltet: agent-container: "
+        "Agent-Image x:1 ist veraltet (bd 0123456, gepinnt "
+    )
+    assert message.endswith("/scripts/agent-container build")
 
 
 def test_real_launcher_reports_docker_unreachable(
