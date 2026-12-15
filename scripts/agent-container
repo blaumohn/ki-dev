@@ -132,8 +132,8 @@ main() {
 
 print_help() {
   cat <<EOF
-Usage: scripts/agent-container [OPTION]... [shell [ARGS...]]
-       scripts/agent-container [OPTION]... run COMMAND [ARGS...]
+Usage: scripts/agent-container (-m NAME | --mount-ro DIR | --workdir DIR)... [OPTION]... [shell [ARGS...]]
+       scripts/agent-container (-m NAME | --mount-ro DIR | --workdir DIR)... [OPTION]... run COMMAND [ARGS...]
        scripts/agent-container [OPTION]... reset
        scripts/agent-container prune [--yes]
        scripts/agent-container build | image | check-image | mounts | stop NAME
@@ -163,12 +163,15 @@ Options:
   -m, --mount NAME[,NAME...]  apply the mount file NAME.yaml (repo at
                               /workspace/NAME); repeatable, unique
                               prefixes are accepted
-      --mount-ro DIR          vorhandenen Ordner schreibgeschützt unter
-                              /references/<Ordnername> einbinden; wiederholbar
+      --mount-ro DIR          mount an existing directory read-only at
+                              /references/<dir name>; repeatable; without
+                              --mount and --workdir the session starts in
+                              the first one
       --fresh                 test mode: temporary home, venv, dependency
                               directories and Go build cache
-      --workdir DIR           nur diesen Git-Worktree unter gleichem Pfad
-                              einbinden, Hauptcheckout nicht
+      --workdir DIR           mount only this Git worktree at the same
+                              path, not the main checkout; the session
+                              starts in the worktree path
       --workdir-readonly      Worktree und Git schreibgeschützt (nur run)
       --beads-source DIR      Beads-Daten schreibbar am Repo-Pfad einbinden;
                               ohne Angabe kein Beads-Zugriff im Worktree-Modus
@@ -182,12 +185,14 @@ Download caches: \${XDG_CACHE_HOME:-~/.cache}/agent-container
 Mount files: \${XDG_CONFIG_HOME:-~/.config}/ki-dev/agent-container/mounts/NAME.yaml
 Template:    docker/agent/mount.example.yaml
 
-/workspace enthält nur die gewählten Repos, je Mount-Datei eines als
-/workspace/NAME; dieser Checkout liegt dort nur, wenn eine Mount-Datei
-ihn wählt. Die Sitzung startet im Repo der ersten Mount-Datei. shell
-und run verlangen ohne --workdir mindestens ein --mount (sonst Exit 2).
-Nach dem Wechsel vom früheren Aufbau (Checkout direkt unter /workspace)
-einmal reset ausführen.
+/workspace holds only the chosen repos, one per mount file as
+/workspace/NAME; this checkout is there only if a mount file chooses it.
+The session starts in the repo of the first mount file. Without --mount,
+/workspace stays empty and the session starts under /references, in the
+first --mount-ro directory; with --workdir it starts in the worktree path.
+shell and run need --mount, --mount-ro or --workdir (otherwise exit 2).
+After switching from the earlier layout (checkout directly under
+/workspace), run reset once.
 
 bd kommt nur aus dem Image; eine neue bd-Fassung in tool-versions.json
 verlangt einen Neubau (build). Arbeit am Beads-Fork bindet ihn wie jedes
@@ -381,7 +386,7 @@ run_agent() {
   # Normalmodus: /workspace enthält nur die gewählten Repos, kein Rückfall
   # auf diesen Checkout.
   if [[ -z "$workdir" && ${#mount_files[@]} == 0 ]]; then
-    usage_error "kein Repo gewählt; --mount NAME"
+    start_in_first_reference
   fi
   if [[ -n "$workdir" ]]; then find_launcher_package; fi
   check_image
@@ -403,7 +408,7 @@ run_agent() {
   fi
   local source name
   for source in ${ro_sources[@]+"${ro_sources[@]}"}; do
-    run_args+=(-v "$source:/references/${source##*/}:ro")
+    run_args+=(-v "$source:$(reference_target "$source"):ro")
   done
   for name in ${env_names[@]+"${env_names[@]}"}; do
     run_args+=(-e "$name")

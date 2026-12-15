@@ -123,4 +123,97 @@ def test_template_and_help_name_workspace_repos(sandbox):
     assert "first chosen" in template
     _, stdout, _ = sandbox.run("--help")
     assert "/workspace/NAME" in stdout
-    assert "startet im Repo der ersten Mount-Datei" in stdout
+    assert "starts in the repo of the first mount file" in stdout
+
+
+def reference_dirs(sandbox):
+    first = sandbox.repo.parent / "example repo"
+    second = sandbox.repo.parent / "notes"
+    first.mkdir()
+    second.mkdir()
+    return first, second
+
+
+def workdirs(args):
+    return [args[i + 1] for i, arg in enumerate(args) if arg == "-w"]
+
+
+RUN_AND_SHELL = [
+    (["run", "true"], ["agent", "true"]),
+    (["shell"], ["agent", "bash"]),
+]
+
+
+@pytest.mark.parametrize(("command", "tail"), RUN_AND_SHELL)
+def test_read_only_alone_starts_in_first_reference(
+    sandbox, command, tail
+):
+    first, second = reference_dirs(sandbox)
+    sandbox.run(
+        "--mount-ro", str(first), "--mount-ro", str(second), *command
+    )
+    args = sandbox.logged("args")
+    assert args[args.index("-w") + 1] == "/references/example repo"
+    assert args[-2:] == tail
+
+
+def test_read_only_alone_mounts_nothing_under_workspace(sandbox):
+    first, _ = reference_dirs(sandbox)
+    sandbox.run("--mount-ro", str(first), "run", "true")
+    args = sandbox.logged("args")
+    assert overlay_files(sandbox, args) == []
+    assert not (sandbox.log / "config-args").exists()
+    volumes = [args[i + 1] for i, arg in enumerate(args) if arg == "-v"]
+    assert volumes == [f"{first}:/references/example repo:ro"]
+
+
+def test_mount_and_read_only_start_in_first_repo(sandbox):
+    first, _ = reference_dirs(sandbox)
+    sandbox.run("-m", "mdman", "--mount-ro", str(first), "run", "true")
+    assert workdirs(sandbox.logged("args")) == []
+    assert started_overlay(sandbox)["working_dir"] == "/workspace/mdman"
+
+
+def test_worktree_and_read_only_keep_worktree_path(sandbox, tmp_path):
+    first, _ = reference_dirs(sandbox)
+    _, bau = _worktree(tmp_path)
+    sandbox.run(
+        "--workdir", str(bau), "--mount-ro", str(first), "run", "true"
+    )
+    assert workdirs(sandbox.logged("args")) == [str(bau)]
+
+
+@pytest.mark.parametrize("command", [["run", "true"], ["shell"]])
+def test_nothing_chosen_stops_before_docker(sandbox, command):
+    _, _, stderr = sandbox.run(*command, retcode=2)
+    assert (
+        "agent-container: kein Repo gewählt; "
+        "--mount NAME oder --mount-ro DIR"
+    ) in stderr
+    assert not (sandbox.log / "config-args").exists()
+    assert not (sandbox.log / "args").exists()
+
+
+def test_help_names_session_start_per_mode(sandbox):
+    _, stdout, _ = sandbox.run("--help")
+    text = " ".join(stdout.split())
+    usage = (
+        "scripts/agent-container "
+        "(-m NAME | --mount-ro DIR | --workdir DIR)... [OPTION]... "
+    )
+    for part in (
+        f"Usage: {usage}[shell [ARGS...]]",
+        f"{usage}run COMMAND [ARGS...]",
+        "--mount-ro DIR mount an existing directory read-only at "
+        "/references/<dir name>; repeatable; without --mount and "
+        "--workdir the session starts in the first one",
+        "--workdir DIR mount only this Git worktree at the same path, "
+        "not the main checkout; the session starts in the worktree "
+        "path",
+        "The session starts in the repo of the first mount file. "
+        "Without --mount, /workspace stays empty and the session "
+        "starts under /references, in the first --mount-ro directory",
+        "shell and run need --mount, --mount-ro or --workdir "
+        "(otherwise exit 2)",
+    ):
+        assert part in text

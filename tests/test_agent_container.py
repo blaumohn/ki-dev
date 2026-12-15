@@ -631,13 +631,6 @@ def test_contracts_read_with_project_directory(sandbox):
     assert sandbox.logged("args")[-2:] == ["agent", "true"]
 
 
-def test_normal_mode_without_mount_stops_before_docker(sandbox):
-    _, _, stderr = sandbox.run("run", "true", retcode=2)
-    assert "kein Repo gewählt; --mount NAME" in stderr
-    assert not (sandbox.log / "config-args").exists()
-    assert not (sandbox.log / "args").exists()
-
-
 def lebens_with_npm(sandbox):
     repo = sandbox.repo.parent / "lebens-src"
     repo.mkdir()

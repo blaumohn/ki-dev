@@ -19,6 +19,20 @@ add_ro_mount() {
   ro_sources+=("$source")
 }
 
+# Ziel eines Referenzordners im Container; -v und -w nutzen es beide.
+reference_target() {
+  echo "/references/${1##*/}"
+}
+
+# Ohne --mount und --workdir bleibt /workspace leer; die Sitzung startet im
+# ersten --mount-ro. Ohne einen davon ist nichts gewählt.
+start_in_first_reference() {
+  if [[ ${#ro_sources[@]} == 0 ]]; then
+    usage_error "kein Repo gewählt; --mount NAME oder --mount-ro DIR"
+  fi
+  run_args+=(-w "$(reference_target "${ro_sources[0]}")")
+}
+
 # Optional sibling checkouts, chosen per call from $mount_dir/NAME.yaml.
 add_mounts() {
   local list="$1" names name mount_file
