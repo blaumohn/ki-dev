@@ -31,8 +31,15 @@ def validate_params(
         for key, value in values.items():
             if key not in binding.params:
                 raise ProfileError(f"{path}.{key}: kein Startwert")
-            expected = type(binding.params[key])
-            actual = type(value)
-            allowed = (float, int) if expected is float else (expected,)
-            if actual not in allowed:
+            if not _same_type(binding.params[key], value):
                 raise ProfileError(f"{path}.{key}: anderer Typ")
+
+
+def _same_type(start: ParamValue, value: ParamValue) -> bool:
+    if isinstance(start, list):
+        return isinstance(value, list) and all(
+            isinstance(item, str) for item in value
+        )
+    expected = type(start)
+    allowed = (float, int) if expected is float else (expected,)
+    return type(value) in allowed

@@ -23,11 +23,17 @@ PROJECTION = {
     "propertyNames": NAME,
     "additionalProperties": PATH,
 }
-ParamValue = str | int | float | bool
+ParamValue = str | int | float | bool | list[str]
 OpParams = dict[str, ParamValue]
+PARAM_SCHEMA = {
+    "anyOf": [
+        {"type": ["string", "number", "boolean"]},
+        {"type": "array", "items": {"type": "string"}},
+    ],
+}
 PARAMS_SCHEMA = {
     "type": "object",
-    "additionalProperties": {"type": ["string", "number", "boolean"]},
+    "additionalProperties": PARAM_SCHEMA,
 }
 BINDING_SCHEMA = {
     "type": "object",
