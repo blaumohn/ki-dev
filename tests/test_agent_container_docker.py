@@ -16,6 +16,7 @@ import tempfile
 from pathlib import Path
 
 import pytest
+import yaml
 from plumbum import local
 
 from ki_dev.agent_dev_volumes import volume_name
@@ -23,7 +24,6 @@ from ki_dev.tool_versions import image_tag
 
 ROOT = Path(__file__).resolve().parents[1]
 IMAGE = image_tag()
-pytestmark = pytest.mark.docker
 
 
 def docker_ready():
@@ -52,6 +52,21 @@ def docker_requested(config):
     """Mit ``-m`` ausgewählt und trotzdem ausgeführt: fehlende
     Voraussetzung ist ein Fehler; ohne Markerausdruck ein Skip."""
     return bool(config.getoption("markexpr"))
+
+
+def mount_yaml(lebens: Path) -> str:
+    return (
+        "x-ki-dev:\n"
+        "  repo: /workspace/lebens\n"
+        "  deps:\n"
+        "    - {manager: npm, inputs: [package.json], install: "
+        "node_modules}\n"
+        "services:\n"
+        "  agent:\n"
+        "    volumes:\n"
+        f"      - {{type: bind, source: {lebens},"
+        f" target: /workspace/lebens}}\n"
+    )
 
 
 @pytest.fixture
@@ -92,18 +107,7 @@ def checkout(shared_tmp, request):
     name = "lebens-" + re.sub(r"[^a-z0-9]", "", tmp_path.name.lower())
     mounts = tmp_path / "config/ki-dev/agent-container/mounts"
     mounts.mkdir(parents=True)
-    (mounts / f"{name}.yaml").write_text(
-        "x-ki-dev:\n"
-        "  repo: /workspace/lebens\n"
-        "  deps:\n"
-        "    - {manager: npm, inputs: [package.json], install: "
-        "node_modules}\n"
-        "services:\n"
-        "  agent:\n"
-        "    volumes:\n"
-        f"      - {{type: bind, source: {lebens},"
-        " target: /workspace/lebens}}\n"
-    )
+    (mounts / f"{name}.yaml").write_text(mount_yaml(lebens))
     env = {
         key: value
         for key, value in os.environ.items()
@@ -160,6 +164,7 @@ touch ~/.cache/go-build/aus-fresh ~/fresh-marker
 """
 
 
+@pytest.mark.docker
 def test_dev_persists_fresh_is_temporary(checkout):
     run, name, cache = checkout
     before = volumes()
@@ -207,3 +212,20 @@ def test_dev_persists_fresh_is_temporary(checkout):
 
     run("-m", name, "reset")
     assert not created & volumes()
+
+
+def test_mount_yaml_binds_lebens():
+    text = mount_yaml(Path("/x/lebens"))
+    bind = {
+        "type": "bind",
+        "source": "/x/lebens",
+        "target": "/workspace/lebens",
+    }
+    assert "{{" not in text and "}}" not in text
+    assert (
+        "      - {type: bind, source: /x/lebens,"
+        " target: /workspace/lebens}"
+    ) in text.splitlines()
+    data = yaml.safe_load(text)
+    assert data["services"]["agent"]["volumes"] == [bind]
+    assert data["x-ki-dev"]["repo"] == "/workspace/lebens"
