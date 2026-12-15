@@ -159,13 +159,23 @@ def test_volume_name_is_stable():
 def test_cli_prints_overlay_or_fails(
     monkeypatch, capsys, tmp_path, error, code
 ):
-    def read(mount_files, project_directory):
+    def load(mount_files, project_directory):
         assert project_directory == tmp_path
         if error is not None:
             raise error("lebens.yaml: kaputt")
-        return [contract("lebens", NPM)]
+        return [(Path("lebens.yaml"), {})]
 
-    monkeypatch.setattr(agent_dev_volumes, "read_contracts", read)
+    monkeypatch.setattr(agent_dev_volumes, "load_mount_documents", load)
+    monkeypatch.setattr(
+        agent_dev_volumes,
+        "contracts_from",
+        lambda _documents: [contract("lebens", NPM)],
+    )
+    monkeypatch.setattr(
+        agent_dev_volumes,
+        "workspace_overlay",
+        lambda _documents, _launcher: {"working_dir": "/workspace/w"},
+    )
     result = agent_dev_volumes.main(
         [
             "--mode",
@@ -182,7 +192,9 @@ def test_cli_prints_overlay_or_fails(
     assert result == code
     captured = capsys.readouterr()
     if error is None:
-        assert json.loads(captured.out)["services"]["agent"]["tmpfs"]
+        agent = json.loads(captured.out)["services"]["agent"]
+        assert agent["tmpfs"]
+        assert agent["working_dir"] == "/workspace/w"
     else:
         assert captured.err == "agent-container: lebens.yaml: kaputt\n"
         assert captured.out == ""

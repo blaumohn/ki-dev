@@ -27,7 +27,12 @@ if [ "$1 $2" = "image inspect" ] &&
 fi
 """ + FAKE_DOCKER.split("\n", 1)[1]
 
-COMMANDS = [["check-image"], ["shell"], ["run", "true"]]
+# shell und run brauchen im Normalmodus ein gewähltes Repo.
+COMMANDS = [
+    ["check-image"],
+    ["-m", "devkit", "shell"],
+    ["-m", "devkit", "run", "true"],
+]
 LABEL_FORMAT = '{{index .Config.Labels "ki-dev.bd-commit"}}'
 INSPECT = f"image inspect --format {LABEL_FORMAT} ki-dev-agent:test"
 PINNED = load_tool_versions()["BD_COMMIT"]
@@ -139,7 +144,7 @@ def test_present_image_costs_one_docker_call(box):
     no_compose(box)
 
 
-@pytest.mark.parametrize("command", [["shell"], ["run", "true"]])
+@pytest.mark.parametrize("command", COMMANDS[1:])
 def test_present_image_starts_compose(box, command):
     box.run(*command)
     assert box.logged("image-calls")[0] == INSPECT
@@ -198,6 +203,6 @@ def test_image_without_bd_label_is_stale(box):
 
 def test_unreadable_pinned_commit_stops_before_compose(box):
     (box.repo / "src/ki_dev/tool-versions.json").unlink()
-    _, _, stderr = box.run("run", "true", retcode=1)
+    _, _, stderr = box.run(*COMMANDS[2], retcode=1)
     assert "gepinnte bd-Fassung nicht lesbar" in stderr
     no_compose(box)

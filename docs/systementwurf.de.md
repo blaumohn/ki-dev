@@ -119,7 +119,7 @@ aus `-v`-Argumenten, die es an `docker compose … run` anhängt:
 | [`compose.workdir.yaml`](../compose.workdir.yaml); Arbeitsbaum und Git-Verzeichnis per `-v` (`bind_rw`, `bind_ro`) | `add_workdir_args` in [`scripts/lib/agent-container-workdir.sh`](../scripts/lib/agent-container-workdir.sh) | `--workdir` |
 | [`compose.transcripts.yaml`](../compose.transcripts.yaml) | `add_transcripts_mount` | der Transkriptordner ist vorhanden |
 | Mount-Dateien `NAME.yaml` | `add_mounts` in [`scripts/lib/agent-container-mounts.sh`](../scripts/lib/agent-container-mounts.sh) | `--mount NAME` |
-| Überlagerung für Abhängigkeitsordner | `add_dependency_volumes` mit `python -m ki_dev.agent_dev_volumes` | eine Mount-Datei ist gewählt |
+| Workspace-Überlagerung: `working_dir` im Repo der ersten Mount-Datei, `.claude`-tmpfs je `/workspace/NAME`, access-Bind schreibgeschützt, Abhängigkeitsordner | `add_dependency_volumes` mit `python -m ki_dev.agent_dev_volumes` ([`agent_workspace`](../src/ki_dev/agent_workspace.py), [`agent_dev_volumes`](../src/ki_dev/agent_dev_volumes.py)) | eine Mount-Datei ist gewählt; ohne sie endet der Normalmodus mit Exit 2 |
 | Referenzordner per `-v …:/references/NAME:ro` | `run_agent` | `--mount-ro`, gesetzt aus `container.references` im Profil |
 
 Das Image installiert ki-dev als Runtime in das venv `/opt/venv`

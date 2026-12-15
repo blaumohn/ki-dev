@@ -35,6 +35,7 @@ def test_build_falls_back_to_system_python(sandbox):
         "./project/src/ki_dev/__init__.py",
         "./project/src/ki_dev/agent_dev_volumes.py",
         "./project/src/ki_dev/agent_repo_contract.py",
+        "./project/src/ki_dev/agent_workspace.py",
         "./project/src/ki_dev/config_sources.py",
         "./project/src/ki_dev/tool-versions.json",
         "./project/src/ki_dev/tool_versions.py",

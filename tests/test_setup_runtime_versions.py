@@ -156,6 +156,7 @@ def installed_sandbox(tmp_path):
         (box.auth / name).mkdir(parents=True)
     box.log.mkdir()
     (box.log / "bd-commit").write_text("pinned\n")
+    box.add_mount("devkit")
     marker = '> "$FAKE_LOG/cache"\n'
     volumes = (
         'echo "$KI_DEV_AGENT_HOME_VOLUME $KI_DEV_AGENT_VENV_VOLUME" '
@@ -176,13 +177,13 @@ def started(box):
 
 def test_versions_share_volumes_and_compose_project(tmp_path):
     box, data = installed_sandbox(tmp_path)
-    box.run("run", "true")
+    box.run("-m", "devkit", "run", "true")
     through_current = started(box)
     old = Sandbox(
         data / f"versions/{FIRST}/agent-container", box.auth, box.bin,
         box.log, box.config, box.cache, box.state,
     )
-    old.run("run", "true")
+    old.run("-m", "devkit", "run", "true")
     owner = f"{data}/current/agent-container"
     key = (local["printf"]["%s", owner] | local["cksum"])().split()[0]
     assert started(old) == through_current == (
@@ -195,12 +196,17 @@ def test_versions_share_volumes_and_compose_project(tmp_path):
 
 def test_host_python_of_version_through_current(tmp_path):
     box, data = installed_sandbox(tmp_path)
-    box.run("run", "true", env={"KI_DEV_AGENT_IMAGE": ""})
+    box.run(
+        "-m", "devkit", "run", "true", env={"KI_DEV_AGENT_IMAGE": ""}
+    )
     calls = box.logged("python")
     python = f"{data}/versions/{SECOND}/venv/bin/python -I -m"
-    assert calls == [
+    volumes = calls[2].split(" --", 1)
+    assert [*calls[:2], volumes[0], *calls[3:]] == [
         f"{python} ki_dev.tool_versions image-tag",
         f"{python} ki_dev.tool_versions",
+        f"{python} ki_dev.agent_dev_volumes",
         f"{python} ki_dev.xdg_paths",
     ]
+    assert volumes[1].endswith(str(box.mounts / "devkit.yaml"))
     assert Path(calls[0].split()[0]).is_file()

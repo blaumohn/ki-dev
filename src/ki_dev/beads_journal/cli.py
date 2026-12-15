@@ -335,7 +335,7 @@ def journal_path(repo: Path) -> Path:
 def store_location(root: Path, journal: Path) -> None:
     """Speichert den Ort relativ zum Repo, wenn er darin liegt.
 
-    So gilt derselbe Wert auf dem Host und unter /workspace im
+    So gilt derselbe Wert auf dem Host und unter /workspace/NAME im
     Container.
     """
     try:

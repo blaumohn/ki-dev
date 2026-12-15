@@ -64,8 +64,11 @@ for arg; do
       if [ "$1" = -f ]; then file="$2"; fi
       shift
     done
-    name="${file##*/}"
-    cat "$FAKE_LOG/${name%.yaml}.json" 2>/dev/null || echo '{}'
+    name="${file##*/}"; name="${name%.yaml}"
+    j='{"services":{"agent":{"volumes":[{"type":"bind",'
+    j="$j"'"source":"/src/%s","target":"/workspace/%s"}]}}}\\n'
+    cat "$FAKE_LOG/$name.json" 2>/dev/null ||
+      printf "$j" "$name" "$name"
     exit 0
   fi
 done
@@ -101,7 +104,7 @@ class Sandbox:
         (self.mounts / f"{name}.yaml").write_text(
             f"services:\n  agent:\n    volumes:\n"
             f"      - type: bind\n        source: /src/{name}\n"
-            f"        target: /{name}\n"
+            f"        target: /workspace/{name}\n"
         )
 
     def run(self, *args, retcode=0, env=None):
@@ -146,6 +149,7 @@ def sandbox(tmp_path):
     (repo / "src/ki_dev").mkdir(parents=True)
     (repo / "src/ki_dev/__init__.py").write_text("")
     for module in ("agent_repo_contract.py", "agent_dev_volumes.py",
+                   "agent_workspace.py",
                    "xdg_paths.py", "tool_versions.py",
                    "config_sources.py", "tool-versions.json"):
         shutil.copy(ROOT / "src/ki_dev" / module, repo / "src/ki_dev")
@@ -234,7 +238,7 @@ def test_read_only_reference_directories(sandbox, fresh):
     first.mkdir()
     second.mkdir()
     sandbox.run(
-        *fresh, "--mount-ro", "../example repo",
+        *fresh, "-m", "devkit", "--mount-ro", "../example repo",
         f"--mount-ro={second}", "--mount-ro", str(first),
         "run", "ls", "/references/example repo",
     )
@@ -247,7 +251,6 @@ def test_read_only_reference_directories(sandbox, fresh):
     assert args[-3:] == [
         "agent", "ls", "/references/example repo"
     ]
-    assert not (sandbox.log / "config-args").exists()
 
 
 @pytest.mark.parametrize("value", ["", "missing", "/", "bad:path"])
@@ -275,7 +278,7 @@ def test_resume_with_optional_read_only_mount(sandbox, options):
     command = [
         "claude", "--resume", "20b378c0-d6ff-4641-a738-7f85efae115c"
     ]
-    sandbox.run(*options, "run", *command)
+    sandbox.run(*options, "-m", "devkit", "run", *command)
     args = sandbox.logged("args")
     assert args[-4:] == ["agent", *command]
     assert ("-v" in args) == bool(options)
@@ -306,7 +309,7 @@ def test_mounts_lists_names_and_targets(sandbox):
     lines = stdout.splitlines()
     assert lines[0] == f"Mount files in {sandbox.mounts}:"
     assert sorted(line.split() for line in lines[1:]) == [
-        [name, f"/{name}", "<-", f"/src/{name}"]
+        [name, f"/workspace/{name}", "<-", f"/src/{name}"]
         for name in (
             "devkit",
             "lebenslauf-web-vorlage",
@@ -374,7 +377,7 @@ def test_unique_prefix_selects_mount(sandbox):
 
 
 def test_shell_starts_bash_with_arguments(sandbox):
-    sandbox.run("shell", "-lc", "pwd")
+    sandbox.run("-m", "devkit", "shell", "-lc", "pwd")
     assert sandbox.logged("args")[-3:] == ["bash", "-lc", "pwd"]
 
 
@@ -383,7 +386,8 @@ def test_no_beads_checkout_is_mounted(sandbox):
     elsewhere = sandbox.repo.parent / "elsewhere"
     elsewhere.mkdir()
     sandbox.run(
-        "run", "true", env={"KI_DEV_AGENT_BEADS_REPO": str(elsewhere)}
+        "-m", "devkit", "run", "true",
+        env={"KI_DEV_AGENT_BEADS_REPO": str(elsewhere)},
     )
     args = sandbox.logged("args")
     names = [Path(a).name for a in compose_files(args)]
@@ -397,7 +401,8 @@ def test_claude_state_only_when_present(sandbox, present):
     if present:
         state.write_text("{}")
     sandbox.run(
-        "run", "true", env={"KI_DEV_CLAUDE_STATE": "/inherited"}
+        "-m", "devkit", "run", "true",
+        env={"KI_DEV_CLAUDE_STATE": "/inherited"},
     )
     expected = str(state) if present else "<unset>"
     assert sandbox.logged("claude") == [expected]
@@ -406,7 +411,7 @@ def test_claude_state_only_when_present(sandbox, present):
 @pytest.mark.parametrize("missing", [".claude", ".codex", ".gemini"])
 def test_missing_cli_login_fails(sandbox, missing):
     (sandbox.auth / missing).rmdir()
-    _, _, stderr = sandbox.run("shell", retcode=1)
+    _, _, stderr = sandbox.run("-m", "devkit", "shell", retcode=1)
     assert f"Missing {sandbox.auth / missing}" in stderr
     assert not (sandbox.log / "args").exists()
 
@@ -587,22 +592,12 @@ def test_build_succeeds_when_trim_fails(sandbox):
 
 
 def contract_document(name, deps):
-    return json.dumps(
-        {
-            "services": {
-                "agent": {
-                    "volumes": [
-                        {
-                            "type": "bind",
-                            "source": f"/src/{name}",
-                            "target": f"/{name}",
-                        }
-                    ]
-                }
-            },
-            "x-ki-dev": {"repo": f"/{name}", "deps": deps},
-        }
-    )
+    volume = {"type": "bind", "source": f"/src/{name}",
+              "target": f"/workspace/{name}"}
+    return json.dumps({
+        "services": {"agent": {"volumes": [volume]}},
+        "x-ki-dev": {"repo": f"/workspace/{name}", "deps": deps},
+    })
 
 
 def test_invalid_contract_stops_before_docker(sandbox):
@@ -636,9 +631,11 @@ def test_contracts_read_with_project_directory(sandbox):
     assert sandbox.logged("args")[-2:] == ["agent", "true"]
 
 
-def test_no_contract_check_without_mounts(sandbox):
-    sandbox.run("run", "true")
+def test_normal_mode_without_mount_stops_before_docker(sandbox):
+    _, _, stderr = sandbox.run("run", "true", retcode=2)
+    assert "kein Repo gewählt; --mount NAME" in stderr
     assert not (sandbox.log / "config-args").exists()
+    assert not (sandbox.log / "args").exists()
 
 
 def lebens_with_npm(sandbox):
@@ -683,20 +680,21 @@ def test_mode_selects_compose_files(
     agent = json.loads(Path(overlay).read_text())["services"]["agent"]
     if node_modules == "volume":
         assert agent["volumes"][0]["target"] == (
-            "/lebenslauf-web-vorlage/node_modules"
+            "/workspace/lebenslauf-web-vorlage/node_modules"
         )
     else:
         assert agent["tmpfs"][0].startswith(
-            "/lebenslauf-web-vorlage/node_modules:"
+            "/workspace/lebenslauf-web-vorlage/node_modules:"
         )
         assert files.index(overlay) < files.index(fresh)
 
 
 def test_caches_are_created_and_exported(sandbox):
-    sandbox.run("run", "true")
+    sandbox.run("-m", "devkit", "run", "true")
     cache = sandbox.cache / "agent-container"
     assert sandbox.logged("cache") == [str(cache)]
     assert sorted(path.name for path in cache.iterdir()) == [
+        "compose",
         "go-build",
         "go-mod",
         "npm",
@@ -705,7 +703,9 @@ def test_caches_are_created_and_exported(sandbox):
 
 
 def test_cache_dir_defaults_to_home_cache(sandbox):
-    sandbox.run("run", "true", env={"XDG_CACHE_HOME": ""})
+    sandbox.run(
+        "-m", "devkit", "run", "true", env={"XDG_CACHE_HOME": ""}
+    )
     assert sandbox.logged("cache") == [
         str(sandbox.auth / ".cache/agent-container")
     ]
@@ -761,13 +761,13 @@ def checkouts(sandbox):
 
 
 def test_dev_run_records_checkout(sandbox):
-    sandbox.run("run", "true")
+    sandbox.run("-m", "devkit", "run", "true")
     record = checkouts(sandbox) / volume_key(sandbox)
     assert record.read_text() == f"{sandbox.repo}\n"
 
 
 def test_fresh_run_records_nothing(sandbox):
-    sandbox.run("--fresh", "run", "true")
+    sandbox.run("--fresh", "-m", "devkit", "run", "true")
     assert not checkouts(sandbox).exists()
 
 
@@ -897,7 +897,7 @@ def source_profile_path(*assignments):
     "args", [[], ["shell"], ["shell", "-lc", "pwd"]]
 )
 def test_fresh_shell_is_default(sandbox, args):
-    sandbox.run("--fresh", *args)
+    sandbox.run("--fresh", "-m", "devkit", *args)
     logged = sandbox.logged("args")
     assert str(sandbox.repo / "compose.fresh.yaml") in compose_files(
         logged
@@ -1016,7 +1016,7 @@ def test_workdir_container_cannot_write_guarded_paths(request):
             f" {main}/.beads/hooks/x {main}/.beads/config.yaml;"
             ' do if (: >>"$p") 2>/dev/null; then echo "offen $p"; fi;'
             " done;"
-            "ls -A /workspace | grep -qx src && echo repo-sichtbar;"
+            '[ -z "$(ls -A /workspace)" ] || echo workspace-belegt;'
             "true"
         )
         launcher = local[str(ROOT / "scripts/agent-container")]

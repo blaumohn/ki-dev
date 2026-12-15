@@ -94,14 +94,15 @@ def checkout(shared_tmp, request):
     mounts.mkdir(parents=True)
     (mounts / f"{name}.yaml").write_text(
         "x-ki-dev:\n"
-        "  repo: /lebens\n"
+        "  repo: /workspace/lebens\n"
         "  deps:\n"
         "    - {manager: npm, inputs: [package.json], install: "
         "node_modules}\n"
         "services:\n"
         "  agent:\n"
         "    volumes:\n"
-        f"      - {{type: bind, source: {lebens}, target: /lebens}}\n"
+        f"      - {{type: bind, source: {lebens},"
+        " target: /workspace/lebens}}\n"
     )
     env = {
         key: value
@@ -150,9 +151,9 @@ test ! -e ~/dev-marker && echo home-frisch
 test ! -e /opt/venv/dev-marker \
   && /opt/venv/bin/python -c 1 && echo venv-frisch
 test -z "$(ls -A ~/.cache/go-build)" && echo go-build-leer
-test -z "$(ls -A /lebens/node_modules)" \
-  && touch /lebens/node_modules/x && echo node_modules-frisch
-grep -qs ' /lebens/node_modules tmpfs ' \
+test -z "$(ls -A /workspace/lebens/node_modules)" \
+  && touch node_modules/x && echo node_modules-frisch
+grep -qs ' /workspace/lebens/node_modules tmpfs ' \
   /proc/mounts && echo node_modules-tmpfs
 test "$(cat ~/.npm/shared)" = treffer && echo cache-treffer
 touch ~/.cache/go-build/aus-fresh ~/fresh-marker
@@ -169,7 +170,7 @@ def test_dev_persists_fresh_is_temporary(checkout):
         "sh",
         "-c",
         "touch ~/dev-marker /opt/venv/dev-marker"
-        " /lebens/node_modules/dev && echo treffer > ~/.npm/shared",
+        " node_modules/dev && echo treffer > ~/.npm/shared",
     )
     (cache / "go-build/host-marker").write_text("")
     after_dev = volumes()
@@ -199,10 +200,10 @@ def test_dev_persists_fresh_is_temporary(checkout):
         "run",
         "sh",
         "-c",
-        "test -e ~/dev-marker && test -e /lebens/node_modules/dev"
-        " && test ! -e ~/fresh-marker && echo dev-erhalten",
+        "test -e ~/dev-marker && test -e node_modules/dev"
+        " && test ! -e ~/fresh-marker && echo dev-erhalten; pwd",
     )
-    assert stdout.split() == ["dev-erhalten"]
+    assert stdout.split() == ["dev-erhalten", "/workspace/lebens"]
 
     run("-m", name, "reset")
     assert not created & volumes()

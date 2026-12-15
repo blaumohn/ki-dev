@@ -71,7 +71,7 @@ def test_missing_beads_source_fails_before_start(sandbox, tmp_path):
 
 def test_shell_without_workdir_keeps_normal_mounts(sandbox):
     (sandbox.repo / ".beads").mkdir()
-    sandbox.run("shell")
+    sandbox.run("-m", "devkit", "shell")
     assert _mounts(sandbox) == []
     assert sandbox.logged("args")[-2:] == ["agent", "bash"]
 

@@ -36,7 +36,7 @@ def started_without(sandbox):
 
 def test_existing_folder_is_added_in_compose_mode(sandbox):
     folder = make_dir(sandbox.auth / DEFAULT)
-    sandbox.run("run", "true")
+    sandbox.run("-m", "devkit", "run", "true")
     args = started_with(sandbox, folder)
     assert args[-1] == "true"
 
@@ -52,7 +52,7 @@ def test_existing_folder_is_added_in_workdir_mode(sandbox, tmp_path):
 
 def test_missing_folder_adds_nothing(sandbox):
     sandbox.run(
-        "run", "true",
+        "-m", "devkit", "run", "true",
         env={"KI_DEV_AGENT_TRANSCRIPTS": str(sandbox.auth)},
     )
     started_without(sandbox)
@@ -62,7 +62,8 @@ def test_absolute_xdg_data_home_is_used(sandbox, tmp_path):
     make_dir(sandbox.auth / DEFAULT)
     folder = make_dir(tmp_path / "daten/ki-dev/transcripts")
     sandbox.run(
-        "run", "true", env={"XDG_DATA_HOME": str(tmp_path / "daten")}
+        "-m", "devkit", "run", "true",
+        env={"XDG_DATA_HOME": str(tmp_path / "daten")},
     )
     started_with(sandbox, folder)
 
@@ -70,7 +71,9 @@ def test_absolute_xdg_data_home_is_used(sandbox, tmp_path):
 def test_relative_xdg_data_home_falls_back_to_home(sandbox):
     make_dir(sandbox.repo / "relativ/ki-dev/transcripts")
     folder = make_dir(sandbox.auth / DEFAULT)
-    sandbox.run("run", "true", env={"XDG_DATA_HOME": "relativ"})
+    sandbox.run(
+        "-m", "devkit", "run", "true", env={"XDG_DATA_HOME": "relativ"}
+    )
     started_with(sandbox, folder)
 
 
@@ -80,7 +83,8 @@ def test_home_decides_not_the_auth_home(sandbox, tmp_path):
         make_dir(other / name)
     make_dir(other / DEFAULT)
     sandbox.run(
-        "run", "true", env={"KI_DEV_AGENT_AUTH_HOME": str(other)}
+        "-m", "devkit", "run", "true",
+        env={"KI_DEV_AGENT_AUTH_HOME": str(other)},
     )
     started_without(sandbox)
 
@@ -92,7 +96,9 @@ def test_failed_path_query_stops_before_docker(sandbox):
         'case "$*" in *ki_dev.xdg_paths*) exit 1 ;; esac\n'
         f'exec "{sys.executable}" "$@"',
     )
-    _, _, stderr = sandbox.run("run", "true", retcode=1)
+    _, _, stderr = sandbox.run(
+        "-m", "devkit", "run", "true", retcode=1
+    )
     assert "ki_dev.xdg_paths" in stderr
     assert not (sandbox.log / "args").exists()
 
@@ -101,5 +107,5 @@ def test_file_instead_of_folder_adds_nothing(sandbox):
     path = sandbox.auth / DEFAULT
     path.parent.mkdir(parents=True)
     path.write_text("")
-    sandbox.run("run", "true")
+    sandbox.run("-m", "devkit", "run", "true")
     started_without(sandbox)

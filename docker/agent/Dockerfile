@@ -131,8 +131,7 @@ ENV HOME=/home/agent \
     VIRTUAL_ENV=/opt/venv \
     PATH=/opt/agent-bin:/opt/venv/bin:/usr/local/cargo/bin:/usr/local/go/bin:/home/agent/go/bin:/usr/local/bin:/usr/bin:/bin \
     GOTOOLCHAIN=local \
-    KI_DEV_AGENT_CONTAINER=1 \
-    PYTHONPATH=/workspace/src
+    KI_DEV_AGENT_CONTAINER=1
 USER agent
 WORKDIR /workspace
 ENTRYPOINT ["/usr/bin/tini", "--", "/usr/local/bin/agent-entrypoint"]

@@ -8,7 +8,6 @@ services:
     # run --rm entfernt nur den Container, ein Projektnetz bliebe je
     # Checkout liegen und verbrauchte die Adressbereiche von Docker.
     network_mode: bridge
-    working_dir: /workspace
     stdin_open: true
     tty: true
     cap_drop: [ALL]
@@ -17,19 +16,17 @@ services:
       TERM: ${TERM:-xterm-256color}
       DOLT_USER_NAME: ${DOLT_USER_NAME:-agent}
       DOLT_USER_EMAIL: ${DOLT_USER_EMAIL:-agent@ki-dev-ablauf.invalid}
-      # Suchpfad für `ki-dev -f NAME` im Container-Namensraum; leer
-      # schaltet ihn ab (docker/agent/README.md, Ablaufpakete).
-      KI_DEV_FLOW_PATH: ${KI_DEV_AGENT_FLOW_PATH-/workspace/.local/ablaufpakete}
+      # Suchpfad für `ki-dev -f NAME` im Container-Namensraum, nur über
+      # KI_DEV_AGENT_FLOW_PATH; standardmäßig leer (README.md, Eigenes Paket).
+      KI_DEV_FLOW_PATH: ${KI_DEV_AGENT_FLOW_PATH:-}
       # Codex-Datenbanken im Container-Home statt im geteilten ~/.codex:
       # SQLite-Sperren wirken nicht über die Grenze zwischen Host und VM
       # (docker/agent/README.md, Anmeldung und Start).
       CODEX_SQLITE_HOME: /home/agent/.local/state/codex
+    # Repos kommen nur über Mount-Dateien nach /workspace/NAME; die
+    # Workspace-Überlagerung (ki_dev.agent_workspace) setzt working_dir,
+    # .claude-tmpfs und den access-Bind je Repo.
     volumes:
-      - type: bind
-        source: ${KI_DEV_AGENT_REPO:-.}
-        target: /workspace
-        bind:
-          create_host_path: false
       - type: volume
         source: agent-home
         target: /home/agent
@@ -80,16 +77,10 @@ services:
         read_only: true
         bind:
           create_host_path: false
-      # A: execution policy, read-only (also over its repository path).
+      # A: execution policy, read-only.
       - type: bind
         source: ./docker/agent-settings/access
         target: /opt/agent-settings/access
-        read_only: true
-        bind:
-          create_host_path: false
-      - type: bind
-        source: ./docker/agent-settings/access
-        target: /workspace/docker/agent-settings/access
         read_only: true
         bind:
           create_host_path: false
@@ -101,7 +92,6 @@ services:
           create_host_path: false
     tmpfs:
       - /home/agent/.codex/rules:rw,nosuid,nodev,mode=1777
-      - /workspace/.claude:rw,nosuid,nodev,mode=1777
       - /home/agent/.claude/rules:rw,nosuid,nodev,mode=1777
 
 volumes:

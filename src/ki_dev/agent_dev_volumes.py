@@ -1,8 +1,10 @@
-"""Compose-Einbindung der Abhängigkeitsverzeichnisse aus x-ki-dev.
+"""Workspace-Überlagerung aus den gewählten Mount-Dateien.
 
-Für jedes npm-Installationsverzeichnis eines Repo-Vertrags entsteht eine
-Compose-Datei (JSON ist gültiges YAML), die scripts/agent-container nach
-compose.yaml und den Mount-Dateien anwendet:
+Eine Compose-Datei (JSON ist gültiges YAML), die scripts/agent-container
+nach compose.yaml und den Mount-Dateien anwendet, enthält den Aufbau von
+/workspace (ki_dev.agent_workspace: working_dir, .claude-tmpfs,
+access-Bind) und je npm-Installationsverzeichnis eines Repo-Vertrags
+eine Einbindung:
 
 - dev: ein Named Volume je Repo und Verzeichnis mit Label
   ki-dev.repo=NAME, Linux-eigen und über Läufe erhalten; der Mac-Stand
@@ -26,8 +28,10 @@ from ki_dev.agent_repo_contract import (
     ComposeError,
     ContractError,
     RepoContract,
-    read_contracts,
+    contracts_from,
+    load_mount_documents,
 )
+from ki_dev.agent_workspace import workspace_overlay
 
 VOLUME_MANAGERS = ("npm",)
 SEED_ROOT = "/opt/agent-volume-seed"
@@ -51,15 +55,20 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("mount_files", nargs="+", type=Path)
     arguments = parser.parse_args(argv)
     try:
-        contracts = read_contracts(
+        documents = load_mount_documents(
             arguments.mount_files, arguments.project_directory
         )
+        contracts = contracts_from(documents)
         if arguments.mode == "dev":
             overlay = dev_overlay(contracts)
         else:
             overlay = fresh_overlay(
                 contracts, arguments.uid, arguments.gid
             )
+        workspace = workspace_overlay(
+            documents, arguments.project_directory
+        )
+        overlay = with_workspace(overlay, workspace)
     except ContractError as exc:
         print(f"agent-container: {exc}", file=sys.stderr)
         return 2
@@ -69,6 +78,17 @@ def main(argv: list[str] | None = None) -> int:
     json.dump(overlay, sys.stdout, indent=2)
     print()
     return 0
+
+
+def with_workspace(overlay: dict, workspace: dict) -> dict:
+    """Hängt Listen des Workspace-Teils an services.agent an."""
+    agent = overlay.setdefault("services", {}).setdefault("agent", {})
+    for key, value in workspace.items():
+        if isinstance(value, list):
+            agent[key] = [*agent.get(key, []), *value]
+        else:
+            agent[key] = value
+    return overlay
 
 
 def install_targets(

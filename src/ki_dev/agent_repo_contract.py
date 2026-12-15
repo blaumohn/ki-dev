@@ -128,9 +128,26 @@ def main(argv: list[str] | None = None) -> int:
 def read_contracts(
     mount_files: list[Path], project_directory: Path
 ) -> list[RepoContract]:
+    return contracts_from(
+        load_mount_documents(mount_files, project_directory)
+    )
+
+
+def load_mount_documents(
+    mount_files: list[Path], project_directory: Path
+) -> list[tuple[Path, dict]]:
+    """(Datei, normalisiertes Dokument) in Aufrufreihenfolge."""
+    return [
+        (mount_file, load_mount_file(mount_file, project_directory))
+        for mount_file in mount_files
+    ]
+
+
+def contracts_from(
+    documents: list[tuple[Path, dict]],
+) -> list[RepoContract]:
     contracts = []
-    for mount_file in mount_files:
-        document = load_mount_file(mount_file, project_directory)
+    for mount_file, document in documents:
         contract = check_mount_document(document, mount_file.stem)
         if contract is not None:
             contracts.append(contract)

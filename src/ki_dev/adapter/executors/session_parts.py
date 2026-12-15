@@ -1,10 +1,10 @@
 """Teile einer Sitzung: dieselbe Claude-ID in mehreren Projektordnern.
 
-Läuft eine Claude-Sitzung in einer zweiten Umgebung weiter (etwa erst
-im Container unter ``/workspace``, dann lokal), liegt ihre ID in zwei
-Projektordnern. Jede Quelle ist dann ein eigener Teil; nichts wird
-zusammengeführt. Codex kennt keine Teile, dort bleibt eine doppelte ID
-mehrdeutig.
+Läuft eine Claude-Sitzung in einer zweiten Umgebung weiter (etwa
+erst im Container unter ``/workspace/NAME``, dann lokal), liegt ihre
+ID in zwei Projektordnern. Jede Quelle ist dann ein eigener Teil;
+nichts wird zusammengeführt. Codex kennt keine Teile, dort bleibt
+eine doppelte ID mehrdeutig.
 """
 
 from __future__ import annotations
