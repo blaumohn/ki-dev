@@ -61,6 +61,38 @@ def config() -> None:
     show()
 
 
+@app.command("build-status")
+def build_status(
+    wait: bool = typer.Option(
+        False, "--wait", help="Warten, bis kein Bau mehr läuft."
+    ),
+) -> None:
+    """Ob gerade eine Runtime oder ein Agent-Image gebaut wird.
+
+    Exit 0 ohne Bau, 3 bei laufendem Bau, 2 bei ungültigem DATA.
+    """
+    from ki_dev.build_lock import (  # noqa: PLC0415
+        BUSY,
+        build_running,
+        busy_message,
+    )
+    from ki_dev.runtime_version import (  # noqa: PLC0415
+        RuntimeVersionError,
+        data_dir,
+    )
+
+    try:
+        data = data_dir(os.environ)
+    except RuntimeVersionError as exc:
+        _abort(f"build-status: {exc}")
+    info = build_running(data, wait)
+    if info is None:
+        print("kein Bau")
+        return
+    print(busy_message(info))
+    raise typer.Exit(BUSY)
+
+
 def main(argv: list[str] | None = None) -> None:
     args = sys.argv[1:] if argv is None else argv
     if args[:1] and args[0] in FILE_OPTIONS:

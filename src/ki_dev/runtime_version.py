@@ -4,7 +4,8 @@ Neutral: importiert weder runner, adapter noch flow. Einzige Quelle für
 Kennungsmuster und Marker-Schema; ``scripts/setup-runtime.sh`` schreibt
 den Marker und schaltet über die Unterbefehle ``write`` und
 ``activate``. ``make runtime-list`` und ``make runtime-use`` nutzen
-``list`` und ``use``.
+``list`` und ``use``; ``scripts/agent-container`` holt DATA für die
+Bausperre über ``data-dir``.
 
 Ablage unter DATA: ``versions/ID/{venv,agent-container,runtime.json}``
 und der relative Verweis ``current`` auf ``versions/ID``.
@@ -321,6 +322,8 @@ def main(argv: Sequence[str] | None = None) -> int:
             print("\n".join(activate(args.root)))
         elif args.command == "list":
             return print_list(data_dir(os.environ))
+        elif args.command == "data-dir":
+            print(data_dir(os.environ))
         else:
             print("\n".join(use_version(data_dir(os.environ), args.id)))
     except RuntimeVersionError as error:
@@ -341,6 +344,7 @@ def parse_args(argv: Sequence[str] | None) -> argparse.Namespace:
     activate_ = commands.add_parser("activate", help="current umsetzen")
     activate_.add_argument("root", type=Path)
     commands.add_parser("list", help="fertige Versionen, aktive mit *")
+    commands.add_parser("data-dir", help="DATA ausgeben")
     use = commands.add_parser("use", help="current auf ID umsetzen")
     use.add_argument("id")
     return parser.parse_args(argv)

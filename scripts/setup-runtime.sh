@@ -13,6 +13,11 @@ python=${KI_DEV_SETUP_PYTHON:-python3}
 
 fail() { printf '%s\n' "$*" >&2; exit 1; }
 
+# shellcheck source=lib/build-lock.sh
+source "$repo/scripts/lib/build-lock.sh"
+# Direkt als Datei: Der Bau-Python kennt das Paket ki_dev noch nicht.
+build_lock_python() { "$python" -I "$repo/src/ki_dev/build_lock.py" "$@"; }
+
 # Kennung aus Zeit und Commit; das Muster prüft ki_dev.runtime_version
 # beim Schreiben des Markers. Zeit über Python: BSD-date kennt keine
 # Mikrosekunden.
@@ -122,6 +127,8 @@ dirty=()
 if [[ "$id" == *-dirty ]]; then dirty=(--dirty); fi
 action=$(link_action)
 
+# Bis Skriptende gehalten; ein zweiter Bau endet hier mit Exit 3.
+hold_build_lock "$data" runtime "$repo" "$commit"
 mkdir -p "$data/versions"
 version="$data/versions/$id"
 mkdir -- "$version" || fail "setup-runtime: $version ist schon vorhanden."

@@ -14,6 +14,7 @@ import pytest
 from plumbum import local
 
 from ki_dev.tool_versions import load_tool_versions
+from tests.agent_container_fakes import fake_python
 from tests.test_agent_container_docker import (
     docker_ready,
     docker_requested,
@@ -149,9 +150,10 @@ def sandbox(tmp_path):
     (repo / "src/ki_dev").mkdir(parents=True)
     (repo / "src/ki_dev/__init__.py").write_text("")
     for module in ("agent_repo_contract.py", "agent_dev_volumes.py",
-                   "agent_workspace.py",
-                   "xdg_paths.py", "tool_versions.py",
-                   "config_sources.py", "tool-versions.json"):
+                   "agent_workspace.py", "xdg_paths.py",
+                   "tool_versions.py", "config_sources.py",
+                   "tool-versions.json", "runtime_version.py",
+                   "build_lock.py"):
         shutil.copy(ROOT / "src/ki_dev" / module, repo / "src/ki_dev")
     for name in ("pyproject.toml", "README.md", "LICENSE"):
         (repo / name).write_text("")
@@ -422,10 +424,6 @@ def test_refuses_inside_container(sandbox):
     )
     assert "already running inside the agent container" in stderr
     assert not (sandbox.log / "args").exists()
-
-
-def fake_python(sandbox, path, value):
-    sandbox.add_executable(path, f"printf '%s\\n' --build-arg {value}")
 
 
 def test_build_context_is_readable_for_the_agent_user(sandbox):

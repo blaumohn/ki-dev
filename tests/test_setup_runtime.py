@@ -41,10 +41,18 @@ def project(tmp_path):
         'backend-path = ["."]\n'
     )
     (repo / "backend.py").write_text(
+        "import os, time\n"
         "from pathlib import Path\n"
         "from zipfile import ZipFile\n"
         "def build_wheel(wheel_directory, config_settings=None, "
         "metadata_directory=None):\n"
+        # Mit TEST_BUILD_GATE wartet der Bau auf GATE/go; GATE/fail
+        # lässt ihn scheitern.
+        " gate = os.environ.get('TEST_BUILD_GATE')\n"
+        " if gate:\n"
+        "  Path(gate, 'started').touch()\n"
+        "  while not Path(gate, 'go').exists(): time.sleep(0.05)\n"
+        "  if Path(gate, 'fail').exists(): raise RuntimeError('fail')\n"
         " name = 'ki_dev-0.0.1-py3-none-any.whl'\n"
         " prefix = 'ki_dev-0.0.1.dist-info/'\n"
         " with ZipFile(Path(wheel_directory) / name, 'w') as wheel:\n"
@@ -67,6 +75,9 @@ def project(tmp_path):
         "from . import VALUE\ndef main():\n print(VALUE)\n"
     )
     shutil.copy(ROOT / "src/ki_dev/runtime_version.py", repo / "ki_dev")
+    # Ort des Helferaufrufs der Bausperre in setup-runtime.sh.
+    (repo / "src/ki_dev").mkdir(parents=True)
+    shutil.copy(ROOT / "src/ki_dev/build_lock.py", repo / "src/ki_dev")
     (repo / ".gitignore").write_text("__pycache__/\n")
     git(repo, "init", "-q")
     git(repo, "add", ".")

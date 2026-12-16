@@ -10,6 +10,8 @@ source "$(dirname -- "${BASH_SOURCE[0]}")/lib/agent-container-workdir.sh"
 source "$(dirname -- "${BASH_SOURCE[0]}")/lib/agent-container-image.sh"
 # shellcheck source=lib/agent-container-networks.sh
 source "$(dirname -- "${BASH_SOURCE[0]}")/lib/agent-container-networks.sh"
+# shellcheck source=lib/build-lock.sh
+source "$(dirname -- "${BASH_SOURCE[0]}")/lib/build-lock.sh"
 
 main() {
   refuse_inside_container
@@ -225,8 +227,13 @@ refuse_inside_container() {
 }
 
 build_image() {
+  local build_args_text argument data
+  # Bausperre bis Skriptende, also auch über alle prune-Schritte.
+  if ! data="$(host_python -m ki_dev.runtime_version data-dir)"; then
+    exit 2
+  fi
+  hold_build_lock "$data" image "$repo_dir" "$(source_commit)"
   require_buildx
-  local build_args_text argument
   local build_args=()
   build_args_text="$(tool_version_build_args)"
   while IFS= read -r argument; do
@@ -243,6 +250,18 @@ build_image() {
   prune_previous_images
   prune_build_cache
   trim_colima_disk
+}
+
+build_lock_python() {
+  host_python -m ki_dev.build_lock "$@"
+}
+
+# Commit des Quellbaums, nur Auskunft der Bausperre; ein installierter
+# Launcher liegt in keinem Git-Arbeitsbaum, dann entfällt er.
+source_commit() {
+  if [[ -e "$repo_dir/.git" ]]; then
+    git -C "$repo_dir" rev-parse --short=12 HEAD 2>/dev/null || true
+  fi
 }
 
 # Each build leaves the previous image untagged (<none>, several GB each).
