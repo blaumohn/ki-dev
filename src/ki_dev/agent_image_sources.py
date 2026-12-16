@@ -1,0 +1,257 @@
+"""Bauquellen des Agent-Images: Kontext, Tag und Abhängigkeits-Hash.
+
+Das Image enthält keine ki-dev-Quellen, nur deren Abhängigkeiten.
+Seine Bauquellen sind die Build-Args aus
+``src/ki_dev/tool-versions.json``, die Dateien unter ``docker/agent``
+(ohne ``mount.example.yaml``, ``__pycache__`` und ``*.pyc``) und die
+Abhängigkeiten aus ``pyproject.toml`` als erzeugte
+``requirements.txt``. ``context_entries`` ist die eine Liste dieser
+Dateien; Kontextbau, Tag und Abhängigkeits-Hash leiten sich daraus
+ab.
+
+Aufruf: ``python -m ki_dev.agent_image_sources tag ROOT`` gibt den Tag
+aus; ``python -m ki_dev.agent_image_sources context ROOT DEST`` legt die
+Kontext-Einträge im vorhandenen, leeren Verzeichnis DEST ab.
+"""
+
+from __future__ import annotations
+
+import json
+import os
+import sys
+import tomllib
+from hashlib import sha256
+from pathlib import Path, PurePosixPath
+
+from jsonschema import Draft202012Validator, ValidationError
+
+from ki_dev.tool_versions import (
+    select_build_args,
+    validate_tool_versions,
+)
+
+TAG_PREFIX = "ki-dev-agent:v-"
+REQUIREMENTS_FILE = "requirements.txt"
+_PYPROJECT = "pyproject.toml"
+_TOOL_VERSIONS = "src/ki_dev/tool-versions.json"
+_AGENT_DIR = "docker/agent"
+_DOCKERFILE = f"{_AGENT_DIR}/Dockerfile"
+_EXCLUDED_FILES = frozenset({f"{_AGENT_DIR}/mount.example.yaml"})
+_USAGE = (
+    "Aufruf: python -m ki_dev.agent_image_sources "
+    "tag ROOT | context ROOT DEST"
+)
+
+_REQUIREMENT_LIST = {
+    "type": "array",
+    "items": {"type": "string", "minLength": 1},
+}
+_PYPROJECT_VALIDATOR = Draft202012Validator(
+    {
+        "type": "object",
+        "required": ["build-system", "project"],
+        "properties": {
+            "build-system": {
+                "type": "object",
+                "required": ["requires"],
+                "properties": {"requires": _REQUIREMENT_LIST},
+            },
+            "project": {
+                "type": "object",
+                "required": ["dependencies", "optional-dependencies"],
+                "properties": {
+                    "dependencies": _REQUIREMENT_LIST,
+                    "optional-dependencies": {
+                        "type": "object",
+                        "required": ["test"],
+                        "properties": {"test": _REQUIREMENT_LIST},
+                    },
+                },
+            },
+        },
+    }
+)
+
+
+def main(argv: list[str]) -> int:
+    try:
+        match argv:
+            case ["tag", root]:
+                print(source_image_tag(Path(root)))
+            case ["context", root, dest]:
+                write_context(Path(root), Path(dest))
+            case _:
+                raise ValueError(_USAGE)
+    except ValueError as exc:
+        print(f"agent_image_sources: {exc}", file=sys.stderr)
+        return 1
+    except OSError as exc:
+        print(
+            f"agent_image_sources: {exc.filename}: {exc.strerror}",
+            file=sys.stderr,
+        )
+        return 1
+    return 0
+
+
+def source_image_tag(root: Path) -> str:
+    """Tag aus Build-Args und gehashten Kontext-Einträgen."""
+    values = _read_tool_versions(root)
+    validate_tool_versions(values)
+    files = [
+        [name, _digest(content)]
+        for name, content in context_entries(root)
+    ]
+    source = {"build_args": select_build_args(values), "files": files}
+    encoded = json.dumps(source, sort_keys=True, separators=(",", ":"))
+    return TAG_PREFIX + _digest(encoded.encode("utf-8"))
+
+
+def write_context(root: Path, dest: Path) -> None:
+    """Legt genau die Kontext-Einträge im leeren Ordner DEST ab."""
+    entries = context_entries(root)
+    _require_empty_dir(dest)
+    for name, content in entries:
+        target = dest / name
+        try:
+            target.parent.mkdir(parents=True, exist_ok=True)
+            target.write_bytes(content)
+        except OSError as exc:
+            raise ValueError(
+                f"{target}: nicht schreibbar ({exc.strerror})"
+            ) from exc
+
+
+def _require_empty_dir(dest: Path) -> None:
+    if not dest.is_dir():
+        raise ValueError(f"{dest}: kein vorhandenes Verzeichnis")
+    if any(dest.iterdir()):
+        raise ValueError(f"{dest}: nicht leer")
+
+
+def context_entries(root: Path) -> list[tuple[str, bytes]]:
+    """Sortierte relative POSIX-Pfade der Bauquellen mit Inhalt."""
+    if not (root / _DOCKERFILE).is_file():
+        raise ValueError(f"{_DOCKERFILE}: fehlt")
+    requirements = dependency_requirements(_read_pyproject(root))
+    entries = [
+        (name, _read_source(root, name)) for name in _agent_files(root)
+    ]
+    entries.append(
+        (
+            REQUIREMENTS_FILE,
+            requirements_text(requirements).encode("utf-8"),
+        )
+    )
+    return sorted(entries)
+
+
+def dependency_requirements(pyproject: dict) -> list[str]:
+    """Sortierte Abhängigkeiten: Build-System, Projekt, Extra test."""
+    _validate_pyproject(pyproject)
+    project = pyproject["project"]
+    return sorted(
+        {
+            *pyproject["build-system"]["requires"],
+            *project["dependencies"],
+            *project["optional-dependencies"]["test"],
+        }
+    )
+
+
+def requirements_text(requirements: list[str]) -> str:
+    return "".join(f"{requirement}\n" for requirement in requirements)
+
+
+def dependency_digest(requirements: list[str]) -> str:
+    """sha256-Hex der requirements.txt zu diesen Abhängigkeiten."""
+    return _digest(requirements_text(requirements).encode("utf-8"))
+
+
+def _digest(content: bytes) -> str:
+    return sha256(content).hexdigest()
+
+
+def _read_tool_versions(root: Path) -> object:
+    raw = _read_source(root, _TOOL_VERSIONS)
+    try:
+        return json.loads(raw.decode("utf-8"))
+    except (json.JSONDecodeError, UnicodeError) as exc:
+        raise ValueError(
+            f"{_TOOL_VERSIONS}: kein gültiges JSON"
+        ) from exc
+
+
+def _read_pyproject(root: Path) -> dict:
+    raw = _read_source(root, _PYPROJECT)
+    try:
+        return tomllib.loads(raw.decode("utf-8"))
+    except (tomllib.TOMLDecodeError, UnicodeError) as exc:
+        raise ValueError(f"{_PYPROJECT}: kein gültiges TOML") from exc
+
+
+def _read_source(root: Path, name: str) -> bytes:
+    try:
+        return (root / name).read_bytes()
+    except FileNotFoundError as exc:
+        raise ValueError(f"{name}: fehlt") from exc
+    except OSError as exc:
+        raise ValueError(
+            f"{name}: nicht lesbar ({exc.strerror})"
+        ) from exc
+
+
+def _agent_files(root: Path) -> list[str]:
+    """Relative Pfade der Bauquellen unter docker/agent."""
+    names = []
+    for directory, _, files in os.walk(
+        root / _AGENT_DIR, onerror=_raise_walk_error
+    ):
+        for file in files:
+            path = Path(directory, file)
+            relative = PurePosixPath(path.relative_to(root).as_posix())
+            if path.is_file() and not _is_excluded(relative):
+                names.append(str(relative))
+    return names
+
+
+def _raise_walk_error(error: OSError) -> None:
+    """Unlesbares Verzeichnis bricht ab, statt Dateien auszulassen."""
+    raise error
+
+
+def _is_excluded(relative: PurePosixPath) -> bool:
+    return (
+        str(relative) in _EXCLUDED_FILES
+        or "__pycache__" in relative.parts
+        or relative.suffix == ".pyc"
+    )
+
+
+def _validate_pyproject(pyproject: dict) -> None:
+    errors = sorted(
+        _PYPROJECT_VALIDATOR.iter_errors(pyproject),
+        key=lambda error: [str(part) for part in error.absolute_path],
+    )
+    if errors:
+        error = errors[0]
+        raise ValueError(
+            f"{_PYPROJECT}: {_field_path(error)}: {error.validator}"
+        )
+
+
+def _field_path(error: ValidationError) -> str:
+    """Punktpfad des Felds, bei required samt fehlendem Schlüssel."""
+    parts = [str(part) for part in error.absolute_path]
+    if error.validator == "required":
+        missing = [
+            key
+            for key in error.validator_value
+            if key not in error.instance
+        ]
+        parts.append(missing[0])
+    return ".".join(parts) or "$"
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

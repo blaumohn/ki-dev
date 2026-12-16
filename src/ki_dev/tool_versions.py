@@ -90,9 +90,14 @@ def validate_tool_versions(values: object) -> None:
 
 def build_args() -> dict[str, str]:
     """Image-Build-Pins ohne Modellkonfiguration."""
+    return select_build_args(load_tool_versions())
+
+
+def select_build_args(values: dict[str, str]) -> dict[str, str]:
+    """Build-Args aus geprüften Versionswerten, ohne Modellschlüssel."""
     return {
         key: value
-        for key, value in load_tool_versions().items()
+        for key, value in values.items()
         if key not in _MODEL_KEYS
     }
 
