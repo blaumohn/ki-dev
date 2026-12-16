@@ -72,7 +72,9 @@ def test_missing_beads_source_fails_before_start(sandbox, tmp_path):
 def test_shell_without_workdir_keeps_normal_mounts(sandbox):
     (sandbox.repo / ".beads").mkdir()
     sandbox.run("-m", "devkit", "shell")
-    assert _mounts(sandbox) == []
+    # Nur das ki_dev des Launchers, keine Beads-Einbindung.
+    package = sandbox.repo.resolve() / "src/ki_dev"
+    assert _mounts(sandbox) == [f"{package}:/opt/ki-dev/ki_dev:ro"]
     assert sandbox.logged("args")[-2:] == ["agent", "bash"]
 
 

@@ -11,13 +11,18 @@ ab.
 
 Aufruf: ``python -m ki_dev.agent_image_sources tag ROOT`` gibt den Tag
 aus; ``python -m ki_dev.agent_image_sources context ROOT DEST`` legt die
-Kontext-Einträge im vorhandenen, leeren Verzeichnis DEST ab.
+Kontext-Einträge im vorhandenen, leeren Verzeichnis DEST ab;
+``python -m ki_dev.agent_image_sources deps PACKAGE`` gibt den
+Abhängigkeits-Hash des Pakets ki_dev unter PACKAGE aus (Checkout:
+``PACKAGE/../../pyproject.toml``, installierte Runtime-Version: deren
+abgelegtes ``agent-deps``).
 """
 
 from __future__ import annotations
 
 import json
 import os
+import re
 import sys
 import tomllib
 from hashlib import sha256
@@ -25,6 +30,7 @@ from pathlib import Path, PurePosixPath
 
 from jsonschema import Draft202012Validator, ValidationError
 
+from ki_dev.runtime_version import RuntimeVersionError, process_runtime
 from ki_dev.tool_versions import (
     select_build_args,
     validate_tool_versions,
@@ -37,9 +43,14 @@ _TOOL_VERSIONS = "src/ki_dev/tool-versions.json"
 _AGENT_DIR = "docker/agent"
 _DOCKERFILE = f"{_AGENT_DIR}/Dockerfile"
 _EXCLUDED_FILES = frozenset({f"{_AGENT_DIR}/mount.example.yaml"})
+# Abgelegter Abhängigkeits-Hash einer Runtime-Version (setup-runtime).
+AGENT_DEPS_FILE = "agent-deps"
+_DIGEST_PATTERN = re.compile(r"[a-f0-9]{64}")
+# site-packages/ki_dev liegt in VENV/lib/pythonX.Y/site-packages.
+_VENV_DEPTH = 3
 _USAGE = (
     "Aufruf: python -m ki_dev.agent_image_sources "
-    "tag ROOT | context ROOT DEST"
+    "tag ROOT | context ROOT DEST | deps PACKAGE"
 )
 
 _REQUIREMENT_LIST = {
@@ -80,6 +91,8 @@ def main(argv: list[str]) -> int:
                 print(source_image_tag(Path(root)))
             case ["context", root, dest]:
                 write_context(Path(root), Path(dest))
+            case ["deps", package]:
+                print(package_dependency_digest(Path(package)))
             case _:
                 raise ValueError(_USAGE)
     except ValueError as exc:
@@ -120,6 +133,61 @@ def write_context(root: Path, dest: Path) -> None:
             raise ValueError(
                 f"{target}: nicht schreibbar ({exc.strerror})"
             ) from exc
+
+
+def package_dependency_digest(package: Path) -> str:
+    """Abhängigkeits-Hash des Pakets ki_dev unter ``package``.
+
+    Im Checkout aus ``package/../../pyproject.toml``; ein installiertes
+    Paket hat kein pyproject.toml, dann gilt ``agent-deps`` seiner
+    Runtime-Version. Jeder andere Fall ist ein Fehler mit Pfad.
+    """
+    root = package.parent.parent
+    if (root / _PYPROJECT).is_file():
+        try:
+            return dependency_digest(
+                dependency_requirements(_read_pyproject(root))
+            )
+        except ValueError as exc:
+            raise ValueError(f"{root}: {exc}") from None
+    return _runtime_dependency_digest(package)
+
+
+def _runtime_dependency_digest(package: Path) -> str:
+    if len(package.parents) <= _VENV_DEPTH:
+        raise ValueError(
+            f"{package}: weder {_PYPROJECT} zwei Ebenen darüber noch "
+            "Paket im venv einer Runtime-Version"
+        )
+    venv = package.parents[_VENV_DEPTH]
+    try:
+        runtime = process_runtime(str(venv))
+    except RuntimeVersionError as exc:
+        raise ValueError(f"{venv.parent}: {exc}") from None
+    if runtime is None:
+        raise ValueError(
+            f"{package}: weder {_PYPROJECT} zwei Ebenen darüber noch "
+            f"Runtime-Marker in {venv.parent}"
+        )
+    return _read_agent_deps(runtime.root / AGENT_DEPS_FILE)
+
+
+def _read_agent_deps(path: Path) -> str:
+    """Abgelegter Hash ohne Zeilenende; sonst ein Fehler."""
+    try:
+        text = path.read_text(encoding="utf-8")
+    except FileNotFoundError:
+        raise ValueError(f"{path}: fehlt") from None
+    except (OSError, UnicodeError) as exc:
+        raise ValueError(
+            f"{path}: nicht lesbar ({type(exc).__name__})"
+        ) from None
+    value = text.removesuffix("\n")
+    if not _DIGEST_PATTERN.fullmatch(value):
+        raise ValueError(
+            f"{path}: kein Abhängigkeits-Hash (64 Zeichen a-f, 0-9)"
+        )
+    return value
 
 
 def _require_empty_dir(dest: Path) -> None:

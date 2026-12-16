@@ -41,8 +41,10 @@ def image_env():
 def test_image_venv_lies_in_opt_venv():
     dockerfile = (ROOT / "docker/agent/Dockerfile").read_text()
     assert f"python -m venv {VENV} " in dockerfile
-    install = f"{VENV}/bin/pip install hatchling '/opt/project[test]'"
+    install = f"{VENV}/bin/pip install -r /opt/requirements.txt"
     assert install in dockerfile
+    assert "COPY requirements.txt /opt/requirements.txt" in dockerfile
+    assert "/opt/project" not in dockerfile
     env = image_env()
     assert env["VIRTUAL_ENV"] == VENV
     assert f"{VENV}/bin" in env["PATH"].split(":")
@@ -116,3 +118,24 @@ def test_entrypoint_rejects_missing_pip(tmp_path):
     assert out == ""
     assert "fehlt bin/pip" in err
     assert "scripts/agent-container reset" in err
+
+
+def test_shim_runs_cli_main_of_bound_package_without_isolation():
+    """ki-dev im Container lädt ki_dev über PYTHONPATH (/opt/ki-dev)."""
+    shim = (ROOT / "docker/agent/ki-dev").read_text()
+    assert shim.startswith("#!/bin/sh\n")
+    assert (
+        "exec /opt/venv/bin/python -c "
+        "'from ki_dev.cli import main; main()' \"$@\""
+    ) in shim
+    [command] = [line for line in shim.splitlines()
+                 if line.startswith("exec ")]
+    assert " -I" not in command
+    assert "PYTHONPATH=" not in shim
+    dockerfile = (ROOT / "docker/agent/Dockerfile").read_text()
+    copy = "COPY docker/agent/ki-dev /opt/agent-bin/ki-dev"
+    assert copy in dockerfile
+    assert "ki-dev.deps=${AGENT_DEPS}" in dockerfile
+    env = image_env()
+    path = env["PATH"].split(":")
+    assert path.index("/opt/agent-bin") < path.index(f"{VENV}/bin")

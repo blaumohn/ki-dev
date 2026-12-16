@@ -14,7 +14,7 @@ import pytest
 from plumbum import local
 
 from ki_dev.tool_versions import load_tool_versions
-from tests.agent_container_fakes import fake_python
+from tests.agent_container_fakes import deps_label, fake_python
 from tests.test_agent_container_docker import (
     docker_ready,
     docker_requested,
@@ -26,7 +26,8 @@ FAKE_DOCKER = """#!/bin/sh
 if [ "$1 $2" = "buildx version" ]; then exit 0; fi
 if [ "$1" = image ]; then
   echo "$*" >> "$FAKE_LOG/image-calls"
-  if [ "$2" = inspect ]; then cat "$FAKE_LOG/bd-commit"; fi
+  if [ "$2" = inspect ]; then printf '%s|%s\\n' \
+    "$(cat "$FAKE_LOG/bd-commit")" "$(cat "$FAKE_LOG/deps")"; fi
   if [ "$2" = ls ]; then cat "$FAKE_LOG/image-ls" 2>/dev/null; fi
   if [ "$2" = rm ] && [ -f "$FAKE_LOG/image-rm-exit" ]; then
     exit "$(cat "$FAKE_LOG/image-rm-exit")"
@@ -153,18 +154,17 @@ def sandbox(tmp_path):
                    "agent_workspace.py", "xdg_paths.py",
                    "tool_versions.py", "config_sources.py",
                    "tool-versions.json", "runtime_version.py",
-                   "build_lock.py"):
+                   "build_lock.py", "agent_image_sources.py"):
         shutil.copy(ROOT / "src/ki_dev" / module, repo / "src/ki_dev")
-    for name in ("pyproject.toml", "README.md", "LICENSE"):
-        (repo / name).write_text("")
+    shutil.copy(ROOT / "pyproject.toml", repo)
     auth = tmp_path / "auth"
-    (auth / ".claude").mkdir(parents=True)
-    (auth / ".codex").mkdir()
-    (auth / ".gemini").mkdir()
+    for name in (".claude", ".codex", ".gemini"):
+        (auth / name).mkdir(parents=True)
     log = tmp_path / "log"
     log.mkdir()
     # Label des Images wie gebaut; Abweichungstests überschreiben es.
     (log / "bd-commit").write_text(load_tool_versions()["BD_COMMIT"])
+    (log / "deps").write_text(deps_label(ROOT / "pyproject.toml"))
     box = Sandbox(
         repo, auth, tmp_path / "bin", log, tmp_path / "config",
         tmp_path / "cache", tmp_path / "state",
@@ -245,7 +245,7 @@ def test_read_only_reference_directories(sandbox, fresh):
         "run", "ls", "/references/example repo",
     )
     args = sandbox.logged("args")
-    volumes = [args[i + 1] for i, arg in enumerate(args) if arg == "-v"]
+    volumes = [value for value in args if ":/references/" in value]
     assert volumes == [
         f"{first}:/references/example repo:ro",
         f"{second}:/references/docs,notes:ro",
@@ -283,7 +283,7 @@ def test_resume_with_optional_read_only_mount(sandbox, options):
     sandbox.run(*options, "-m", "devkit", "run", *command)
     args = sandbox.logged("args")
     assert args[-4:] == ["agent", *command]
-    assert ("-v" in args) == bool(options)
+    assert any(":/references/" in v for v in args) == bool(options)
 
 
 def test_read_only_symlink_with_named_mount(sandbox):

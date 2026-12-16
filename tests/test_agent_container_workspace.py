@@ -164,7 +164,12 @@ def test_read_only_alone_mounts_nothing_under_workspace(sandbox):
     assert overlay_files(sandbox, args) == []
     assert not (sandbox.log / "config-args").exists()
     volumes = [args[i + 1] for i, arg in enumerate(args) if arg == "-v"]
-    assert volumes == [f"{first}:/references/example repo:ro"]
+    # Nur das ki_dev des Launchers (/opt/ki-dev) und die Referenz.
+    package = sandbox.repo.resolve() / "src/ki_dev"
+    assert volumes == [
+        f"{package}:/opt/ki-dev/ki_dev:ro",
+        f"{first}:/references/example repo:ro",
+    ]
 
 
 def test_mount_and_read_only_start_in_first_repo(sandbox):

@@ -7,7 +7,11 @@ import sys
 import pytest
 from plumbum import local
 
-from tests.test_agent_container import _worktree, sandbox  # noqa: F401
+from tests.test_agent_container import (  # noqa: F401
+    ROOT,
+    _worktree,
+    sandbox,
+)
 from tests.test_setup_runtime_versions import SECOND, installed_sandbox
 
 MOUNT = "/opt/ki-dev/ki_dev"
@@ -79,8 +83,9 @@ def test_checkout_launcher_without_package_stops_before_docker(
 
 def test_package_named_by_the_run_is_bound(sandbox, tmp_path):
     _, workdir = _worktree(tmp_path)
-    package = tmp_path / "lauf/ki_dev"
+    package = tmp_path / "lauf/src/ki_dev"
     package.mkdir(parents=True)
+    shutil.copy(ROOT / "pyproject.toml", tmp_path / "lauf")
     sandbox.run(
         "--workdir", str(workdir), "run", "true",
         env={"KI_DEV_AGENT_PACKAGE": str(package)},
@@ -107,21 +112,28 @@ def test_missing_package_named_by_the_run_stops_before_docker(
 
 
 def _site_packages(data, *pythons):
+    """Genau die Pakete ``pythons``; installed_sandbox legt 3.12 an."""
+    lib = data / f"versions/{SECOND}/venv/lib"
+    shutil.rmtree(lib / "python3.12")
     packages = [
-        data / f"versions/{SECOND}/venv/lib" / python
-        / "site-packages/ki_dev"
-        for python in pythons
+        lib / python / "site-packages/ki_dev" for python in pythons
     ]
     for package in packages:
         package.mkdir(parents=True)
     return packages
 
 
-def test_installed_launcher_binds_package_of_its_venv(tmp_path):
+@pytest.mark.parametrize("workdir_args", [True, False])
+def test_installed_launcher_binds_package_of_its_venv(
+    tmp_path, workdir_args
+):
+    """Mit passendem Label (ki-dev.deps gleich agent-deps)."""
     box, data = installed_sandbox(tmp_path)
     [package] = _site_packages(data, "python3.12")
     _, workdir = _worktree(tmp_path)
-    box.run("--workdir", str(workdir), "run", "true")
+    options = (["--workdir", str(workdir)] if workdir_args
+               else ["-m", "devkit"])
+    box.run(*options, "run", "true")
     args = box.logged("args")
     assert args[args.index(f"{package}:{MOUNT}:ro") - 1] == "-v"
 
@@ -184,6 +196,7 @@ def test_child_import_prefers_workdir_then_launcher_to_old_pth(
         current = workdir / "src/ki_dev"
         current.mkdir(parents=True)
         (current / "__init__.py").write_text("origin = 'workdir'\n")
+        shutil.copy(ROOT / "pyproject.toml", workdir)
     sandbox.run("--workdir", str(workdir), "run", "true")
     assignment = next(
         arg for arg in sandbox.logged("args")
@@ -191,3 +204,12 @@ def test_child_import_prefers_workdir_then_launcher_to_old_pth(
     )
     pythonpath = assignment.split("=", 1)[1]
     assert _child_origin(tmp_path, pythonpath) == [origin, "True"]
+
+
+def test_launcher_binds_its_package_without_workdir(sandbox):
+    sandbox.run("-m", "devkit", "run", "true")
+    args = sandbox.logged("args")
+    package = sandbox.repo.resolve() / "src/ki_dev"
+    assert args[args.index(f"{package}:{MOUNT}:ro") - 1] == "-v"
+    assert _env_values(args).count("PYTHONPATH=/opt/ki-dev") == 1
+    assert not any(arg.endswith(":/opt/ki-dev/ki_dev") for arg in args)

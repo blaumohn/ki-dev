@@ -137,6 +137,10 @@ trap remove_unfinished EXIT
 # Frischer venv je Version; kein -e: Arbeitsbaumänderungen wirken erst
 # nach dem nächsten Bau.
 "$version/venv/bin/python" -I -m pip install "$repo"
+# Abhängigkeits-Hash des Quellstands; die Version enthält kein
+# pyproject.toml, check-image vergleicht ihn mit dem Image-Label.
+"$version/venv/bin/python" -I -m ki_dev.agent_image_sources deps \
+  "$repo/src/ki_dev" > "$version/agent-deps"
 write_entry
 install_launcher
 "$version/venv/bin/python" -I -m ki_dev.runtime_version write "$version" \

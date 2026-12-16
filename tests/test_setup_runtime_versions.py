@@ -125,6 +125,7 @@ def test_without_git_stops_before_any_change(project, tmp_path):
 
 FIRST = "20261128T120000000000Z-abcdef012345"
 SECOND = "20261128T120000000001Z-abcdef012345"
+DEPS = "d" * 64
 
 
 def installed_sandbox(tmp_path):
@@ -142,10 +143,15 @@ def installed_sandbox(tmp_path):
             '#!/bin/sh\necho "$0 $*" >> "$FAKE_LOG/python"\n'
             'if [ "$*" = "-I -m ki_dev.tool_versions" ]; then\n'
             "  echo BD_COMMIT=pinned; exit 0\nfi\n"
+            'case "$*" in "-I -m ki_dev.agent_image_sources deps "*)\n'
+            f"  echo {DEPS}; exit 0 ;;\nesac\n"
             "echo ki-dev-agent:tag\n"
         )
         python.chmod(0o755)
         write_marker(root, "abcdef012345", False)
+        (root / "venv/lib/python3.12/site-packages/ki_dev").mkdir(
+            parents=True
+        )
     (data / "current").symlink_to(f"versions/{SECOND}")
     box = Sandbox(
         data / "current/agent-container", tmp_path / "auth",
@@ -156,6 +162,7 @@ def installed_sandbox(tmp_path):
         (box.auth / name).mkdir(parents=True)
     box.log.mkdir()
     (box.log / "bd-commit").write_text("pinned\n")
+    (box.log / "deps").write_text(DEPS)
     box.add_mount("devkit")
     marker = '> "$FAKE_LOG/cache"\n'
     volumes = (
@@ -201,10 +208,13 @@ def test_host_python_of_version_through_current(tmp_path):
     )
     calls = box.logged("python")
     python = f"{data}/versions/{SECOND}/venv/bin/python -I -m"
-    volumes = calls[2].split(" --", 1)
-    assert [*calls[:2], volumes[0], *calls[3:]] == [
+    package = data / f"versions/{SECOND}/venv/lib/python3.12"
+    volumes = calls[3].split(" --", 1)
+    assert [*calls[:3], volumes[0], *calls[4:]] == [
         f"{python} ki_dev.tool_versions image-tag",
         f"{python} ki_dev.tool_versions",
+        f"{python} ki_dev.agent_image_sources deps "
+        f"{package}/site-packages/ki_dev",
         f"{python} ki_dev.agent_dev_volumes",
         f"{python} ki_dev.xdg_paths",
     ]

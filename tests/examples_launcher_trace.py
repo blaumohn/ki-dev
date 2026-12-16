@@ -1,7 +1,8 @@
 """Nachgestelltes docker für Läufe aus ``ki-dev-examples anlegen``.
 
 Hält den Umsetzer-Turn fest und beantwortet die Startprüfungen des
-Containers (Sichtbarkeit, Paketprüfung, CLI-Version).
+Containers (Labels ki-dev.bd-commit und ki-dev.deps, Sichtbarkeit,
+Paketprüfung, CLI-Version).
 """
 
 import json
@@ -14,6 +15,7 @@ import pytest
 from ki_dev.adapter.executors import ClaudeCliAdapter
 from ki_dev.runner import container
 from ki_dev.tool_versions import load_tool_versions
+from tests.agent_container_fakes import deps_label
 from tests.container_probe import package_report
 from tests.executors.usage_fakes import claude_result_event
 
@@ -30,6 +32,7 @@ def launcher_trace(tmp_path, monkeypatch):
     trace = tmp_path / "worker.json"
     version = ClaudeCliAdapter().cli_version_pin
     bd_commit = load_tool_versions()["BD_COMMIT"]
+    deps = deps_label(ROOT / "pyproject.toml")
     answer = json.dumps({"event": "blocked", "feedback": "Testhalt"})
     report = package_report()
     line = json.dumps(claude_result_event(
@@ -49,7 +52,7 @@ from pathlib import Path
 
 args = sys.argv[1:]
 if args[:2] == ["image", "inspect"]:
-    print("{bd_commit}")
+    print("{bd_commit}|{deps}")
     sys.exit(0)
 command = args[args.index("agent") + 5:]
 if command[:2] == ["test", "-f"]:

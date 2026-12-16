@@ -8,12 +8,14 @@ from plumbum import CommandNotFound, local
 from plumbum.commands.processes import ProcessTimedOut
 
 from ki_dev.adapter.executors import ContainerProcess, default_launcher
+from ki_dev.package_digest import PACKAGE_DIR
 from ki_dev.process_text import bounded, clean
 from ki_dev.runner.profile_roles import TEXT
 from ki_dev.runtime_version import RuntimeVersionError
 from ki_dev.tool_versions import image_tag
 
 IMAGE_VARIABLE = "KI_DEV_AGENT_IMAGE"
+PACKAGE_VARIABLE = "KI_DEV_AGENT_PACKAGE"
 MOUNT_CHECK_TIMEOUT_S = 30.0
 IMAGE_CHECK_TIMEOUT_S = 30.0
 # Exitcodes von ``LAUNCHER check-image``
@@ -95,8 +97,11 @@ def container_process(
 def check_image(launcher: Path, image: str) -> None:
     """Fehlendes oder veraltetes Agent-Image vor dem Start melden.
 
-    ``LAUNCHER check-image`` prüft, ob Docker das Image lokal hat und
-    sein bd der gepinnten Fassung entspricht. Nur Exit 4 (Image fehlt),
+    ``LAUNCHER check-image`` prüft, ob Docker das Image lokal hat, sein
+    bd der gepinnten Fassung entspricht und sein Label ``ki-dev.deps``
+    den Abhängigkeiten des ki_dev dieses Prozesses (``PACKAGE_DIR``,
+    wie der Executor über ``KI_DEV_AGENT_PACKAGE``).
+    Nur Exit 4 (Image fehlt),
     Exit 5 (Image veraltet) und Exit 3 (Docker nicht erreichbar) haben
     eine eigene Meldung; jeder andere Exitcode, auch 1 und 2, endet als
     allgemeiner Fehler der Startprüfung.
@@ -108,7 +113,10 @@ def check_image(launcher: Path, image: str) -> None:
             retcode=None,
             timeout=timeout_s,
             cwd=launcher.parent,
-            env={**os.environ, IMAGE_VARIABLE: image},
+            env={
+                **os.environ, IMAGE_VARIABLE: image,
+                PACKAGE_VARIABLE: str(PACKAGE_DIR),
+            },
         )
     except ProcessTimedOut:
         raise ValueError(

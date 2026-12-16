@@ -10,6 +10,8 @@ import jsonschema
 import pytest
 from plumbum import local
 
+from tests.agent_container_fakes import deps_label
+
 ROOT = Path(__file__).resolve().parents[1]
 # Der frische venv hat keinen Index: jsonschema für runtime_version
 # kommt per .pth aus der Testumgebung, hinter den Paketen des venv.
@@ -39,6 +41,11 @@ def project(tmp_path):
     (repo / "pyproject.toml").write_text(
         '[build-system]\nrequires = []\nbuild-backend = "backend"\n'
         'backend-path = ["."]\n'
+        # Felder des Abhängigkeits-Hashes (agent-deps); das Extra
+        # installiert pip nicht.
+        '[project]\nname = "ki-dev"\nversion = "0.0.1"\n'
+        'dependencies = []\n'
+        '[project.optional-dependencies]\ntest = ["nur-im-hash"]\n'
     )
     (repo / "backend.py").write_text(
         "import os, time\n"
@@ -74,7 +81,9 @@ def project(tmp_path):
     (repo / "ki_dev/cli.py").write_text(
         "from . import VALUE\ndef main():\n print(VALUE)\n"
     )
-    shutil.copy(ROOT / "src/ki_dev/runtime_version.py", repo / "ki_dev")
+    for module in ("runtime_version.py", "agent_image_sources.py",
+                   "tool_versions.py", "config_sources.py"):
+        shutil.copy(ROOT / "src/ki_dev" / module, repo / "ki_dev")
     # Ort des Helferaufrufs der Bausperre in setup-runtime.sh.
     (repo / "src/ki_dev").mkdir(parents=True)
     shutil.copy(ROOT / "src/ki_dev/build_lock.py", repo / "src/ki_dev")
@@ -143,6 +152,8 @@ def test_install_and_update_are_independent_of_repo(
         "-I", "-c", "import ki_dev; print(ki_dev.__file__)"
     ).strip()
     assert Path(installed).is_relative_to(version)
+    deps = deps_label(project / "pyproject.toml")
+    assert (version / "agent-deps").read_text() == f"{deps}\n"
     assert not (project / ".venv").exists()
     launcher = version / "agent-container"
     for name in COMPOSE_FILES:

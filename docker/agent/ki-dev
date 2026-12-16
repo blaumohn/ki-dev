@@ -1,0 +1,5 @@
+#!/bin/sh
+# ki-dev im Agent-Container: Das Image enthält kein ki-dev; der Launcher
+# bindet sein ki_dev nach /opt/ki-dev ein und setzt PYTHONPATH darauf.
+# Ohne -I (anders als der Host-Einstieg), sonst griffe PYTHONPATH nicht.
+exec /opt/venv/bin/python -c 'from ki_dev.cli import main; main()' "$@"

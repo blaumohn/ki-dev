@@ -53,8 +53,9 @@ def test_build_arguments_cover_dockerfile_pins():
     declared = set(
         re.findall(r"^ARG ([A-Z][A-Z0-9_]*)", dockerfile, re.M)
     )
-    # TARGETARCH wird von BuildKit bereitgestellt und ist kein Pin.
-    non_pins = {"AGENT_UID", "AGENT_GID", "TARGETARCH"}
+    # TARGETARCH wird von BuildKit bereitgestellt und ist kein Pin;
+    # AGENT_DEPS berechnet build_image aus dem Checkout.
+    non_pins = {"AGENT_UID", "AGENT_GID", "TARGETARCH", "AGENT_DEPS"}
     assert declared - non_pins == set(arguments)
     for key in arguments:
         assert f"ARG {key}\n" in dockerfile

@@ -6,9 +6,11 @@ import json
 import pytest
 
 from ki_dev.adapter.executors import container as container_module
+from ki_dev.package_digest import PACKAGE_DIR
 from ki_dev.runner import cli
 from ki_dev.runner import container as runner_container
 from ki_dev.runner.container import check_image, container_process
+from tests.agent_container_fakes import deps_label
 from tests.test_agent_container import Sandbox
 from tests.test_agent_container import sandbox as sandbox
 from tests.test_agent_container_image_check import FAKE_DOCKER_CHECK
@@ -235,6 +237,10 @@ def real_docker(sandbox: Sandbox):
     sandbox.add_executable(
         sandbox.bin / "docker", FAKE_DOCKER_CHECK.split("\n", 1)[1]
     )
+    # Label passend zum ki_dev dieses Prozesses (PACKAGE_DIR).
+    (sandbox.log / "deps").write_text(
+        deps_label(PACKAGE_DIR.parents[1] / "pyproject.toml")
+    )
     return sandbox
 
 
@@ -289,4 +295,28 @@ def test_real_launcher_reports_docker_unreachable(
     assert str(error.value) == (
         "container.image: Docker nicht erreichbar: "
         "agent-container: Docker nicht erreichbar: Cannot connect"
+    )
+
+
+def test_check_names_package_of_running_process(tmp_path, monkeypatch):
+    """Wie der Executor: check-image vergleicht mit PACKAGE_DIR."""
+    monkeypatch.setenv("KI_DEV_AGENT_PACKAGE", "/anderes/ki_dev")
+    seen = tmp_path / "package"
+    launcher, _ = _logging_double(
+        tmp_path, f'echo "$KI_DEV_AGENT_PACKAGE" > "{seen}"'
+    )
+    check_image(launcher, "x:1")
+    assert seen.read_text() == f"{PACKAGE_DIR}\n"
+
+
+def test_real_launcher_reports_deviating_deps(
+    real_docker, host_launcher
+):
+    (real_docker.log / "deps").write_text("f" * 64)
+    with pytest.raises(ValueError) as error:
+        container_process({"launcher": str(host_launcher)}, "x:1")
+    assert str(error.value).startswith(
+        "container.image: Image veraltet: agent-container: "
+        "Agent-Image x:1 passt nicht zu ki_dev (Label ki-dev.deps "
+        "ffffffffffff, ki_dev "
     )

@@ -8,7 +8,8 @@ import pytest
 import yaml
 
 from ki_dev.tool_versions import image_tag, load_tool_versions
-from tests.test_agent_container import FAKE_DOCKER, ROOT
+from tests.agent_container_fakes import deps_label
+from tests.test_agent_container import FAKE_DOCKER, ROOT, _worktree
 from tests.test_agent_container import sandbox as sandbox  # noqa: F401
 
 # Steuerbarer Fall: `image inspect` scheitert mit der Meldung aus
@@ -33,7 +34,10 @@ COMMANDS = [
     ["-m", "devkit", "shell"],
     ["-m", "devkit", "run", "true"],
 ]
-LABEL_FORMAT = '{{index .Config.Labels "ki-dev.bd-commit"}}'
+LABEL_FORMAT = (
+    '{{index .Config.Labels "ki-dev.bd-commit"}}|'
+    '{{index .Config.Labels "ki-dev.deps"}}'
+)
 INSPECT = f"image inspect --format {LABEL_FORMAT} ki-dev-agent:test"
 PINNED = load_tool_versions()["BD_COMMIT"]
 NO_NEW_COMPOSE = ("args", "config-args")
@@ -89,6 +93,8 @@ def test_derived_tag_needs_no_environment_prefix(box):
 @pytest.mark.parametrize("command", COMMANDS)
 def test_installed_runtime_names_checkout_not_its_copy(box, command):
     (box.repo.parent / "runtime.json").write_text("{}")
+    site = box.repo.parent / "venv/lib/python3.12/site-packages"
+    (site / "ki_dev").mkdir(parents=True)
     image_missing(box)
     _, _, stderr = box.run(*command, retcode=4)
     first = stderr.splitlines()[0]
@@ -167,8 +173,9 @@ def test_image_command_prints_tag_when_image_is_missing(box):
 def test_help_names_check_image_and_exit_codes(box):
     _, stdout, _ = box.run("--help")
     assert "check-image" in stdout
-    for code in ("Exit 0", "Exit 3", "Exit 4", "Exit 5"):
+    for code in ("Exit 0", "Exit 1", "Exit 3", "Exit 4", "Exit 5"):
         assert code in stdout
+    assert "ki-dev.deps" in stdout
 
 
 
@@ -206,3 +213,83 @@ def test_unreadable_pinned_commit_stops_before_compose(box):
     _, _, stderr = box.run(*COMMANDS[2], retcode=1)
     assert "gepinnte bd-Fassung nicht lesbar" in stderr
     no_compose(box)
+
+
+def deps_mismatch(box):
+    (box.log / "deps").write_text("f" * 64)
+
+
+@pytest.mark.parametrize("command", COMMANDS)
+def test_matching_deps_label_passes(box, command):
+    box.run(*command)
+    assert box.logged("image-calls") == [INSPECT]
+
+
+@pytest.mark.parametrize("command", COMMANDS)
+def test_deviating_deps_label_exits_5_with_both_values(box, command):
+    deps_mismatch(box)
+    _, _, stderr = box.run(*command, retcode=5)
+    first = stderr.splitlines()[0]
+    own = deps_label(ROOT / "pyproject.toml")
+    assert f"Label ki-dev.deps {'f' * 12}, ki_dev {own[:12]}" in first
+    assert own[:13] not in first
+    launcher = str(box.repo / "scripts/agent-container")
+    assert first.endswith(
+        f"KI_DEV_AGENT_IMAGE=ki-dev-agent:test {launcher} build"
+    )
+    assert box.logged("image-calls") == [INSPECT]
+    no_compose(box)
+
+
+def test_missing_deps_label_exits_5(box):
+    (box.log / "deps").unlink()
+    _, _, stderr = box.run("check-image", retcode=5)
+    assert "Label ki-dev.deps fehlt" in stderr
+
+
+def test_chosen_image_with_deviating_label_exits_5(box):
+    deps_mismatch(box)
+    _, _, stderr = box.run(
+        "check-image", retcode=5, env={"KI_DEV_AGENT_IMAGE": "eigen:1"}
+    )
+    assert "Agent-Image eigen:1 passt nicht zu ki_dev" in stderr
+
+
+def test_workdir_with_own_package_compares_its_pyproject(
+    box, tmp_path
+):
+    _, workdir = _worktree(tmp_path)
+    (workdir / "src/ki_dev").mkdir(parents=True)
+    pyproject = (ROOT / "pyproject.toml").read_text()
+    (workdir / "pyproject.toml").write_text(
+        pyproject.replace(
+            "dependencies = [", 'dependencies = ["neu",', 1
+        )
+    )
+    _, _, stderr = box.run(
+        "--workdir", str(workdir), "run", "true", retcode=5
+    )
+    assert deps_label(workdir / "pyproject.toml")[:12] in stderr
+    no_compose(box)
+
+
+@pytest.mark.parametrize("command", COMMANDS)
+def test_undeterminable_digest_exits_1_naming_path(box, command):
+    (box.repo / "pyproject.toml").unlink()
+    _, _, stderr = box.run(*command, retcode=1)
+    assert f"{box.repo.resolve()}/src/ki_dev" in stderr
+    assert "Traceback" not in stderr
+    no_compose(box)
+
+
+def test_missing_package_stops_before_docker(box):
+    shutil.rmtree(box.repo / "src/ki_dev")
+    _, _, stderr = box.run("check-image", retcode=1)
+    assert "Paket ki_dev des Launchers nicht gefunden" in stderr
+    assert not (box.log / "image-calls").exists()
+
+
+def test_missing_image_wins_over_undeterminable_digest(box):
+    (box.repo / "pyproject.toml").unlink()
+    image_missing(box)
+    box.run("check-image", retcode=4)

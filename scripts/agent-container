@@ -107,7 +107,10 @@ main() {
   fi
   case "${1:-shell}" in
     image) printf '%s\n' "$image_name" ;;
-    check-image) check_image ;;
+    check-image)
+      find_launcher_package
+      check_image
+      ;;
     build) build_image ;;
     mounts) list_mounts ;;
     reset) reset_volumes ;;
@@ -140,13 +143,19 @@ Usage: scripts/agent-container (-m NAME | --mount-ro DIR | --workdir DIR)... [OP
        scripts/agent-container prune [--yes]
        scripts/agent-container build | image | check-image | mounts | stop NAME
 
-check-image prüft, ob das Agent-Image lokal vorhanden ist und bd in der
+check-image prüft, ob das Agent-Image lokal vorhanden ist, bd in der
 gepinnten Fassung enthält (Label ki-dev.bd-commit gleich BD_COMMIT aus
-src/ki_dev/tool-versions.json); shell und run prüfen es vor dem Start.
+src/ki_dev/tool-versions.json) und die Abhängigkeiten des eingebundenen
+ki_dev trägt (Label ki-dev.deps gleich dessen Abhängigkeits-Hash, auch
+bei KI_DEV_AGENT_IMAGE; mit --workdir gilt ein eigenes src/ki_dev des
+Arbeitsordners); shell und run prüfen es vor dem Start. Das Image
+enthält kein ki-dev; der Launcher bindet sein ki_dev immer ein.
 Docker lädt es nie aus einer Registry.
   Exit 0  Image vorhanden und aktuell
+  Exit 1  Paket ki_dev oder dessen Abhängigkeits-Hash nicht bestimmbar
   Exit 4  Image fehlt (Meldung mit Tag und Baubefehl)
-  Exit 5  Image veraltet: bd-Fassung weicht ab (Meldung mit Baubefehl)
+  Exit 5  Image veraltet: bd-Fassung oder Abhängigkeiten weichen ab
+          (Meldung mit Baubefehl)
   Exit 3  Docker nicht erreichbar
 
 Build the agent image or start the agent sandbox from the host.
@@ -227,22 +236,25 @@ refuse_inside_container() {
 }
 
 build_image() {
-  local build_args_text argument data
+  local build_args_text argument data deps
   # Bausperre bis Skriptende, also auch über alle prune-Schritte.
   if ! data="$(host_python -m ki_dev.runtime_version data-dir)"; then
     exit 2
   fi
   hold_build_lock "$data" image "$repo_dir" "$(source_commit)"
-  require_buildx
+  # Label ki-dev.deps; ohne Hash kein docker.
+  deps="$(package_dependency_digest "$repo_dir/src/ki_dev")" || exit 1
   local build_args=()
   build_args_text="$(tool_version_build_args)"
   while IFS= read -r argument; do
     build_args+=("$argument")
   done <<< "$build_args_text"
+  build_args+=(--build-arg "AGENT_DEPS=$deps")
   # Global: the EXIT trap runs after this function has returned.
   build_context="$(mktemp -d)"
   trap 'rm -rf -- "$build_context"' EXIT
   copy_build_sources
+  require_buildx
   # --load: a docker-container builder would otherwise keep the result in
   # its cache only, and shell/run would start the previous image.
   docker buildx build --load "${build_args[@]}" --build-arg "AGENT_UID=$(id -u)" --build-arg "AGENT_GID=$(id -g)" \
@@ -385,15 +397,17 @@ host_python() {
   PYTHONPATH="$repo_dir/src" "$python" "$@"
 }
 
-# Only the sources the image needs, so unrelated changes keep the layer cache.
+# Abhängigkeits-Hash des Pakets ki_dev unter $1 (Label ki-dev.deps).
+package_dependency_digest() {
+  host_python -m ki_dev.agent_image_sources deps "$1"
+}
+
+# Nur die Bauquellen (docker/agent und requirements.txt), keine
+# ki-dev-Quellen; die Liste kennt ki_dev.agent_image_sources.
 copy_build_sources() {
-  mkdir -p "$build_context/project" "$build_context/docker"
-  # pyproject.toml nennt README.md und LICENSE (readme, license-files);
-  # ohne sie bricht hatchling den Paketbau im Image ab.
-  cp "$repo_dir/pyproject.toml" "$repo_dir/README.md" "$repo_dir/LICENSE" \
-    "$build_context/project/"
-  cp -R "$repo_dir/src" "$build_context/project/"
-  cp -R "$repo_dir/docker/agent" "$build_context/docker/"
+  if ! host_python -m ki_dev.agent_image_sources context "$repo_dir" "$build_context"; then
+    exit 1
+  fi
   # COPY keeps modes; a checkout with private files (0600) would give an image
   # whose entrypoint the agent user cannot read.
   chmod -R u+rwX,go+rX-w "$build_context"
@@ -407,7 +421,7 @@ run_agent() {
   if [[ -z "$workdir" && ${#mount_files[@]} == 0 ]]; then
     start_in_first_reference
   fi
-  if [[ -n "$workdir" ]]; then find_launcher_package; fi
+  find_launcher_package
   check_image
   add_dependency_volumes
   require_cli_logins "$auth_root"
@@ -424,6 +438,8 @@ run_agent() {
     # Check output is evidence for the review; Compose noise is not.
     progress=(--progress quiet)
     guard=(sh -c "$WORKDIR_GUARD" agent-container)
+  else
+    bind_launcher_package
   fi
   local source name
   for source in ${ro_sources[@]+"${ro_sources[@]}"}; do
@@ -436,6 +452,13 @@ run_agent() {
   if [[ ! -t 0 || ! -t 1 ]]; then run_args+=(-T); fi
   exec docker compose ${progress[@]+"${progress[@]}"} "${compose_files[@]}" -p "ki-dev-agent-$volume_key" \
     run --rm --no-deps ${run_args[@]+"${run_args[@]}"} agent ${guard[@]+"${guard[@]}"} "$@"
+}
+
+# Das Image enthält kein ki-dev; ki-dev im Container (Shim
+# /opt/agent-bin/ki-dev) lädt das ki_dev des Launchers.
+bind_launcher_package() {
+  run_args+=(-v "$launcher_package:/opt/ki-dev/ki_dev:ro")
+  run_args+=(-e "PYTHONPATH=/opt/ki-dev")
 }
 
 # The chosen mount files become a Compose file for /workspace/NAME

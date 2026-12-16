@@ -96,10 +96,13 @@ RUN --mount=type=cache,id=npm,target=/root/.npm,sharing=locked \
     && chown ${AGENT_UID}:${AGENT_GID} /usr/local/bin \
     && chown -h ${AGENT_UID}:${AGENT_GID} /usr/local/bin/node /usr/local/bin/npm \
         /usr/local/bin/codex /usr/local/bin/claude
-COPY project /opt/project
+# Nur die Abhängigkeiten von ki-dev (requirements.txt aus pyproject.toml,
+# erzeugt von ki_dev.agent_image_sources); ki_dev selbst bindet der
+# Launcher ein.
+COPY requirements.txt /opt/requirements.txt
 RUN --mount=type=cache,id=pip,target=/root/.cache/pip,sharing=locked \
     python -m venv /opt/venv \
-    && /opt/venv/bin/pip install hatchling '/opt/project[test]' \
+    && /opt/venv/bin/pip install -r /opt/requirements.txt \
     && mkdir -p /workspace /home/agent/.claude /home/agent/.codex /home/agent/.gemini \
     && chown -R ${AGENT_UID}:${AGENT_GID} /workspace /opt/venv /home/agent
 # Bind targets of the download caches (compose.yaml) and the parent of the
@@ -121,12 +124,19 @@ RUN for slot in 0 1 2 3 4 5 6 7; do mkdir -p "/opt/agent-volume-seed/$slot"; don
 COPY docker/agent/agent_cli.py /opt/agent-bin/agent_cli.py
 COPY docker/agent/entrypoint.sh /usr/local/bin/agent-entrypoint
 COPY docker/agent/profile-path.sh /etc/profile.d/ki-dev-agent-path.sh
+COPY docker/agent/ki-dev /opt/agent-bin/ki-dev
 RUN chmod +x /usr/local/bin/agent-entrypoint /opt/agent-bin/agent_cli.py \
+        /opt/agent-bin/ki-dev \
     && ln -s agent_cli.py /opt/agent-bin/codex \
     && ln -s agent_cli.py /opt/agent-bin/claude
 # Nach jedem Build entfernt scripts/agent-container namenlose Vorgänger mit
 # diesem Label; erst hier, damit es den Layer-Cache davor nicht berührt.
-LABEL ki-dev.image=agent
+# Abhängigkeits-Hash der requirements.txt; check-image vergleicht ihn mit
+# dem eingebundenen ki_dev. Erst hier deklariert, damit er den Layer-Cache
+# davor nicht berührt.
+ARG AGENT_DEPS
+LABEL ki-dev.image=agent \
+    ki-dev.deps=${AGENT_DEPS}
 ENV HOME=/home/agent \
     VIRTUAL_ENV=/opt/venv \
     PATH=/opt/agent-bin:/opt/venv/bin:/usr/local/cargo/bin:/usr/local/go/bin:/home/agent/go/bin:/usr/local/bin:/usr/bin:/bin \
