@@ -69,7 +69,7 @@ def frozen_beads_drift(
             "Beads-/Dolt-Stand ist nach PASS gedriftet"
             + (" in: " + ", ".join(affected) if affected else "")
             + "; Fortsetzen mit: resume RUN "
-            f"--accept-beads {current} --answer TEXT"
+            f"--accept-beads {current}"
         )
     return changed
 

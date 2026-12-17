@@ -25,7 +25,7 @@ from ki_dev.run_store import RunStore, RunStoreError
 from ki_dev.runner.abandon import abandon_interrupted
 from ki_dev.runner.adapter_option import apply
 from ki_dev.runner.adapter_option import resolve as resolve_adapter
-from ki_dev.runner.beads_base import beads_drift
+from ki_dev.runner.beads_base import beads_drift, data_base
 from ki_dev.runner.call_schema import role_of
 from ki_dev.runner.container import agent_image
 from ki_dev.runner.history import status_document
@@ -269,15 +269,18 @@ def resume_run(
                         line=current.line,
                     ) is not None):
                 raise RunStoreError("Laufdaten inzwischen verändert")
-            if not retry:
-                _prepare_answer(current, answer)
+            missing = not retry and _prepare_answer(current, answer)
             # Unter derselben Schreibsperre wie die Fortsetzung.
-            beads = None
+            beads, base = None, data_base(current.data)
             if current.status not in {"finished", "uncertain"}:
                 beads = beads_drift(
                     store, flow, current.state, current.data,
                     current.model.pending, accept_beads, Path.cwd(),
                 )
+            # Nur eine übernommene Drift verschiebt die Basis; sie
+            # ersetzt die Antwort an einem Halt ohne Antwortvertrag.
+            if missing and data_base(current.data) == base:
+                raise ValueError(ANSWER_MISSING)
             updated = resolve(
                 limits(profile), current.roles, current.flow_limits,
                 current.flow_limits_schema, phases=current.phases,
@@ -337,7 +340,13 @@ def resume_run(
     return status_document(store)
 
 
-def _prepare_answer(current, answer: str | None) -> None:
+ANSWER_MISSING = "Lauf wartet auf eine Antwort: --answer"
+
+
+def _prepare_answer(current, answer: str | None) -> bool:
+    """Antwort am Halt prüfen und bereitstellen. ``True``: An einem Halt
+    ohne Antwortvertrag fehlt sie; erst die Beads-Prüfung entscheidet,
+    ob eine Übernahme mit --accept-beads sie ersetzt."""
     flow, state, status = current.flow, current.state, current.status
     if status in {"paused_interactive", "start_failed"}:
         schema = escalation_answer_schema(
@@ -349,13 +358,16 @@ def _prepare_answer(current, answer: str | None) -> None:
                 answer, schema, flow, state, current.model,
                 current.store.run_id,
             )
-            return
+            return False
         if answer is None:
-            raise ValueError("Lauf wartet auf eine Antwort: --answer")
+            if (status == "paused_interactive"
+                    and not answers_in_halt(flow, state, status)):
+                return True
+            raise ValueError(ANSWER_MISSING)
         if not answer.strip():
             raise ValueError("Antwort darf nicht leer sein")
     if answer is None or not answers_in_halt(flow, state, status):
-        return
+        return False
     role = role_of(flow, state)
     schema = current.turns.output_schemas.get(state)
     if role is None and schema is not None:
@@ -365,3 +377,4 @@ def _prepare_answer(current, answer: str | None) -> None:
     if status == "awaiting_input" or schema is not None:
         executors = current.turns.executors
         executors[role] = _Answer(answer, executors, role)
+    return False

@@ -146,6 +146,30 @@ def test_rejection_precedes_beads_acceptance_and_profile_refresh(
     tmp_path, refused, monkeypatch,
 ):
     run, path = refused
+    _beads_drift(run, monkeypatch)
+    path.write_text(path.read_text().replace(
+        '[worker]\n', '[worker]\ntimeout_s=1200\n',
+    ))
+    _assert_rejected(
+        tmp_path, run, '{"event":"correct"}', "event",
+        "--accept-beads", "new", "--profile", str(path),
+        "--preflight-args", "profile-unit=-v",
+    )
+
+
+def test_accept_beads_does_not_replace_release_answer(
+    tmp_path, refused, monkeypatch,
+):
+    run, _ = refused
+    _beads_drift(run, monkeypatch)
+    _assert_rejected(tmp_path, run, None, "$", "--accept-beads", "new")
+    result = invoke(tmp_path, "resume", "r7", "--accept-beads", "new")
+    assert "implement.review.$: Antwort fehlt" in result.stderr
+    assert not list(run.run_dir.rglob("*beads-accepted-new*"))
+
+
+def _beads_drift(run, monkeypatch):
+    """Laufbasis ``old``, aktueller Stand ``new`` mit geändertem x-1."""
     record = run.load_record()
     record["data"]["run_base"] = {
         "beads": {"medium": "beads", "value": "old"},
@@ -160,14 +184,6 @@ def test_rejection_precedes_beads_acceptance_and_profile_refresh(
             summary="Kriterium geändert",
             issues=[SimpleNamespace(issue_id="x-1")],
         )
-    )
-    path.write_text(path.read_text().replace(
-        '[worker]\n', '[worker]\ntimeout_s=1200\n',
-    ))
-    _assert_rejected(
-        tmp_path, run, '{"event":"correct"}', "event",
-        "--accept-beads", "new", "--profile", str(path),
-        "--preflight-args", "profile-unit=-v",
     )
 
 

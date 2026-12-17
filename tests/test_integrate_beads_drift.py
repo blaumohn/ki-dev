@@ -25,10 +25,6 @@ from tests.test_runner_cli_resume import (
     store,
 )
 
-# Die Halte nach verify und integrate verlangen eine Antwort des
-# Menschen; die Annahme des Beads-Stands kommt mit --accept-beads.
-ANSWER = ("--answer", "Beads-Stand geprüft")
-
 
 @pytest.fixture
 def project(tmp_path, monkeypatch):
@@ -136,8 +132,7 @@ def test_read_set_drift_or_missing_read_set_halts(
         assert result["ok"] is False
         assert changed_id in result["detail"]
         assert result["detail"].endswith(
-            "Fortsetzen mit: resume RUN --accept-beads dolt-new "
-            "--answer TEXT"
+            "Fortsetzen mit: resume RUN --accept-beads dolt-new"
         )
     assert _git(target, "rev-parse", "HEAD") == base
 
@@ -241,7 +236,7 @@ def _assert_integrated(tmp_path, target, document):
 def _refused_without_accept(tmp_path):
     before = store(tmp_path).record_path.read_bytes()
     for options in ((), ("--accept-beads", "wrong")):
-        result = invoke(tmp_path, "resume", "r7", *ANSWER, *options)
+        result = invoke(tmp_path, "resume", "r7", *options)
         assert result.exit_code == 2
         assert "--accept-beads new" in result.output
         assert store(tmp_path).record_path.read_bytes() == before
@@ -275,14 +270,16 @@ def test_read_set_drift_halts_integrate_and_accept_resumes(
     integration = store(tmp_path).load_record()["data"]["integration"]
     assert integration["ok"] is False
     assert "x-1" in integration["detail"]
-    assert "--accept-beads new --answer TEXT" in integration["detail"]
+    assert integration["detail"].endswith(
+        "Fortsetzen mit: resume RUN --accept-beads new"
+    )
     assert "finalization_error" not in _events(tmp_path)
     assert _git(target, "rev-parse", "HEAD") != (
         store(tmp_path).load_record()["data"]["final"]["final_commit"]
     )
     _refused_without_accept(tmp_path)
 
-    _, document = continued(tmp_path, *ANSWER, "--accept-beads", "new")
+    _, document = continued(tmp_path, "--accept-beads", "new")
     data = _assert_integrated(tmp_path, target, document)
     assert data["frozen"]["reviewed_beads_commit"] == "new"
     assert _events(tmp_path)[-2:] == [
@@ -302,9 +299,49 @@ def test_read_set_drift_halts_verify_and_accept_resumes(
     assert "finalization_error" not in _events(tmp_path)
     _refused_without_accept(tmp_path)
 
-    _, document = continued(tmp_path, *ANSWER, "--accept-beads", "new")
+    _, document = continued(tmp_path, "--accept-beads", "new")
     data = _assert_integrated(tmp_path, target, document)
     assert data["frozen"]["reviewed_beads_commit"] == "new"
     assert _events(tmp_path)[-3:] == [
         "final_mismatch", "final_ok", "integrated",
     ]
+
+
+def integration_refused(switch_ref):
+    """Integration scheitert aus anderem Grund als Beads-Drift; mit
+    ``switch_ref`` ändert sich danach ein fremder Vorgang."""
+    def switch(monkeypatch, current):
+        def integrate(_self, _frozen, _final):
+            if switch_ref:
+                current["ref"] = "new"
+            return {"ok": False, "detail": "Zielzweig gesperrt"}
+
+        monkeypatch.setattr(RepositoryFinalizer, "integrate", integrate)
+    return switch
+
+
+@pytest.mark.parametrize("foreign,accepted", [
+    (False, "old"),
+    (True, "wrong"),
+])
+def test_accept_beads_without_acceptance_does_not_replace_answer(
+    tmp_path, project, monkeypatch, foreign, accepted,
+):
+    _, document = _run(
+        tmp_path, project, monkeypatch, "x-9",
+        integration_refused(foreign),
+    )
+    assert document["status"] == "paused_interactive"
+    assert document["reason"] == "escalation.integration_failed"
+    before = store(tmp_path).record_path.read_bytes()
+    result = invoke(
+        tmp_path, "resume", "r7", "--accept-beads", accepted,
+    )
+    assert result.exit_code == 2
+    assert "Lauf wartet auf eine Antwort: --answer" in result.output
+    assert "--accept-beads" not in result.output
+    assert store(tmp_path).record_path.read_bytes() == before
+    run_dir = store(tmp_path).run_dir
+    # Die fremde Drift wurde geprüft, aber nicht übernommen.
+    assert bool(list(run_dir.rglob("*beads-ignored-new*"))) is foreign
+    assert not list(run_dir.rglob("*beads-accepted-*"))
