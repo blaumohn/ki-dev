@@ -8,11 +8,11 @@ from plumbum import CommandNotFound, local
 from plumbum.commands.processes import ProcessTimedOut
 
 from ki_dev.adapter.executors import ContainerProcess, default_launcher
+from ki_dev.agent_image_sources import image_tag
 from ki_dev.package_digest import PACKAGE_DIR
 from ki_dev.process_text import bounded, clean
 from ki_dev.runner.profile_roles import TEXT
 from ki_dev.runtime_version import RuntimeVersionError
-from ki_dev.tool_versions import image_tag
 
 IMAGE_VARIABLE = "KI_DEV_AGENT_IMAGE"
 PACKAGE_VARIABLE = "KI_DEV_AGENT_PACKAGE"

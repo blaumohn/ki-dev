@@ -20,7 +20,7 @@ import yaml
 from plumbum import local
 
 from ki_dev.agent_dev_volumes import volume_name
-from ki_dev.tool_versions import image_tag
+from ki_dev.agent_image_sources import image_tag
 
 ROOT = Path(__file__).resolve().parents[1]
 IMAGE = image_tag()

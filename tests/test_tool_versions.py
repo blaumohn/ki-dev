@@ -13,26 +13,6 @@ from plumbum import local
 from ki_dev import tool_versions
 
 
-def test_image_tag_uses_only_canonical_build_arguments(monkeypatch):
-    values = tool_versions.load_tool_versions()
-    monkeypatch.setattr(
-        tool_versions, "load_tool_versions", lambda: values
-    )
-    expected = tool_versions.image_tag()
-    values = dict(reversed(list(values.items())))
-    values["CODEX_LOW_COST_MODEL"] = "other-model"
-    assert tool_versions.image_tag() == expected
-    for key, value in (
-        ("BD_COMMIT", "f" * 40),
-        ("BD_REPOSITORY", "https://github.com/other/beads"),
-        ("GO_VERSION", "999.0.0"),
-    ):
-        original = values[key]
-        values[key] = value
-        assert tool_versions.image_tag() != expected
-        values[key] = original
-
-
 def test_build_arguments_cover_dockerfile_pins():
     root = Path(__file__).resolve().parents[1]
     with local.cwd(root), local.env(PYTHONPATH=str(root / "src")):

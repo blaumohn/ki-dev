@@ -12,6 +12,7 @@ from plumbum import local
 
 from ki_dev.agent_image_sources import TAG_PREFIX, source_image_tag
 from tests.agent_container_fakes import deps_label
+from tests.test_agent_container_image_tag import launch
 
 ROOT = Path(__file__).resolve().parents[1]
 # Der frische venv hat keinen Index: jsonschema für runtime_version
@@ -234,6 +235,19 @@ def test_version_stores_and_reads_its_agent_image(project, tmp_path):
     assert python(
         "-I", "-m", "ki_dev.agent_image_sources", "image-tag"
     ) == f"{stored}\n"
+
+
+def test_launcher_and_runner_of_version_use_checkout_tag(
+    project, tmp_path
+):
+    user_dir = tmp_path / "user"
+    code, _, error = setup(project, user_dir)
+    assert code == 0, error
+    version = current(user_dir / ".local/share/ki-dev")
+    tag = f"{source_image_tag(project)}\n"
+    python = local[str(version / "venv/bin/python")]
+    assert python("-I", "-c", READ_TAG) == tag
+    assert launch(version / "agent-container")[:2] == (0, tag)
 
 
 def test_version_without_agent_image_stays_listed_and_usable(

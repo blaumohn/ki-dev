@@ -158,6 +158,11 @@ Docker lädt es nie aus einer Registry.
           (Meldung mit Baubefehl)
   Exit 3  Docker nicht erreichbar
 
+image gibt den Tag des Agent-Images aus: KI_DEV_AGENT_IMAGE, sonst den
+Tag aus den Bauquellen (Build-Args aus src/ki_dev/tool-versions.json,
+docker/agent und die Abhängigkeiten aus pyproject.toml); eine
+installierte Runtime-Version liest ihn aus ihrem agent-image.
+
 Build the agent image or start the agent sandbox from the host.
 Without a command, shell starts bash in the sandbox; mounts lists the
 names usable with --mount; stop removes a named container. reset removes the home and venv volumes of
@@ -286,7 +291,7 @@ prune_previous_images() {
   prune_other_tags
 }
 
-# Ein neuer Tag (v-<hash> aus tool-versions.json) lässt den Vorgänger mit
+# Ein neuer Tag (v-<hash> aus den Bauquellen) lässt den Vorgänger mit
 # seinem Tag liegen, image prune sieht ihn nicht. Nur dasselbe Repository;
 # docker image rm verweigert Images, die ein Container noch nutzt.
 prune_other_tags() {
@@ -357,12 +362,12 @@ tool_version_build_args() {
   host_python -m ki_dev.tool_versions
 }
 
-# Tag from the tool versions; without readable versions no fixed fallback.
+# Tag aus den Bauquellen, in einer installierten Version aus deren
+# agent-image; ohne Tag kein fester Ersatz. Die Meldung von Python bleibt.
 derived_image_tag() {
   local tag
-  if ! tag="$(host_python -m ki_dev.tool_versions image-tag)"; then
-    echo "Image-Tag nicht ableitbar: Werkzeug-Versionen nicht lesbar." >&2
-    echo "KI_DEV_AGENT_IMAGE setzen oder den Launcher aus einem Checkout aufrufen." >&2
+  if ! tag="$(host_python -m ki_dev.agent_image_sources image-tag)"; then
+    echo "Image-Tag nicht ableitbar; KI_DEV_AGENT_IMAGE auf ein Agent-Image setzen." >&2
     return 1
   fi
   printf '%s\n' "$tag"

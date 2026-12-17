@@ -7,7 +7,8 @@ import shutil
 import pytest
 import yaml
 
-from ki_dev.tool_versions import image_tag, load_tool_versions
+from ki_dev.agent_image_sources import source_image_tag
+from ki_dev.tool_versions import load_tool_versions
 from tests.agent_container_fakes import deps_label
 from tests.test_agent_container import FAKE_DOCKER, ROOT, _worktree
 from tests.test_agent_container import sandbox as sandbox  # noqa: F401
@@ -85,7 +86,7 @@ def test_derived_tag_needs_no_environment_prefix(box):
         "check-image", retcode=4, env={"KI_DEV_AGENT_IMAGE": ""}
     )
     first = stderr.splitlines()[0]
-    assert image_tag() in first
+    assert source_image_tag(box.repo) in first
     assert "KI_DEV_AGENT_IMAGE=" not in first
     assert f"{box.repo}/scripts/agent-container build" in first
 

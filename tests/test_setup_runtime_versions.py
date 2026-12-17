@@ -211,7 +211,7 @@ def test_host_python_of_version_through_current(tmp_path):
     package = data / f"versions/{SECOND}/venv/lib/python3.12"
     volumes = calls[3].split(" --", 1)
     assert [*calls[:3], volumes[0], *calls[4:]] == [
-        f"{python} ki_dev.tool_versions image-tag",
+        f"{python} ki_dev.agent_image_sources image-tag",
         f"{python} ki_dev.tool_versions",
         f"{python} ki_dev.agent_image_sources deps "
         f"{package}/site-packages/ki_dev",
