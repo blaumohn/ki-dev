@@ -4,7 +4,11 @@ from __future__ import annotations
 
 from tests.agent_container_fakes import fake_python
 from tests.test_agent_container import sandbox as sandbox  # noqa: F401
-from tests.test_runner_held_images import run_record, save_run
+from tests.test_runner_held_images import (
+    legacy_record,
+    run_record,
+    save_run,
+)
 
 LISTED = "ki-dev-agent:test\nki-dev-agent:v-alt\nki-dev-agent:v-frei\n"
 
@@ -50,6 +54,15 @@ def test_tag_of_finished_run_goes(sandbox):
         "image rm ki-dev-agent:v-alt", "image rm ki-dev-agent:v-frei",
     ]
     assert "behalten" not in stderr
+
+
+def test_legacy_record_lets_other_tags_go(sandbox):
+    save_run(runs(sandbox), "repo", "alt", legacy_record())
+    stderr, calls = build(sandbox)
+    assert removed(calls) == [
+        "image rm ki-dev-agent:v-alt", "image rm ki-dev-agent:v-frei",
+    ]
+    assert "Laufdaten nicht lesbar" not in stderr
 
 
 def test_unreadable_record_keeps_every_tag(sandbox):

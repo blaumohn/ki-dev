@@ -32,6 +32,14 @@ def run_record(status: str, image: str | None = None) -> dict:
     }
 
 
+def legacy_record() -> dict:
+    """Kleinster Datensatz im Format des alten Ausführers."""
+    return {
+        "schema_version": 4, "run": {"state": ["s"], "history": {}},
+        "pending": None, "data": {"task": {}},
+    }
+
+
 def save_run(root: Path, repo: str, run_id: str, record) -> Path:
     store = RunStore(root / repo, run_id)
     store.save_record(record)
@@ -133,6 +141,43 @@ def test_record_outside_contract_names_field_path(
     assert "geheim" not in str(caught.value)
 
 
+def test_legacy_record_holds_nothing(tmp_path):
+    save_run(tmp_path, "repo", "alt", legacy_record())
+    assert held_images(tmp_path) == []
+
+
+def test_legacy_record_beside_open_run_keeps_its_image(tmp_path):
+    save_run(tmp_path, "repo", "alt", legacy_record())
+    save_run(tmp_path, "repo", "lauf", run_record("halted", "x:v-1"))
+    assert held_images(tmp_path) == [HeldImage("x:v-1", "repo", "lauf")]
+
+
+@pytest.mark.parametrize(
+    ("change", "reason"),
+    [
+        (lambda r: r["data"]["task"].update(agent_image="geheim"),
+         "data.task.agent_image: not"),
+        (lambda r: r.update(schema_version="geheim"),
+         "schema_version: const"),
+        (lambda r: r.update(schema_version=3), "schema_version: const"),
+        (lambda r: r.update(status="geheim"),
+         "status: additionalProperties"),
+        (lambda r: r["run"].pop("history"), "run.history: required"),
+    ],
+)
+def test_legacy_record_outside_its_format_names_field_path(
+    tmp_path, change, reason
+):
+    record = legacy_record()
+    record["run"]["state"] = ["geheim"]
+    change(record)
+    path = save_run(tmp_path, "repo", "alt", record)
+    with pytest.raises(UnreadableRecord) as caught:
+        held_images(tmp_path)
+    assert str(caught.value) == f"{path}: {reason}"
+    assert "geheim" not in str(caught.value)
+
+
 def test_record_that_is_no_object_is_unreadable(tmp_path):
     path = save_run(tmp_path, "repo", "lauf", ["geheim"])
     with pytest.raises(UnreadableRecord) as caught:
@@ -218,6 +263,24 @@ def test_cli_reports_unreadable_record(tmp_path, capsys):
     output = capsys.readouterr()
     assert output.out == ""
     assert output.err == f"held_images: {path}: status: type\n"
+
+
+def test_cli_passes_legacy_record(tmp_path, capsys):
+    save_run(tmp_path, "repo", "alt", legacy_record())
+    assert main([str(tmp_path)]) == 0
+    assert capsys.readouterr().out == ""
+
+
+def test_cli_reports_legacy_record_with_image(tmp_path, capsys):
+    record = legacy_record()
+    record["data"]["task"]["agent_image"] = "x:v-1"
+    path = save_run(tmp_path, "repo", "alt", record)
+    assert main([str(tmp_path)]) == 1
+    output = capsys.readouterr()
+    assert output.out == ""
+    assert output.err == (
+        f"held_images: {path}: data.task.agent_image: not\n"
+    )
 
 
 def test_cli_rejects_extra_arguments(tmp_path):

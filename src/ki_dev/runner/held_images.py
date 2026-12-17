@@ -5,7 +5,8 @@ Ein Lauf hält das Image aus ``data.task.agent_image``, bis sein Status
 ``finished`` ist; ``resume`` braucht genau diesen Tag. Gelesen wird nur
 der Datensatz. Der Bau ruft das Modul auch mit dem python3-Ersatz von
 ``host_python`` auf, deshalb importiert es außer jsonschema kein
-Fremdpaket.
+Fremdpaket. Datensätze des gelöschten alten Ausführers erkennt es an
+``schema_version``; sie halten kein Image.
 """
 
 from __future__ import annotations
@@ -43,6 +44,37 @@ HELD_RECORD = {
 }
 """Datensatz, soweit das Aufräumen ihn liest: Status und das optionale
 festgehaltene Image."""
+
+LEGACY_RECORD = {
+    "type": "object",
+    "required": ["schema_version", "run", "pending", "data"],
+    "additionalProperties": False,
+    "properties": {
+        "schema_version": {"const": 4},
+        "run": {"type": "object", "required": ["state", "history"]},
+        "pending": {},
+        "data": {
+            "type": "object",
+            "properties": {
+                "task": {
+                    "type": "object",
+                    "properties": {"agent_image": {"not": {}}},
+                },
+            },
+        },
+    },
+}
+"""Datensatz des alten Ausführers (``flow_ops/implement/record.py``,
+gelöscht mit 6fb726d9): ohne ``status``, mit ``schema_version`` 4. Er
+schrieb ``task.agent_image`` nie und hält daher kein Image."""
+
+RECORD = {
+    "if": {"required": ["schema_version"]},
+    "then": LEGACY_RECORD,
+    "else": HELD_RECORD,
+}
+"""Heutiger Vertrag, für Datensätze mit ``schema_version`` das
+Altformat."""
 
 
 @dataclass(frozen=True, order=True)
@@ -87,7 +119,9 @@ def _read_held(root: Path) -> Iterator[HeldImage]:
 
 def _held_by(repo: str, store: RunStore) -> HeldImage | None:
     record = _load_record(store)
-    if record is None or record["status"] == FINISHED:
+    if record is None or _is_legacy(record):
+        return None
+    if record["status"] == FINISHED:
         return None
     image = record["data"].get("task", {}).get("agent_image")
     if image is None:
@@ -98,6 +132,11 @@ def _held_by(repo: str, store: RunStore) -> HeldImage | None:
     return HeldImage(reference, repo, store.run_id)
 
 
+def _is_legacy(record: dict) -> bool:
+    """Geprüfter Datensatz im Altformat (:data:`LEGACY_RECORD`)."""
+    return "schema_version" in record
+
+
 def _load_record(store: RunStore) -> dict | None:
     """Geprüfter Datensatz; ``None`` für Einträge ohne Datensatz
     (Sperrdateien, Läufe vor dem ersten Schritt)."""
@@ -106,7 +145,7 @@ def _load_record(store: RunStore) -> dict | None:
         record = store.load_record()
         if record is not None:
             validate(
-                record, HELD_RECORD, str(path), property_paths=True
+                record, RECORD, str(path), property_paths=True
             )
     except BindingError as exc:
         # Die Meldung beginnt mit dem Pfad; es bleibt der Feldpfad.
