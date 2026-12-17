@@ -11,7 +11,12 @@ from tests.test_doku_links import _links
 
 ROOT = Path(__file__).parent.parent
 # Jede Ausnahme nennt den Grund für den fehlenden Einstieg.
-EXCEPTIONS: dict[str, str] = {}
+EXCEPTIONS: dict[str, str] = {
+    "docs/belege.de.md": (
+        "Die Tabelle wird direkt aus Bewerbungen verlinkt; ob die"
+        " README auf sie verweist, entscheidet der Mensch."
+    ),
+}
 
 
 def _check_documentation(root: Path) -> None:
