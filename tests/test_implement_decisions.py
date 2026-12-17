@@ -13,10 +13,8 @@ from dataclasses import replace
 import pytest
 
 from ki_dev.flow_ops.review.answers import ReviewOps
-from ki_dev.ops.git.finalizer import (
-    BeadsDrift,
-    StaticFinalizer,
-)
+from ki_dev.ops.git.finalizer import StaticFinalizer
+from ki_dev.ops.git.support import BeadsDrift
 from ki_dev.runner import cli
 from tests.test_review_findings import _core
 from tests.test_runner_cli_package import invoke, profile

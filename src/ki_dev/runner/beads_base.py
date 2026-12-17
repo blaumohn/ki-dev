@@ -25,7 +25,9 @@ from ki_dev.run_store import RunStore, RunStoreError
 from ki_dev.runner.beads import beads_access
 from ki_dev.runner.handoff import Handoff
 
-ACCEPTED = ("run_base", "round_base", "reviewed_refs", "beads_base")
+ACCEPTED = (
+    "run_base", "round_base", "reviewed_refs", "beads_base", "frozen",
+)
 """Laufdaten, die eine Annahme mit --accept-beads verschiebt."""
 
 
@@ -194,6 +196,13 @@ def advance(data: dict, ref: VcsRef, names: tuple[str, ...]) -> None:
     for name in names:
         if name == "beads_base":
             data[name] = value
+        elif name == "frozen":
+            # Eingefrorener Stand der Finalisierung: der Wert ist ein
+            # String, kein {"beads": …}.
+            if data.get(name) is not None:
+                data[name] = {
+                    **data[name], "reviewed_beads_commit": ref.value,
+                }
         elif data.get(name) is not None:
             data[name] = {**data[name], "beads": value}
 

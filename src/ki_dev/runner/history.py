@@ -157,6 +157,12 @@ def run_history(store: RunStore) -> list[str]:
                 label, "Beads", "Fremde Vorgänge geändert: "
                 + ", ".join(result["ignored_beads"]),
             ))
+        if result.get("foreign_beads"):
+            lines.append(_line(
+                label, "Beads",
+                "Fremde Vorgänge nach dem Einfrieren geändert: "
+                + ", ".join(result["foreign_beads"]),
+            ))
         update = result.get("update", {})
         actor = (row.get("actor") or "").partition(" (")[0]
         verdict = update.get("verdict")

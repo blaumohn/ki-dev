@@ -8,18 +8,14 @@ from dataclasses import asdict, dataclass
 from pathlib import Path
 from typing import Protocol
 
-from ki_dev.deltas import (
-    ChangeMedium,
-    RefBoundary,
-    VcsRef,
-    build_beads_delta,
-    capture_beads_ref,
-    checkpoint_step_result,
+from ki_dev.deltas import capture_beads_ref, checkpoint_step_result
+from ki_dev.ops.git.beads_check import (
+    check_beads_drift,
+    frozen_beads_drift,
 )
 from ki_dev.ops.git.identity import check_identity, git_identity
 from ki_dev.ops.git.rebase import rebase_reviewed
 from ki_dev.ops.git.support import (
-    BeadsDrift,
     FinalizationFailure,
     _git,
     _require_clean,
@@ -110,7 +106,7 @@ class RepositoryFinalizer:
         base_beads = _ref_value(base_refs, "beads")
         reviewed_beads = _ref_value(reviewed_refs, "beads")
         current_beads = _capture_beads_value(source)
-        ignored = _check_beads_drift(
+        ignored = check_beads_drift(
             source, base_beads, reviewed_beads, current_beads,
             beads_read_set,
         )
@@ -145,6 +141,9 @@ class RepositoryFinalizer:
             "base_beads_commit": base_beads,
             "reviewed_beads_commit": current_beads,
             "ignored_beads": ignored,
+            "beads_read_set": (
+                None if beads_read_set is None else list(beads_read_set)
+            ),
             "data_mode": self.data_mode,
         }
 
@@ -196,10 +195,8 @@ class RepositoryFinalizer:
                 _text(frozen, "reviewed_commit"),
                 "gepruefter Arbeitszweig ist nach PASS gedriftet",
             )
-            _require_equal(
-                _capture_beads_value(source),
-                _text(frozen, "reviewed_beads_commit"),
-                "Beads-/Dolt-Stand ist nach PASS gedriftet",
+            foreign = frozen_beads_drift(
+                source, frozen, _capture_beads_value(source),
             )
             _require_equal(
                 _git(source, "rev-parse", f"{final_commit}^{{tree}}"),
@@ -221,7 +218,10 @@ class RepositoryFinalizer:
                 }
         except FinalizationFailure as exc:
             return {"ok": False, "detail": str(exc)}
-        return {"ok": True, "detail": "Baum und Zielreferenz stimmen"}
+        return {
+            "ok": True, "detail": "Baum und Zielreferenz stimmen",
+            "foreign_beads": foreign,
+        }
 
     def integrate(
         self,
@@ -252,7 +252,10 @@ class RepositoryFinalizer:
             _require_clean(target, "integrierter Zielarbeitsstand")
         except FinalizationFailure as exc:
             return {"ok": False, "detail": str(exc)}
-        return {"ok": True, "detail": "Fast-forward integriert"}
+        return {
+            "ok": True, "detail": "Fast-forward integriert",
+            "foreign_beads": verified["foreign_beads"],
+        }
 
     def rebase(
         self,
@@ -323,34 +326,6 @@ class StaticFinalizer:
     def _require_enabled(self) -> None:
         if self.failure:
             raise FinalizationFailure(self.failure)
-
-def _check_beads_drift(
-    source: Path, base: str, reviewed: str, current: str,
-    scope: list[str] | None,
-) -> list[str]:
-    if base == reviewed == current:
-        return []
-    # Altläufe ohne gespeicherte Lesemenge behalten den konservativen
-    # Halt. Ihre ursprüngliche Lesemenge lässt sich nicht nachweisen.
-    affected = scope is None
-    ignored = set()
-    if scope is not None:
-        for result in sorted({reviewed, current} - {base}):
-            delta = build_beads_delta(source, RefBoundary(
-                VcsRef(ChangeMedium.BEADS, base),
-                VcsRef(ChangeMedium.BEADS, result),
-            ))
-            changed = {item.issue_id for item in delta.issues}
-            affected |= bool(changed.intersection(scope))
-            ignored.update(changed.difference(scope))
-    if affected:
-        raise BeadsDrift(
-            "Beads-/Dolt-Stand weicht von der Laufbasis ab; "
-            "Fortsetzen mit: resume RUN "
-            f"--accept-beads {current}"
-        )
-    return sorted(ignored)
-
 
 def _ref_value(refs: object, medium: str) -> str:
     if not isinstance(refs, dict):

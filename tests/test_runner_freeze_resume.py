@@ -7,6 +7,7 @@ import pytest
 from ki_dev.adapter.mock import MockAnswers
 from ki_dev.deltas import ChangeMedium, VcsRef, step_delta
 from ki_dev.deltas.contract import BeadsDelta, BeadsIssueChange
+from ki_dev.ops.git import beads_check
 from ki_dev.ops.git import finalizer as git_finalizer
 from ki_dev.ops.git.finalizer import RepositoryFinalizer
 from ki_dev.run_store import RunStore
@@ -64,7 +65,7 @@ def test_freeze_halt_and_confirmed_resume(
         ),
     )
     monkeypatch.setattr(
-        git_finalizer, "build_beads_delta",
+        beads_check, "build_beads_delta",
         beads_base.build_beads_delta,
     )
     monkeypatch.setattr(
