@@ -28,6 +28,11 @@ def transcripts_dir() -> Path:
     return data_home() / TRANSCRIPTS_SUBDIR
 
 
+def runs_root() -> Path:
+    """Wurzel der Laufdaten aller Repos."""
+    return state_home() / "ki-dev/runs"
+
+
 def data_home() -> Path:
     return _base_dir("XDG_DATA_HOME", DATA_DEFAULT)
 

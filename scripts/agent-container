@@ -294,21 +294,44 @@ prune_previous_images() {
 # Ein neuer Tag (v-<hash> aus den Bauquellen) lässt den Vorgänger mit
 # seinem Tag liegen, image prune sieht ihn nicht. Nur dasselbe Repository;
 # docker image rm verweigert Images, die ein Container noch nutzt.
+# Laufschutz: Tags, die ein nicht beendeter Lauf irgendeines Repos im
+# Datensatz festhält, bleiben auch ohne Container (ki_dev.runner.held_images);
+# sind Laufdaten nicht lesbar, geht kein anderer Tag. Verweise mit Digest
+# (@) lassen sich keinem Tag zuordnen und schützen keinen. Geschützt sind
+# nur Läufe unter dem XDG_STATE_HOME dieses Aufrufs.
 prune_other_tags() {
-  local repository image listed
+  local repository image listed held
   repository="$(image_repository "$image_name")"
   if ! listed="$(docker image ls --filter label=ki-dev.image=agent \
     --format '{{.Repository}}:{{.Tag}}')"; then
     echo "agent-container: alte Agent-Tags nicht geprüft (docker image ls)" >&2
     return 0
   fi
+  if ! held="$(host_python -m ki_dev.runner.held_images)"; then
+    echo "agent-container: alte Agent-Tags nicht entfernt (Laufdaten nicht lesbar)" >&2
+    return 0
+  fi
   while IFS= read -r image; do
     if [[ -z "$image" || "$image" == "$image_name" ]]; then continue; fi
     if [[ "$(image_repository "$image")" != "$repository" ]]; then continue; fi
+    if report_held_image "$image" "$held"; then continue; fi
     if ! docker image rm "$image" >/dev/null 2>&1; then
       echo "agent-container: altes Agent-Image $image nicht entfernt (in Gebrauch?)" >&2
     fi
   done <<< "$listed"
+}
+
+# Meldet je Lauf, der IMAGE hält (Zeilen IMAGE<TAB>REPO/RUN_ID in $2);
+# Erfolg, wenn mindestens einer ihn hält.
+report_held_image() {
+  local image="$1" held_image run found=1
+  while IFS=$'\t' read -r held_image run; do
+    if [[ -n "$held_image" && "$held_image" == "$image" ]]; then
+      echo "agent-container: Agent-Image $image behalten (Lauf $run)" >&2
+      found=0
+    fi
+  done <<< "$2"
+  return "$found"
 }
 
 # Repository ohne Tag; ein Doppelpunkt vor dem letzten / gehört zum

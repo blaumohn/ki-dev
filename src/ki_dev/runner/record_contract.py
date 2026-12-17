@@ -39,6 +39,10 @@ _QUOTA_POLICY = (
 )
 
 
+AGENT_IMAGE = {"type": "string", "pattern": r"\S"}
+"""Festgehaltenes Image eines Laufs (``data.task.agent_image``)."""
+
+
 RECORD_SCHEMA = {
     "type": "object",
     "additionalProperties": False,

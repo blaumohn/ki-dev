@@ -8,11 +8,12 @@ from __future__ import annotations
 
 import json
 import os
-from collections.abc import Callable, Iterator
+from collections.abc import Callable
 from datetime import datetime, timedelta
 from pathlib import Path
 
 from ki_dev.flow.binding import BindingError
+from ki_dev.run_folders import run_stores
 from ki_dev.run_store import RunStore, RunStoreError
 from ki_dev.runner.events import EVENTS_FILE
 from ki_dev.runner.run_row import UnknownStatus, event_time, run_row
@@ -91,7 +92,7 @@ def _read_runs(
 ) -> tuple[list[dict], list[dict]]:
     """Zeilen aller lesbaren Läufe und die unlesbaren im Zeitraum."""
     rows, unreadable = [], []
-    for repo, store in _run_folders(root):
+    for repo, store in run_stores(root):
         try:
             if not store.record_path.is_file():
                 continue
@@ -105,16 +106,6 @@ def _read_runs(
                     "message": _message(exc, store.run_dir),
                 })
     return rows, unreadable
-
-
-def _run_folders(root: Path) -> Iterator[tuple[str, RunStore]]:
-    for repo in sorted(root.iterdir()):
-        if not repo.is_dir():
-            continue
-        # Sperrdateien neben den Laufordnern haben keinen Datensatz
-        # und fallen beim Lesen heraus.
-        for entry in sorted(repo.iterdir()):
-            yield repo.name, RunStore(repo, entry.name)
 
 
 def _message(error: Exception, run_dir: Path) -> str:

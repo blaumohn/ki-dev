@@ -39,7 +39,7 @@ from ki_dev.runner.profile import (
     load_profile,
 )
 from ki_dev.runner.profile_params import validate_params
-from ki_dev.runner.profile_roles import TEXT
+from ki_dev.runner.record_contract import AGENT_IMAGE
 from ki_dev.runner.resume_checks import answer_retry, check_uncertain
 from ki_dev.runner.safety import SafetyStop
 from ki_dev.runner.session_handoff import (
@@ -115,7 +115,7 @@ def _agent_image(
         # ohne Rückschreiben.
         return agent_image(stored.container, environ)
     image = task["agent_image"]
-    if not Draft202012Validator(TEXT).is_valid(image):
+    if not Draft202012Validator(AGENT_IMAGE).is_valid(image):
         raise RunStoreError(
             "task.agent_image: nichtleerer Text erwartet"
         )

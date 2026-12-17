@@ -10,9 +10,9 @@ from typing import Annotated
 
 import typer
 
-from ki_dev.run_paths import runs_root
 from ki_dev.runner.overview import run_overview
 from ki_dev.runner.run_row import ACTIVITY
+from ki_dev.xdg_paths import runs_root
 
 _ACTIVITIES = tuple(dict.fromkeys(ACTIVITY.values()))
 

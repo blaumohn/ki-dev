@@ -14,7 +14,11 @@ import pytest
 from plumbum import local
 
 from ki_dev.tool_versions import load_tool_versions
-from tests.agent_container_fakes import deps_label, fake_python
+from tests.agent_container_fakes import (
+    copy_sandbox_modules,
+    deps_label,
+    fake_python,
+)
 from tests.test_agent_container_docker import (
     docker_ready,
     docker_requested,
@@ -150,12 +154,7 @@ def sandbox(tmp_path):
     (repo / "docker/agent/Dockerfile").write_text("FROM scratch\n")
     (repo / "src/ki_dev").mkdir(parents=True)
     (repo / "src/ki_dev/__init__.py").write_text("")
-    for module in ("agent_repo_contract.py", "agent_dev_volumes.py",
-                   "agent_workspace.py", "xdg_paths.py",
-                   "tool_versions.py", "config_sources.py",
-                   "tool-versions.json", "runtime_version.py",
-                   "build_lock.py", "agent_image_sources.py"):
-        shutil.copy(ROOT / "src/ki_dev" / module, repo / "src/ki_dev")
+    copy_sandbox_modules(ROOT / "src/ki_dev", repo / "src/ki_dev")
     shutil.copy(ROOT / "pyproject.toml", repo)
     auth = tmp_path / "auth"
     for name in (".claude", ".codex", ".gemini"):

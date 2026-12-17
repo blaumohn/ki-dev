@@ -9,8 +9,7 @@ import pytest
 from plumbum import local
 
 from ki_dev.adapter.executors import container
-from ki_dev.run_paths import runs_root
-from ki_dev.xdg_paths import transcripts_dir
+from ki_dev.xdg_paths import runs_root, transcripts_dir
 
 SRC = Path(__file__).resolve().parents[1] / "src"
 LAUNCHER = "ki-dev/current/agent-container/scripts/agent-container"
