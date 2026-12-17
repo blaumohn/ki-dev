@@ -28,11 +28,12 @@ def review_detail_limit(flow: Flow, state: str) -> int:
 def read_write(raw: str, schema: dict) -> tuple[dict, str]:
     """Update der Schreibantwort: ``feedback`` immer; ``None``, wenn
     die Antwort keine enthält (ersetzt eine frühere Rückmeldung). Die
-    Entscheidung des Menschen galt nur für die beantwortete Übergabe
-    und entfällt."""
+    Entscheidung des Menschen bleibt für das nächste Review stehen;
+    Übergaben an den Schreibagenten nennen sie nur an der Kante
+    ``correct``."""
     value = read_json(raw, schema, "Schreibantwort")
     return (
-        {"feedback": value.get("feedback"), "decision_text": None},
+        {"feedback": value.get("feedback")},
         value.get("event", "done"),
     )
 

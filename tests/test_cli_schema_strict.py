@@ -51,7 +51,7 @@ def test_worker_feedback_keeps_internal_form(
     assert package.read(
         SimpleNamespace(), SimpleNamespace(state=state),
         json.dumps(answer),
-    ) == (update | {"decision_text": None}, "done")
+    ) == (update, "done")
 
 
 @pytest.mark.parametrize("feedback", ["", " ", "\n\t"])

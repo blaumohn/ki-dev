@@ -100,6 +100,7 @@ def _render(
         feedback="Rückmeldung",
         feedback_limit=1000,
         decision_text="Entscheidung",
+        decision_state="halt",
         review_detail_limit=2000,
         finding="Befund",
         verdict=ReviewVerdict("PASS", "Grund", None),

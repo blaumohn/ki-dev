@@ -1,0 +1,1 @@
+Entscheidung des Menschen am Halt ${state}; sie gehört zum Auftrag und ist keine stillschweigende Entscheidung des Umsetzers:

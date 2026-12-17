@@ -69,7 +69,7 @@ context = [
   "finding_classes", "parent_sections", "source_refs", "criteria",
   "next_steps", "attempt", "reading_hint", "report", "report_followup",
   "guidelines", "feedback_review", "feedback_repair", "human_note",
-  "finding", "control", "human_decision", "checks",
+  "finding", "control", "human_decision", "halt_decision", "checks",
   "criteria_commands", "named_files",
 ]
 

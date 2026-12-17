@@ -110,6 +110,7 @@ write = [
 review = [
   { use = "finding_classes" },
   { use = "feedback_review" },
+  { use = "halt_decision" },
   { use = "parent_sections" },
   { use = "criteria" },
   { use = "next_steps" },
@@ -123,9 +124,14 @@ write = ["design", "acceptance_criteria"]
 review = ["design", "acceptance_criteria"]
 
 # Laufdaten der Review-Übergabe und ihre Herkunft: Tatsachen und
-# Bericht des Vorlaufs.
-[phase.input]
-review = { facts = "preflight", report = "preflight", feedback = { from = "write", optional = true } }
+# Bericht des Vorlaufs, Rückmeldung des Umsetzers und die Entscheidung
+# des Menschen aus der Antwort am Halt (bis zur Antwort des Reviews).
+[phase.input.review]
+facts = "preflight"
+report = "preflight"
+feedback = { from = "write", optional = true }
+decision_text = { from = ["blocked", "decision"], optional = true }
+decision_state = { from = ["blocked", "decision"], optional = true }
 
 # Rollen der Sitzungen; welcher Executor (Agent, manual, mock) eine
 # Rolle bearbeitet, sagt das Profil.

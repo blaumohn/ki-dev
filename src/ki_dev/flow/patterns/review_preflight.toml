@@ -30,8 +30,13 @@ target = "preflight"
 template = "@again"
 context = [
   { use = "report_followup" }, { use = "feedback_review" },
+  { use = "halt_decision" },
   { use = "human_note" }, { use = "next_steps" }, { use = "attempt" },
 ]
+
+[pattern.write_review_preflight.transition.input]
+decision_text = { from = ["blocked", "decision"], optional = true }
+decision_state = { from = ["blocked", "decision"], optional = true }
 
 [[pattern.write_review_preflight.transition]]
 source = "preflight"

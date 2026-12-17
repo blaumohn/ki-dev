@@ -44,7 +44,8 @@ class TurnInput:
     ``event`` zurückgab; eigene Bausteine eines Pakets lesen daraus.
     ``sources`` sind die aufgelösten ``source_refs`` des Vorgangs für
     den Empfänger. ``decision_text`` ist die Entscheidung des Menschen
-    aus der Antwort am Halt, die zur Folgeübergabe führte.
+    aus der Antwort am Halt, die zur Folgeübergabe führte;
+    ``decision_state`` ist dieser Halt.
     ``flow_limits`` sind die aufgelösten Ablaufgrenzen des Laufs
     (``limits.flow``); ohne Lauf leer."""
 
@@ -60,6 +61,7 @@ class TurnInput:
     feedback: str | None = None
     feedback_limit: int | None = None
     decision_text: str | None = None
+    decision_state: str | None = None
     review_detail_limit: int | None = None
     finding: str | None = None
     pass_allowed: bool = True

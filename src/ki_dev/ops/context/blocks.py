@@ -31,6 +31,7 @@ from ki_dev.ops.context.bead_input import criterion_line
 from ki_dev.ops.context.checks import check_lines
 from ki_dev.ops.context.contract import TEXTS, one_line
 from ki_dev.ops.context.criteria_commands import criteria_command_lines
+from ki_dev.ops.context.decision_block import halt_decision
 from ki_dev.ops.context.feedback_fields import (
     quoted_lines,
     rejection_rule,
@@ -342,6 +343,7 @@ BLOCKS: dict[str, Callable[[TurnInput], Sequence[str]]] = {
     "feedback_repair": _feedback("feedback-header"),
     "human_note": _human_note,
     "human_decision": _human_decision,
+    "halt_decision": halt_decision,
     "finding": _finding,
     "control": _control,
 }

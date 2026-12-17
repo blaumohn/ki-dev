@@ -23,7 +23,8 @@ from ki_dev.flow.model import Transition
 from ki_dev.flow.review_flow import ReviewFlow
 from ki_dev.flow_ops.review.baseline import initial_run_base
 from ki_dev.flow_ops.review.decision_answer import (
-    DECISION_TEXT,
+    cleared_decision,
+    decision_input,
     decision_schema,
     read_decision,
 )
@@ -187,6 +188,7 @@ class ReviewOps:
             raw,
             decision_schema(self.flow.flow, handoff.state),
             f"Antwort in {handoff.state}",
+            handoff.state,
         )
 
     @property
@@ -224,7 +226,7 @@ class ReviewOps:
             report=None if report is None else report_of(report),
             finding=finding,
             feedback=cast(str | None, data.get(FEEDBACK)),
-            decision_text=cast(str | None, data.get(DECISION_TEXT)),
+            **decision_input(data),
             feedback_limit=(
                 None
                 if finding is None
@@ -286,6 +288,7 @@ class ReviewOps:
                 for key in (ANSWERS, OBSERVATIONS)
                 if key in extras
             },
+            **cleared_decision(),
         }
         return update, verdict.event
 

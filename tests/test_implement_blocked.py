@@ -179,10 +179,10 @@ def test_invalid_write_event_is_protocol_halt(tmp_path, answer, state):
 @pytest.mark.parametrize(
     ("answer", "update"),
     [
-        ({}, {"feedback": None, "decision_text": None}),
+        ({}, {"feedback": None}),
         (
             {"feedback": "Hinweis"},
-            {"feedback": "Hinweis", "decision_text": None},
+            {"feedback": "Hinweis"},
         ),
     ],
 )
@@ -208,7 +208,7 @@ def test_write_rules_and_outgoing_events_come_from_flow_data():
     assert ops.read(
         None, handoff, '{"event":"waiting","feedback":"x"}'
     ) == (
-        {"feedback": "x", "decision_text": None},
+        {"feedback": "x"},
         "waiting",
     )
     schema = Draft202012Validator(ops.output_schemas["graph"])
