@@ -141,6 +141,10 @@ trap remove_unfinished EXIT
 # pyproject.toml, check-image vergleicht ihn mit dem Image-Label.
 "$version/venv/bin/python" -I -m ki_dev.agent_image_sources deps \
   "$repo/src/ki_dev" > "$version/agent-deps"
+# Agent-Image-Tag des Quellstands; die Version enthält keine Bauquellen,
+# agent_image_sources.image_tag liest ihn dort.
+"$version/venv/bin/python" -I -m ki_dev.agent_image_sources tag \
+  "$repo" > "$version/agent-image"
 write_entry
 install_launcher
 "$version/venv/bin/python" -I -m ki_dev.runtime_version write "$version" \

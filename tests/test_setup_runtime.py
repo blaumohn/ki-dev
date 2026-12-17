@@ -10,6 +10,7 @@ import jsonschema
 import pytest
 from plumbum import local
 
+from ki_dev.agent_image_sources import TAG_PREFIX, source_image_tag
 from tests.agent_container_fakes import deps_label
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -22,6 +23,10 @@ COMPOSE_FILES = (
     "compose.workdir.yaml",
 )
 DEPENDENCIES = str(Path(jsonschema.__file__).parents[1]) + "\n"
+READ_TAG = (
+    "from ki_dev.agent_image_sources import image_tag; "
+    "print(image_tag())"
+)
 
 
 @pytest.fixture
@@ -87,6 +92,12 @@ def project(tmp_path):
     # Ort des Helferaufrufs der Bausperre in setup-runtime.sh.
     (repo / "src/ki_dev").mkdir(parents=True)
     shutil.copy(ROOT / "src/ki_dev/build_lock.py", repo / "src/ki_dev")
+    # Bauquellen des Agent-Image-Tags (agent-image).
+    shutil.copy(
+        ROOT / "src/ki_dev/tool-versions.json", repo / "src/ki_dev"
+    )
+    (repo / "docker/agent").mkdir(parents=True)
+    (repo / "docker/agent/Dockerfile").write_text("FROM scratch\n")
     (repo / ".gitignore").write_text("__pycache__/\n")
     git(repo, "init", "-q")
     git(repo, "add", ".")
@@ -206,3 +217,50 @@ def test_build_ignores_running_ki_dev(project, tmp_path):
     assert not (bin_dir / "calls").exists()
     link = local[str(user_dir / ".local/bin/ki-dev")]
     assert link().strip() == "first"
+
+
+def test_version_stores_and_reads_its_agent_image(project, tmp_path):
+    user_dir = tmp_path / "user"
+    code, _, error = setup(project, user_dir)
+    assert code == 0, error
+    version = current(user_dir / ".local/share/ki-dev")
+    tag = source_image_tag(project)
+    assert (version / "agent-image").read_text() == f"{tag}\n"
+    # Ein anderer gültiger Tag belegt, dass image_tag die Ablage liest.
+    stored = TAG_PREFIX + "c" * 64
+    (version / "agent-image").write_text(f"{stored}\n")
+    python = local[str(version / "venv/bin/python")]
+    assert python("-I", "-c", READ_TAG) == f"{stored}\n"
+    assert python(
+        "-I", "-m", "ki_dev.agent_image_sources", "image-tag"
+    ) == f"{stored}\n"
+
+
+def test_version_without_agent_image_stays_listed_and_usable(
+    project, tmp_path
+):
+    user_dir = tmp_path / "user"
+    data = user_dir / ".local/share/ki-dev"
+    assert setup(project, user_dir)[0] == 0
+    old = current(data)
+    (old / "agent-image").unlink()
+    (project / "ki_dev/__init__.py").write_text('VALUE = "second"\n')
+    assert setup(project, user_dir)[0] == 0
+    runtime = local[str(current(data) / "venv/bin/python")][
+        "-I", "-m", "ki_dev.runtime_version"
+    ]
+    with local.env(HOME=str(user_dir), XDG_DATA_HOME=""):
+        assert old.name in runtime("list")
+        runtime("use", old.name)
+    assert current(data) == old
+
+
+def test_failed_tag_leaves_no_version(project, tmp_path):
+    (project / "docker/agent/Dockerfile").unlink()
+    user_dir = tmp_path / "user"
+    code, _, error = setup(project, user_dir)
+    assert code != 0
+    assert "docker/agent/Dockerfile" in error
+    versions = user_dir / ".local/share/ki-dev/versions"
+    assert list(versions.iterdir()) == []
+    assert not (user_dir / ".local/bin/ki-dev").exists()

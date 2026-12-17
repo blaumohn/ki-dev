@@ -15,7 +15,10 @@ Kontext-Einträge im vorhandenen, leeren Verzeichnis DEST ab;
 ``python -m ki_dev.agent_image_sources deps PACKAGE`` gibt den
 Abhängigkeits-Hash des Pakets ki_dev unter PACKAGE aus (Checkout:
 ``PACKAGE/../../pyproject.toml``, installierte Runtime-Version: deren
-abgelegtes ``agent-deps``).
+abgelegtes ``agent-deps``); ``python -m ki_dev.agent_image_sources
+image-tag`` gibt den Tag des laufenden Pakets aus (Checkout: aus dessen
+Bauquellen, installierte Runtime-Version: deren abgelegtes
+``agent-image``).
 """
 
 from __future__ import annotations
@@ -30,7 +33,11 @@ from pathlib import Path, PurePosixPath
 
 from jsonschema import Draft202012Validator, ValidationError
 
-from ki_dev.runtime_version import RuntimeVersionError, process_runtime
+from ki_dev.runtime_version import (
+    MARKER,
+    RuntimeVersionError,
+    process_runtime,
+)
 from ki_dev.tool_versions import (
     select_build_args,
     validate_tool_versions,
@@ -45,12 +52,15 @@ _DOCKERFILE = f"{_AGENT_DIR}/Dockerfile"
 _EXCLUDED_FILES = frozenset({f"{_AGENT_DIR}/mount.example.yaml"})
 # Abgelegter Abhängigkeits-Hash einer Runtime-Version (setup-runtime).
 AGENT_DEPS_FILE = "agent-deps"
+# Abgelegter Agent-Image-Tag einer Runtime-Version (setup-runtime).
+AGENT_IMAGE_FILE = "agent-image"
 _DIGEST_PATTERN = re.compile(r"[a-f0-9]{64}")
+_TAG_PATTERN = re.compile(re.escape(TAG_PREFIX) + r"[a-f0-9]{64}")
 # site-packages/ki_dev liegt in VENV/lib/pythonX.Y/site-packages.
 _VENV_DEPTH = 3
 _USAGE = (
     "Aufruf: python -m ki_dev.agent_image_sources "
-    "tag ROOT | context ROOT DEST | deps PACKAGE"
+    "tag ROOT | context ROOT DEST | deps PACKAGE | image-tag"
 )
 
 _REQUIREMENT_LIST = {
@@ -93,6 +103,8 @@ def main(argv: list[str]) -> int:
                 write_context(Path(root), Path(dest))
             case ["deps", package]:
                 print(package_dependency_digest(Path(package)))
+            case ["image-tag"]:
+                print(image_tag())
             case _:
                 raise ValueError(_USAGE)
     except ValueError as exc:
@@ -118,6 +130,32 @@ def source_image_tag(root: Path) -> str:
     source = {"build_args": select_build_args(values), "files": files}
     encoded = json.dumps(source, sort_keys=True, separators=(",", ":"))
     return TAG_PREFIX + _digest(encoded.encode("utf-8"))
+
+
+def image_tag() -> str:
+    """Agent-Image-Tag des laufenden Pakets ki_dev."""
+    return package_image_tag(Path(__file__).resolve().parent)
+
+
+def package_image_tag(package: Path) -> str:
+    """Agent-Image-Tag des Pakets ki_dev unter ``package``.
+
+    Im Checkout aus den Bauquellen zwei Ebenen darüber; ein
+    installiertes Paket hat keine Bauquellen, dann gilt
+    ``agent-image`` seiner Runtime-Version. Jeder andere Fall ist ein
+    Fehler mit Pfad.
+    """
+    root = package.parent.parent
+    if (root / _PYPROJECT).is_file():
+        try:
+            return source_image_tag(root)
+        except ValueError as exc:
+            raise ValueError(f"{root}: {exc}") from None
+    return _read_runtime_value(
+        _runtime_file(package, AGENT_IMAGE_FILE),
+        _TAG_PATTERN,
+        f"kein Agent-Image-Tag ({TAG_PREFIX} und 64 Zeichen a-f, 0-9)",
+    )
 
 
 def write_context(root: Path, dest: Path) -> None:
@@ -150,10 +188,15 @@ def package_dependency_digest(package: Path) -> str:
             )
         except ValueError as exc:
             raise ValueError(f"{root}: {exc}") from None
-    return _runtime_dependency_digest(package)
+    return _read_runtime_value(
+        _runtime_file(package, AGENT_DEPS_FILE),
+        _DIGEST_PATTERN,
+        "kein Abhängigkeits-Hash (64 Zeichen a-f, 0-9)",
+    )
 
 
-def _runtime_dependency_digest(package: Path) -> str:
+def _runtime_file(package: Path, name: str) -> Path:
+    """Datei ``name`` der Runtime-Version mit ``package`` im venv."""
     if len(package.parents) <= _VENV_DEPTH:
         raise ValueError(
             f"{package}: weder {_PYPROJECT} zwei Ebenen darüber noch "
@@ -165,15 +208,18 @@ def _runtime_dependency_digest(package: Path) -> str:
     except RuntimeVersionError as exc:
         raise ValueError(f"{venv.parent}: {exc}") from None
     if runtime is None:
+        pyproject = package.parent.parent / _PYPROJECT
         raise ValueError(
-            f"{package}: weder {_PYPROJECT} zwei Ebenen darüber noch "
-            f"Runtime-Marker in {venv.parent}"
+            f"{package}: weder {pyproject} noch "
+            f"Runtime-Marker {venv.parent / MARKER}"
         )
-    return _read_agent_deps(runtime.root / AGENT_DEPS_FILE)
+    return runtime.root / name
 
 
-def _read_agent_deps(path: Path) -> str:
-    """Abgelegter Hash ohne Zeilenende; sonst ein Fehler."""
+def _read_runtime_value(
+    path: Path, pattern: re.Pattern[str], mismatch: str
+) -> str:
+    """Abgelegter Wert ohne Zeilenende; sonst ein Fehler mit Pfad."""
     try:
         text = path.read_text(encoding="utf-8")
     except FileNotFoundError:
@@ -183,10 +229,8 @@ def _read_agent_deps(path: Path) -> str:
             f"{path}: nicht lesbar ({type(exc).__name__})"
         ) from None
     value = text.removesuffix("\n")
-    if not _DIGEST_PATTERN.fullmatch(value):
-        raise ValueError(
-            f"{path}: kein Abhängigkeits-Hash (64 Zeichen a-f, 0-9)"
-        )
+    if not pattern.fullmatch(value):
+        raise ValueError(f"{path}: {mismatch}")
     return value
 
 
