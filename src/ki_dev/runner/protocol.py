@@ -107,6 +107,14 @@ class RunModel:
         """Die Messung liegt unter allen Grenzwerten des Laufs."""
         return not limit_reasons(measurement, self.limits)
 
+    def pending_usage_unknown(self, measurement: Mapping) -> bool:
+        """Der letzte Aufruf der offenen Operation endete mit
+        unbekanntem Verbrauch; nur ihn kann der Abgleich schließen."""
+        call_id = (self.pending or {}).get("call_id")
+        return call_id is not None and call_id in measurement.get(
+            "unknown_usage_calls", ()
+        )
+
     def unchanged_since_start(self, unchanged: bool = False) -> bool:
         """Arbeitsbaum (und Beads einer Schreibrolle) seit Aufrufbeginn
         unverändert; geprüft in :mod:`ki_dev.runner.abandon`."""

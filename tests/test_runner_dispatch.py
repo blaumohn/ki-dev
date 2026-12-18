@@ -300,7 +300,7 @@ def test_codex_timeout_books_rollout_and_resumes(
     assert run.resume()["status"] == "paused_interactive"
     if rollouts != 1:
         halted = run.answer()
-        assert halted["status"] == "stopped"
+        assert halted["status"] == "uncertain"
         assert "Verbrauch eines Agentenaufrufs unbekannt" in (
             halted["reason"]
         )
@@ -366,7 +366,7 @@ def test_codex_nonzero_resume_keeps_unknown_usage_block(
     assert result["usage"] is None
     assert run.resume()["status"] == "paused_interactive"
     resumed = run.answer()
-    assert resumed["status"] == "stopped"
+    assert resumed["status"] == "uncertain"
     assert "Verbrauch eines Agentenaufrufs unbekannt" in (
         resumed["reason"]
     )

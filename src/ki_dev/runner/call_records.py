@@ -1,4 +1,10 @@
-"""Aufrufnachweise ``calls/<id>-start.json`` und ``-result.json`` laden.
+"""Aufrufnachweise ``calls/<id>-start.json``, ``-result.json`` und
+``-settlement.json`` laden.
+
+Der Abschluss ``-settlement.json`` entsteht, wenn der Mensch einen
+beendeten Aufruf mit unbekanntem Verbrauch abgleicht (Halt
+``uncertain``). Er liegt nur neben einem Ergebnis, das unverändert
+bleibt, und gilt an dessen Stelle (:func:`load_result`).
 
 Einziger Vertrag dieser Nachweise. Pflicht ist nur, was Leser ohne
 Ersatz lesen, damit alte Läufe lesbar bleiben; weitere Felder sind
@@ -21,6 +27,7 @@ from ki_dev.usage_accounting import (
     UsageAttribution,
     UsagePurpose,
     is_finite_number,
+    started,
 )
 
 _NAME = {"type": "string", "pattern": r"\S"}
@@ -92,8 +99,32 @@ def load_start(store: RunStore, call_id: str) -> dict:
 
 
 def load_result(store: RunStore, call_id: str) -> dict:
-    """Geprüfter Ergebnisnachweis, Fehler wie :func:`load_start`."""
-    name = f"calls/{call_id}-result.json"
+    """Geltender Ergebnisnachweis: der Abschluss durch Abgleich, wenn
+    er vorliegt, sonst das Ergebnis des Aufrufs. Fehler wie
+    :func:`load_start`; sie nennen die gelesene Datei."""
+    name = f"calls/{call_id}-settlement.json"
+    if (store.run_dir / name).exists():
+        return _load_completion(store, name)
+    return load_call_result(store, call_id)
+
+
+def load_call_result(store: RunStore, call_id: str) -> dict:
+    """Ergebnis des Aufrufs selbst, ohne Blick auf einen Abschluss."""
+    return _load_completion(store, f"calls/{call_id}-result.json")
+
+
+def usage_unknown(start: dict, result: dict) -> bool:
+    """Der budgetierte Aufruf begann, sein Verbrauch ist weder gemessen
+    noch durch eine Obergrenze gebucht. Ein ungültiger Verbrauch ist
+    nicht unbekannt."""
+    return bool(
+        start["metered"] and started(result)
+        and result.get("usage") is None
+        and "upper_bound" not in result
+    )
+
+
+def _load_completion(store: RunStore, name: str) -> dict:
     result = _load(store, name, _RESULT)
     _check_finite_amounts(name, result)
     return result

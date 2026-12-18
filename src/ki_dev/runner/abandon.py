@@ -1,7 +1,9 @@
 """Abgebrochenen Aufruf ohne Änderung fortsetzen.
 
 Bricht der Prozess eines Agentenaufrufs ab, hält der Lauf in
-``uncertain``. Auf ausdrückliche Anweisung des Menschen
+``uncertain``; ebenso vor dem nächsten Aufruf, wenn der letzte Aufruf
+der offenen Operation mit unbekanntem Verbrauch endete (etwa nach
+Zeitablauf). Auf ausdrückliche Anweisung des Menschen
 (``resume RUN --abandon-interrupted``) vergleicht ki-dev den
 Arbeitsbaum mit der Basis bei Aufrufbeginn
 (:mod:`ki_dev.runner.worktree_base`), bei einer Beads-Schreibrolle auch

@@ -83,6 +83,12 @@ class Meter:
             totals = CallLedger(self.store).totals()
             result["calls"] = totals["calls"]
             gaps.extend(cast(list[str], totals["gaps"]))
+            # Die Lücke kann von einem budgetierten Executor stammen,
+            # den ``resume --adapter`` seither ersetzt hat.
+            if "unknown_usage_calls" in totals:
+                result["unknown_usage_calls"] = totals[
+                    "unknown_usage_calls"
+                ]
         result["gaps"] = gaps
         return result
 

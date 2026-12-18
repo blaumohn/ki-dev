@@ -21,7 +21,9 @@
 # (Regel 4). Eine Überschreitung hält an (`stopped`), allein die der
 # Kontextgrenze zunächst als Pause (`context_paused`); `resume` setzt
 # am selben Zustand fort. Allein die Kontingentreserve führt innerhalb
-# von `quota_wait_max_s` zum Warten (`quota_waiting`).
+# von `quota_wait_max_s` zum Warten (`quota_waiting`). Endete der letzte
+# Aufruf der offenen Operation mit unbekanntem Verbrauch, hält der Lauf
+# stattdessen im Abgleich (`uncertain`, `pending_usage_unknown`).
 #
 # Fortsetzen ist `resume` (ohne Antwort) oder `answer` (mit Antwort des
 # Menschen); was im aktuellen Halt nicht passt, weist die Bibliothek ab.
@@ -150,6 +152,14 @@ cond = "quota_wait_due"
 target = "quota_waiting"
 on = "note_quota_wait"
 
+# Verbrauchslücke des letzten Aufrufs der offenen Operation: Der
+# Abgleich schließt sie; jede andere Lücke hält in `stopped`.
+[[statechart.states.lauf.states.halt.states.running.transitions]]
+event = "measured"
+cond = "pending_usage_unknown"
+target = "uncertain"
+on = "note_stop"
+
 [[statechart.states.lauf.states.halt.states.running.transitions]]
 event = "measured"
 unless = "within_limits"
@@ -249,6 +259,9 @@ transitions = [
   { event = "resume", target = "running" },
 ]
 
+# Zwei Wege führen hierher: Der Prozess endete während der Operation
+# (`interrupted`), oder ihr letzter Aufruf endete mit unbekanntem
+# Verbrauch (`measured` vor dem nächsten Aufruf, Operation `prepared`).
 # Bis der Mensch das Ergebnis abgleicht (`--reconcile-result`) oder
 # einen Aufruf ohne Änderung erneut starten lässt
 # (`--abandon-interrupted`).

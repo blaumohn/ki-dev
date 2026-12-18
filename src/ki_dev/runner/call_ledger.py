@@ -10,7 +10,12 @@ from ki_dev.adapter.executors.contract import TurnResult, TurnStatus
 from ki_dev.flow.binding import validate
 from ki_dev.run_store import RunStore, RunStoreError
 from ki_dev.runner import call_usage
-from ki_dev.runner.call_records import load_result, load_start
+from ki_dev.runner.call_records import (
+    load_call_result,
+    load_result,
+    load_start,
+    usage_unknown,
+)
 from ki_dev.runner.limits import limit_reasons
 from ki_dev.runner.safety import (
     SafetyLimits,
@@ -91,13 +96,15 @@ class CallLedger:
         ``gaps`` (ungeklärte Reservierung, unbekannter oder
         unvollständiger Verbrauch); mit der Obergrenze verbuchte
         Aufrufe zählen mit diesen Kosten ohne Tokens und stehen unter
-        ``upper_bound_calls``. Misst nur, vergleicht nichts
-        (Regel 4); die Grenzen prüft der Wächter des Laufs.
+        ``upper_bound_calls``, beendete Aufrufe mit unbekanntem
+        Verbrauch unter ``unknown_usage_calls``. Misst nur, vergleicht
+        nichts (Regel 4); die Grenzen prüft der Wächter des Laufs.
         Für Berichte zusätzlich frische Tokens je Aufrufgruppe."""
         starts = sorted(
             (self.store.run_dir / "calls").glob("*-start.json")
         )
         gaps: list[str] = []
+        unknown: list[str] = []
         calls = 0
         operations = {}
         groups = {}
@@ -121,8 +128,8 @@ class CallLedger:
             if started(result):
                 calls += 1
             usage = result.get("usage")
-            if (start["metered"] and usage is None and started(result)
-                    and "upper_bound" not in result):
+            if usage_unknown(start, result):
+                unknown.append(call_id)
                 gaps.append(
                     "Verbrauch eines Agentenaufrufs unbekannt; "
                     "kein weiterer Aufruf ohne Abgleich"
@@ -182,6 +189,8 @@ class CallLedger:
             totals["tokens_by_group"] = tokens_by_group
         if bounded:
             totals["upper_bound_calls"] = bounded
+        if unknown:
+            totals["unknown_usage_calls"] = unknown
         return totals
 
     def _admit(self, operation: str, limits: SafetyLimits) -> None:
@@ -199,6 +208,18 @@ class CallLedger:
         result: TurnResult | None,
         error: str | None,
     ) -> None:
+        """Ergebnis des Aufrufs speichern, nie einen Abschluss."""
+        document = self._completion(call_id, result, error)
+        with self.store.usage_lock():
+            self._write(call_id, "result", document)
+
+    def _completion(
+        self,
+        call_id: str,
+        result: TurnResult | None,
+        error: str | None,
+    ) -> dict[str, object]:
+        """Inhalt des Nachweises für einen beendeten Aufruf."""
         if result is not None:
             # Ein ungültiger Beleg wird unverändert gespeichert:
             # ``totals()`` macht daraus eine Lücke und hält an.
@@ -216,29 +237,28 @@ class CallLedger:
                 else "",
                 f", verweigerte Werkzeuge: {denied}" if denied else "",
             )
-        with self.store.usage_lock():
-            self._write(call_id, "result", {
-                "status": result.status.value if result else "local",
-                # Ohne Prozessstart (Startfehler, Ablehnung oder
-                # aufgebrauchte Frist vor dem Turn) kein Verbrauch.
-                "started": result is None or not (
-                    result.pre_turn_failure
-                    or result.status is TurnStatus.START_ERROR
-                ),
-                "duration_s": result.duration_s if result else None,
-                "usage": result.usage if result else None,
-                **(
-                    {"session_cost_usd": result.usage["cost_usd"]}
-                    if result and result.usage
-                    and "cost_usd" in result.usage
-                    and self._is_claude(call_id) else {}
-                ),
-                "error": error or (result.error if result else None),
-                **(
-                    {"denied_tools": list(result.denied_tools)}
-                    if result and result.denied_tools else {}
-                ),
-            })
+        return {
+            "status": result.status.value if result else "local",
+            # Ohne Prozessstart (Startfehler, Ablehnung oder
+            # aufgebrauchte Frist vor dem Turn) kein Verbrauch.
+            "started": result is None or not (
+                result.pre_turn_failure
+                or result.status is TurnStatus.START_ERROR
+            ),
+            "duration_s": result.duration_s if result else None,
+            "usage": result.usage if result else None,
+            **(
+                {"session_cost_usd": result.usage["cost_usd"]}
+                if result and result.usage
+                and "cost_usd" in result.usage
+                and self._is_claude(call_id) else {}
+            ),
+            "error": error or (result.error if result else None),
+            **(
+                {"denied_tools": list(result.denied_tools)}
+                if result and result.denied_tools else {}
+            ),
+        }
 
     def record_usage(
         self,
@@ -283,7 +303,9 @@ class CallLedger:
     def reconcile(self, call_id: str, artifact: object) -> None:
         start = load_start(self.store, call_id)
         if not start["metered"]:
-            self.finish(call_id, None, None)
+            self._settle(
+                call_id, start, self._completion(call_id, None, None)
+            )
             return
         usage = (
             artifact.get("usage")
@@ -296,18 +318,11 @@ class CallLedger:
             and "cost_usd" not in usage
         ):
             raise SafetyStop("Claude-Abgleich braucht cost_usd")
-        self.finish(
-            call_id,
-            TurnResult(
-                TurnStatus.OK,
-                None,
-                "",
-                "",
-                (),
-                0.0,
-                usage=usage,
-            ),
-            None,
+        result = TurnResult(
+            TurnStatus.OK, None, "", "", (), 0.0, usage=usage,
+        )
+        self._settle(
+            call_id, start, self._completion(call_id, result, None)
         )
 
     def abandon(self, call_id: str, bound_usd: float | None) -> None:
@@ -316,7 +331,9 @@ class CallLedger:
         (die CLI hält sie je Aufruf ein); sonst bleibt die Lücke."""
         start = load_start(self.store, call_id)
         if not start["metered"]:
-            self.finish(call_id, None, None)
+            self._settle(
+                call_id, start, self._completion(call_id, None, None)
+            )
             return
         if start.get("provider") != "claude-cli" or bound_usd is None:
             raise RunStoreError(
@@ -324,11 +341,28 @@ class CallLedger:
                 f"{start.get('provider')}; Ergebnis abgleichen mit "
                 "--reconcile-result DATEI"
             )
+        self._settle(call_id, start, {
+            "status": "abandoned", "started": True, "usage": None,
+            "upper_bound": {"cost_usd": bound_usd},
+        })
+
+    def _settle(
+        self, call_id: str, start: dict, document: dict[str, object],
+    ) -> None:
+        """Abgleich speichern: als Ergebnis, wenn der Aufruf keines hat;
+        neben einem Ergebnis mit unbekanntem Verbrauch als Abschluss.
+        Maßgeblich ist das Ergebnis selbst, damit eine Wiederholung
+        dieselbe Datei trifft. Jedem anderen Ergebnis widerspricht der
+        Abgleich (write-once)."""
         with self.store.usage_lock():
-            self._write(call_id, "result", {
-                "status": "abandoned", "started": True, "usage": None,
-                "upper_bound": {"cost_usd": bound_usd},
-            })
+            calls = self.store.run_dir / "calls"
+            finished = (calls / f"{call_id}-result.json").exists()
+            settled = finished and usage_unknown(
+                start, load_call_result(self.store, call_id)
+            )
+            self._write(
+                call_id, "settlement" if settled else "result", document
+            )
 
     def _write(self, call_id: str, suffix: str, value: object) -> None:
         if not call_id or Path(call_id).name != call_id:

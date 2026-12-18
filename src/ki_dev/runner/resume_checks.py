@@ -1,6 +1,8 @@
 """Vorprüfung der resume-Optionen gegen den Halt, vor jeder Wirkung.
 
-Abgleich und ``--abandon-interrupted`` nur im Halt ``uncertain``,
+Abgleich und ``--abandon-interrupted`` nur im Halt ``uncertain``
+(Prozessabbruch während der Operation oder unbekannter Verbrauch ihres
+letzten Aufrufs),
 Antworten nur in Halten, die eine nehmen, und der Neuversuch ohne
 Antwort nur nach belegtem Ausfall vor dem Turn (``pre_turn``). In
 ``start_failed`` nimmt ``resume`` eine Antwort nur, wenn der Ausfall

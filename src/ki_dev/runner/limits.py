@@ -205,6 +205,11 @@ MEASUREMENT_SCHEMA = {
             "type": "array",
             "items": {"type": "string", "minLength": 1},
         },
+        # Kennungen beendeter Aufrufe mit unbekanntem Verbrauch
+        "unknown_usage_calls": {
+            "type": "array",
+            "items": {"type": "string", "minLength": 1},
+        },
     },
 }
 """Nutzlast des Ereignisses ``measured``. Ein Feld ``None`` (oder
