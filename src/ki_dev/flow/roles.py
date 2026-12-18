@@ -15,6 +15,18 @@ ROLES_SCHEMA = {
             "beads": {"enum": ["none", "read", "write"]},
             "worktree": {"enum": ["read", "write"]},
             "purpose": {"enum": ["implementation", "review"]},
+            # Begründung, warum das Ergebnis dieses Prüfers nichts
+            # auslöst; schaltet die Warnung „Prüfer ohne Folge“ ab.
+            "without_consequence": {
+                "type": "string",
+                "minLength": 1,
+                "pattern": r"\S",
+            },
+        },
+        "if": {"required": ["without_consequence"]},
+        "then": {
+            "required": ["purpose"],
+            "properties": {"purpose": {"const": "review"}},
         },
     },
 }

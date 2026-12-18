@@ -16,6 +16,10 @@ import typer
 from rich.console import Console
 from rich.text import Text
 
+from ki_dev.flow.consequence import (
+    reviews_without_consequence,
+    warning_text,
+)
 from ki_dev.flow.model import FlowError, load_flow_file
 from ki_dev.flow.package import find_flow
 from ki_dev.flow_cli import app as flow_app
@@ -116,6 +120,8 @@ def run_flow(args: list[str]) -> None:
     except FlowError as exc:
         _abort(f"Ablauffehler: {exc}")
     errors.print(Text(f"Ablauf: {path}", style="dim"))
+    for finding in reviews_without_consequence(flow):
+        errors.print(Text(warning_text(finding), style="yellow"))
     names = list(getattr(command, "commands", {}))
     if rest and rest[0] not in names and rest[0] not in _HELP_WORDS:
         rest = [names[0], *rest]
