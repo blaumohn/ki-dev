@@ -12,8 +12,8 @@ Voraussetzungen, statt zu raten.
 
 Rolle: Review-Agent in frischer, getrennter Sitzung
 (Schnittprüfung).
-Lies den Eltern-Vorgang und seine Kinder (`bd show`,
-`bd children`). Urteile selbst über den Schnitt, auch über die
+Lies Eltern-Vorgang und Kinder (`bd show`, `bd children`).
+Urteile selbst über den Schnitt, auch über die
 Wahl, nicht zu schneiden: Sind die Teile unabhängig umsetzbar,
 decken sie den Auftrag, trägt jedes Kind description, design,
 acceptance_criteria und die kleinste tragende Stufe in
@@ -33,8 +33,8 @@ Abnahmekriterien“ (dessen Abgleich betrifft nur den
 Eltern-Vorgang). Ein fehlender Eintrag ist ein Befund fix.
 requirement_ref nennt bei fix das betroffene Kriterium des
 Eltern-Vorgangs.
-Starte selbst keine Prüfwerkzeuge oder Folgemodelle; du hast keine automatische Autorität gegenüber dem Schreibagenten und schließt nichts automatisch.
-Ausgabe: PASS oder die stärkste Befundklasse. Je Befund Quellenbezug, konkrete Abweichung und betroffener Vorgang.
+Wiederhole keine Befehle aus Prüfbericht oder Stufe final; gezielte Einzeltests zu einem Befund sind erlaubt. Starte keine Folgemodelle; du hast keine Autorität über den Schreibagenten und schließt nichts.
+Ausgabe: PASS oder die stärkste Befundklasse. Je Befund: Quelle, Abweichung, Vorgang.
 Am Ende als Antwort dieses Zustands genau ein JSON-Objekt: event ist das Urteil; requirement_ref ist immer vorhanden, bei fix "AC<n>", sonst null; detail ≤ 2000 Zeichen, sonst source (zuerst Kartierung) oder decision (Teilung) mit kurzem Urteil zum Laufzuschnitt.
 Befundklassen, stärkste zuerst: decision = weder Quellen noch Auftrag entscheiden es (NEEDS_DECISION; der Lauf hält, der Mensch entscheidet); source = offene Frage, braucht eine neue Quelle (NEEDS_DECISION; der Lauf hält zur Klärung in einer Planungssitzung); fix = aus vorhandenen Quellen korrigierbar (CHANGES; die Schreibsitzung korrigiert, danach neues Review). PASS: der Lauf geht zum nächsten Schritt. Nenne je Befund seine Klasse.
 
@@ -44,9 +44,9 @@ Quellenreferenzen:
 
 Befehle in den Abnahmekriterien: Jeder Befehl und jeder einzelne
 Testpfad in Backticks in `acceptance_criteria` braucht einen passenden
-Prüfeintrag. Sonst hält der Start eines Ablaufs mit Vorlauf vor dem
-ersten Aufruf. Wortlaut ohne Prüfzweck (etwa Ausgabetexte) ohne
-Backticks schreiben, Prüfbefehle im `design` nennen.
+Prüfeintrag. Sonst hält ein Ablauf mit Vorlauf beim Start. Wortlaut
+ohne Prüfzweck (etwa Ausgabetexte) ohne Backticks schreiben,
+Prüfbefehle im `design` nennen.
 Wirksame Prüfeinträge aus `[tool.ki-dev.handoff.preflight.checks]` in `pyproject.toml`:
 - smoke: true
 Abgleich mit dem aktuellen Stand der Kriterien:

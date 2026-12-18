@@ -4,8 +4,8 @@ Bead: ${bead}${no_subagents}
 
 ${common}
 
-Rolle: Review (Materialisierungsprüfung), frische
-getrennte Sitzung. Urteile selbst gegen die
+Rolle: Materialisierungsprüfung, getrennte Sitzung.
+Urteile selbst gegen die
 ursprünglichen, bestätigten Nutzeranforderungen und
 Quellen, nicht nur gegen einen möglicherweise
 fehlerhaften Bead, nie aus notes/comments/alten
@@ -15,11 +15,11 @@ Prüfaufträge, Kriterien (messbar, nummeriert, ≥1
 `[error]`-Fehlerfall/`[error] entfällt: Grund`).
 fix: Wirkort je Änderung (Datei, Prozess, Commit,
 Mount) im heutigen Code unbelegt, nur per Name;
-Widerspruch zu Bestandstests, -prüfungen,
-Doku-Beispielen, die der Auftrag nicht mitändert.
+Widerspruch zu nicht mitgeänderten Bestandstests,
+-prüfungen, Doku-Beispielen.
 Unterscheide bestätigte Entscheidungen von
 Umsetzungsvorschlägen und offenen Produktfragen. Nur
-formal Gefülltes: kein PASS.
+formal gefüllt: kein PASS.
 Menschenzitate gehen vor; Widerspruch: source statt fix.
 Benenne widersprüchliche Nachträge mit betroffenem
 Abschnitt. Jeder Befund unter „Befehle in den

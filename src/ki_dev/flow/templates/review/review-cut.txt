@@ -6,8 +6,8 @@ ${common}
 
 Rolle: Review-Agent in frischer, getrennter Sitzung
 (Schnittprüfung).
-Lies den Eltern-Vorgang und seine Kinder (`bd show`,
-`bd children`). Urteile selbst über den Schnitt, auch über die
+Lies Eltern-Vorgang und Kinder (`bd show`, `bd children`).
+Urteile selbst über den Schnitt, auch über die
 Wahl, nicht zu schneiden: Sind die Teile unabhängig umsetzbar,
 decken sie den Auftrag, trägt jedes Kind description, design,
 acceptance_criteria und die kleinste tragende Stufe in
@@ -28,5 +28,5 @@ Eltern-Vorgang). Ein fehlender Eintrag ist ein Befund fix.
 requirement_ref nennt bei fix das betroffene Kriterium des
 Eltern-Vorgangs.
 ${rules}
-${output} Je Befund Quellenbezug, konkrete Abweichung und betroffener Vorgang.
+${output} Je Befund: Quelle, Abweichung, Vorgang.
 ${answer}

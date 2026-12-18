@@ -49,9 +49,9 @@ Quellenreferenzen:
 
 Befehle in den Abnahmekriterien: Jeder Befehl und jeder einzelne
 Testpfad in Backticks in `acceptance_criteria` braucht einen passenden
-Prüfeintrag. Sonst hält der Start eines Ablaufs mit Vorlauf vor dem
-ersten Aufruf. Wortlaut ohne Prüfzweck (etwa Ausgabetexte) ohne
-Backticks schreiben, Prüfbefehle im `design` nennen.
+Prüfeintrag. Sonst hält ein Ablauf mit Vorlauf beim Start. Wortlaut
+ohne Prüfzweck (etwa Ausgabetexte) ohne Backticks schreiben,
+Prüfbefehle im `design` nennen.
 Wirksame Prüfeinträge aus [tool.ki-dev.handoff.preflight.checks] in pyproject.toml (fehlt):
 - keine Einträge
 Abgleich mit dem aktuellen Stand der Kriterien:

@@ -5,7 +5,7 @@ Reviewziel: investigate
 Bead: x-1 - Titel [red]rot[/red]
 Starte keine Unter-Agenten.
 
-Erneute Prüfung nach Korrekturen: Prüfe bei erneutem Review den vollständigen korrigierten Befund auch auf neue Abweichungen. Starte selbst keine Prüfwerkzeuge oder Folgemodelle; du hast keine automatische Autorität gegenüber dem Schreibagenten und schließt nichts automatisch. Ausgabe: PASS oder die stärkste Befundklasse. Am Ende als Antwort dieses Zustands genau ein JSON-Objekt: event ist das Urteil; requirement_ref ist immer vorhanden, bei fix "AC<n>", sonst null; detail ≤ 2000 Zeichen, sonst source (zuerst Kartierung) oder decision (Teilung) mit kurzem Urteil zum Laufzuschnitt.
+Erneute Prüfung nach Korrekturen: Prüfe bei erneutem Review den vollständigen korrigierten Befund auch auf neue Abweichungen. Wiederhole keine Befehle aus Prüfbericht oder Stufe final; gezielte Einzeltests zu einem Befund sind erlaubt. Starte keine Folgemodelle; du hast keine Autorität über den Schreibagenten und schließt nichts. Ausgabe: PASS oder die stärkste Befundklasse. Am Ende als Antwort dieses Zustands genau ein JSON-Objekt: event ist das Urteil; requirement_ref ist immer vorhanden, bei fix "AC<n>", sonst null; detail ≤ 2000 Zeichen, sonst source (zuerst Kartierung) oder decision (Teilung) mit kurzem Urteil zum Laufzuschnitt.
 
 Rückmeldung des Schreibagenten (unbestätigte Aussage, nicht geprüft; kein Beleg, erst nach eigenem Urteil heranziehen):
 | Befund korrigiert: A ist belegt (b.txt:2).

@@ -13,7 +13,7 @@ Eine unbeauftragte Änderung im Diff oder eine stillschweigende Entscheidung ist
 Prüfe nach LEITLINIEN.
 Verlangt ein Befund eine Änderung außerhalb des Auftrags, ist er decision, nicht fix. Ein Kriterium, was der Umsetzer im Lauf nicht liefern kann, ist decision „Kriterium im Lauf unerfüllbar“, nicht fix.
 Eine gemeldete Auslegung eines Kriteriums ist decision, nie PASS.
-Starte selbst keine Prüfwerkzeuge oder Folgemodelle; du hast keine automatische Autorität gegenüber dem Schreibagenten und schließt nichts automatisch.
+Wiederhole keine Befehle aus Prüfbericht oder Stufe final; gezielte Einzeltests zu einem Befund sind erlaubt. Starte keine Folgemodelle; du hast keine Autorität über den Schreibagenten und schließt nichts.
 Lesen von Dateien und Diff bleibt erlaubt; beurteile Testqualität und Abdeckung; unzureichende Nachweise sind Befunde.
 Ausgabe: PASS oder die stärkste Befundklasse. Je Befund Anforderungs- oder Codebezug.
 Am Ende als Antwort dieses Zustands genau ein JSON-Objekt: event ist das Urteil; requirement_ref ist immer vorhanden, bei fix "AC<n>", sonst null; detail ≤ 2000 Zeichen, sonst source (zuerst Kartierung) oder decision (Teilung) mit kurzem Urteil zum Laufzuschnitt.

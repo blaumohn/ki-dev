@@ -17,14 +17,12 @@ der Finalisierung), ist der Befund decision mit dem Hinweis
 „Kriterium im Lauf unerfüllbar“, nicht fix.
 Eine gemeldete Auslegung eines Kriteriums ist decision, nie PASS.
 Diese Übergabe hat bereits einen deterministischen Vorlauf
-ausgeführt (Korrekturen und Prüfungen); starte selbst keine
-Formatter, Linter, Typprüfer oder Tests, auch keine
-Prüfwerkzeuge oder Folgemodelle.
+ausgeführt (Korrekturen und Prüfungen).
+${rules}
 Lesen von Dateien, Diff,
 Anforderungen und Prüfbericht bleibt erlaubt. Beurteile
 Testqualität und Abdeckung; melde fehlende oder
-unzureichende Nachweise als Befund, ohne dafür selbst
-Tests zu starten.
+unzureichende Nachweise als Befund.
 Verwende notes, comments, Selbsteinschätzungen des
 Umsetzers und frühere Reviews vor diesem Urteil nicht als
 Bewertungsinput.
@@ -49,5 +47,3 @@ ${questions}
 [{"name": "NAME", "value": "ARGS bzw. Grund"}], ohne Steuerung [].
 Sie begrenzen nur den Prüfumfang der nächsten Runde; bei PASS
 ohne Wirkung. Keine Programme oder Korrekturen.
-Du hast keine automatische Autorität gegenüber dem
-Umsetzer und schließt nichts automatisch.

@@ -62,3 +62,13 @@ def test_other_write_handoffs_hold_neither_rule(phase):
 def test_schichten_template_holds_rule_once(template, rule):
     content = text("schichten", template, PACKAGE)
     assert content.splitlines().count(rule) == 1
+
+
+def test_schichten_review_takes_command_rule_from_placeholder():
+    content = text("schichten", "review-implement", PACKAGE)
+    assert content.count("${rules}") == 1
+    for ban in (
+        "Starte selbst keine", "starte selbst keine",
+        "Formatter, Linter", "Prüfwerkzeuge", "Tests zu starten",
+    ):
+        assert ban not in " ".join(content.split())

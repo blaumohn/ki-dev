@@ -1,1 +1,1 @@
-Starte selbst keine Prüfwerkzeuge oder Folgemodelle; du hast keine automatische Autorität gegenüber dem Schreibagenten und schließt nichts automatisch.
+Wiederhole keine Befehle aus Prüfbericht oder Stufe final; gezielte Einzeltests zu einem Befund sind erlaubt. Starte keine Folgemodelle; du hast keine Autorität über den Schreibagenten und schließt nichts.

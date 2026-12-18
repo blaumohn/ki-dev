@@ -5,7 +5,7 @@ Reviewziel: implement
 Bead: x-1 - Titel [red]rot[/red]
 Starte keine Unter-Agenten.
 
-Erneute Prüfung nach Korrekturen: Prüfe die Korrekturen und die davon betroffenen Kriterien samt Regressionen fachlich anhand von Diff und Prüfbericht. Grüne Tests sind kein Review-PASS. Starte selbst keine Prüfwerkzeuge oder Folgemodelle; du hast keine automatische Autorität gegenüber dem Schreibagenten und schließt nichts automatisch. Ausgabe: PASS oder die stärkste Befundklasse. Am Ende als Antwort dieses Zustands genau ein JSON-Objekt: event ist das Urteil; requirement_ref ist immer vorhanden, bei fix "AC<n>", sonst null; detail ≤ 2000 Zeichen, sonst source (zuerst Kartierung) oder decision (Teilung) mit kurzem Urteil zum Laufzuschnitt.
+Erneute Prüfung nach Korrekturen: Prüfe die Korrekturen und die davon betroffenen Kriterien samt Regressionen fachlich anhand von Diff und Prüfbericht. Grüne Tests sind kein Review-PASS. Wiederhole keine Befehle aus Prüfbericht oder Stufe final; gezielte Einzeltests zu einem Befund sind erlaubt. Starte keine Folgemodelle; du hast keine Autorität über den Schreibagenten und schließt nichts. Ausgabe: PASS oder die stärkste Befundklasse. Am Ende als Antwort dieses Zustands genau ein JSON-Objekt: event ist das Urteil; requirement_ref ist immer vorhanden, bei fix "AC<n>", sonst null; detail ≤ 2000 Zeichen, sonst source (zuerst Kartierung) oder decision (Teilung) mit kurzem Urteil zum Laufzuschnitt.
 
 PRUEFBERICHT vorlauf-start=<ZEIT>
 - tests: PASS 1 [argv=<PY> -c 'print(1)']

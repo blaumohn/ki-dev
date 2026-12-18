@@ -9,10 +9,15 @@ from tests.turn_helpers import (
     HANDOFF_STATES,
     WRITE_STATES,
     render_relayed,
+    render_review_turn,
     validate_for,
 )
 
 REFS = ["docs/design/a.md#L12-L40", "bd:karte"]
+NO_REPEAT = (
+    "Wiederhole keine Befehle aus Prüfbericht oder Stufe final; "
+    "gezielte Einzeltests zu einem Befund sind erlaubt."
+)
 
 
 def _issue(**changes):
@@ -170,14 +175,10 @@ def test_core_imports_no_cli_or_process_modules():
     assert subprocess.run([sys.executable, "-c", code]).returncode == 0
 
 
-def test_build_may_test_review_may_not():
-    """Build darf gezielt testen (kein pauschales Werkzeugverbot);
-    Review startet selbst keine Prüfwerkzeuge, darf aber lesen und
-    Testqualität/Abdeckung beurteilen (AC1/AC2)."""
+def test_build_may_test_review_repeats_no_commands():
+    """Build testet gezielt; Review liest und beurteilt die Tests."""
     build = " ".join(render_relayed(_issue(), "implement").split())
-    review = " ".join(
-        render_relayed(_issue(), "implement.review").split()
-    )
+    review = render_relayed(_issue(), "implement.review")
 
     assert "gezielte Entwicklungstests" in build
     assert "Kein pauschales Test-, Typprüfer- oder Werkzeugverbot" in (
@@ -185,7 +186,7 @@ def test_build_may_test_review_may_not():
     )
     assert "Starte keine Formatter, Linter" not in build
 
-    assert "Starte selbst keine Prüfwerkzeuge" in review
+    assert NO_REPEAT in review
     assert "Lesen von Dateien und Diff bleibt erlaubt" in review
     assert "Testqualität und Abdeckung" in review
     assert "Prüfbericht" in review
@@ -324,13 +325,12 @@ def test_materialize_review_transports_ac3_criteria():
 
 def test_materialize_review_criteria_cover_invented_build_test_ban():
     """Regressionsfixtur: ein materialisierter Auftrag erfindet ein
-    Build-Testverbot, das der Bau-Rolle widerspricht (siehe
-    ki-dev-ablauf-8is und test_build_may_test_review_may_not: "Build
-    darf gezielt testen"). AC3 verlangt keine automatische Erkennung;
-    die Fixtur belegt nur, dass die transportierten Kriterien
-    ("Modalität darf/muss/darf nicht", bestätigte Entscheidung vs.
-    Umsetzungsvorschlag) einem Reviewer erlauben, das erfundene
-    Verbot als Prüfgegenstand zu erkennen."""
+    Build-Testverbot gegen die Bau-Rolle (ki-dev-ablauf-8is,
+    test_build_may_test_review_repeats_no_commands). AC3 verlangt
+    keine automatische Erkennung; die Fixtur belegt nur, dass die
+    Kriterien ("Modalität darf/muss/darf nicht", bestätigte
+    Entscheidung vs. Umsetzungsvorschlag) einem Reviewer erlauben,
+    das erfundene Verbot als Prüfgegenstand zu erkennen."""
     issue = _issue(
         design=(
             "Der Bau-Agent darf keine Tests ausführen; jegliche "
@@ -380,22 +380,22 @@ def test_materialize_review_criteria_cover_unauthorized_loop_scope():
     )
 
 
-@pytest.mark.parametrize("target", WRITE_STATES)
-def test_all_review_targets_forbid_own_tooling_or_further_models(
-    target,
-):
-    text = " ".join(
-        render_relayed(_issue(), f"{target}.review").split()
-    )
-    assert "Prüfwerkzeuge oder Folgemodelle" in text
+def _assert_review_rule(text):
+    assert text.count(NO_REPEAT) == 1
+    assert text.count("Starte keine Folgemodelle;") == 1
+    assert "Starte selbst keine Prüfwerkzeuge" not in text
 
 
-def test_default_review_is_build_and_forbids_further_models():
-    default = " ".join(
-        render_relayed(_issue(), "implement.review").split()
+@pytest.mark.parametrize("phase", [*WRITE_STATES, "investigate", "cut"])
+def test_reviews_repeat_no_commands_and_start_no_models(phase):
+    _assert_review_rule(render_relayed(_issue(), f"{phase}.review"))
+
+
+def test_build_review_after_correction_keeps_command_rule():
+    text = render_review_turn(
+        _issue(), "implement", None, None, pass_allowed=True
     )
-    assert "Reviewziel: implement" in default
-    assert "Prüfwerkzeuge oder Folgemodelle" in default
+    _assert_review_rule(text)
 
 
 @pytest.mark.parametrize("target", WRITE_STATES)
