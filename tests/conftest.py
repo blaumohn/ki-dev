@@ -62,11 +62,10 @@ def setup_check_off(request, monkeypatch):
     if request.node.get_closest_marker("real_setup"):
         return
     for name in (
-        "check_setup", "check_lengths", "check_inputs", "check_base",
+        "runner.cli.check_setup", "runner.cli.check_lengths",
+        "runner.cli.check_base", "handoff.assemble.check_inputs",
     ):
-        monkeypatch.setattr(
-            f"ki_dev.runner.cli.{name}", lambda *_: None
-        )
+        monkeypatch.setattr(f"ki_dev.{name}", lambda *_: None)
 
 
 @pytest.fixture

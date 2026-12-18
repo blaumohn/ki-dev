@@ -27,6 +27,9 @@
 #
 # Fortsetzen ist `resume` (ohne Antwort) oder `answer` (mit Antwort des
 # Menschen); was im aktuellen Halt nicht passt, weist die Bibliothek ab.
+# `give_up` beendet den Lauf ohne Ergebnis, aus jedem Halt und auch aus
+# `running` und `quota_waiting`: Endete der Prozess ohne Halt, behält
+# der Datensatz den fahrenden Zustand (src/ki_dev/runner/give_up.py).
 #
 # Format: [statechart] von python-statemachine (src/ki_dev/fsm.py); die
 # Namen in `cond`/`on`/`enter` sind Methoden von RunModel
@@ -231,14 +234,25 @@ unless = "protocol_attempts_left"
 target = "stopped"
 on = "note_error"
 
+# Aufgeben nach Prozessende ohne Halt; einen fahrenden Lauf schützt
+# die Laufsperre.
+[[statechart.states.lauf.states.halt.states.running.transitions]]
+event = "give_up"
+target = "finished"
+on = "note_give_up"
+
 # Bote ohne Antwort: Halt des Ausführers, nicht des Ablaufs.
 [statechart.states.lauf.states.halt.states.awaiting_input]
-transitions = [{ event = "resume", target = "running" }]
+transitions = [
+  { event = "resume", target = "running" },
+  { event = "give_up", target = "finished", on = "note_give_up" },
+]
 
 # Schutzhalt: eine Grenze ist erreicht (Grund: `halt_reason`).
 [statechart.states.lauf.states.halt.states.stopped]
 transitions = [
   { event = "resume", target = "running", on = "reset_error_counts" },
+  { event = "give_up", target = "finished", on = "note_give_up" },
 ]
 
 # Fortsetzbare Pause: allein die Kontextgrenze einer Rolle ist
@@ -246,6 +260,7 @@ transitions = [
 [statechart.states.lauf.states.halt.states.context_paused]
 transitions = [
   { event = "resume", target = "running", on = "reset_error_counts" },
+  { event = "give_up", target = "finished", on = "note_give_up" },
 ]
 
 # Warten auf die Kontingent-Zurücksetzung (Grund: `halt_reason`): Der
@@ -257,6 +272,7 @@ exit = "drop_quota_wait"
 transitions = [
   { event = "quota_wait_over", target = "running" },
   { event = "resume", target = "running" },
+  { event = "give_up", target = "finished", on = "note_give_up" },
 ]
 
 # Zwei Wege führen hierher: Der Prozess endete während der Operation
@@ -269,13 +285,17 @@ transitions = [
 transitions = [
   { event = "reconcile", target = "running" },
   { event = "abandon", cond = "unchanged_since_start", target = "running" },
+  { event = "give_up", target = "finished", on = "note_give_up" },
 ]
 
 # Belegter Agentenausfall vor dem Turn: kein Turn begann. `resume`
 # ohne Antwort versucht die Operation einmal neu; ist der Nachweis
 # nicht mehr belegt, gibt eine Antwort des Menschen sie frei.
 [statechart.states.lauf.states.halt.states.start_failed]
-transitions = [{ event = "retry_authorized", target = "running" }]
+transitions = [
+  { event = "retry_authorized", target = "running" },
+  { event = "give_up", target = "finished", on = "note_give_up" },
+]
 
 # Wartet auf eine Entscheidung des Menschen; `retry_authorized` gibt
 # eine offene Operation frei (nach gestartetem Turn, Altläufe).
@@ -283,12 +303,16 @@ transitions = [{ event = "retry_authorized", target = "running" }]
 transitions = [
   { event = "answer", target = "running" },
   { event = "retry_authorized", target = "running" },
+  { event = "give_up", target = "finished", on = "note_give_up" },
 ]
 
 # Der Ablauf wartet auf eine Antwort von außen (welche, sagt sein
 # Zustand, z. B. `waiting_decision`).
 [statechart.states.lauf.states.halt.states.waiting]
-transitions = [{ event = "answer", target = "running" }]
+transitions = [
+  { event = "answer", target = "running" },
+  { event = "give_up", target = "finished", on = "note_give_up" },
+]
 
 [statechart.states.lauf.states.halt.states.finished]
 final = true

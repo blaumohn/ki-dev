@@ -9,6 +9,7 @@ from ki_dev.adapter.mock import MockAnswers
 from ki_dev.deltas import ChangeMedium, DeltaCommandError, VcsRef
 from ki_dev.deltas.contract import BeadsDelta, BeadsIssueChange
 from ki_dev.flow.model import load_flow
+from ki_dev.handoff import assemble
 from ki_dev.ops.checks.empty import run_delta_empty
 from ki_dev.ops.checks.preflight import PreflightConfigError
 from ki_dev.run_store import RunStore, RunStoreError
@@ -278,7 +279,7 @@ def _manual_run(tmp_path, project, monkeypatch, changes):
         map_start._written(tmp_path), tmp_path))
     # Die Quelle zählt hier für die Drift, nicht für die Auflösung.
     monkeypatch.setattr(
-        map_start.cli, "source_resolver", lambda *_: verbatim_sources
+        assemble, "source_resolver", lambda *_: verbatim_sources
     )
     ref = map_start._refs(monkeypatch)
     start = PackageRunner.start

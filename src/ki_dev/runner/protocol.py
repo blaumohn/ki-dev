@@ -22,6 +22,8 @@ from ki_dev.runner.limits import (
 Operation = dict[str, object]
 _ROOT = "lauf"
 ABLAUF = "ablauf"
+GIVEN_UP = "aufgegeben"
+"""Grund (``halt_reason``) eines ausdrücklich aufgegebenen Laufs."""
 
 
 class AwaitingAnswer(Exception):
@@ -286,6 +288,10 @@ class RunModel:
     def note_failure(self, reason: str) -> None:
         """Ursache eines gescheiterten Executors als Grund des Halts."""
         self.halt_reason = reason
+
+    def note_give_up(self) -> None:
+        """Grund des Endes ohne Ergebnis (:mod:`.give_up`)."""
+        self.halt_reason = GIVEN_UP
 
     def drop_operation(self) -> None:
         self.pending = None

@@ -16,6 +16,7 @@ from ki_dev.flow.model import load_flow, parse_flow, read_raw
 from ki_dev.flow.review_flow import ReviewFlow
 from ki_dev.flow.templates import text
 from ki_dev.flow_ops.review.answers import ReviewOps
+from ki_dev.handoff import assemble
 from ki_dev.handoff.package import AnswerError, Call
 from ki_dev.handoff.turn import hand_over
 from ki_dev.ops.context.bead_input import BeadInput
@@ -188,7 +189,7 @@ def _run_materialize(tmp_path, monkeypatch, reviews):
     monkeypatch.setattr(cli, "read_issue", lambda *_: ISSUE)
     # Quellen ohne bd: der Test prüft die Grenze von detail.
     monkeypatch.setattr(
-        cli, "source_resolver", lambda *_: verbatim_sources
+        assemble, "source_resolver", lambda *_: verbatim_sources
     )
     monkeypatch.setattr(cli, "_finalizer", lambda _: StaticFinalizer())
     profile = tmp_path / "materialize.toml"

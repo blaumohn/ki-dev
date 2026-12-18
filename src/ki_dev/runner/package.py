@@ -17,12 +17,11 @@ from collections.abc import Callable, Mapping
 from contextlib import AbstractContextManager, nullcontext
 
 from ki_dev.flow.binding import BindingError, OperationFailure, validate
-from ki_dev.flow.model import Flow, Transition
+from ki_dev.flow.model import Flow
 from ki_dev.flow.run_data import apply_turn_update
-from ki_dev.fsm import Durable, bind
+from ki_dev.fsm import Durable
 from ki_dev.run_store import RunStore, RunStoreError
 from ki_dev.runner.bound import BoundOperations
-from ki_dev.runner.digest import _walk, flow_digest
 from ki_dev.runner.effects import Effects
 from ki_dev.runner.events import MACHINE
 from ki_dev.runner.handoff import (
@@ -35,13 +34,11 @@ from ki_dev.runner.limits import resolve
 from ki_dev.runner.package_store import PackageStore, require_new
 from ki_dev.runner.pre_turn import turn_blocker
 from ki_dev.runner.protocol import (
-    RUN_DOC,
     AwaitingAnswer,
     ProcessError,
     ProtocolError,
     RunModel,
     TurnFailed,
-    compose,
 )
 from ki_dev.runner.quota_wait import DRIVEN, wait_out
 from ki_dev.runner.record_contract import ARTIFACT_SCHEMA
@@ -92,7 +89,6 @@ class PackageRunner(PackageStore):
         self.effects = Effects(
             operations, turns, flow, lambda: self.model
         )
-        self.model_type = model
         self.input_errors = input_errors
         self.flow_limits = dict(
             model.flow_limits if flow_limits is None else flow_limits
@@ -108,31 +104,7 @@ class PackageRunner(PackageStore):
             for op in s.operations
             if op.role is not None
         }
-        self.chart = bind(
-            compose(RUN_DOC, flow.statechart),
-            model,
-            also=frozenset(
-                g.removeprefix("!")
-                for s in flow.states.values()
-                for op in s.operations
-                for g in op.cond
-            )
-            | set(flow.vocabulary.guards)
-            | set(flow.vocabulary.actions),
-        )
-        self.regions = {}
-        self.items = {}
-        for region, state in self.chart.doc["states"]["lauf"][
-            "states"
-        ].items():
-            for sid, item in _walk({region: state}):
-                self.regions[sid] = region
-                for index, transition in enumerate(
-                    item.get("transitions", ())
-                ):
-                    self.items[(sid, index)] = transition
-        self.digest = flow_digest(flow)
-        self.path: list[Transition] = []
+        self._bind_machine(flow, model)
 
     def start(
         self,

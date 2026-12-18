@@ -9,9 +9,8 @@ from __future__ import annotations
 import os
 import sys
 import uuid
-from collections.abc import Mapping
 from contextlib import chdir
-from dataclasses import asdict, replace
+from dataclasses import asdict
 from functools import partial
 from pathlib import Path
 from typing import Annotated
@@ -20,9 +19,6 @@ import typer
 from rich.console import Console
 from rich.text import Text
 
-from ki_dev.adapter import manual
-from ki_dev.adapter.executors import Access
-from ki_dev.adapter.registry import executor_specs
 from ki_dev.deltas import (
     capture_git_ref,
     capture_media_refs,
@@ -30,55 +26,34 @@ from ki_dev.deltas import (
 from ki_dev.deltas.beads_changes import beads_store_exists
 from ki_dev.flow.model import Flow
 from ki_dev.flow_ops.review import package_ops as package_ops
-from ki_dev.handoff.boundary import (
-    guideline_choice,
-    handoff_checks,
-    progress,
-)
+from ki_dev.handoff.assemble import assemble_runner
+from ki_dev.handoff.boundary import progress
 from ki_dev.handoff.cli_errors import ERRORS, REJECTED_INPUT
 from ki_dev.handoff.container_check import container_check
-from ki_dev.handoff.executor_text import handoff_text
-from ki_dev.handoff.options import (
-    PreflightRequest,
-    PreflightValues,
-    preflight_request,
-)
-from ki_dev.handoff.package import Call, PackageOps
-from ki_dev.handoff.projection import Package
+from ki_dev.handoff.options import PreflightValues, preflight_request
+from ki_dev.handoff.package import PackageOps
 from ki_dev.handoff.rendering import Rendering
 from ki_dev.handoff.setup_check import check_lengths, check_setup
-from ki_dev.handoff.start_inputs import check_inputs
 from ki_dev.handoff.turn import bind_package
-from ki_dev.handoff_limit_config import load_base_max_chars
 from ki_dev.ops.checks import PREFLIGHT
 from ki_dev.ops.checks.base import check_base
-from ki_dev.ops.checks.options import (
-    PreflightOptionError,
-    apply_preflight_options,
-)
+from ki_dev.ops.checks.options import PreflightOptionError
 from ki_dev.ops.checks.preflight import PreflightConfigError
-from ki_dev.ops.checks.preflight_config import PreflightConfigMissing
-from ki_dev.ops.checks.recheck import RECHECK, Recheck
-from ki_dev.ops.checks.source import command_specs, resolve_preflight
+from ki_dev.ops.checks.source import command_specs
 from ki_dev.ops.context.beads_reader import read_issue
 from ki_dev.ops.context.beads_scope import read_set
 from ki_dev.ops.context.blocks import next_step_lines
-from ki_dev.ops.context.source_refs import source_resolver
 from ki_dev.ops.git.finalizer import RepositoryFinalizer
 from ki_dev.ops.git.identity import git_identity
 from ki_dev.ops.git.support import FinalizationFailure
 from ki_dev.run_paths import default_runs_dir
 from ki_dev.run_store import RunStore
 from ki_dev.runner.adapter_option import ADAPTER, apply, resolve
-from ki_dev.runner.beads import BeadsMount
-from ki_dev.runner.beads_base import BeadsBase
-from ki_dev.runner.call_ledger import CallLedger
-from ki_dev.runner.container import container_process, start_container
-from ki_dev.runner.dispatch import Dispatch
+from ki_dev.runner.container import start_container
+from ki_dev.runner.give_up import give_up
 from ki_dev.runner.history import run_history, status_document
 from ki_dev.runner.ignored_files import copy_ignored_files
 from ki_dev.runner.input_exit import InputRejections
-from ki_dev.runner.meter import Meter
 from ki_dev.runner.package import PackageRunner
 from ki_dev.runner.prepare import prepare_run
 from ki_dev.runner.profile import (
@@ -98,11 +73,8 @@ from ki_dev.runner.resume import (
     run_flow_limits,
     snapshot,
 )
-from ki_dev.runner.start_checks import first_handoff_checks
 from ki_dev.runner.start_manifest import start_manifest
 from ki_dev.runner.status_wait import WAIT, wait_until_released
-from ki_dev.runner.worktree_base import WorktreeBase
-from ki_dev.xdg_paths import transcripts_dir
 
 RUNS = Annotated[Path | None, typer.Option("--runs-dir")]
 
@@ -197,6 +169,17 @@ def commands(flow: Flow, path: Path) -> typer.Typer:
             return status_document(store)
         _execute(read)
 
+    @app.command("give-up")
+    def give_up_run(run_id: str, runs_dir: RUNS = None) -> None:
+        """Angehaltenen Lauf ohne Ergebnis beenden.
+
+        Er lässt sich danach nicht fortsetzen und hält kein
+        Agent-Image mehr."""
+        _execute(lambda _: give_up(
+            flow, ops.model,
+            RunStore(runs_dir or default_runs_dir(), run_id),
+        ))
+
     @app.command()
     def history(run_id: str, runs_dir: RUNS = None) -> None:
         """Runden, Tests, Review und Abschluss des Laufs zeigen."""
@@ -280,85 +263,13 @@ def start_run(
 
 
 def _runner(
-    flow: Flow, profile: Profile, store: RunStore, issue,
-    *, ops: PackageOps, image: str | None,
-    extra: Mapping[str, tuple[str, ...]] | None = None,
-    skip: Mapping[str, str] | None = None, vet: bool = True,
-    rejected: InputRejections | None = None,
+    flow: Flow, profile: Profile, store: RunStore, issue, **options,
 ) -> tuple[PackageRunner, Rendering]:
-    """Zusammenstellung für Start und Fortsetzung; nur ``vet`` (Start)
-    prüft Quellen und Programme, die Kriterien die erste Übergabe.
-    ``image``: festgehaltener Tag, ohne Container-Tabelle ``None``."""
-    preflight = PreflightRequest(dict(extra or {}), dict(skip or {}))
-    process = container_process(profile.container, image)
-    call = Call(
-        issue, preflight=preflight,
-        command_runner=(
-            partial(container_check, process) if process else None),
-        recheck=Recheck.from_profile(
-            profile.recheck, Path.cwd(), process),
-        checks=command_specs(profile.tests, DEFAULT_CHECK_TIMEOUT_S),
+    """Beads-Leser, Executoren und Finalisierung einstecken."""
+    return assemble_runner(
+        flow, profile, store, issue, read_issue=read_issue,
+        executors=executors, finalizer=_finalizer, **options,
     )
-    resolve_checks = partial(resolve_preflight, Path.cwd(), call.checks)
-    if vet:
-        check_inputs(flow, issue, call, resolve_checks, Path.cwd())
-    if preflight.extra or preflight.skip:
-        apply_preflight_options(
-            resolve_checks().config, preflight.extra, preflight.skip,
-        )
-    call = replace(call, finalizer=_finalizer(profile.finalization))
-    package = Package.create(flow, ops, call, params=profile.params)
-    gate = first_handoff_checks(
-        flow, store.run_dir, lambda: resolve_checks().config.checks,
-        profile_checks=call.checks is not None, recheck=call.recheck,
-        operations=(PREFLIGHT, RECHECK),
-        errors=(PreflightConfigMissing, PreflightConfigError),
-    )
-    rendering = Rendering(
-        partial(read_issue, issue.id, Path.cwd()), flow, ops,
-        guideline_choice(flow, issue),
-        load_base_max_chars(Path.cwd()),
-        criteria_checks=gate.criteria_checks,
-        missing_recheck=gate.missing_recheck, check_source=gate.source,
-        checks=handoff_checks(flow, resolve_checks, preflight),
-        resolve_sources=source_resolver(Path.cwd(), transcripts_dir()),
-    )
-    agents = executors(profile, store, process=process)
-    agents[None] = manual.ManualRelay(
-        manual.Inbox(store.run_dir / "inbox"),
-        "human", executor_specs()["inbox"])
-    beads = BeadsMount(Path.cwd(), store.run_dir)
-    rejected = rejected or InputRejections(REJECTED_INPUT)
-    dispatch = Dispatch(
-        flow, agents,
-        render=rejected.watch(
-            partial(handoff_text, rendering, agents, flow, store,
-                    container=process is not None)),
-        read=lambda h, raw: ops.read(
-            _rendered(call, rendering), h, raw
-        ),
-        workdir=Path.cwd(), store=store, meter=Meter(store, agents),
-        ledger=CallLedger(store),
-        output_schemas=ops.output_schemas,
-        access=Access(profile.access_profile),
-        process=process, beads=beads, beads_base=BeadsBase(
-            Path.cwd(), store,
-            lambda: read_set(read_issue(issue.id, Path.cwd()))),
-        worktree_base=WorktreeBase(Path.cwd(), store))
-    return PackageRunner(
-        flow, package.bound, store, model=ops.model,
-        turns=dispatch, resources=beads.scope,
-        flow_limits=ops.flow_limits,
-        flow_limits_schema=ops.flow_limits_schema,
-    ), rendering
-
-
-def _rendered(call: Call, rendering: Rendering) -> Call:
-    """Der Aufruf mit dem Vorgang, den die Übergabe gerendert hat; die
-    Antwortdeutung bindet ihre Bezüge daran, ohne erneut zu lesen."""
-    if rendering.subject is None:
-        raise RuntimeError("Antwort ohne gerenderte Übergabe")
-    return replace(call, issue=rendering.subject.issue)
 
 
 def _finalizer(values: dict) -> RepositoryFinalizer:

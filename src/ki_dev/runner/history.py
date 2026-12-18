@@ -118,7 +118,8 @@ def run_history(store: RunStore) -> list[str]:
     operation = None
     flow_hold_line = None
     resumed_event = None
-    data = store.load_record()["data"]
+    record = store.load_record()
+    data = record["data"]
     for kind, row in _timeline(store.load_events(), data):
         label = f"Runde {round_id}"
         if kind == "resume":
@@ -195,11 +196,12 @@ def run_history(store: RunStore) -> list[str]:
         if "count_round" in row["actions"]:
             round_id += 1
     if status["status"] == "finished":
-        data = store.load_record()["data"]
+        # Nicht status["reason"]: Das nennt ohne Haltegrund auch den
+        # Fehler des letzten Artefakts.
         integration = data.get("integration") or {}
         lines.append(_line(
-            "Abschluss", "", integration.get("detail")
-            or status["state"],
+            "Abschluss", "", record["halt_reason"]
+            or integration.get("detail") or status["state"],
         ))
     else:
         reason = status["reason"] or status["status"]

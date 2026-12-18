@@ -1,14 +1,14 @@
-"""Persistenz und Halt-Notizen des Paket-Ausführers."""
+"""Maschinenaufbau, Persistenz und Halt-Notizen des Paket-Ausführers."""
 
 from collections.abc import Mapping
 from datetime import UTC, datetime
 from typing import cast
 
 from ki_dev.flow.binding import validate
-from ki_dev.flow.model import Transition
-from ki_dev.fsm import Durable, Taken, configuration_of
+from ki_dev.flow.model import Flow, Transition
+from ki_dev.fsm import Durable, Taken, bind, configuration_of
 from ki_dev.run_store import RunStore, RunStoreError
-from ki_dev.runner.digest import _names
+from ki_dev.runner.digest import _names, _walk, flow_digest
 from ki_dev.runner.events import (
     LAUF,
     MACHINE,
@@ -19,7 +19,12 @@ from ki_dev.runner.events import (
 )
 from ki_dev.runner.limits import MEASUREMENT_SCHEMA, quota_notes
 from ki_dev.runner.pre_turn import retry_blocker
-from ki_dev.runner.protocol import RUN_DOC, ProtocolError
+from ki_dev.runner.protocol import (
+    RUN_DOC,
+    ProtocolError,
+    RunModel,
+    compose,
+)
 from ki_dev.runner.record_contract import RECORD_SCHEMA, record_limits
 from ki_dev.runner.session_handoff import (
     answer_effects,
@@ -43,7 +48,38 @@ def require_new(store: RunStore) -> None:
 
 
 class PackageStore:
-    """Persistenzmethoden für den Zustand von PackageRunner."""
+    """Lauf-Maschine und Persistenz ihres Zustands; gemeinsam für
+    PackageRunner und das Aufgeben (:mod:`.give_up`)."""
+
+    def _bind_machine(self, flow: Flow, model: type[RunModel]) -> None:
+        """Ablauf in die Lauf-Maschine einsetzen und an ``model``
+        binden; dazu Nachschlagetabellen und Fingerabdruck."""
+        self.model_type = model
+        self.chart = bind(
+            compose(RUN_DOC, flow.statechart),
+            model,
+            also=frozenset(
+                g.removeprefix("!")
+                for s in flow.states.values()
+                for op in s.operations
+                for g in op.cond
+            )
+            | set(flow.vocabulary.guards)
+            | set(flow.vocabulary.actions),
+        )
+        self.regions = {}
+        self.items = {}
+        for region, state in self.chart.doc["states"]["lauf"][
+            "states"
+        ].items():
+            for sid, item in _walk({region: state}):
+                self.regions[sid] = region
+                for index, transition in enumerate(
+                    item.get("transitions", ())
+                ):
+                    self.items[(sid, index)] = transition
+        self.digest = flow_digest(flow)
+        self.path: list[Transition] = []
 
     @property
     def status(self) -> str:
