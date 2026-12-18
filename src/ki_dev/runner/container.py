@@ -47,6 +47,17 @@ CONTAINER_SCHEMA = {
 }
 
 
+def start_container(
+    values: dict | None, environ: Mapping[str, str]
+) -> tuple[str | None, ContainerProcess | None]:
+    """Image und Prozess beim Start; Profilfehler vor dem Image-Tag."""
+    if values is None:
+        return None, None
+    launcher_and_references(values)
+    image = agent_image(values, environ)
+    return image, container_process(values, image)
+
+
 def agent_image(values: Mapping, environ: Mapping[str, str]) -> str:
     """Image des Laufs: Profil, sonst Variable, sonst Standard-Tag.
 
@@ -55,7 +66,15 @@ def agent_image(values: Mapping, environ: Mapping[str, str]) -> str:
     """
     if "image" in values:
         return values["image"]
-    return environ.get(IMAGE_VARIABLE) or image_tag()
+    if environ.get(IMAGE_VARIABLE):
+        return environ[IMAGE_VARIABLE]
+    try:
+        return image_tag()
+    except (ValueError, OSError) as error:
+        raise ValueError(
+            f"container.image: Image-Tag nicht bestimmbar: {error}; "
+            f"[container] image im Profil oder {IMAGE_VARIABLE} setzen"
+        ) from error
 
 
 def container_process(
@@ -66,6 +85,20 @@ def container_process(
         return None
     if image is None:
         raise ValueError("container: Image fehlt")
+    launcher, references = launcher_and_references(values)
+    check_image(launcher, image)
+    mounts = tuple(values.get("mounts", ()))
+    if mounts:
+        check_mounts(launcher, image, mounts)
+    return ContainerProcess(
+        launcher, image, references=references, mounts=mounts
+    )
+
+
+def launcher_and_references(
+    values: Mapping,
+) -> tuple[Path, tuple[Path, ...]]:
+    """Launcher und Referenzordner des Profils, ohne Image prüfbar."""
     launcher = (
         Path(values["launcher"]).expanduser()
         if "launcher" in values
@@ -85,13 +118,7 @@ def container_process(
                 f"container.references.{index}: "
                 "vorhandener Ordner erforderlich"
             )
-    check_image(launcher, image)
-    mounts = tuple(values.get("mounts", ()))
-    if mounts:
-        check_mounts(launcher, image, mounts)
-    return ContainerProcess(
-        launcher, image, references=references, mounts=mounts
-    )
+    return launcher, references
 
 
 def check_image(launcher: Path, image: str) -> None:

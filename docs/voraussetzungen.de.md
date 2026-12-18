@@ -26,6 +26,7 @@ wird, außer die Spalte „Zeitpunkt“ nennt etwas anderes.
 | `recheck.stdin_file` lesbar und außerhalb der Agentenordner | `ki_dev.ops.checks.recheck:stdin_problem` | Start | Datei anlegen oder Pfad korrigieren |
 | Programme der Prüfbefehle | `ki_dev.handoff.start_inputs:check_programs` | Start | Programm installieren oder Befehl korrigieren |
 | Agent-Image lokal vorhanden, Docker erreichbar | `ki_dev.runner.container:check_image` | Start, mit `[container]` im Profil | Image bauen oder Docker starten |
+| Image-Tag bestimmbar | `ki_dev.runner.container:agent_image` | Start, mit `[container]` ohne `image` | `container.image` oder `KI_DEV_AGENT_IMAGE` setzen |
 | Launcher installiert | `ki_dev.runner.container:installed_launcher` | Start, mit `[container]` ohne eigenen Launcher | ki-dev-Laufzeit installieren oder `container.launcher` setzen |
 | Mounts des Profils dem Launcher bekannt | `ki_dev.runner.container:check_mounts` | Start, mit `container.mounts` | Namen laut `agent-container mounts` setzen |
 | Versionspins der Agenten-CLIs (`CLAUDE_VERSION`, `CODEX_VERSION`) | `ki_dev.adapter.executors.base:CliAdapter.send_metered_turn` | Vor jedem Agentenaufruf; der Aufruf startet nicht, der Lauf kann fortgesetzt werden | Geprüfte Version aus `src/ki_dev/tool-versions.json` installieren |

@@ -73,7 +73,7 @@ from ki_dev.runner.adapter_option import ADAPTER, apply, resolve
 from ki_dev.runner.beads import BeadsMount
 from ki_dev.runner.beads_base import BeadsBase
 from ki_dev.runner.call_ledger import CallLedger
-from ki_dev.runner.container import agent_image, container_process
+from ki_dev.runner.container import container_process, start_container
 from ki_dev.runner.dispatch import Dispatch
 from ki_dev.runner.history import run_history, status_document
 from ki_dev.runner.ignored_files import copy_ignored_files
@@ -223,9 +223,6 @@ def start_run(
     manifest = start_manifest(profile, sys.prefix)
     validate_params(profile.params, flow.bindings)
     overrides = resolve(adapter or [], profile.roles)
-    image = (agent_image(profile.container, os.environ)
-             if profile.container is not None else None)
-    process = container_process(profile.container, image)
     roles = {
         operation.role
         for state in flow.states.values()
@@ -235,6 +232,7 @@ def start_run(
     }
     for role in sorted(roles - profile.roles.keys()):
         raise ProfileError(f"{role}: required")
+    image, process = start_container(profile.container, os.environ)
     store = RunStore(runs_dir.resolve(), run_id or uuid.uuid4().hex)
     saved_profile = snapshot(profile)
     with chdir(profile.workdir.resolve()):
