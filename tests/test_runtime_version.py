@@ -132,8 +132,9 @@ def test_activate_and_fallback_line(data):
         f"ki_dev.runtime_version activate {first}",
     ]
     assert activate(second) == [f"Aktiv: {SECOND}"]
+    # Kein temporärer Verweis bleibt; versions.lock: Umschaltsperre.
     assert sorted(path.name for path in data.iterdir()) == [
-        "current", "versions",
+        "current", "versions", "versions.lock",
     ]
 
 

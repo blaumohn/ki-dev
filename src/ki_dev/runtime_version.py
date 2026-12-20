@@ -7,29 +7,37 @@ den Marker und schaltet über die Unterbefehle ``write`` und
 ``list`` und ``use``; ``scripts/agent-container`` holt DATA für die
 Bausperre über ``data-dir``.
 
-Ablage unter DATA: ``versions/ID/{venv,agent-container,runtime.json}``
-und der relative Verweis ``current`` auf ``versions/ID``.
+Ablage unter DATA: ``versions/ID/{venv,agent-container,runtime.json}``,
+der relative Verweis ``current`` auf ``versions/ID`` und die
+Umschaltsperre ``versions.lock``: ``activate`` und die Bereinigung
+(``ki_dev.runtime_cleanup``) laufen nie gleichzeitig.
 """
 
 from __future__ import annotations
 
 import argparse
+import fcntl
 import json
 import os
 import re
 import shlex
 import sys
 import tempfile
-from collections.abc import Mapping, Sequence
+from collections.abc import Iterator, Mapping, Sequence
+from contextlib import contextmanager
 from dataclasses import dataclass
 from pathlib import Path
 
 from jsonschema import Draft202012Validator
 
-ID_PATTERN = r"^[0-9]{8}T[0-9]{12}Z-[0-9a-f]{12}(-dirty)?$"
+# Kennungsmuster ohne Anker; Quelle für ID_PATTERN und die Suche nach
+# Versionspfaden in Befehlszeilen.
+ID_BODY = r"[0-9]{8}T[0-9]{12}Z-[0-9a-f]{12}(-dirty)?"
+ID_PATTERN = f"^{ID_BODY}$"
 MARKER = "runtime.json"
 CURRENT = "current"
 VERSIONS = "versions"
+SWITCH_LOCK = "versions.lock"
 
 MARKER_SCHEMA = Draft202012Validator({
     "type": "object",
@@ -200,12 +208,13 @@ def activate(root: Path) -> list[str]:
     root = Path(os.path.abspath(root))
     if root.parent.name != VERSIONS:
         raise RuntimeVersionError(f"{root}: nicht unter {VERSIONS}/")
-    runtime = read_runtime(root / "venv")
-    if runtime is None:
-        raise RuntimeVersionError(f"{root}: {MARKER} fehlt")
     data = root.parent.parent
-    previous = active_version(data / CURRENT)
-    replace_symlink(data / CURRENT, f"{VERSIONS}/{runtime.id}")
+    with switch_lock(data):
+        runtime = read_runtime(root / "venv")
+        if runtime is None:
+            raise RuntimeVersionError(f"{root}: {MARKER} fehlt")
+        previous = active_version(data / CURRENT)
+        replace_symlink(data / CURRENT, f"{VERSIONS}/{runtime.id}")
     lines = [f"Aktiv: {runtime.id}"]
     if previous is not None and previous.name != runtime.id:
         lines.append("Rückfall: " + shlex.join([
@@ -214,6 +223,18 @@ def activate(root: Path) -> list[str]:
             str(previous),
         ]))
     return lines
+
+
+@contextmanager
+def switch_lock(data: Path) -> Iterator[None]:
+    """Umschaltsperre ``data/versions.lock`` exklusiv und blockierend.
+
+    Umschalten und Bereinigen schließen sich so aus; Bauen braucht die
+    Sperre nicht.
+    """
+    with (data / SWITCH_LOCK).open("a") as handle:
+        fcntl.flock(handle, fcntl.LOCK_EX)
+        yield
 
 
 def active_version(current: Path) -> Path | None:

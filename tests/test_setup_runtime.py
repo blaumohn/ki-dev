@@ -7,6 +7,7 @@ import sys
 from pathlib import Path
 
 import jsonschema
+import plumbum
 import pytest
 from plumbum import local
 
@@ -15,15 +16,21 @@ from tests.agent_container_fakes import deps_label
 from tests.test_agent_container_image_tag import launch
 
 ROOT = Path(__file__).resolve().parents[1]
-# Der frische venv hat keinen Index: jsonschema für runtime_version
-# kommt per .pth aus der Testumgebung, hinter den Paketen des venv.
+# Der frische venv hat keinen Index: jsonschema für runtime_version und
+# plumbum für runtime_cleanup kommen per .pth aus der Testumgebung,
+# hinter den Paketen des venv.
 COMPOSE_FILES = (
     "compose.yaml",
     "compose.fresh.yaml",
     "compose.transcripts.yaml",
     "compose.workdir.yaml",
 )
-DEPENDENCIES = str(Path(jsonschema.__file__).parents[1]) + "\n"
+DEPENDENCIES = "".join(
+    f"{path}\n" for path in dict.fromkeys(
+        str(Path(module.__file__).parents[1])
+        for module in (jsonschema, plumbum)
+    )
+)
 READ_TAG = (
     "from ki_dev.agent_image_sources import image_tag; "
     "print(image_tag())"
@@ -88,7 +95,9 @@ def project(tmp_path):
         "from . import VALUE\ndef main():\n print(VALUE)\n"
     )
     for module in ("runtime_version.py", "agent_image_sources.py",
-                   "tool_versions.py", "config_sources.py"):
+                   "tool_versions.py", "config_sources.py",
+                   "runtime_cleanup.py", "runs_dirs.py", "run_store.py",
+                   "run_folders.py", "xdg_paths.py"):
         shutil.copy(ROOT / "src/ki_dev" / module, repo / "ki_dev")
     # Ort des Helferaufrufs der Bausperre in setup-runtime.sh.
     (repo / "src/ki_dev").mkdir(parents=True)
@@ -121,6 +130,8 @@ def setup(repo, user_dir, data_home="", *, path=None):
         local.env(
             HOME=str(user_dir),
             XDG_DATA_HOME=data_home,
+            # Laufwurzel der Bereinigung, nie die des Testnutzers.
+            XDG_STATE_HOME=str(user_dir / ".local/state"),
             KI_DEV_SETUP_PYTHON=sys.executable,
             PIP_NO_INDEX="1",
             PIP_CONFIG_FILE="/dev/null",
@@ -200,7 +211,7 @@ def test_runtime_cannot_be_installed_inside_repo(project, tmp_path):
 
 
 def test_build_ignores_running_ki_dev(project, tmp_path):
-    """Kein pgrep und kein ps: ein Neubau stört laufende Läufe nicht."""
+    """Erster Bau ohne Kandidaten: kein pgrep, kein ps, kein Warten."""
     bin_dir = tmp_path / "fake-bin"
     bin_dir.mkdir()
     calls = shlex.quote(str(bin_dir / "calls"))

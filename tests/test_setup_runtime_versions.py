@@ -123,6 +123,68 @@ def test_without_git_stops_before_any_change(project, tmp_path):
     assert not (user_dir / ".local").exists()
 
 
+SUSPENDED = (
+    "Bereinigung ausgesetzt: DATA/runs-dirs fehlt; vorhandene "
+    "Laufordner eintragen (leere Datei: keine)"
+)
+
+
+def three_builds(project, user_dir):
+    """Drei Bauten; liefert Versionsordner und Ausgabe des dritten."""
+    built = []
+    for _ in range(3):
+        code, stdout, error = setup(project, user_dir)
+        assert code == 0, error
+        built.append(current(user_dir / ".local/share/ki-dev"))
+    return built, stdout
+
+
+def test_builds_without_runs_dirs_keep_all_versions(project, tmp_path):
+    user_dir = tmp_path / "user"
+    built, stdout = three_builds(project, user_dir)
+    assert all(version.is_dir() for version in built)
+    assert current(user_dir / ".local/share/ki-dev") == built[2]
+    assert SUSPENDED in stdout.splitlines()
+
+
+def test_builds_with_empty_runs_dirs_remove_oldest(project, tmp_path):
+    user_dir = tmp_path / "user"
+    data = user_dir / ".local/share/ki-dev"
+    data.mkdir(parents=True)
+    (data / "runs-dirs").write_text("")
+    built, stdout = three_builds(project, user_dir)
+    assert not built[0].exists()
+    assert built[1].is_dir() and built[2].is_dir()
+    assert current(data) == built[2]
+    assert f"Bereinigt: {built[0].name}" in stdout.splitlines()
+    assert SUSPENDED not in stdout
+
+
+def test_failed_cleanup_activates_new_version(project, tmp_path):
+    user_dir = tmp_path / "user"
+    data = user_dir / ".local/share/ki-dev"
+    for _ in range(2):
+        assert setup(project, user_dir)[0] == 0
+    first = sorted((data / "versions").iterdir())[0]
+    previous = current(data)
+    (data / "runs-dirs").write_text("relativ\n")
+    code, stdout, error = setup(project, user_dir)
+    # make meldet den Exitstatus des Skripts als Fehler 1.
+    assert code != 0
+    assert current(data) not in (first, previous)
+    assert first.is_dir()
+    lines = error.splitlines()
+    assert (
+        f"runtime_cleanup: {data}/runs-dirs:1: kein absoluter Pfad"
+    ) in lines
+    assert (
+        "setup-runtime: Bereinigung fehlgeschlagen; neue Version ist "
+        "aktiv."
+    ) in lines
+    assert "Error 1" in error
+    assert "Installiert: " in stdout
+
+
 FIRST = "20261128T120000000000Z-abcdef012345"
 SECOND = "20261128T120000000001Z-abcdef012345"
 DEPS = "d" * 64

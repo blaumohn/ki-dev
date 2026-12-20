@@ -1,7 +1,10 @@
 #!/usr/bin/env bash
 # Baut jede Runtime als eigene Version neben die vorhandenen und schaltet
 # erst nach erfolgreichem Bau über den Verweis current um. Laufende
-# Prozesse behalten venv und Launcher ihrer Version; gelöscht wird nichts.
+# Prozesse behalten venv und Launcher ihrer Version. Vor dem Umschalten
+# entfernt ki_dev.runtime_cleanup alte Versionen, die weder aktiv noch von
+# einem Prozess oder offenen Lauf gebraucht sind; scheitert sie, wird die
+# neue Version trotzdem aktiv und das Skript endet mit Exit 1.
 set -euo pipefail
 
 repo=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd -P)
@@ -151,6 +154,11 @@ install_launcher
   --commit "$commit" ${dirty[@]+"${dirty[@]}"}
 trap - EXIT
 
+# Bereinigung vor activate: current zeigt noch auf die vorige Version, so
+# bleibt auch das Ziel des Rückfallbefehls erhalten.
+cleanup_status=0
+"$version/venv/bin/python" -I -m ki_dev.runtime_cleanup || cleanup_status=$?
+
 "$version/venv/bin/python" -I -m ki_dev.runtime_version activate "$version"
 case $action in
   create)
@@ -163,3 +171,6 @@ case $action in
     ;;
 esac
 printf 'Installiert: %s\nPATH muss %s enthalten.\n' "$link" "$HOME/.local/bin"
+if [[ $cleanup_status -ne 0 ]]; then
+  fail 'setup-runtime: Bereinigung fehlgeschlagen; neue Version ist aktiv.'
+fi

@@ -19,12 +19,10 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from ki_dev.flow.binding import BindingError, validate
-from ki_dev.run_folders import run_stores
+from ki_dev.run_folders import FINISHED, run_stores
 from ki_dev.run_store import RunStore, RunStoreError
 from ki_dev.runner.record_contract import AGENT_IMAGE, RECORD_SCHEMA
 from ki_dev.xdg_paths import runs_root
-
-FINISHED = "finished"
 
 HELD_RECORD = {
     **RECORD_SCHEMA,

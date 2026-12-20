@@ -36,11 +36,13 @@ help:
 setup: .venv/bin/ki-dev setup-bd
 
 # Baut eine neue Version unter DATA/versions/ID (venv und Launcher) und
-# schaltet erst nach erfolgreichem Bau den Verweis DATA/current um; keine
-# Sperre, laufende Läufe behalten ihre Version. Die Ausgabe nennt den
-# Rückfallbefehl auf die vorige Version. Alte Versionen bleiben liegen,
-# bis bd:mloz.3 sie bereinigt. Anzeige mit make runtime-list, Umschalten
-# mit make runtime-use VERSION=ID.
+# schaltet erst nach erfolgreichem Bau den Verweis DATA/current um. Bau und
+# Umschalten laufen ohne Pause neben laufenden Läufen; sie behalten ihre
+# Version. Die Ausgabe nennt den Rückfallbefehl auf die vorige Version.
+# Vor dem Umschalten bereinigt ki_dev.runtime_cleanup alte Versionen, die
+# weder aktiv noch von Prozess oder offenem Lauf gebraucht sind (Sperre
+# DATA/versions.lock; ohne DATA/runs-dirs setzt sie aus). Anzeige mit
+# make runtime-list, Umschalten mit make runtime-use VERSION=ID.
 setup-runtime:
 	bash scripts/setup-runtime.sh
 
