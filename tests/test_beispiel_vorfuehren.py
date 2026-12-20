@@ -17,7 +17,10 @@ ROOT = Path(__file__).resolve().parents[1]
 @pytest.mark.skipif(shutil.which("bd") is None, reason="bd fehlt")
 def test_shortcut_halts_before_main_solution_integrated(tmp_path):
     path = f"{Path(sys.executable).parent}:{local.env['PATH']}"
-    with local.cwd(ROOT), local.env(PATH=path, TMPDIR=str(tmp_path)):
+    with local.cwd(ROOT), local.env(
+        PATH=path, TMPDIR=str(tmp_path),
+        XDG_DATA_HOME=str(tmp_path / "data"),
+    ):
         code, output, error = local["bash"].run(
             args=[str(ROOT / "examples/vorfuehren.sh")],
             retcode=None,
@@ -64,6 +67,7 @@ def test_schichten_starts_despite_red_test(tmp_path, base_check):
     with local.env(
         PATH=path, KI_DEV_BEISPIELE=str(tmp_path),
         PYTHONPATH=str(ROOT / "src"),
+        XDG_DATA_HOME=str(tmp_path / "data"),
     ):
         code, output, error = local["bash"].run(
             args=["-c", SCHICHTEN, "bash", str(ROOT), base_check],

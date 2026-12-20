@@ -25,6 +25,7 @@ def test_demo_uses_checkout_for_run_and_history(tmp_path):
         PYTHONPATH=str(old), KI_DEV_FLOW_PATH=str(old),
         KI_DEV=str(Path(sys.executable).with_name("ki-dev")),
         KI_DEV_PYTHON=sys.executable,
+        XDG_DATA_HOME=str(tmp_path / "data"),
     ):
         code, output, error = local["bash"].run(
             args=[str(ROOT / "scripts/demo-mock-lauf.sh"), str(demo)],

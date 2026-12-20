@@ -11,7 +11,8 @@ FIRST_RUN = ROOT / "tests/fixtures/ablaufpakete/first-run.sh"
 
 def run_example(tmp_path, *args):
     with local.env(
-        TMPDIR=str(tmp_path), BEADS_DIR="", BEADS_DB="", BD_DB="",
+        TMPDIR=str(tmp_path), XDG_DATA_HOME=str(tmp_path / "data"),
+        BEADS_DIR="", BEADS_DB="", BD_DB="",
         BEADS_DOLT_SERVER_MODE="", BEADS_DOLT_SHARED_SERVER="",
         BEADS_DOLT_PROXIED_SERVER="",
     ):

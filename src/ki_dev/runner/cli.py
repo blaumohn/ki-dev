@@ -75,8 +75,16 @@ from ki_dev.runner.resume import (
 )
 from ki_dev.runner.start_manifest import start_manifest
 from ki_dev.runner.status_wait import WAIT, wait_until_released
+from ki_dev.runs_dirs import register
 
 RUNS = Annotated[Path | None, typer.Option("--runs-dir")]
+START_RUNS = Annotated[Path | None, typer.Option(
+    "--runs-dir",
+    help="Laufordner; wird in DATA/runs-dirs eingetragen (DATA: "
+    "XDG_DATA_HOME/ki-dev, sonst ~/.local/share/ki-dev). Laufende "
+    "Läufe älterer Versionen dort von Hand eintragen, je Zeile ein "
+    "absoluter Pfad.",
+)]
 
 
 def commands(flow: Flow, path: Path) -> typer.Typer:
@@ -95,14 +103,19 @@ def commands(flow: Flow, path: Path) -> typer.Typer:
             str | None, typer.Option("--run-id")
         ] = None,
         adapter: ADAPTER = None,
-        runs_dir: RUNS = None,
+        runs_dir: START_RUNS = None,
     ) -> None:
         """Neuen Lauf für BEAD starten."""
-        _execute(lambda rejected: start_run(
-            flow, ops, bead_id, profile, run_id,
-            runs_dir or default_runs_dir(), adapter=adapter,
-            rejected=rejected,
-        ))
+        def begin(rejected):
+            if runs_dir is not None:
+                register(os.environ, runs_dir)
+            return start_run(
+                flow, ops, bead_id, profile, run_id,
+                runs_dir or default_runs_dir(), adapter=adapter,
+                rejected=rejected,
+            )
+
+        _execute(begin)
 
     @app.command()
     def resume(
