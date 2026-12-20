@@ -26,6 +26,11 @@ from ki_dev.flow_cli import app as flow_app
 from ki_dev.flow_ops import load_ops
 from ki_dev.runner.cli import commands as framework_commands
 from ki_dev.runner.overview_cli import runs as runs_command
+from ki_dev.runtime_handover import (
+    RuntimeHandoverError,
+    hand_over,
+    resume_reference,
+)
 from ki_dev.session_cli import app as session_app
 from ki_dev.workdir_cli import app as workdir_app
 
@@ -111,6 +116,7 @@ def run_flow(args: list[str]) -> None:
     if not args:
         _abort("-f braucht den Namen oder Pfad eines Ablaufs")
     name, rest = args[0], args[1:]
+    _resume_in_run_version(args, rest)
     try:
         path = find_flow(name, Path.cwd(), os.environ)
         flow = load_flow_file(path)
@@ -126,6 +132,19 @@ def run_flow(args: list[str]) -> None:
     if rest and rest[0] not in names and rest[0] not in _HELP_WORDS:
         rest = [names[0], *rest]
     command.main(args=rest, prog_name=f"ki-dev -f {name}")
+
+
+def _resume_in_run_version(args: list[str], rest: list[str]) -> None:
+    """Bei ``resume RUN`` vor dem Laden des Ablaufs an die
+    Runtime-Version des Laufs übergeben; kehrt zurück, wenn der Lauf
+    hier fortsetzt."""
+    reference = resume_reference(rest)
+    if reference is None:
+        return
+    try:
+        hand_over(args, reference, os.environ, sys.prefix)
+    except RuntimeHandoverError as exc:
+        _abort(str(exc))
 
 
 def _abort(message: str) -> NoReturn:

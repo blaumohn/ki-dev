@@ -10,6 +10,7 @@ from typer.testing import CliRunner
 from ki_dev.cli import app, main
 from ki_dev.flow import model
 from ki_dev.ops.context.bead_input import BeadInput
+from ki_dev.run_store import RunStore
 from ki_dev.runner import cli
 from ki_dev.runner.limits import EMPTY_FLOW_SCHEMA
 
@@ -245,6 +246,7 @@ def test_resume_passes_bound_answer(capsys, monkeypatch, tmp_path):
         return {"status": "awaiting_input"}
 
     monkeypatch.setattr(cli, "resume_run", resume)
+    RunStore(tmp_path, "run-1").initialize({})
     answer = CORRECT
     code, _, _ = _main(
         capsys, "-f", "implement", "resume", "run-1",

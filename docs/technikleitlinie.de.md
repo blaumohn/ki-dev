@@ -152,3 +152,12 @@ Bestehende Ausnahmen:
   bleibt damit aus der einen Quelle erzeugt. Entscheidung in der
   Umsetzung von `ki-dev-ablauf-9cn` vom 2026-10-11 (vom Menschen
   übertragen).
+- **Übergabe von `resume` an die Runtime-Version des Laufs**
+  (`runtime_handover.py`): `os.execv` ersetzt den Prozess durch
+  `DATA/versions/ID/venv/bin/ki-dev` statt eines Plumbum-Aufrufs.
+  Technische Begründung: Es entsteht kein Kindprozess, für den Frist
+  und Exitcode festzulegen wären; Konsole, Signale und Exitstatus
+  gehören danach dem Lauf in seiner Version, und die Befehlszeile nennt
+  `/versions/ID/`. Entscheidung des Menschen vom 2026-11-30. Folge:
+  Startfehler meldet `ki-dev` mit dem Systemfehler; danach meldet
+  nur noch die Version des Laufs.
