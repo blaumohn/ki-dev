@@ -104,6 +104,7 @@ def _check_operations(flow: Flow, where: str) -> None:
     vocabulary = flow.vocabulary
     for state in flow.states.values():
         _check_answer_schema(flow, state, where)
+        _check_halt_questions(state, where)
         for index, op in enumerate(state.operations):
             label = f"{where}: state {state.id}: operation.{index}"
             if op.do not in vocabulary.operations:
@@ -197,6 +198,19 @@ def _check_answer_schema(flow: Flow, state: State, where: str) -> None:
         raise FlowError(
             f"{label}.{path}: ungültiges JSON Schema"
         ) from exc
+
+
+def _check_halt_questions(state: State, where: str) -> None:
+    """Fragen stehen nur an einem Halt beim Menschen: an einem Zustand
+    mit Übergabe, die keine Rolle bearbeitet."""
+    if state.halt_questions is None:
+        return
+    turns = [op for op in state.operations if op.turn is not None]
+    if not turns or any(op.role is not None for op in turns):
+        raise FlowError(
+            f"{where}: state.{state.id}.halt_questions: nur für "
+            "Turn-Zustände ohne role zulässig"
+        )
 
 
 def _check_transitions(flow: Flow, where: str) -> None:

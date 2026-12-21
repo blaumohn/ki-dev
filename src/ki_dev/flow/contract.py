@@ -109,6 +109,10 @@ class State:
     purpose: str | None = None
     answer_schema: dict | None = None
     """JSON Schema der zusätzlichen Felder einer Turn-Antwort."""
+    halt_questions: dict | None = None
+    """Fragen am Halt beim Menschen: ``input`` nennt das Laufdatum mit
+    der Liste, ``unanswered`` den Text des Pakets dazu, was eine nicht
+    beantwortete Frage bedeutet."""
 
 
 @dataclass(frozen=True)

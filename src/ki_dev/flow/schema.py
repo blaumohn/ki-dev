@@ -2,7 +2,7 @@
 
 from jsonschema import Draft202012Validator
 
-from ki_dev.flow.binding import BINDINGS_SCHEMA, EVENT
+from ki_dev.flow.binding import BINDINGS_SCHEMA, EVENT, NAME
 from ki_dev.flow.contract import HISTORY, FlowError, Verdict
 from ki_dev.flow.roles import ROLES_SCHEMA
 
@@ -71,6 +71,12 @@ _ANSWER_SCHEMA = {
             "propertyNames": {"not": {"const": EVENT}},
         },
     },
+}
+_HALT_QUESTIONS = {
+    "type": "object",
+    "required": ["input"],
+    "additionalProperties": False,
+    "properties": {"input": NAME, "unanswered": _TEXT},
 }
 
 _SCHEMA = {
@@ -194,6 +200,7 @@ _SCHEMA = {
                     "purpose": {"enum": ["repair"]},
                     "actor": _TEXT,
                     "answer_schema": _ANSWER_SCHEMA,
+                    "halt_questions": _HALT_QUESTIONS,
                     "operation": {
                         "type": "array",
                         "minItems": 1,

@@ -17,6 +17,7 @@ from ki_dev.runner.events import (
     run_event_record,
     validate_record,
 )
+from ki_dev.runner.halt_questions import halt_questions
 from ki_dev.runner.limits import MEASUREMENT_SCHEMA, quota_notes
 from ki_dev.runner.pre_turn import retry_blocker
 from ki_dev.runner.protocol import (
@@ -318,6 +319,9 @@ class PackageStore:
                 ):
                     schemas = getattr(self.turns, "output_schemas", {})
                     schema = schemas.get(self.state)
+                    note.update(halt_questions(
+                        self.flow.state(self.state), self.data
+                    ))
                 if schema is not None:
                     note["output_schema"] = schema
                     effects = answer_effects(

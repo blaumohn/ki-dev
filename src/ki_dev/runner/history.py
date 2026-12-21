@@ -48,30 +48,26 @@ def status_document(store: RunStore) -> dict:
     if reason is None and status == "finished" and artifacts:
         last = store.load_artifact(artifacts[-1]) or {}
         reason = last.get("failed", {}).get("detail")
-    note = store.run_dir / "handoffs" / (
-        f"rev{record['revision']:06d}-{status}.json"
-    )
     hints = {}
     if params := record["data"].get("profile", {}).get("params"):
         hints["params"] = params
-    if note.exists():
-        handoff = store._load_json(note)
-        if reason is None:
-            reason = handoff.get("reason")
-        if "next" in handoff:
-            hints["next"] = handoff["next"]
-        if "next_unchanged" in handoff:
-            hints["next_unchanged"] = handoff["next_unchanged"]
-        schema = handoff.get("output_schema", {})
-        event = schema.get("properties", {}).get("event", {})
-        if "enum" in event:
-            hints["answers"] = event["enum"]
-            if "next" in hints:
-                hints["commands"] = answer_commands(
-                    hints["next"], schema
-                )
-        if "answer_effects" in handoff:
-            hints["answer_effects"] = handoff["answer_effects"]
+    note = halt_note(store, record)
+    if reason is None:
+        reason = note.get("reason")
+    schema = note.get("output_schema", {})
+    event = schema.get("properties", {}).get("event", {})
+    for name in ("next", "next_unchanged"):
+        if name in note:
+            hints[name] = note[name]
+    if "enum" in event:
+        hints["answers"] = event["enum"]
+        if "next" in hints:
+            hints["commands"] = answer_commands(hints["next"], schema)
+    for name in (
+        "answer_effects", "questions", "unanswered", "questions_error",
+    ):
+        if name in note:
+            hints[name] = note[name]
     manifest = store.load_manifest()
     if status in {"paused_interactive", "start_failed"}:
         # Aus dem Datensatz, nicht aus der Notiz: auch Altläufe mit
@@ -108,6 +104,14 @@ def status_document(store: RunStore) -> dict:
         "profile": manifest.get("profile"),
         **hints,
     }
+
+
+def halt_note(store: RunStore, record: dict) -> dict:
+    """Notiz des Halts, in dem ``record`` steht; ``{}`` ohne Notiz."""
+    note = store.run_dir / "handoffs" / (
+        f"rev{record['revision']:06d}-{record['status']}.json"
+    )
+    return store._load_json(note) if note.exists() else {}
 
 
 def run_history(store: RunStore) -> list[str]:

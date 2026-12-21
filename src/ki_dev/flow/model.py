@@ -350,6 +350,7 @@ def _states(
             purpose=item.get("purpose"),
             actor=item.get("actor"),
             answer_schema=item.get("answer_schema"),
+            halt_questions=item.get("halt_questions"),
             operations=tuple(
                 _operation(op, roles, f"{where}: Phase {item['id']}")
                 for op in item.get("operation", ())

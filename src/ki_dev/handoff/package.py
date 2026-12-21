@@ -45,6 +45,13 @@ from ki_dev.ops.checks.recheck import Recheck
 from ki_dev.ops.context.bead_input import BeadInput
 from ki_dev.ops.context.turn_input import TurnInput
 from ki_dev.ops.git.finalizer import Finalizer
+from ki_dev.runner.halt_questions import (
+    ANSWERS,
+    check_answer_field,
+    question_halts,
+    split_answers,
+    with_answers,
+)
 from ki_dev.runner.handoff import Handoff
 from ki_dev.runner.limits import EMPTY_FLOW_SCHEMA
 from ki_dev.runner.protocol import RunModel
@@ -186,6 +193,7 @@ def _check_output_schemas(flow: Flow, ops: PackageOps) -> None:
                 "Antwortschema ungültig"
             ) from exc
     _check_question_schemas(flow, schemas)
+    check_answer_field(flow, schemas)
 
 
 def _check_question_schemas(
@@ -222,14 +230,15 @@ def _default_ops(flow: Flow, module: ModuleType) -> PackageOps:
     functions = package_functions(
         flow, module, pattern=flow.pattern_ops is not None
     )
+    halts = question_halts(flow)
     if flow.pattern_ops is None:
-        return FunctionOps(EventOps(flow), functions)
+        return FunctionOps(EventOps(flow), functions, halts=halts)
     pattern = replace(flow, ops=flow.pattern_ops, pattern_ops=None)
     return FunctionOps(_load_package_ops(pattern), functions, {
         state.id: _event_schema(flow, state)
         for state in flow.states.values()
         if state.answer_schema is not None
-    })
+    }, halts)
 
 
 def _event_schema(flow: Flow, state: State) -> dict:
@@ -320,6 +329,8 @@ class FunctionOps:
     base: PackageOps
     functions: Mapping[str, PackageFunction]
     answer_schemas: Mapping[str, dict] = field(default_factory=dict)
+    halts: frozenset[str] = frozenset()
+    """Zustände mit ``halt_questions``; sie nehmen ``answers`` an."""
 
     @property
     def model(self) -> type[RunModel]:
@@ -335,8 +346,10 @@ class FunctionOps:
 
     @property
     def output_schemas(self) -> Mapping[str, Mapping[str, object]]:
-        if not self.answer_schemas:
-            return self.base.output_schemas
+        return with_answers(self._declared_schemas, self.halts)
+
+    @property
+    def _declared_schemas(self) -> dict[str, Mapping[str, object]]:
         return {**self.base.output_schemas, **self.answer_schemas}
 
     def catalog(self, call: Call) -> Mapping[str, OperationSpec]:
@@ -352,6 +365,20 @@ class FunctionOps:
         }
 
     def read(
+        self, call: Call, handoff: Handoff, raw: str
+    ) -> tuple[dict, str]:
+        state = handoff.state
+        if state not in self.halts:
+            return self._read(call, handoff, raw)
+        try:
+            schema = self._declared_schemas[state]
+            rest, answers = split_answers(raw, state, schema)
+        except BindingError as exc:
+            raise AnswerError(str(exc)) from exc
+        update, event = self._read(call, handoff, rest)
+        return {ANSWERS: answers, **update}, event
+
+    def _read(
         self, call: Call, handoff: Handoff, raw: str
     ) -> tuple[dict, str]:
         if handoff.state in self.answer_schemas:

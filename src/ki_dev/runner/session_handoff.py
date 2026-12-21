@@ -27,14 +27,14 @@ def _answer_examples(schema: dict) -> list[str]:
     return [
         json.dumps(
             {"event": event}
-            | dict.fromkeys(_required_for(schema, event), "…"),
+            | dict.fromkeys(required_for(schema, event), "…"),
             ensure_ascii=True,
         )
         for event in event_schema.get("enum", [])
     ]
 
 
-def _required_for(schema: dict, event: str) -> list[str]:
+def required_for(schema: dict, event: str) -> list[str]:
     """Felder, die ``allOf``/``if``/``then`` für ``event`` verlangen."""
     return [
         name

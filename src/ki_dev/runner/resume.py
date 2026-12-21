@@ -28,6 +28,7 @@ from ki_dev.runner.adapter_option import resolve as resolve_adapter
 from ki_dev.runner.beads_base import beads_drift, data_base
 from ki_dev.runner.call_schema import role_of
 from ki_dev.runner.container import agent_image
+from ki_dev.runner.halt_questions import ANSWERS, check_answers
 from ki_dev.runner.history import status_document
 from ki_dev.runner.limits import ROLE_DEFAULTS, resolve
 from ki_dev.runner.pre_turn import retry_blocker
@@ -373,6 +374,10 @@ def _prepare_answer(current, answer: str | None) -> bool:
     if role is None and schema is not None:
         validate_state_answer(
             answer, schema, flow, state, current.model
+        )
+        check_answers(
+            flow.state(state), current.data,
+            json.loads(answer).get(ANSWERS, []),
         )
     if status == "awaiting_input" or schema is not None:
         executors = current.turns.executors
