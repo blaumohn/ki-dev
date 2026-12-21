@@ -56,6 +56,19 @@ class SourceHaltError(ValueError):
     """Der Quellhalt kann nicht über resume fortgesetzt werden."""
 
 
+def check_source_halt(flow, record: dict, next_step_lines) -> None:
+    """Quellhalt mit seinen Folgeschritten abweisen."""
+    if (record["status"] == "awaiting_input"
+            and flow.state(record["state"]).kind == "source"):
+        lines = next_step_lines(
+            flow, record["state"], record["data"]["bead_id"]
+        )
+        raise SourceHaltError(
+            "Quellhalt: Bead ergänzen und einen neuen Lauf starten; "
+            "dieser Lauf endet ohne Integration.\n" + "\n".join(lines)
+        )
+
+
 # Profile liegen je Projekt unter .ki-dev/profiles/NAME.toml; ohne
 # --profile gilt NAME = default.
 PROFILE_DIR = Path(".ki-dev/profiles")
@@ -222,15 +235,7 @@ def resume_run(
     )
     old = _stored(store, record) if adapter else None
     overrides = resolve_adapter(adapter, old.roles) if old else {}
-    if (status == "awaiting_input"
-            and flow.state(record["state"]).kind == "source"):
-        lines = next_step_lines(
-            flow, record["state"], record["data"]["bead_id"]
-        )
-        raise SourceHaltError(
-            "Quellhalt: Bead ergänzen und einen neuen Lauf starten; "
-            "dieser Lauf endet ohne Integration.\n" + "\n".join(lines)
-        )
+    check_source_halt(flow, record, next_step_lines)
     retry = answer_retry(store, record, answer)
     if status == "finished":
         return status_document(store)

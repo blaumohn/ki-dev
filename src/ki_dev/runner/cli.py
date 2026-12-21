@@ -49,6 +49,7 @@ from ki_dev.ops.git.support import FinalizationFailure
 from ki_dev.run_paths import default_runs_dir
 from ki_dev.run_store import RunStore
 from ki_dev.runner.adapter_option import ADAPTER, apply, resolve
+from ki_dev.runner.answer_dialog import ask_answer
 from ki_dev.runner.container import start_container
 from ki_dev.runner.give_up import give_up
 from ki_dev.runner.history import run_history, status_document
@@ -76,6 +77,11 @@ from ki_dev.runner.resume import (
 from ki_dev.runner.start_manifest import start_manifest
 from ki_dev.runner.status_wait import WAIT, wait_until_released
 from ki_dev.runs_dirs import register
+from ki_dev.runtime_handover import (
+    RUNS_DIR,
+    RuntimeHandoverError,
+    hand_over,
+)
 
 RUNS = Annotated[Path | None, typer.Option("--runs-dir")]
 START_RUNS = Annotated[Path | None, typer.Option(
@@ -149,25 +155,40 @@ def commands(flow: Flow, path: Path) -> typer.Typer:
         runs_dir: RUNS = None,
     ) -> None:
         """Angehaltenen Lauf mit seinen wirksamen Grenzen fortsetzen."""
-        def continue_run(rejected):
-            preflight = preflight_request(
-                PreflightValues(
-                    preflight_args or [], preflight_skip or [],
-                ),
-                any(b.do == PREFLIGHT for b in flow.bindings.values()),
+        _execute(lambda rejected: _continue_run(
+            flow, ops, _resolved_store(run_id, runs_dir), rejected,
+            profile=profile, answer=answer, accept_beads=accept_beads,
+            reconcile_result=reconcile_result,
+            preflight=PreflightValues(
+                preflight_args or [], preflight_skip or [],
+            ),
+            adapter=adapter, abandon=abandon_interrupted,
+        ))
+
+    @app.command("answer")
+    def answer_run(
+        ctx: typer.Context, run_id: str, runs_dir: RUNS = None,
+    ) -> None:
+        """Halt im Terminal beantworten und den Lauf fortsetzen.
+
+        Fragt Ereignis, Pflichtfelder und Fragen ab; danach wie
+        resume --answer, in der Runtime-Version des Laufs."""
+        def reply(rejected):
+            store = _resolved_store(run_id, runs_dir)
+            answer = ask_answer(flow, store, next_step_lines)
+            options = (
+                [] if runs_dir is None else [RUNS_DIR, str(runs_dir)]
             )
-            return resume_run(
-                flow, RunStore(
-                    (runs_dir or default_runs_dir()).resolve(), run_id
-                ), profile, answer, accept_beads, reconcile_result,
-                build=partial(_runner, ops=ops, vet=False,
-                              rejected=rejected),
-                adapter=adapter, abandon=abandon_interrupted,
-                read_issue=read_issue, next_step_lines=next_step_lines,
-                extra=preflight.extra, skip=preflight.skip,
+            hand_over(
+                [ctx.obj, "resume", run_id, "--answer", answer,
+                 *options],
+                (run_id, runs_dir), os.environ, sys.prefix,
+            )
+            return _continue_run(
+                flow, ops, store, rejected, answer=answer
             )
 
-        _execute(continue_run)
+        _execute(reply)
 
     @app.command()
     def status(run_id: str, runs_dir: RUNS = None, wait: WAIT = None):
@@ -275,6 +296,33 @@ def start_run(
     return status_document(store)
 
 
+def _resolved_store(run_id: str, runs_dir: Path | None) -> RunStore:
+    return RunStore((runs_dir or default_runs_dir()).resolve(), run_id)
+
+
+def _continue_run(
+    flow: Flow, ops: PackageOps, store: RunStore,
+    rejected: InputRejections, *,
+    profile: str | None = None, answer: str | None = None,
+    accept_beads: str | None = None,
+    reconcile_result: Path | None = None,
+    preflight: PreflightValues | None = None,
+    adapter: list[str] | None = None, abandon: bool = False,
+) -> dict:
+    """Gemeinsame Fortsetzung von ``resume`` und ``answer``."""
+    request = preflight_request(
+        preflight or PreflightValues([], []),
+        any(b.do == PREFLIGHT for b in flow.bindings.values()),
+    )
+    return resume_run(
+        flow, store, profile, answer, accept_beads, reconcile_result,
+        build=partial(_runner, ops=ops, vet=False, rejected=rejected),
+        adapter=adapter, abandon=abandon,
+        read_issue=read_issue, next_step_lines=next_step_lines,
+        extra=request.extra, skip=request.skip,
+    )
+
+
 def _runner(
     flow: Flow, profile: Profile, store: RunStore, issue, **options,
 ) -> tuple[PackageRunner, Rendering]:
@@ -307,7 +355,7 @@ def _execute(action) -> None:
         _abort(f"Aufruf ungültig: {exc}")
     except PreflightConfigError as exc:
         _abort(f"Vorlauf-Konfiguration ungültig: {exc}")
-    except ERRORS as exc:
+    except (*ERRORS, RuntimeHandoverError) as exc:
         _abort(str(exc))
     Console().print_json(data=document)
     rejected.choose_exit()

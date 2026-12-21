@@ -131,7 +131,8 @@ def run_flow(args: list[str]) -> None:
     names = list(getattr(command, "commands", {}))
     if rest and rest[0] not in names and rest[0] not in _HELP_WORDS:
         rest = [names[0], *rest]
-    command.main(args=rest, prog_name=f"ki-dev -f {name}")
+    # obj: Ablauf wie aufgerufen; answer übergibt ihn unverändert.
+    command.main(args=rest, prog_name=f"ki-dev -f {name}", obj=name)
 
 
 def _resume_in_run_version(args: list[str], rest: list[str]) -> None:
