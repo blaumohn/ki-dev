@@ -9,6 +9,7 @@ from ki_dev.adapter.executors.session_transcript import (
 )
 from tests.claude_session_fixtures import (
     chain,
+    compacted_dialog,
     extract,
     human,
     problems_of,
@@ -95,6 +96,18 @@ def test_skipped_repeated_uuid_entry_does_not_count():
     rows.append(rows[1] | {"parentUuid": None})
     transcript = extract(rows)
     assert transcript.diagnostics["repeated_uuid_records_skipped"] == 1
+    assert transcript.diagnostics["model_metadata_missing"] == 1
+    assert transcript.model_usage == (
+        ModelUse("claude-test", "high", 1),
+    )
+
+
+def test_repeats_after_compaction_do_not_count():
+    # Zeile 9 wiederholt Zeile 4; ohne message.id zählte sie sonst ein
+    # zweites Mal als Zeile ohne Angabe.
+    rows = compacted_dialog()
+    del rows[3]["message"]["id"], rows[8]["message"]["id"]
+    transcript = extract(rows)
     assert transcript.diagnostics["model_metadata_missing"] == 1
     assert transcript.model_usage == (
         ModelUse("claude-test", "high", 1),

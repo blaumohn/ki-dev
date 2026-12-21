@@ -24,6 +24,7 @@ from ki_dev.adapter.executors.transcript import (
 from tests.claude_session_fixtures import (
     SESSION,
     chain,
+    compacted_dialog,
     dialog,
     extract,
     human,
@@ -188,6 +189,19 @@ def test_repeat_with_other_text_is_a_duplicate_uuid_error():
     text = problems_of(rows + [repeat])
     assert "Zeile 5" in text and "doppelte uuid" in text
     assert SECRET not in text
+
+
+def test_repeats_with_slug_after_compaction_are_skipped():
+    transcript = extract(compacted_dialog())
+    plain = extract(dialog(2))
+    assert _dialog_texts(transcript) == _dialog_texts(plain)
+    assert transcript.diagnostics["repeated_uuid_records_skipped"] == 3
+
+
+def test_repeat_with_slug_and_other_text_is_a_duplicate_uuid_error():
+    rows = compacted_dialog()
+    rows[8]["message"]["content"][0]["text"] = SECRET
+    assert problems_of(rows) == "Zeile 9: doppelte uuid"
 
 
 def test_session_without_repeat_has_no_repeat_counter():

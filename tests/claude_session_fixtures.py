@@ -1,5 +1,6 @@
 """Kleine synthetische Claude-Sitzungen (keine echten Inhalte)."""
 
+import copy
 import itertools
 import json
 from pathlib import Path
@@ -158,6 +159,21 @@ def dialog(pairs=2):
     for index in range(pairs):
         entries += [human(f"Frage {index}"), reply(f"Antwort {index}")]
     return chain(entries)
+
+
+def compacted_dialog():
+    """Verdichtete Sitzung: Claude schreibt nach Grenze (Zeile 5) und
+    Zusammenfassung (Zeile 6) die Zeilen 2 bis 4 erneut, mit neuem
+    ``parentUuid`` und zusätzlichem ``slug`` (Zeilen 7 bis 9)."""
+    boundary = {"type": "system", "subtype": "compact_boundary"}
+    before = [human("Frage 0"), reply("Antwort 0")]
+    before += [human("Frage 1"), reply("Antwort 1")]
+    rows = chain([*before, boundary, compact_summary()])
+    rows[4]["parentUuid"] = None
+    repeats = copy.deepcopy(rows[1:4])
+    for row in repeats:
+        row |= {"parentUuid": rows[5]["uuid"], "slug": "kleiner-test"}
+    return rows + repeats
 
 
 def jsonl(rows):

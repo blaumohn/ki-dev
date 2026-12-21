@@ -15,10 +15,10 @@ sind gueltig und werden gezaehlt. Unbekannte Herkunft, ungueltiges JSON
 und leere Transkripte sind Fehler. Claude kennt keine Quellordinals;
 ``ordinal`` bleibt ``None``. Keine Rekonstruktion von Resume-/Fork-
 Zweigen. Ein erneut geschriebener Eintrag mit schon gesehener ``uuid``
-wird ausgelassen und gezaehlt, wenn er nur in ``parentUuid`` und
-``message.usage`` vom ersten abweicht; jede andere Abweichung ist ein
-Fehler. Diagnosen nennen nur Zeile, Feldpfad, Regel, bekannte
-Kennzeichen und Zaehler -- nie Gespraechsinhalte.
+wird ausgelassen und gezaehlt, wenn er nur in ``parentUuid``,
+``message.usage`` und ``slug`` vom ersten abweicht; jede andere
+Abweichung ist ein Fehler. Diagnosen nennen nur Zeile, Feldpfad,
+Regel, bekannte Kennzeichen und Zaehler -- nie Gespraechsinhalte.
 """
 
 from __future__ import annotations
@@ -270,11 +270,18 @@ def _check_lineage(
 
 
 def _repeat_key(entry: dict) -> str:
-    """Hash des Eintrags ohne ``parentUuid`` und ``message.usage``.
+    """Hash ohne ``parentUuid``, ``slug`` und ``message.usage``.
 
+    Nach einer Verdichtung schreibt die Claude CLI die letzten
+    Eintraege erneut, mit neuem ``parentUuid`` und zusaetzlichem
+    ``slug``; beide gehoeren nicht zum Inhalt der Nachricht.
     Der Eintrag bleibt unveraendert; gespeichert wird nur der Hash.
     """
-    rest = {k: v for k, v in entry.items() if k != "parentUuid"}
+    rest = {
+        k: v
+        for k, v in entry.items()
+        if k not in {"parentUuid", "slug"}
+    }
     message = rest.get("message")
     if isinstance(message, dict):
         rest["message"] = {
