@@ -109,14 +109,17 @@ TASK_NOTIFICATION = Draft202012Validator(
 # Zusammenfassung nach einer Kontextverdichtung: Claude schreibt sie als
 # user-Zeile mit beiden Kennzeichen. Ab Claude-CLI 2.1.331 beschreibt
 # turnOrigin den Zug der Verdichtung und belegt keine menschliche
-# Herkunft der Zeile.
+# Herkunft der Zeile: human (Eingabe), task_notification
+# (Aufgabenmeldung) oder peer (Nachricht einer anderen Sitzung).
 COMPACT_SUMMARY = Draft202012Validator(
     {
         "required": ["isCompactSummary", "isVisibleInTranscriptOnly"],
         "properties": {
             "isCompactSummary": {"const": True},
             "isVisibleInTranscriptOnly": {"const": True},
-            "turnOrigin": {"enum": ["human", "task_notification"]},
+            "turnOrigin": {
+                "enum": ["human", "task_notification", "peer"]
+            },
             "message": {"properties": {"content": {"type": "string"}}},
         },
         "not": {

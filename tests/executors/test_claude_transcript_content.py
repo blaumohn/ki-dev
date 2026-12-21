@@ -124,7 +124,8 @@ def test_notification_with_foreign_turn_origin_is_an_error(turn_origin):
 
 @pytest.mark.parametrize(
     "override",
-    [{}, {"turnOrigin": "human"}, {"turnOrigin": "task_notification"}],
+    [{}, {"turnOrigin": "human"}, {"turnOrigin": "peer"}]
+    + [{"turnOrigin": "task_notification"}],
 )
 def test_compact_summary_is_excluded_and_counted(override):
     rows = chain(
@@ -167,6 +168,15 @@ def test_compact_summary_needs_both_marks_and_no_origin(drop, override):
         del entry[key]
     text = problems_of(chain([human(), reply(), entry, reply()]))
     assert "Zeile 3" in text
+    assert SECRET not in text
+
+
+def test_peer_turn_without_summary_marks_is_an_error():
+    entry = compact_summary(SECRET) | {"turnOrigin": "peer"}
+    del entry["isCompactSummary"], entry["isVisibleInTranscriptOnly"]
+    text = problems_of(chain([human(), entry, reply()]))
+    assert "Zeile 2" in text
+    assert "ohne belegte menschliche Herkunft" in text
     assert SECRET not in text
 
 

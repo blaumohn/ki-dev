@@ -273,6 +273,16 @@ def test_read_session_transcript_reads_the_configured_dir(sessions_env):
     assert len(transcript.messages) == 2
 
 
+def test_session_file_compacted_in_a_peer_turn_is_read(sessions_env):
+    rows = compacted_dialog()
+    rows[5]["turnOrigin"] = "peer"
+    write_session(sessions_env, SESSION, rows)
+    transcript = read_session_transcript("claude", SESSION)
+    plain = extract(dialog(2))
+    assert _dialog_texts(transcript) == _dialog_texts(plain)
+    assert transcript.diagnostics["compact_summaries_excluded"] == 1
+
+
 def test_default_dir_is_home_claude_projects(tmp_path, monkeypatch):
     monkeypatch.delenv("KI_DEV_CLAUDE_SESSIONS_DIR", raising=False)
     monkeypatch.setenv("HOME", str(tmp_path))
