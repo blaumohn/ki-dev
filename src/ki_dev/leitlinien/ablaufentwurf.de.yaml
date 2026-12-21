@@ -16,7 +16,7 @@ roles:
   graph.review: *leer
   graph.again: *leer
   materialize.write: &schreiben
-    sections: [anforderungen, paketbau]
+    sections: [anforderungen, paketbau, pakettests]
   materialize.review: &pruefen
     sections: [anforderungen, paketbau, pruefungen]
   materialize.again: *schreiben
@@ -55,6 +55,13 @@ sections:
         beim Start übergeben.
       - Wiederkehrende Topologie steht einmal als Muster (`pattern`),
         jede Phase liefert nur Parameter.
+  - id: pakettests
+    text: |-
+      ## Tests von Ablauf-Paketen
+
+      Tests, die `start --runs-dir` aufrufen, setzen `XDG_DATA_HOME` auf
+      `tmp_path`; sonst landet ihr Laufordner in der echten Liste
+      `DATA/runs-dirs`.
   - id: pruefungen
     text: |-
       ## Prüffragen

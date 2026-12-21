@@ -76,12 +76,13 @@ from ki_dev.runner.resume import (
 )
 from ki_dev.runner.start_manifest import start_manifest
 from ki_dev.runner.status_wait import WAIT, wait_until_released
-from ki_dev.runs_dirs import register
+from ki_dev.runs_dirs import register_start
 from ki_dev.runtime_handover import (
     RUNS_DIR,
     RuntimeHandoverError,
     hand_over,
 )
+from ki_dev.runtime_version import recorded_runtime
 
 RUNS = Annotated[Path | None, typer.Option("--runs-dir")]
 START_RUNS = Annotated[Path | None, typer.Option(
@@ -113,12 +114,9 @@ def commands(flow: Flow, path: Path) -> typer.Typer:
     ) -> None:
         """Neuen Lauf für BEAD starten."""
         def begin(rejected):
-            if runs_dir is not None:
-                register(os.environ, runs_dir)
             return start_run(
-                flow, ops, bead_id, profile, run_id,
-                runs_dir or default_runs_dir(), adapter=adapter,
-                rejected=rejected,
+                flow, ops, bead_id, profile, run_id, runs_dir,
+                adapter=adapter, rejected=rejected,
             )
 
         _execute(begin)
@@ -231,13 +229,17 @@ def commands(flow: Flow, path: Path) -> typer.Typer:
 
 def start_run(
     flow: Flow, ops: PackageOps, bead_id: str, profile_name: str,
-    run_id: str | None, runs_dir: Path,
+    run_id: str | None, runs_dir: Path | None,
     *, adapter: list[str] | None = None,
     rejected: InputRejections | None = None,
 ) -> dict:
-    """Profil prüfen und den Paket-Ausführer vollständig verbinden."""
+    """Profil prüfen und den Paket-Ausführer vollständig verbinden.
+
+    ``runs_dir`` ``None``: Standardordner ohne Eintrag in die Liste.
+    """
     profile = load_profile(profile_path(profile_name))
     manifest = start_manifest(profile, sys.prefix)
+    runs_dir = _registered_runs_dir(runs_dir, manifest)
     validate_params(profile.params, flow.bindings)
     overrides = resolve(adapter or [], profile.roles)
     roles = {
@@ -294,6 +296,18 @@ def start_run(
             data, limits=limits(profile), manifest_extra=manifest,
         )
     return status_document(store)
+
+
+def _registered_runs_dir(runs_dir: Path | None, manifest: dict) -> Path:
+    """Laufordner; ein angegebener steht danach in der Liste."""
+    if runs_dir is None:
+        return default_runs_dir()
+    notice = register_start(
+        os.environ, runs_dir, recorded_runtime(manifest)
+    )
+    if notice is not None:
+        Console(stderr=True).print(Text(notice), soft_wrap=True)
+    return runs_dir
 
 
 def _resolved_store(run_id: str, runs_dir: Path | None) -> RunStore:

@@ -15,6 +15,9 @@ Status außer ``finished`` hat. Läufe liegen unter ``runs_root()``
 (``RUN`` direkt). Die ganze Bereinigung hält die Umschaltsperre
 ``DATA/versions.lock``; sie läuft nie gleichzeitig mit ``activate``.
 
+Läufe ohne Runtime-Version können in der Liste fehlen (``start`` trägt
+sie bei nicht schreibbarer Liste nicht ein); sie halten keine Version.
+
 Aussetzfall: Fehlt ``DATA/runs-dirs``, löscht die Bereinigung nichts
 und meldet, dass die vorhandenen Laufordner einzutragen sind. Jeder
 Lesefehler (ps, Manifest, Datensatz, Marker, Liste) bricht vor dem

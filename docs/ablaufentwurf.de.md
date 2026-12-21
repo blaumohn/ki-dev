@@ -31,6 +31,12 @@ Quellen nennen Abschnitte von ki-dev; „Folgerung“ markiert Abgeleitetes.
 - Wiederkehrende Topologie steht einmal als Muster (`pattern`),
   jede Phase liefert nur Parameter.
 
+## Tests von Ablauf-Paketen
+
+Tests, die `start --runs-dir` aufrufen, setzen `XDG_DATA_HOME` auf
+`tmp_path`; sonst landet ihr Laufordner in der echten Liste
+`DATA/runs-dirs`.
+
 ## Prüffragen
 
 - Wächst eine Übergabe mit Läufen oder Daten?

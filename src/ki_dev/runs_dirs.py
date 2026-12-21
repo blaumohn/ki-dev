@@ -9,6 +9,12 @@ absoluter Pfad, von Hand ergänzbar. Leerzeilen und Doppel stören
 nicht. Eine leere Datei heißt: keine weiteren Laufordner. Eine
 fehlende Datei heißt: Die Liste ist noch nicht eingerichtet; die
 Bereinigung setzt dann aus und verlangt den Handschritt.
+
+Startregel (``register_start``): Ist die Liste nicht schreibbar, bricht
+ein Start mit Runtime-Version ab, weil die Bereinigung sonst seine
+Version löschen könnte. Ein Lauf ohne Version hält nie eine Version;
+nur er startet mit einem Hinweis ohne Eintrag. Jeder andere Fehler
+bleibt auch ohne Version ein Fehler.
 """
 
 from __future__ import annotations
@@ -25,6 +31,10 @@ RUNS_DIRS = "runs-dirs"
 
 class RunsDirsError(ValueError):
     """Liste nicht lesbar, nicht schreibbar oder ungültig."""
+
+
+class RunsDirsUnwritableError(RunsDirsError):
+    """Liste nicht schreibbar (Ordner oder Datei)."""
 
 
 def parse_runs_dirs(raw: bytes, name: str) -> list[Path]:
@@ -88,8 +98,32 @@ def register(environ: Mapping[str, str], runs_dir: Path) -> Path:
                 handle.flush()
                 os.fsync(handle.fileno())
     except OSError as exc:
-        raise RunsDirsError(f"{path}: nicht schreibbar") from exc
+        raise RunsDirsUnwritableError(
+            f"{path}: nicht schreibbar"
+        ) from exc
     return path
+
+
+def register_start(
+    environ: Mapping[str, str], runs_dir: Path, version_id: str | None
+) -> str | None:
+    """``runs_dir`` beim Start eintragen; Hinweis oder ``None``.
+
+    Nur eine nicht schreibbare Liste bei einem Lauf ohne Runtime-Version
+    (``version_id`` ``None``) wird zum Hinweis: Sein fehlender Eintrag
+    lässt die Bereinigung keine Version löschen, die er braucht. Mit
+    Version und bei jedem anderen Fehler bleibt ``RunsDirsError``.
+    """
+    try:
+        register(environ, runs_dir)
+    except RunsDirsUnwritableError as exc:
+        if version_id is not None:
+            raise
+        return (
+            f"Hinweis: {exc}; Laufordner nicht eingetragen "
+            "(Lauf ohne Runtime-Version)"
+        )
+    return None
 
 
 def _line(raw: bytes, entry: Path) -> bytes:

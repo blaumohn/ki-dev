@@ -116,6 +116,8 @@ def test_package_repo_gets_requirements_and_review_questions(
         expected = ["anforderungen", "paketbau"]
         if key.endswith(".review"):
             expected.append("pruefungen")
+        else:
+            expected.append("pakettests")
         assert _shipped_ids(sections) == expected, key
 
 
@@ -224,7 +226,7 @@ def test_shipped_flow_applies_bead_choice_from_shipped(
         GuidelineLevel("x-1", {SHIPPED: ((), ("anforderungen",))}),
     ))
     sections = guideline_choice(flow, issue)(turn, issue)
-    assert _shipped_ids(sections) == ["paketbau"]
+    assert _shipped_ids(sections) == ["paketbau", "pakettests"]
 
 
 def test_shipped_flow_turn_without_entry_fails(

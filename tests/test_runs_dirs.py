@@ -9,9 +9,11 @@ import pytest
 from ki_dev.runs_dirs import (
     RUNS_DIRS,
     RunsDirsError,
+    RunsDirsUnwritableError,
     parse_runs_dirs,
     read_runs_dirs,
     register,
+    register_start,
 )
 
 
@@ -134,6 +136,41 @@ def test_register_not_writable_names_list(tmp_path, broken):
 def test_register_without_data_dir_raises(tmp_path, environ, message):
     with pytest.raises(RunsDirsError, match=message):
         register(environ, tmp_path / "runs")
+
+
+def test_register_start_with_version_raises_unwritable(tmp_path):
+    (_data(tmp_path) / RUNS_DIRS).mkdir(parents=True)
+    with pytest.raises(RunsDirsUnwritableError):
+        register_start(_environ(tmp_path), tmp_path / "runs", "v1")
+
+
+def test_register_start_without_version_returns_notice(tmp_path):
+    (_data(tmp_path) / RUNS_DIRS).mkdir(parents=True)
+    notice = register_start(_environ(tmp_path), tmp_path / "runs", None)
+    assert notice == (
+        f"Hinweis: {_data(tmp_path) / RUNS_DIRS}: nicht schreibbar; "
+        "Laufordner nicht eingetragen (Lauf ohne Runtime-Version)"
+    )
+
+
+def test_register_start_writable_registers_without_notice(tmp_path):
+    runs = tmp_path / "runs"
+    assert register_start(_environ(tmp_path), runs, None) is None
+    assert read_runs_dirs(_data(tmp_path)) == [runs]
+
+
+def test_register_start_invalid_list_without_version_raises(tmp_path):
+    data = _data(tmp_path)
+    data.mkdir()
+    (data / RUNS_DIRS).write_bytes(b"relativ\n")
+    with pytest.raises(RunsDirsError, match="kein absoluter") as caught:
+        register_start(_environ(tmp_path), tmp_path / "runs", None)
+    assert not isinstance(caught.value, RunsDirsUnwritableError)
+
+
+def test_register_start_without_data_dir_raises(tmp_path):
+    with pytest.raises(RunsDirsError, match="HOME fehlt"):
+        register_start({}, tmp_path / "runs", None)
 
 
 _REGISTER = """
