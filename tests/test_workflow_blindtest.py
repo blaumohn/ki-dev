@@ -270,6 +270,7 @@ class _RecordingAgent:
     """Hält jede Anfrage im Speicher und antwortet der Reihe nach."""
 
     locks_subagents = False
+    answer_schema_cached = False
 
     def __init__(self, answers):
         self.requests = []

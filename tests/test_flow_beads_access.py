@@ -293,6 +293,8 @@ def test_dispatch_passes_mount_to_actual_container_command(
         )
 
     class UnmeteredExecutor:
+        answer_schema_cached = False
+
         def send_turn(self, request):
             return build_executor(
                 transport,

@@ -1,9 +1,10 @@
 """Antwortschema, das beim Aufruf eines Zustands verschickt wird.
 
-Zustände derselben Rolle in derselben Phase setzen eine Sitzung fort.
-Die CLI baut aus dem Schema ein Werkzeug; ändert sich dessen Text,
-verfällt der Cache der Sitzung. Deshalb erhalten diese Zustände ein
-gemeinsames Schema. Die Antworten prüfen die Ops weiter je Zustand.
+Zustände derselben Rolle setzen eine Sitzung fort, auch über Phasen
+hinweg. Baut die CLI aus dem Schema ein Werkzeug, verfällt der Cache
+der Sitzung, sobald sich dessen Text ändert. Deshalb erhalten diese
+Zustände ein gemeinsames Schema. Die Antworten prüfen die Ops weiter
+je Zustand.
 """
 
 from __future__ import annotations
@@ -13,23 +14,31 @@ from copy import deepcopy
 
 from ki_dev.flow.binding import EVENT
 from ki_dev.flow.model import Flow
+from ki_dev.runner.schema_join import joinable, joined
 
 
 def call_schema(
     flow: Flow,
     output_schemas: Mapping[str, Mapping[str, object]],
     state: str,
+    *,
+    join_fields: bool = False,
 ) -> Mapping[str, object] | None:
     """Schema für den Aufruf in ``state`` (``None``: keines). Ohne
-    Partner in der Gruppe oder bei unvereinbaren Schemata ist es das
-    eigene Schema des Zustands."""
-    group = _group(flow, output_schemas, state)
-    if len(group) < 2:
-        return output_schemas.get(state)
-    schemas = [output_schemas[member] for member in group]
-    if not _compatible(schemas):
-        return output_schemas.get(state)
-    return _merged(schemas)
+    Partner ist es das eigene Schema des Zustands. ``join_fields``
+    verbindet auch verschiedene Antwortfelder; lässt ein Mitglied der
+    Gruppe das nicht zu, gilt die Regel ohne ``join_fields``."""
+    own = output_schemas.get(state)
+    group = [
+        output_schemas[member]
+        for member in _group(flow, output_schemas, state)
+    ]
+    if join_fields and len(group) > 1 and joinable(group):
+        return joined(group)
+    partners = [
+        schema for schema in group if _compatible([own, schema])
+    ]
+    return _merged(partners) if len(partners) > 1 else own
 
 
 def role_of(flow: Flow, state: str) -> str | None:
@@ -41,37 +50,43 @@ def role_of(flow: Flow, state: str) -> str | None:
     return None
 
 
+def starts_fresh(flow: Flow, state: str) -> bool:
+    """Die Übergabe in ``state`` hat je Aufruf eine eigene Sitzung."""
+    return any(
+        operation.turn is not None and operation.session == "fresh"
+        for operation in flow.state(state).operations
+    )
+
+
 def _group(
     flow: Flow,
     output_schemas: Mapping[str, Mapping[str, object]],
     state: str,
 ) -> list[str]:
-    """Zustände mit Schema, die Rolle und Phase mit ``state`` teilen,
-    in der Reihenfolge des Ablaufs; leer, wenn ``state`` zu keiner
-    Gruppe gehören kann."""
-    key = _group_key(flow, state)
-    if key is None or state not in output_schemas:
+    """Zustände mit Schema, die die Sitzung der Rolle mit ``state``
+    teilen, in der Reihenfolge des Ablaufs; leer, wenn ``state`` zu
+    keiner Gruppe gehören kann."""
+    if state not in output_schemas:
+        return []
+    role = _session_role(flow, state)
+    if role is None:
         return []
     return [
         member
         for member in flow.states
-        if member in output_schemas and _group_key(flow, member) == key
+        if member in output_schemas
+        and _session_role(flow, member) == role
     ]
 
 
-def _group_key(flow: Flow, state: str) -> tuple[str, str] | None:
-    role = role_of(flow, state)
-    phase = state.partition(".")[0]
-    if role is None or phase not in flow.phases:
-        return None
-    return role, phase
+def _session_role(flow: Flow, state: str) -> str | None:
+    """Rolle, deren Sitzung ``state`` fortsetzt."""
+    return None if starts_fresh(flow, state) else role_of(flow, state)
 
 
 def _compatible(schemas: list[Mapping[str, object]]) -> bool:
     """Alle nennen ihre Ereignisse und unterscheiden sich sonst nur in
-    den Werten von ``maxLength``. Andere Antwortfelder ließen sich nur
-    mit ``allOf``/``anyOf`` auf oberster Ebene verbinden, das die CLIs
-    ablehnen."""
+    den Werten von ``maxLength``."""
     if any(_events(schema) is None for schema in schemas):
         return False
     first, *others = map(_shared_part, schemas)

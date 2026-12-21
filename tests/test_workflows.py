@@ -96,6 +96,7 @@ def test_series_glob_excludes_published_results(capsys, series):
 
 class _SeriesAgent:
     locks_subagents = False
+    answer_schema_cached = False
 
     def __init__(self):
         self.requests = []

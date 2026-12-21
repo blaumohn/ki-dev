@@ -129,6 +129,7 @@ class Scripted:
     legt Sitzungen an und merkt sich die übergebene Sitzungs-ID."""
 
     name = "fake"
+    answer_schema_cached = False
 
     def __init__(self, role, script, calls):
         self.role = role

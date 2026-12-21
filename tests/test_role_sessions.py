@@ -33,6 +33,7 @@ class Executor:
     """Antwortet mit festen Ergebnissen und merkt sich die Anfragen."""
 
     name = "fake"
+    answer_schema_cached = False
 
     def __init__(self, *results: TurnResult) -> None:
         self.results = list(results)

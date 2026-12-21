@@ -11,6 +11,7 @@ Fehlt die Antwort noch (Bote), hält der Lauf
 
 from __future__ import annotations
 
+import json
 import uuid
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field, replace
@@ -36,7 +37,11 @@ from ki_dev.run_store import RunStore, RunStoreError
 from ki_dev.runner.beads import BeadsMount
 from ki_dev.runner.beads_base import BeadsBase
 from ki_dev.runner.call_ledger import CallLedger
-from ki_dev.runner.call_schema import call_schema, role_of
+from ki_dev.runner.call_schema import (
+    call_schema,
+    role_of,
+    starts_fresh,
+)
 from ki_dev.runner.call_sessions import (
     CallSessions,
     note_answer,
@@ -159,7 +164,10 @@ class Dispatch:
             if handoff.operation is None:
                 raise RunStoreError("Übergabe ohne Operationskennung")
             renewed = starts_renewal(executor, self._placement(handoff))
-            prompt = self._prompt(replace(handoff, renewed=renewed))
+            schema, own_schema_note = self._schema(handoff, executor)
+            prompt = self._prompt(
+                replace(handoff, renewed=renewed), own_schema_note
+            )
             self.store.write_turn_handoff(
                 handoff.operation,
                 role_of(self.flow, handoff.state), prompt,
@@ -168,9 +176,7 @@ class Dispatch:
                 self.beads_base.turn_started(self.flow, handoff)
             request = TurnPrompt(
                 handoff.attempt, prompt, self.workdir, self.env,
-                output_schema=call_schema(
-                    self.flow, self.output_schemas, handoff.state
-                ),
+                output_schema=schema,
                 process=self._process(handoff),
                 access=self._access(handoff),
             )
@@ -227,8 +233,33 @@ class Dispatch:
             "adapter": executor.spec.name,
         }
 
-    def _prompt(self, handoff: Handoff) -> str:
+    def _schema(
+        self, handoff: Handoff, executor: TurnExecutor
+    ) -> tuple[Mapping[str, object] | None, str]:
+        """Verschicktes Schema und der Absatz mit dem eigenen des
+        Zustands, falls ein gemeinsames davon abweicht (sonst leer)."""
+        cached = (
+            isinstance(executor, AgentSession)
+            and executor.answer_schema_cached
+        )
+        sent = call_schema(
+            self.flow, self.output_schemas, handoff.state,
+            join_fields=cached,
+        )
+        own = self.output_schemas.get(handoff.state)
+        if not cached or sent == own:
+            return sent, ""
+        text = json.dumps(
+            own, ensure_ascii=False, separators=(",", ":")
+        )
+        return sent, (
+            f"Für diese Antwort gilt nur dieses Schema:\n{text}\n"
+        )
+
+    def _prompt(self, handoff: Handoff, own_schema_note: str) -> str:
         prompt = self.render(handoff)
+        if own_schema_note:
+            prompt = f"{prompt.rstrip()}\n\n{own_schema_note}"
         # Jede offene Operation beginnt mit "hold"; frühere Turns
         # dürfen ihre Fehlermeldung nicht an diesen Turn weitergeben.
         for row in reversed(self.store.load_events()):
@@ -290,10 +321,7 @@ class Dispatch:
     def _placement(self, handoff: Handoff) -> tuple[str, str] | None:
         """Sitzung neben der Rollensitzung, auch für Wiederholungen."""
         role = role_of(self.flow, handoff.state)
-        fresh = any(
-            op.turn is not None and op.session == "fresh"
-            for op in self.flow.state(handoff.state).operations
-        )
+        fresh = starts_fresh(self.flow, handoff.state)
         return placement(
             handoff.renewals.get(str(role)), handoff.operation, fresh
         )

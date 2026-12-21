@@ -1,9 +1,10 @@
-"""Gemeinsames Antwortschema für Schreiben und Korrektur."""
+"""Gemeinsames Antwortschema der Zustände einer Sitzung."""
 
 import json
 from copy import deepcopy
 
 import pytest
+from jsonschema import Draft202012Validator
 
 from ki_dev.adapter.executors import (
     ClaudeCliAdapter,
@@ -11,18 +12,31 @@ from ki_dev.adapter.executors import (
     TurnResult,
     TurnStatus,
 )
-from ki_dev.flow.model import load_flow, parse_flow, read_raw
+from ki_dev.flow.model import (
+    load_flow,
+    load_flow_file,
+    parse_flow,
+    read_raw,
+)
 from ki_dev.flow.review_flow import ReviewFlow
 from ki_dev.flow_ops.review.answers import ReviewOps
 from ki_dev.flow_ops.review.cli_form import strict_violations
 from ki_dev.handoff.package import load_package_ops
 from ki_dev.runner import cli
 from ki_dev.runner.call_schema import call_schema
+from ki_dev.runner.limits import RUN_DEFAULTS
 from tests.agent_session_factory import agent_session
 from tests.executor_specs import LOCAL
 from tests.executors.conftest import FakeRunner
 from tests.executors.usage_fakes import claude_result_event
 from tests.handoff_fixtures import bd as bd
+from tests.test_flow_package_external import (
+    external_package as external_package,
+)
+from tests.test_flow_package_external import (
+    payload_package as payload_package,
+)
+from tests.test_flow_package_external import run_payload
 from tests.test_implement_blocked import make_run
 from tests.test_runner_cli_package import invoke, profile
 from tests.test_runner_cli_package import project as project
@@ -244,3 +258,142 @@ def test_joint_event_stays_protocol_error(tmp_path, event):
     assert {key: result["data"][key] for key in counters} == counters
     assert len(worker.prompts) == 1
     assert reviewer.prompts == checked == []
+
+
+STATES = ("read", "check")
+LETTER = {"event": "answered", "summary": "Drei Funde", "count": 3}
+REVISION = {"event": "accepted", "count": "drei", "note": "gekürzt"}
+NOTE = "Für diese Antwort gilt nur dieses Schema:"
+
+SECOND_STATE = '''\
+[[state]]
+id = "check"
+kind = "work"
+operation = [{ do = "turn", template = "read", role = "reader" }]
+
+[state.answer_schema]
+required = ["count", "note"]
+
+[state.answer_schema.properties]
+count = { type = "string", minLength = 1 }
+note = { type = "string", maxLength = 40 }
+
+[[state]]
+id = "save"
+'''
+
+
+@pytest.fixture
+def two_states(payload_package):
+    """Paketablauf ohne Phasen: ``reader`` antwortet in ``read`` und
+    danach in ``check`` mit anderen Feldern."""
+    text = payload_package.read_text("utf-8")
+    for old, new in (
+        ('"answered", "saved"', '"answered", "accepted", "saved"'),
+        ('input = ["summary", "count"]', 'input = ["summary", "note"]'),
+        ('[[state]]\nid = "save"\n', SECOND_STATE),
+        (
+            'event = "answered"\ntarget = "save"\n',
+            'event = "answered"\ntarget = "check"\n\n'
+            '[[transition]]\nsource = "check"\n'
+            'event = "accepted"\ntarget = "save"\n',
+        ),
+    ):
+        assert text.count(old) == 1, old
+        text = text.replace(old, new)
+    payload_package.write_text(text, "utf-8")
+    return payload_package
+
+
+def run_claude(
+    tmp_path, capsys, monkeypatch, answers, *, cached=True
+):
+    """Lauf mit echtem Claude-Adapter und gefälschter CLI: Ergebnis,
+    argv und Übergabetext je Modellaufruf."""
+    scripted = ScriptedClaude(tmp_path, answers)
+    adapter = ClaudeCliAdapter(
+        runner=scripted, quota_dir=tmp_path / "quota", environ={}
+    )
+    adapter.answer_schema_cached = cached
+    agent = agent_session(
+        adapter, None, "model", Effort.LOW, spec=LOCAL
+    )
+    monkeypatch.setattr(
+        cli, "executors", lambda *_a, **_k: {"reader": agent}
+    )
+    result, _ = run_payload(tmp_path, capsys, [])
+    prompts = [
+        stdin for argv, stdin, _ in scripted.calls
+        if "--json-schema" in argv
+    ]
+    return result, scripted.turns, prompts
+
+
+def test_claude_keeps_schema_and_session_across_states(
+    two_states, tmp_path, capsys, monkeypatch
+):
+    result, turns, prompts = run_claude(
+        tmp_path, capsys, monkeypatch, [LETTER, REVISION]
+    )
+    assert result["status"] == "finished", result
+    first, second = turns
+    sent = _after(first, "--json-schema")
+    assert _after(second, "--json-schema") == sent
+    assert _after(second, "--resume") == _after(first, "--session-id")
+    joint = json.loads(sent)
+    assert set(joint["properties"]) == {
+        "event", "summary", "count", "note",
+    }
+    assert joint["properties"]["event"]["enum"] == [
+        "accepted", "answered",
+    ]
+    flow = load_flow_file(two_states)
+    schemas = load_package_ops(flow).output_schemas
+    assert len(prompts) == 2
+    for state, prompt in zip(STATES, prompts, strict=True):
+        _, own = prompt.split(f"\n\n{NOTE}\n")
+        assert json.loads(own) == schemas[state]
+
+
+def test_answer_for_another_state_is_a_protocol_error(
+    two_states, tmp_path, capsys, monkeypatch
+):
+    foreign = {**LETTER, "event": "accepted"}
+    limit = RUN_DEFAULTS["protocol_attempts"]
+    result, turns, prompts = run_claude(
+        tmp_path, capsys, monkeypatch,
+        [LETTER, *[foreign] * limit],
+    )
+    assert result["status"] == "stopped"
+    assert result["state"] == "check"
+    assert f"Protokollfehler ({limit}/{limit})" in result["reason"]
+    assert len(turns) == limit + 1
+    joint = json.loads(_after(turns[-1], "--json-schema"))
+    assert Draft202012Validator(joint).is_valid(foreign)
+    retry = prompts[2]
+    assert retry.index(NOTE) < retry.index("Protokollfehler: ")
+
+
+def test_claude_handoff_is_unchanged_with_the_own_schema(
+    payload_package, tmp_path, capsys, monkeypatch
+):
+    result, _, prompts = run_claude(
+        tmp_path, capsys, monkeypatch, [LETTER]
+    )
+    assert result["status"] == "finished", result
+    assert prompts == ["Lies: x-1 - Auftrag\n"]
+
+
+def test_executor_without_schema_cache_gets_each_own_schema(
+    two_states, tmp_path, capsys, monkeypatch
+):
+    result, turns, prompts = run_claude(
+        tmp_path, capsys, monkeypatch, [LETTER, REVISION], cached=False
+    )
+    assert result["status"] == "finished", result
+    flow = load_flow_file(two_states)
+    schemas = load_package_ops(flow).output_schemas
+    assert [
+        json.loads(_after(argv, "--json-schema")) for argv in turns
+    ] == [schemas[state] for state in STATES]
+    assert prompts == ["Lies: x-1 - Auftrag\n"] * 2

@@ -54,6 +54,7 @@ class SessionTransport:
     """Transport für den ersten Aufruf einer neuen AgentSession."""
 
     name = "claude-cli"
+    answer_schema_cached = False
 
     def __init__(self, event, session_id):
         self.event = event

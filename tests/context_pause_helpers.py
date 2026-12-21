@@ -42,6 +42,7 @@ class Transport:
 
     name = "claude-cli"
     locks_subagents = False
+    answer_schema_cached = False
 
     def __init__(self, role, *events):
         self.role, self.events = role, list(events)

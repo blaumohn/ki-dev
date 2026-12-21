@@ -48,6 +48,7 @@ class Sessions:
     Grenze meldet."""
 
     name = "claude-cli"
+    answer_schema_cached = False
 
     def __init__(self):
         self.requests = []

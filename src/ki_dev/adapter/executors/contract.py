@@ -301,11 +301,14 @@ class TurnResult:
 @runtime_checkable
 class Executor(Protocol):
     """Oeffentlicher Turn-Vertrag, den beide Adapter erfuellen;
-    ``capabilities`` nennt die Messungen, die der Transport umsetzt."""
+    ``capabilities`` nennt die Messungen, die der Transport umsetzt,
+    ``answer_schema_cached``, ob das Antwortschema vor dem Gespräch
+    steht und damit zum Cache der Sitzung gehört."""
 
     name: str
     capabilities: frozenset[Measure]
     locks_subagents: bool
+    answer_schema_cached: bool
 
     def send_turn(self, request: TurnRequest) -> TurnResult: ...
 

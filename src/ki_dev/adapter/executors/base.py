@@ -69,6 +69,9 @@ class CliAdapter(ABC):
     # Sperrt der Transport Unter-Agenten? Dieselbe Eigenschaft steuert
     # das argv (ClaudeCliAdapter) und die Übergabe.
     locks_subagents: bool = False
+    # Steht das Antwortschema vor dem Gespräch? Dann verfällt der Cache
+    # der Sitzung, sobald sich sein Text ändert.
+    answer_schema_cached: bool = False
     # Geprüfte Version (tool-versions.json); nur mit ihr startet ein
     # budgetierter Turn.
     cli_version_pin: str

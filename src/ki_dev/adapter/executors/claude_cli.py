@@ -97,6 +97,7 @@ class ClaudeCliAdapter(CliAdapter):
     })
     cli_version_pin = CLI_VERSION
     locks_subagents = True
+    answer_schema_cached = True
 
     @property
     def default_executable(self) -> str:

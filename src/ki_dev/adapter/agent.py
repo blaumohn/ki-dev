@@ -56,6 +56,10 @@ class AgentSession:
     def locks_subagents(self) -> bool:
         return self.executor.locks_subagents
 
+    @property
+    def answer_schema_cached(self) -> bool:
+        return self.executor.answer_schema_cached
+
     def for_call(
         self,
         session_id: str | None,
