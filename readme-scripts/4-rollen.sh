@@ -37,6 +37,10 @@ argv = ["python3", "tests.py"]
 base_check = false              # Standard true; false, wenn der Auftrag
                                 # die Prüfung erst grün machen soll
 
+  # Optional [preflight] mit parallel = N (Vorgabe 1): höchstens N
+  # Prüfungen laufen gleichzeitig. Das Profil sorgt dann für getrennte
+  # Schreibziele (Caches, Berichte); ki-dev isoliert sie nicht.
+
   # Optional [[prepare]] mit argv = ["npm", "ci"]: Bau-Vorbereitung im
   # Container vor dem ersten Agentenaufruf. Verlangt [container], läuft
   # nur beim Start; resume wiederholt sie nicht.

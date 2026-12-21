@@ -158,9 +158,11 @@ def refresh(old: Profile, new: Profile) -> Profile:
                 continue
             if old.roles[role].get(field) != new.roles[role].get(field):
                 raise ProfileError(f"{role}.{field}: anderer Lauf")
+    # Gleichzeitigkeit ändert nur das Tempo, nicht die Prüfungen.
     return replace(
         old, path=new.path, sha256=new.sha256,
         roles=deepcopy(new.roles), limits=limits(new),
+        preflight_parallel=new.preflight_parallel,
     )
 
 

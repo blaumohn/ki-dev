@@ -189,6 +189,10 @@ argv = ["python3", "tests.py"]
 base_check = false              # default true; false if the task
                                 # is to turn the check green
 
+  # Optional [preflight] with parallel = N (default 1): at most N
+  # checks run at the same time. The profile then keeps write targets
+  # apart (caches, reports); ki-dev does not isolate them.
+
   # Optional [[prepare]] with argv = ["npm", "ci"]: build preparation in
   # the container before the first agent call. Requires [container], runs
   # only at start; resume does not repeat it.

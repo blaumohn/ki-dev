@@ -83,6 +83,8 @@ class Profile:
     params: dict[str, OpParams] = field(default_factory=dict)
     prepare: list[dict] = field(default_factory=list)
     ignored_files: dict | None = None
+    # Einzige Vorgabe; Altläufe ohne das Feld laufen nach resume mit 1.
+    preflight_parallel: int = 1
 
 
 _TEXTS = {"type": "array", "items": TEXT}
@@ -121,6 +123,11 @@ _PREPARE = {
     "required": ["argv"],
     "properties": {**_COMMAND_FIELDS},
 }
+_PREFLIGHT = {
+    "type": "object",
+    "additionalProperties": False,
+    "properties": {"parallel": COUNT},
+}
 
 
 def _partial(schema: dict) -> dict:
@@ -146,6 +153,7 @@ def profile_schema() -> dict:
             "recheck": _RECHECK,
             "prepare": {"type": "array", "items": _PREPARE},
             "ignored_files": IGNORED_FILES_SCHEMA,
+            "preflight": _PREFLIGHT,
             "usage_task": {
                 "type": "object",
                 "additionalProperties": False,
@@ -293,6 +301,8 @@ def load_profile(path: Path) -> Profile:
             for item in raw.get("prepare", [])
         ],
         ignored_files=raw.get("ignored_files"),
+        **({"preflight_parallel": raw["preflight"]["parallel"]}
+           if "parallel" in raw.get("preflight", {}) else {}),
     )
 
 
