@@ -235,8 +235,13 @@ def render_repair_turn(
     finding: str,
     limit: int,
     feedback: str | None,
+    base_max_chars: int | None = None,
+    source: str = "implement.preflight",
 ) -> str:
-    """Reparaturnachricht an den Umsetzer nach rotem Vorlauf."""
+    """Reparaturnachricht an den Umsetzer nach rotem Vorlauf
+    (``source``: ``implement.preflight`` oder
+    ``implement.final_checks``); ``base_max_chars`` wie bei
+    :func:`hand_over`."""
     flow = load_review_flow("implement")
     subject = TurnInput(
         issue,
@@ -247,8 +252,8 @@ def render_repair_turn(
         feedback=feedback,
         feedback_limit=limit,
     )
-    turn = turn_after(flow, "implement.preflight", "checks_failed")
-    return hand_over(flow.flow, turn, subject)
+    turn = turn_after(flow, source, "checks_failed")
+    return hand_over(flow.flow, turn, subject, base_max_chars)
 
 
 def project_turn(

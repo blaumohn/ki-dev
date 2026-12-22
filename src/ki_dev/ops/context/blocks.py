@@ -52,8 +52,11 @@ from ki_dev.ops.context.source_refs import ref_line
 from ki_dev.ops.context.turn_input import MissingTurnData, TurnInput
 from ki_dev.review_decision import ReviewVerdict
 
-OUTSIDE_BASE = frozenset({"report", "attempt", "guidelines"})
-"""Bausteine, die nicht zur Basis der Übergabe zählen (Basisgrenze)."""
+OUTSIDE_BASE = frozenset({"report", "finding", "attempt", "guidelines"})
+"""Bausteine, die nicht zur Basis der Übergabe zählen (Basisgrenze).
+
+``finding`` ist wie ``report`` ein Prüfbefund (Vorlaufbefund der
+Korrektur); seine Länge wächst mit der Prüfliste."""
 
 CHECK_BLOCKS = frozenset({"checks", "criteria_commands"})
 """Bausteine, die die aufgelöste Prüfliste brauchen."""

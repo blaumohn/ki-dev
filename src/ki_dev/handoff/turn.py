@@ -143,7 +143,8 @@ def hand_over(
     base_max_chars: int | None = None,
 ) -> str:
     """Übergabe aus ihrer Deklaration; die Grenze gilt nur für die
-    Basis (``None``: ungeprüft), nie für Bericht und Leitlinien."""
+    Basis (``None``: ungeprüft), nie für Bericht, Vorlaufbefund der
+    Korrektur und Leitlinien."""
     if turn is None:
         raise FlowError(
             f"{flow.name}.toml: der Halt bestimmt keine Übergabe"
