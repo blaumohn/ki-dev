@@ -129,10 +129,17 @@ def test_implement_handoff_lists_round_and_final_profile_checks(
         "Prüfungen außerhalb der Liste gehören nicht zu diesem Lauf"
         in prompt
     )
+    text = " ".join(prompt.split())
     assert (
-        "Befehle der Stufe final führt ki-dev erst im Schlussvorlauf "
-        "aus"
-        in prompt
+        "Führe selbst keine Prüfung aus, die die Liste unten als final "
+        "(Schlussvorlauf) markiert; ki-dev führt sie dort aus. "
+        "Gezielte Tests zu den Kriterien führst du selbst aus."
+        in text
+    )
+    assert (
+        "Du musst sie nicht innerhalb der Zeitgrenze eines eigenen "
+        "Werkzeugs nachstellen"
+        not in text
     )
 
 
