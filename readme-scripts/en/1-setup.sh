@@ -1,6 +1,7 @@
 # Start in an empty directory. For `make setup` you need network access,
 # Git ≥ 2.32, Python ≥ 3.12 with `venv` and `pip`, Bash, and Make, plus
-# Go and a C compiler to build Beads. Beads is the task tracker ki-dev
+# Go and a C compiler to build Beads; `make test` also needs `ps`
+# (package `procps`). Beads is the task tracker ki-dev
 # reads its tasks from; `bd` is its command-line tool.
 #
 # ```bash

@@ -1,4 +1,4 @@
-"""Tool-Temp-Volume des readme-check-Containers (ki-dev-ablauf-rzjs).
+"""Prüfimage und Tool-Temp-Volume für readme-check (ki-dev-ablauf-rzjs).
 
 Statisch, ohne Docker: Das echte Verhalten deckt make readme-check ab.
 """
@@ -35,3 +35,13 @@ def test_tool_tmp_is_image_prepared_volume_not_shared_folder():
         rf"mkdir -p {path} && chmod 1777 {path}", DOCKERFILE.read_text()
     )
     assert prepared, f"{tool_tmp}: mkdir/chmod 1777 fehlt im Dockerfile"
+
+
+def test_image_installs_procps_for_process_list():
+    # list_commands in runtime_cleanup braucht ps und bricht ohne
+    # Prozessliste ab (kein Ersatzpfad); make test läuft im Prüfimage.
+    dockerfile = DOCKERFILE.read_text().replace("\\\n", " ")
+    installs = re.findall(r"apt-get install([^&\n]*)", dockerfile)
+    assert installs, "apt-get install fehlt im Dockerfile"
+    packages = {p for line in installs for p in line.split()}
+    assert "procps" in packages, "procps fehlt in apt-get install"

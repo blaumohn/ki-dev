@@ -6,7 +6,7 @@
 ARG PYTHON_IMAGE
 FROM ${PYTHON_IMAGE}
 RUN apt-get update && apt-get install -y --no-install-recommends \
-        ca-certificates curl git make gcc libc6-dev \
+        ca-certificates curl git make gcc libc6-dev procps \
     && rm -rf /var/lib/apt/lists/*
 ARG TARGETARCH
 ARG GO_VERSION
