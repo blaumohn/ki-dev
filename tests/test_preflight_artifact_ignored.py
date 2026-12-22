@@ -27,7 +27,8 @@ def test_artifact_is_ignored_in_foreign_repo(
         directory.mkdir(parents=True)
 
     report = run_preflight(
-        PreflightConfig(corrections=(), checks=()), tmp_path
+        PreflightConfig(corrections=(), checks=()), tmp_path,
+        parallel=1,
     )
 
     assert (tmp_path / report.artifact).is_file()
@@ -43,6 +44,9 @@ def test_existing_ignore_is_preserved(tmp_path: Path):
     ignore = directory / ".gitignore"
     ignore.write_text("*.json\n")
 
-    run_preflight(PreflightConfig(corrections=(), checks=()), tmp_path)
+    run_preflight(
+        PreflightConfig(corrections=(), checks=()), tmp_path,
+        parallel=1,
+    )
 
     assert ignore.read_text() == "*.json\n"

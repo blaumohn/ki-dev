@@ -96,6 +96,7 @@ from .preflight_output import (
 from .preflight_output import (
     report_name as report_name,
 )
+from .preflight_parallel import run_specs, serialized
 
 ARTIFACT_DIR = Path(".local/handoff/preflight")
 _PATH_SEPARATORS = tuple(sep for sep in (os.sep, os.altsep) if sep)
@@ -106,6 +107,7 @@ def run_preflight(
     project_root: Path,
     on_start: Callable[[str], None] | None = None,
     *,
+    parallel: int,
     command_runner: CommandRunner | None = None,
     all_stages: bool = False,
 ) -> PreflightReport:
@@ -113,10 +115,12 @@ def run_preflight(
 
     Ohne ``all_stages`` werden Prüfungen der Stufe ``final``
     zurückgestellt (Status ``deferred``); der Schlussvorlauf setzt es.
+    Höchstens ``parallel`` Prüfungen laufen gleichzeitig
+    (``preflight_parallel``); Ergebnisse in Konfigurationsreihenfolge.
 
-    ``on_start`` erhält vor jedem gestarteten Befehl eine bereinigte
-    Fortschrittszeile (``progress_line``); ausgelassene Befehle melden
-    keinen Start. Die Ausgabe selbst bleibt Sache des Aufrufers.
+    ``on_start`` erhält beim Start jedes Befehls eine bereinigte
+    Fortschrittszeile (``progress_line``), serialisiert; ausgelassene
+    Befehle melden keinen Start. Die Ausgabe bleibt beim Aufrufer.
 
     Bricht bei der ersten fehlgeschlagenen Korrektur ab; bereits
     erfolgte Änderungen bleiben stehen (kein automatischer Rückbau).
@@ -130,17 +134,9 @@ def run_preflight(
     corrections_ok = True
     for spec in config.corrections:
         if not corrections_ok:
-            results.append(
-                CommandResult(
-                    spec.name,
-                    spec.argv,
-                    "omitted",
-                    None,
-                    "ausgelassen: vorherige Korrektur fehlgeschlagen",
-                    omitted=True,
-                    added=spec.added,
-                )
-            )
+            results.append(_omitted(
+                spec, "ausgelassen: vorherige Korrektur fehlgeschlagen"
+            ))
             continue
         result = _run_started(
             project_root, spec, on_start, command_runner
@@ -150,51 +146,57 @@ def run_preflight(
             corrections_ok = False
 
     if not corrections_ok:
-        for spec in config.checks:
-            results.append(
-                CommandResult(
-                    spec.name,
-                    spec.argv,
-                    "omitted",
-                    None,
-                    "ausgelassen: Korrektur fehlgeschlagen, Prüfung "
-                    "nicht gestartet",
-                    omitted=True,
-                    added=spec.added,
-                )
-            )
+        results.extend(_omitted(
+            spec, "ausgelassen: Korrektur fehlgeschlagen, Prüfung "
+            "nicht gestartet",
+        ) for spec in config.checks)
         return _finish(project_root, results, started_at, valid=False)
 
-    checks_ok = True
-    for spec in config.checks:
-        # Ausgelassen geht vor zurückgestellt: ein Teillauf bleibt
-        # ohne PASS, auch bei einer Prüfung der Stufe final.
-        if spec.skip_reason is not None:
-            results.append(_skipped(spec))
-            continue
-        if spec.stage == "final" and not all_stages:
-            results.append(_deferred(spec))
-            continue
-        result = _run_started(
-            project_root, spec, on_start, command_runner
-        )
-        results.append(result)
-        if result.status != "pass":
-            checks_ok = False
-    return _finish(project_root, results, started_at, valid=checks_ok)
+    held = [_held(spec, all_stages) for spec in config.checks]
+    pending = [
+        spec
+        for spec, result in zip(config.checks, held, strict=True)
+        if result is None
+    ]
+    report_start = serialized(on_start)
+    ran = run_specs(
+        pending,
+        lambda spec: _run_started(
+            project_root, spec, report_start, command_runner
+        ),
+        parallel,
+    )
+    started = iter(ran)
+    results.extend(next(started) if h is None else h for h in held)
+    valid = all(result.status == "pass" for result in ran)
+    return _finish(project_root, results, started_at, valid=valid)
+
+
+def _held(spec: CommandSpec, all_stages: bool) -> CommandResult | None:
+    """Ergebnis einer Prüfung, die nicht startet; ``None`` startet.
+    Ausgelassen geht vor zurückgestellt: ein Teillauf bleibt ohne
+    PASS, auch bei einer Prüfung der Stufe final."""
+    if spec.skip_reason is not None:
+        return _skipped(spec)
+    if spec.stage == "final" and not all_stages:
+        return _deferred(spec)
+    return None
+
+
+def _omitted(spec: CommandSpec, detail: str) -> CommandResult:
+    """Befehl, der nach fehlgeschlagener Korrektur nicht startet."""
+    return CommandResult(
+        spec.name, spec.argv, "omitted", None, detail,
+        omitted=True, added=spec.added,
+    )
 
 
 def _skipped(spec: CommandSpec) -> CommandResult:
     """Per --preflight-skip ausgelassene Prüfung; startet nicht."""
     return CommandResult(
-        spec.name,
-        spec.argv,
-        "skipped",
-        None,
+        spec.name, spec.argv, "skipped", None,
         f"ausgelassen per --preflight-skip: {spec.skip_reason}",
-        omitted=True,
-        added=spec.added,
-        skip_reason=spec.skip_reason,
+        omitted=True, added=spec.added, skip_reason=spec.skip_reason,
     )
 
 

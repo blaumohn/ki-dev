@@ -357,6 +357,7 @@ def _checks(
         request.skip,
         progress,
         run_base,
+        parallel=request.parallel,
         command_runner=call.command_runner,
         all_stages=all_stages,
         config=_run_config(call),

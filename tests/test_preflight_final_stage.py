@@ -192,7 +192,8 @@ def test_skipped_final_check_is_partial_not_deferred(tmp_path):
 
     with pytest.MonkeyPatch.context() as patch:
         patch.setattr(preflight, "_run_command", check)
-        report = preflight.run_preflight(config, tmp_path)
+        report = preflight.run_preflight(
+            config, tmp_path, parallel=1)
     assert names == ["unit"]
     assert [item.status for item in report.commands] == [
         "pass", "skipped",

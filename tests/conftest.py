@@ -65,7 +65,7 @@ def setup_check_off(request, monkeypatch):
         "runner.cli.check_setup", "runner.cli.check_lengths",
         "runner.cli.check_base", "handoff.assemble.check_inputs",
     ):
-        monkeypatch.setattr(f"ki_dev.{name}", lambda *_: None)
+        monkeypatch.setattr(f"ki_dev.{name}", lambda *_, **__: None)
 
 
 @pytest.fixture

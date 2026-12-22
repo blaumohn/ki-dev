@@ -270,6 +270,7 @@ def start_run(
             command_specs(profile.tests, DEFAULT_CHECK_TIMEOUT_S),
             Path.cwd(), progress,
             partial(container_check, process) if process else None,
+            parallel=profile.preflight_parallel,
         )
         data = {
             "profile": saved_profile,
@@ -324,7 +325,7 @@ def _continue_run(
     adapter: list[str] | None = None, abandon: bool = False,
 ) -> dict:
     """Gemeinsame Fortsetzung von ``resume`` und ``answer``."""
-    request = preflight_request(
+    extra, skip = preflight_request(
         preflight or PreflightValues([], []),
         any(b.do == PREFLIGHT for b in flow.bindings.values()),
     )
@@ -333,7 +334,7 @@ def _continue_run(
         build=partial(_runner, ops=ops, vet=False, rejected=rejected),
         adapter=adapter, abandon=abandon,
         read_issue=read_issue, next_step_lines=next_step_lines,
-        extra=request.extra, skip=request.skip,
+        extra=extra, skip=skip,
     )
 
 

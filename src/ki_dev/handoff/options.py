@@ -22,21 +22,25 @@ class PreflightValues(NamedTuple):
         return bool(self.args or self.skip)
 
 class PreflightRequest(NamedTuple):
-    """Geprüfte Vorlauf-Optionen: Zusatzargumente und Auslassungen."""
+    """Geprüfte Vorlauf-Optionen: Zusatzargumente, Auslassungen und
+    höchstens gleichzeitige Prüfungen (Profil ``[preflight]``)."""
 
     extra: dict[str, tuple[str, ...]]
     skip: dict[str, str]
+    parallel: int
 
-NO_PREFLIGHT_OPTIONS = PreflightRequest({}, {})
+# Die manuelle Übergabe hat kein Profil, aus dem ``parallel`` käme;
+# sie führt die Prüfungen ausdrücklich nacheinander aus.
+NO_PREFLIGHT_OPTIONS = PreflightRequest({}, {}, parallel=1)
 
 def preflight_request(
     options: PreflightValues, preflight: bool
-) -> PreflightRequest:
+) -> tuple[dict[str, tuple[str, ...]], dict[str, str]]:
     """--preflight-args/--preflight-skip vor jedem Lesen prüfen; sie
     gelten nur für einen Ablauf, der den Vorlauf bindet
-    (``preflight``)."""
+    (``preflight``). Liefert Zusatzargumente und Auslassungen."""
     if not options:
-        return NO_PREFLIGHT_OPTIONS
+        return {}, {}
     if not preflight:
         fail(
             "--preflight-args/--preflight-skip gelten nur für einen "
@@ -44,7 +48,7 @@ def preflight_request(
             code=2,
         )
     try:
-        return PreflightRequest(
+        return (
             parse_preflight_args(options.args),
             parse_preflight_skip(options.skip),
         )

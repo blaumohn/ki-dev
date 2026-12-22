@@ -65,7 +65,8 @@ def assemble_runner(
     prüft Quellen und Programme, die Kriterien die erste Übergabe.
     ``image``: festgehaltener Tag, ohne Container-Tabelle ``None``.
     Beads-Leser, Executoren und Finalisierung gibt der Aufrufer vor."""
-    preflight = PreflightRequest(dict(extra or {}), dict(skip or {}))
+    preflight = PreflightRequest(
+        dict(extra or {}), dict(skip or {}), profile.preflight_parallel)
     process = container_process(profile.container, image)
     call = Call(
         issue, preflight=preflight,

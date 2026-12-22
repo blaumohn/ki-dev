@@ -3,11 +3,14 @@
 
 import json
 import sys
+import threading
 
 import pytest
 
 from ki_dev.adapter.executors import TurnStatus
 from ki_dev.adapter.mock import MockAnswers
+from ki_dev.ops.checks import preflight
+from ki_dev.ops.checks.preflight_config import CommandResult
 from ki_dev.run_store import RunStore
 from ki_dev.runner import cli
 from tests import test_runner_cli_package as base
@@ -251,3 +254,50 @@ def test_unwritable_artifact_halts(tmp_path, project, monkeypatch):
     err = assert_halted(tmp_path, monkeypatch, "implement", path)
     assert "Prüfartefakt nicht schreibbar" in err
     assert "- unit: PASS" in err
+
+
+class _RedPair:
+    """Roter Einzelaufruf, der aktive Aufrufe unter einem Lock zählt;
+    mit ``barrier`` warten beide Prüfungen aufeinander."""
+
+    def __init__(self, barrier=None):
+        self.lock = threading.Lock()
+        self.active = self.peak = 0
+        self.threads = set()
+        self.barrier = barrier
+
+    def __call__(self, _root, spec):
+        with self.lock:
+            self.active += 1
+            self.peak = max(self.peak, self.active)
+            self.threads.add(threading.current_thread())
+        try:
+            if self.barrier is not None:
+                self.barrier.wait(10)
+            return CommandResult(
+                spec.name, spec.argv, "fail", 1, "rot", False
+            )
+        finally:
+            with self.lock:
+                self.active -= 1
+
+
+@pytest.mark.parametrize("parallel", [None, 2])
+def test_base_check_uses_parallel_from_profile(
+    tmp_path, project, monkeypatch, parallel,
+):
+    runner = _RedPair(threading.Barrier(2) if parallel else None)
+    monkeypatch.setattr(preflight, "_run_command", runner)
+    path = _profile(
+        tmp_path, project, _check("eins", RED), _check("zwei", RED),
+    )
+    if parallel is not None:
+        path.write_text(
+            path.read_text() + f"[preflight]\nparallel = {parallel}\n"
+        )
+    err = assert_halted(tmp_path, monkeypatch, "implement", path)
+    assert "- eins: FAIL" in err
+    assert "- zwei: FAIL" in err
+    if parallel is None:
+        assert runner.threads == {threading.current_thread()}
+    assert runner.peak == (parallel or 1)

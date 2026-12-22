@@ -243,6 +243,7 @@ def test_projection_output_matches_golden(
     preflight = PreflightRequest(
         {}, {"tests": "nur Doku"}
         if name == "implement-corrected-partial" else {},
+        parallel=1,
     )
     result = project_turn(
         flow, state, tuple(answers.items()), preflight=preflight

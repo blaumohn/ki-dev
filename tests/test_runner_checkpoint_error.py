@@ -79,7 +79,7 @@ def test_unexpected_checkpoint_error_is_not_translated(monkeypatch):
             raise RuntimeError("unerwartet")
 
     call = SimpleNamespace(
-        preflight=SimpleNamespace(extra={}, skip={}),
+        preflight=SimpleNamespace(extra={}, skip={}, parallel=1),
         command_runner=None, checks=None, position=None,
         finalizer=Finalizer(),
     )

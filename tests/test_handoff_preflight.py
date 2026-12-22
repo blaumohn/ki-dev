@@ -237,7 +237,7 @@ def test_success_runs_all_and_is_valid(tmp_path: Path):
         corrections=(_py("fmt", "print('fmt ok')"),),
         checks=(_py("tests", "print('tests ok')"),),
     )
-    report = run_preflight(config, repo)
+    report = run_preflight(config, repo, parallel=1)
     assert report.valid is True
     assert [item.status for item in report.commands] == ["pass", "pass"]
     assert [item.name for item in report.commands] == ["fmt", "tests"]
@@ -260,7 +260,7 @@ def test_corrections_run_before_checks(tmp_path: Path):
             ),
         ),
     )
-    run_preflight(config, repo)
+    run_preflight(config, repo, parallel=1)
     assert order_file.read_text().splitlines() == [
         "correction",
         "check",
@@ -281,7 +281,7 @@ def test_first_failing_correction_stops_remaining_and_skips_checks(
             _py("would-check", "open('checked.txt','w').write('x')"),
         ),
     )
-    report = run_preflight(config, repo)
+    report = run_preflight(config, repo, parallel=1)
     assert report.valid is False
     assert not marker.exists()
     statuses = {item.name: item.status for item in report.commands}
@@ -300,7 +300,7 @@ def test_on_start_reports_started_commands_only(tmp_path: Path):
         checks=(_py("check", "print('ausgelassen')"),),
     )
     lines: list[str] = []
-    run_preflight(config, repo, lines.append)
+    run_preflight(config, repo, lines.append, parallel=1)
     assert lines == [progress_line(config.corrections[0])]
 
 
@@ -311,7 +311,7 @@ def test_on_start_precedes_each_command(tmp_path: Path):
         checks=(_py("tests", "print(2)"),),
     )
     lines: list[str] = []
-    run_preflight(config, repo, lines.append)
+    run_preflight(config, repo, lines.append, parallel=1)
     assert [line.split()[1] for line in lines] == ["fmt", "tests"]
 
 
@@ -332,7 +332,7 @@ def test_checks_all_run_even_if_one_fails(tmp_path: Path):
             _py("b", "print('b lief trotzdem')"),
         ),
     )
-    report = run_preflight(config, repo)
+    report = run_preflight(config, repo, parallel=1)
     assert report.valid is False
     statuses = {item.name: item.status for item in report.commands}
     assert statuses == {"a": "fail", "b": "pass"}
@@ -346,7 +346,7 @@ def test_timeout_is_reported_as_failure(tmp_path: Path):
             _py("slow", "import time; time.sleep(2)", timeout_s=0.2),
         ),
     )
-    report = run_preflight(config, repo)
+    report = run_preflight(config, repo, parallel=1)
     assert report.valid is False
     item = report.commands[0]
     assert item.status == "fail"
@@ -364,7 +364,7 @@ def test_missing_tool_is_reported_as_failure_not_crash(tmp_path: Path):
             ),
         ),
     )
-    report = run_preflight(config, repo)
+    report = run_preflight(config, repo, parallel=1)
     assert report.valid is False
     item = report.commands[0]
     assert item.status == "fail"
@@ -382,7 +382,7 @@ def test_output_is_bounded_and_control_characters_are_stripped(
         "sys.exit(1)"
     )
     config = PreflightConfig(corrections=(), checks=(_py("big", code),))
-    report = run_preflight(config, repo)
+    report = run_preflight(config, repo, parallel=1)
     item = report.commands[0]
     assert item.status == "fail"
     assert "\x1b" not in item.bounded_detail
@@ -398,7 +398,7 @@ def test_argv_is_not_shell_interpreted(tmp_path: Path):
             _py("literal", "import sys; sys.stdout.write('$HOME')"),
         ),
     )
-    report = run_preflight(config, repo)
+    report = run_preflight(config, repo, parallel=1)
     assert report.commands[0].bounded_detail == "$HOME"
 
 
@@ -434,7 +434,7 @@ def test_program_name_is_resolved_exactly(
     # scheiterte die Suche schon daran und der Test belegte nicht,
     # dass die Ersatznamen nicht verwendet werden.
     with local.env(PATH=os.environ["PATH"]):
-        report = run_preflight(config, repo)
+        report = run_preflight(config, repo, parallel=1)
     item = report.commands[0]
     assert item.status == "fail"
     assert "Startfehler" in item.bounded_detail
@@ -457,7 +457,7 @@ def test_program_is_resolved_with_current_path(
             CommandSpec("probe", ("ki-dev-vorlauf-probe",), 10.0),
         ),
     )
-    report = run_preflight(config, repo)
+    report = run_preflight(config, repo, parallel=1)
     item = report.commands[0]
     assert item.status == "pass"
     assert "werkzeug ok" in item.bounded_detail
@@ -482,7 +482,7 @@ def test_command_inherits_current_environment(
             ),
         ),
     )
-    report = run_preflight(config, repo)
+    report = run_preflight(config, repo, parallel=1)
     assert report.commands[0].status == "pass"
     assert "gesetzt" in report.commands[0].bounded_detail
 
@@ -504,7 +504,7 @@ def test_relative_script_path_runs_from_project_root(
         corrections=(),
         checks=(CommandSpec("skript", ("scripts/pruefe.sh",), 10.0),),
     )
-    report = run_preflight(config, repo)
+    report = run_preflight(config, repo, parallel=1)
     item = report.commands[0]
     assert item.status == "pass"
     assert "skript ok" in item.bounded_detail
@@ -527,7 +527,7 @@ def test_change_during_checks_does_not_invalidate_report(
             ),
         ),
     )
-    report = run_preflight(config, repo)
+    report = run_preflight(config, repo, parallel=1)
     assert report.commands[0].status == "pass"
     assert report.valid is True
 
@@ -536,7 +536,7 @@ def test_runs_without_git_repository(tmp_path: Path):
     """Ohne Fingerprint braucht der Vorlauf kein Git: ein Projekt ohne
     Repository laeuft normal durch, statt an einem Git-Aufruf zu
     scheitern."""
-    report = run_preflight(_ok_config(), tmp_path)
+    report = run_preflight(_ok_config(), tmp_path, parallel=1)
     assert report.valid is True
 
 
@@ -544,7 +544,7 @@ def test_report_names_start_time(tmp_path: Path):
     """Der Bericht nennt statt eines Quellstands nur den Zeitpunkt des
     Vorlaufs (AC2: Bericht mit Zeitpunkt)."""
     before = datetime.now(UTC)
-    report = run_preflight(_ok_config(), _repo(tmp_path))
+    report = run_preflight(_ok_config(), _repo(tmp_path), parallel=1)
     started = datetime.strptime(
         report.started_at, "%Y-%m-%dT%H:%M:%SZ"
     ).replace(tzinfo=UTC)
@@ -558,7 +558,7 @@ def test_no_commit_or_reset_happens(tmp_path: Path):
         corrections=(_py("touch", "open('neu.txt', 'w').write('x')"),),
         checks=(_py("ok", "pass"),),
     )
-    run_preflight(config, repo)
+    run_preflight(config, repo, parallel=1)
     after = _git(repo, "rev-parse", "HEAD")
     assert before == after
     status = _git(repo, "status", "--porcelain")
@@ -568,7 +568,7 @@ def test_no_commit_or_reset_happens(tmp_path: Path):
 def test_writes_local_artifact_with_report(tmp_path: Path):
     repo = _repo(tmp_path)
     config = _ok_config()
-    report = run_preflight(config, repo)
+    report = run_preflight(config, repo, parallel=1)
     artifacts = list((repo / ARTIFACT_DIR).glob("*.json"))
     assert len(artifacts) == 1
     payload = json.loads(artifacts[0].read_text())
@@ -583,8 +583,8 @@ def test_each_run_writes_its_own_artifact(tmp_path: Path):
     eigenes Artefakt an, auch zwei Laeufe in derselben Sekunde."""
     repo = _repo(tmp_path)
     config = _ok_config()
-    run_preflight(config, repo)
-    run_preflight(config, repo)
+    run_preflight(config, repo, parallel=1)
+    run_preflight(config, repo, parallel=1)
     assert len(list((repo / ARTIFACT_DIR).glob("*.json"))) == 2
 
 
@@ -598,7 +598,7 @@ def test_artifact_bounds_and_cleans_name(tmp_path: Path):
         corrections=(),
         checks=(_py("\x1b[31m" + "x" * 5000, "pass"),),
     )
-    run_preflight(config, repo)
+    run_preflight(config, repo, parallel=1)
     artifacts = list((repo / ARTIFACT_DIR).glob("*.json"))
     payload = json.loads(artifacts[0].read_text())
     name = payload["commands"][0]["name"]
@@ -623,7 +623,7 @@ def test_artifact_write_failure_raises_execution_error(
     blocker.write_text("kein Verzeichnis")
     config = _ok_config()
     with pytest.raises(PreflightExecutionError):
-        run_preflight(config, repo)
+        run_preflight(config, repo, parallel=1)
 
 
 def test_non_utf8_process_output_does_not_crash(tmp_path: Path):
@@ -637,7 +637,7 @@ def test_non_utf8_process_output_does_not_crash(tmp_path: Path):
         "sys.stdout.buffer.write(b'\\xff\\xfe kaputt'); sys.exit(1)"
     )
     config = PreflightConfig(corrections=(), checks=(_py("bad", code),))
-    report = run_preflight(config, repo)
+    report = run_preflight(config, repo, parallel=1)
     item = report.commands[0]
     assert item.status == "fail"
     assert "kaputt" in item.bounded_detail
@@ -660,7 +660,7 @@ def test_execution_error_keeps_passed_correction_and_failed_check(
         checks=(_py("kaputt", "import sys; sys.exit(1)"),),
     )
     with pytest.raises(PreflightExecutionError) as excinfo:
-        run_preflight(config, repo)
+        run_preflight(config, repo, parallel=1)
     statuses = {
         item.name: item.status for item in excinfo.value.partial_results
     }
@@ -735,7 +735,7 @@ def _issue() -> BeadInput:
 def test_render_review_handoff_appends_compact_report(tmp_path: Path):
     repo = _repo(tmp_path)
     config = _ok_config()
-    report = run_preflight(config, repo)
+    report = run_preflight(config, repo, parallel=1)
     text = render_review_handoff(_issue(), report, relay=True)
     assert text.startswith("Schritt: review\n")
     assert f"PRUEFBERICHT vorlauf-start={report.started_at}" in text
@@ -748,7 +748,7 @@ def test_render_review_handoff_binds_pass_to_the_checked_stand(
 ):
     """Der Hinweis bindet PASS an den Stand dieses Vorlaufs; step
     prüft ihn nicht nach (ki-dev-ablauf-ige.9)."""
-    report = run_preflight(_ok_config(), _repo(tmp_path))
+    report = run_preflight(_ok_config(), _repo(tmp_path), parallel=1)
     text = render_review_handoff(_issue(), report, relay=True)
     assert "Der Bericht gilt für den Stand bei diesem Vorlauf" in text
 
@@ -789,7 +789,7 @@ def test_render_review_handoff_does_not_touch_filesystem(
 ):
     report = run_preflight(
         _ok_config(),
-        _repo(tmp_path),
+        _repo(tmp_path), parallel=1,
     )
 
     def _forbidden(*args, **kwargs):
@@ -822,7 +822,7 @@ def test_artifact_keeps_long_argv_completely(tmp_path: Path):
     config = PreflightConfig(
         corrections=(), checks=(CommandSpec("lang", argv, 10.0),)
     )
-    report = run_preflight(config, repo)
+    report = run_preflight(config, repo, parallel=1)
     payload = json.loads((repo / report.artifact).read_text())
     assert payload["commands"][0]["argv"] == list(argv)
 
@@ -831,7 +831,7 @@ def test_report_artifact_is_relative_file_under_artifact_dir(
     tmp_path: Path,
 ):
     repo = _repo(tmp_path)
-    report = run_preflight(_ok_config(), repo)
+    report = run_preflight(_ok_config(), repo, parallel=1)
     assert not report.artifact.is_absolute()
     assert report.artifact.parent == ARTIFACT_DIR
     assert (repo / report.artifact).is_file()
@@ -850,7 +850,7 @@ def test_render_review_handoff_names_artifact_exactly_once(
             CommandSpec("b", long_argv, 10.0),
         ),
     )
-    report = run_preflight(config, repo)
+    report = run_preflight(config, repo, parallel=1)
     text = render_review_handoff(_issue(), report, relay=True)
     assert text.count("Vollständig:") == 1
     assert f"Vollständig: {report.artifact}\n" in text
@@ -955,7 +955,7 @@ def test_added_args_reach_process_artifact_and_report(tmp_path: Path):
         {"tests": ("--skip",)},
         {},
     )
-    report = run_preflight(config, repo)
+    report = run_preflight(config, repo, parallel=1)
     assert report.valid
     payload = json.loads((repo / report.artifact).read_text())
     assert payload["commands"][0]["added_args"] == ["--skip"]
@@ -1043,7 +1043,7 @@ def test_skipped_check_does_not_start_and_is_reported(tmp_path: Path):
         {},
         {"lint": "nur Doku"},
     )
-    report = run_preflight(config, repo)
+    report = run_preflight(config, repo, parallel=1)
     assert not marker.exists()
     assert report.valid
     assert report.partial
@@ -1076,7 +1076,7 @@ def test_failed_check_in_partial_run_is_not_valid(tmp_path: Path):
         {},
         {"lint": "nur Doku"},
     )
-    report = run_preflight(config, repo)
+    report = run_preflight(config, repo, parallel=1)
     assert report.partial
     assert not report.valid
 
@@ -1084,7 +1084,7 @@ def test_failed_check_in_partial_run_is_not_valid(tmp_path: Path):
 def test_full_run_is_not_partial_and_keeps_pass(tmp_path: Path):
     repo = _repo(tmp_path)
     config = PreflightConfig(corrections=(), checks=(_py("t", "pass"),))
-    report = run_preflight(config, repo)
+    report = run_preflight(config, repo, parallel=1)
     assert report.valid
     assert not report.partial
     text = render_review_handoff(_issue(), report, relay=True)

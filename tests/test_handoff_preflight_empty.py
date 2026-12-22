@@ -24,7 +24,9 @@ from tests.turn_helpers import project_turn, write_done
 
 
 def checks(repo, run_base=None):
-    return run_checks(repo, {}, {}, lambda _line: None, run_base)
+    return run_checks(
+        repo, {}, {}, lambda _line: None, run_base, parallel=1
+    )
 
 
 def test_empty_run_skips_checks_and_corrections(tmp_path):
@@ -122,7 +124,9 @@ def test_invalid_run_base_is_configuration_error(tmp_path):
 def test_empty_run_still_validates_options_before_returning(tmp_path):
     project(tmp_path)
     with pytest.raises(PreflightOptionError):
-        run_checks(tmp_path, {"unknown": ("-x",)}, {}, print)
+        run_checks(
+            tmp_path, {"unknown": ("-x",)}, {}, print, parallel=1
+        )
 
 @pytest.mark.parametrize("has_result", [False, True])
 def test_manual_correction_uses_run_base_from_preflight_answer(
@@ -209,7 +213,7 @@ def test_projection_preserves_first_preflight_base_after_commit(
             + _command("tests", "raise SystemExit(1)") + "]\n"
         )
     first = write_done(
-        "implement", preflight=PreflightRequest({}, skip)
+        "implement", preflight=PreflightRequest({}, skip, parallel=1)
     )
     assert first.exit_code == (
         1 if first_event == "checks_failed" else 0

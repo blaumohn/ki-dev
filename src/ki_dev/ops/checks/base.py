@@ -43,8 +43,11 @@ def check_base(
     workdir: Path,
     progress: Callable[[str], None],
     command_runner: CommandRunner | None,
+    *,
+    parallel: int,
 ) -> None:
-    """Alle Prüfungen mit ``base_check`` aus beiden Stufen ausführen.
+    """Alle Prüfungen mit ``base_check`` aus beiden Stufen ausführen,
+    höchstens ``parallel`` gleichzeitig.
 
     ``bound`` nennt die Operationen des Ablaufs. Ohne Vorlauf oder
     Schlussvorlauf und ohne Prüfungen aus dem Profil (``specs``
@@ -58,7 +61,8 @@ def check_base(
     try:
         report = run_preflight(
             PreflightConfig((), checks), workdir, progress,
-            command_runner=command_runner, all_stages=True,
+            parallel=parallel, command_runner=command_runner,
+            all_stages=True,
         )
     except PreflightExecutionError as exc:
         raise BaseCheckError(execution_error_finding(exc)) from exc

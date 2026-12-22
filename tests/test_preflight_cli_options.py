@@ -43,7 +43,9 @@ def test_review_preflight_args_are_appended_and_marked(
     monkeypatch.chdir(tmp_path)
     result = write_done(
         "implement",
-        preflight=PreflightRequest({"tests": ("--skip",)}, {}),
+        preflight=PreflightRequest(
+            {"tests": ("--skip",)}, {}, parallel=1
+        ),
     )
     assert result.exit_code == 0, result.text
     assert "- tests: PASS" in result.text
@@ -133,7 +135,9 @@ def test_review_preflight_skip_is_a_partial_run_without_pass(
     monkeypatch.chdir(tmp_path)
     result = write_done(
         "implement",
-        preflight=PreflightRequest({}, {"lint": "nur Doku geändert"}),
+        preflight=PreflightRequest(
+            {}, {"lint": "nur Doku geändert"}, parallel=1
+        ),
     )
     assert result.exit_code == 0, result.text
     assert not marker.exists()
@@ -170,13 +174,18 @@ def test_blank_preflight_skip_reason_is_rejected(capsys):
 @pytest.mark.parametrize(
     ("preflight", "message"),
     [
-        (PreflightRequest({"tset": ("--skip",)}, {}), "tset"),
         (
-            PreflightRequest({}, {"fmt": "x"}),
+            PreflightRequest({"tset": ("--skip",)}, {}, parallel=1),
+            "tset",
+        ),
+        (
+            PreflightRequest({}, {"fmt": "x"}, parallel=1),
             "keine konfigurierte Prüfung",
         ),
         (
-            PreflightRequest({"tests": ("-x",)}, {"tests": "x"}),
+            PreflightRequest(
+                {"tests": ("-x",)}, {"tests": "x"}, parallel=1
+            ),
             "zugleich",
         ),
     ],
