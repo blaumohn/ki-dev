@@ -354,8 +354,9 @@ prune_build_cache() {
   fi
 }
 
-# Unter Colima kommt Gelöschtes erst nach fstrim beim Host an; der
-# fstrim.timer der VM läuft nur wöchentlich.
+# Ohne discard auf der Datenplatte kommt Gelöschtes unter Colima erst
+# nach fstrim beim Host an; der fstrim.timer der VM erfasst diese Platte
+# nicht. Ob discard aktiv ist, zeigt scripts/platz.
 trim_colima_disk() {
   local context profile
   if ! command -v colima >/dev/null; then return 0; fi

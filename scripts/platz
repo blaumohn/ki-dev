@@ -1,0 +1,144 @@
+#!/usr/bin/env bash
+# Plattenplatz: Stand zeigen und ohne Folgekosten aufräumen.
+#
+#   scripts/platz             nur messen
+#   scripts/platz --raeumen   erst aufräumen, dann messen
+#
+# --raeumen löscht nur, was kein Bau neu aus dem Netz laden muss:
+# beendete Container der Toolkit-CI, Images ohne Namen und Build-Cache,
+# den kein Image teilt und den seit KI_DEV_AGENT_BUILD_CACHE_KEEP
+# (Vorgabe 336h) kein Bau benutzt hat. Es bleiben: Images mit Namen,
+# Volumes, Cache-Mounts und die Download-Caches unter ~/.local/var/cache.
+#
+# Nie `docker builder prune -a` oder `docker system prune`: Danach lädt
+# jeder Bau alles neu, und gleiche Schichten liegen mehrfach vor.
+set -uo pipefail
+
+# Dienste der Toolkit-CI (docker-compose.ci.yml); ihre beendeten
+# Container halten alte Images ohne Namen fest.
+CI_SERVICES=(dev-smoke apache-test ci-driver ci-web mailpit sftp-server)
+
+main() {
+  case "${1:-}" in
+    "") report ;;
+    --raeumen)
+      clean
+      report
+      ;;
+    -h | --help) usage ;;
+    *)
+      usage >&2
+      exit 2
+      ;;
+  esac
+}
+
+usage() {
+  sed -n '2,14p' "$0" | sed 's/^# \{0,1\}//'
+}
+
+report() {
+  echo "== Rechner"
+  df -h "$HOME" | awk 'NR == 2 { print "frei: " $4 ", belegt: " $3 " von " $2 }'
+  report_colima
+  echo "== Docker"
+  docker system df
+  report_held_images
+}
+
+# Colima-Profil des aktiven Docker-Kontexts; Fehler ohne Colima.
+colima_profile() {
+  local context
+  command -v colima >/dev/null || return 1
+  context="$(docker context show 2>/dev/null)" || return 1
+  case "$context" in
+    colima) echo default ;;
+    colima-*) echo "${context#colima-}" ;;
+    *) return 1 ;;
+  esac
+}
+
+# Name der Docker-Datenplatte: Datei auf dem Rechner unter
+# _lima/_disks/NAME/datadisk, in der VM unter /mnt/lima-NAME.
+colima_disk() {
+  if [[ "$1" == default ]]; then echo colima; else echo "colima-$1"; fi
+}
+
+# Erfolg, wenn die Datenplatte Gelöschtes sofort zurückgibt. Ohne discard
+# wächst die Datei auf dem Rechner bis zur vollen Plattengröße, auch wenn
+# in der VM nichts zunimmt; der fstrim.timer der VM erfasst sie nicht.
+discard_active() {
+  local options
+  options="$(colima ssh --profile "$1" -- \
+    findmnt -no OPTIONS "/mnt/lima-$(colima_disk "$1")" 2>/dev/null)"
+  [[ ",$options," == *,discard,* ]]
+}
+
+report_colima() {
+  local profile disk file used
+  profile="$(colima_profile)" || return 0
+  disk="$(colima_disk "$profile")"
+  file="${COLIMA_HOME:-$HOME/.colima}/_lima/_disks/$disk/datadisk"
+  used="$(colima ssh --profile "$profile" -- \
+    df -m --output=used "/mnt/lima-$disk" 2>/dev/null | tail -1 | tr -d ' ')"
+  echo "== Colima ($profile)"
+  if [[ -f "$file" ]]; then
+    echo "Docker-Platte: $(du -m "$file" | cut -f1) MB auf dem Rechner," \
+      "${used:-?} MB in der VM belegt"
+  fi
+  if discard_active "$profile"; then
+    echo "discard: aktiv"
+    return 0
+  fi
+  cat <<EOF
+discard: FEHLT. Gelöschtes kommt nicht beim Rechner an. Abhilfe:
+  colima ssh --profile $profile -- sudo mount -o remount,discard /mnt/lima-$disk
+  colima ssh --profile $profile -- sudo fstrim -v /mnt/lima-$disk
+Dauerhaft in colima.yaml:
+  provision:
+    - mode: system
+      script: mount -o remount,discard /mnt/lima-$disk || true
+EOF
+}
+
+# Agent-Images, die nur noch nicht beendete Läufe halten, räumt der
+# nächste Bau nicht ab (agent-container, prune_other_tags).
+report_held_images() {
+  local repo python held image size count
+  repo="$(cd "$(dirname "$0")/.." && pwd)"
+  python="$repo/.venv/bin/python"
+  [[ -x "$python" ]] || return 0
+  held="$(PYTHONPATH="$repo/src" "$python" -m ki_dev.runner.held_images \
+    2>/dev/null)" || return 0
+  echo "== Agent-Images: Größe, haltende Läufe (nicht beendet)"
+  docker image ls --filter label=ki-dev.image=agent \
+    --format '{{.Repository}}:{{.Tag}}	{{.Size}}' |
+    while IFS=$'\t' read -r image size; do
+      count="$(awk -F'\t' -v image="$image" '$1 == image' <<< "$held" |
+        grep -c . || true)"
+      printf '%s\t%s\t%s\n' "$size" "$count" "${image:0:48}"
+    done
+}
+
+clean() {
+  local service containers age profile
+  echo "== Aufräumen"
+  for service in "${CI_SERVICES[@]}"; do
+    containers="$(docker ps -aq --filter status=exited \
+      --filter "label=com.docker.compose.service=$service")"
+    if [[ -n "$containers" ]]; then
+      xargs docker rm <<< "$containers" >/dev/null
+    fi
+  done
+  docker image prune -f | tail -1
+  age="${KI_DEV_AGENT_BUILD_CACHE_KEEP:-336h}"
+  docker buildx prune -f --filter "until=$age" \
+    --filter 'type!=exec.cachemount' | tail -1
+  # Ohne discard gibt nur fstrim den Platz zurück; es löscht nichts.
+  if profile="$(colima_profile)" && ! discard_active "$profile"; then
+    colima ssh --profile "$profile" -- \
+      sudo fstrim "/mnt/lima-$(colima_disk "$profile")" 2>/dev/null || true
+  fi
+}
+
+main "$@"
