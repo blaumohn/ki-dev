@@ -13,7 +13,9 @@ ROLES_SCHEMA = {
         "additionalProperties": False,
         "properties": {
             "beads": {"enum": ["none", "read", "write"]},
-            "worktree": {"enum": ["read", "write"]},
+            # none: der Container der Rolle bindet nichts aus dem Lauf
+            # ein (runner/role_worktree.py).
+            "worktree": {"enum": ["none", "read", "write"]},
             "purpose": {"enum": ["implementation", "review"]},
             # Begründung, warum das Ergebnis dieses Prüfers nichts
             # auslöst; schaltet die Warnung „Prüfer ohne Folge“ ab.
@@ -23,11 +25,19 @@ ROLES_SCHEMA = {
                 "pattern": r"\S",
             },
         },
-        "if": {"required": ["without_consequence"]},
-        "then": {
-            "required": ["purpose"],
-            "properties": {"purpose": {"const": "review"}},
-        },
+        "allOf": [
+            {
+                "if": {"required": ["without_consequence"]},
+                "then": {
+                    "required": ["purpose"],
+                    "properties": {"purpose": {"const": "review"}},
+                },
+            },
+            {
+                "if": {"properties": {"worktree": {"const": "none"}}},
+                "then": {"properties": {"beads": {"const": "none"}}},
+            },
+        ],
     },
 }
 

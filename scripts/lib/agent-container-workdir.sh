@@ -28,6 +28,32 @@ validate_readonly_workdir() {
   fi
 }
 
+# Modus ohne Arbeitsordner des Laufs (Rolle mit worktree = "none"): der
+# Container sieht nur DIR, keinen Worktree, keine Referenzen, keine
+# Mount-Dateien und keine Beads.
+set_empty_workdir() {
+  empty_workdir="$(cd -- "$1" 2>/dev/null && pwd -P)" || usage_error "kein Verzeichnis: '$1'"
+  if [[ "$1" == *:* || "$empty_workdir" == *:* ]]; then
+    usage_error "nicht unterstützter Pfad für --empty-workdir: '$1'"
+  fi
+}
+
+validate_empty_workdir() {
+  if [[ -n "$workdir" || "$workdir_readonly" == true || -n "$beads_source" ||
+        ${#mount_files[@]} -gt 0 || ${#ro_sources[@]} -gt 0 ]]; then
+    usage_error "--empty-workdir schließt --workdir, --workdir-readonly, --mount, --mount-ro und --beads-source aus"
+  fi
+  if [[ "$1" != run ]]; then
+    usage_error "--empty-workdir gilt nur für run"
+  fi
+}
+
+add_empty_workdir_args() {
+  bind_launcher_package
+  bind_rw "$empty_workdir"
+  run_args+=(-w "$empty_workdir")
+}
+
 # Paket ki_dev für den Container: das aus KI_DEV_AGENT_PACKAGE (ein Lauf
 # nennt dort das Paket seines Prozesses), sonst das dieses Launchers: in
 # einer installierten Version das eine Paket im venv derselben Version,

@@ -75,6 +75,7 @@ from ki_dev.runner.resume import (
     run_flow_limits,
     snapshot,
 )
+from ki_dev.runner.role_worktree import check_no_worktree_roles
 from ki_dev.runner.start_manifest import start_manifest
 from ki_dev.runner.status_wait import WAIT, wait_until_released
 from ki_dev.runs_dirs import register_start
@@ -252,6 +253,8 @@ def start_run(
     }
     for role in sorted(roles - profile.roles.keys()):
         raise ProfileError(f"{role}: required")
+    check_no_worktree_roles(
+        flow, apply(profile, overrides).roles, profile.container)
     image, process = start_container(profile.container, os.environ)
     store = RunStore(runs_dir.resolve(), run_id or uuid.uuid4().hex)
     saved_profile = snapshot(profile)

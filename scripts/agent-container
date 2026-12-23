@@ -30,6 +30,7 @@ main() {
   run_args=()
   workdir=""
   workdir_readonly=false
+  empty_workdir=""
   beads_source=""
   container_name=""
   mode=dev
@@ -70,6 +71,11 @@ main() {
         workdir_readonly=true
         shift
         ;;
+      --empty-workdir)
+        if [[ $# -lt 2 ]]; then usage_error "$1 benötigt DIR"; fi
+        set_empty_workdir "$2"
+        shift 2
+        ;;
       --beads-source)
         if [[ $# -lt 2 ]]; then usage_error "$1 benötigt DIR"; fi
         beads_source="$(cd -- "$2" 2>/dev/null && pwd -P)" || usage_error "kein Beads-Verzeichnis: '$2'"
@@ -90,6 +96,9 @@ main() {
       *) break ;;
     esac
   done
+  if [[ -n "$empty_workdir" ]]; then
+    validate_empty_workdir "${1:-shell}"
+  fi
   if [[ "$workdir_readonly" == true ]]; then
     validate_readonly_workdir "${1:-shell}"
   fi
@@ -189,6 +198,9 @@ Options:
                               path, not the main checkout; the session
                               starts in the worktree path
       --workdir-readonly      Worktree und Git schreibgeschützt (nur run)
+      --empty-workdir DIR     nur dieses vorhandene Verzeichnis schreibbar
+                              am selben Pfad einbinden und dort starten;
+                              ohne Worktree, Mounts und Beads (nur run)
       --beads-source DIR      Beads-Daten schreibbar am Repo-Pfad einbinden;
                               ohne Angabe kein Beads-Zugriff im Worktree-Modus
       --name NAME             Containername, für stop NAME
@@ -447,7 +459,7 @@ run_agent() {
   local auth_root="${KI_DEV_AGENT_AUTH_HOME:-$HOME}"
   # Normalmodus: /workspace enthält nur die gewählten Repos, kein Rückfall
   # auf diesen Checkout.
-  if [[ -z "$workdir" && ${#mount_files[@]} == 0 ]]; then
+  if [[ -z "$workdir$empty_workdir" && ${#mount_files[@]} == 0 ]]; then
     start_in_first_reference
   fi
   find_launcher_package
@@ -467,6 +479,9 @@ run_agent() {
     # Check output is evidence for the review; Compose noise is not.
     progress=(--progress quiet)
     guard=(sh -c "$WORKDIR_GUARD" agent-container)
+  elif [[ -n "$empty_workdir" ]]; then
+    add_empty_workdir_args
+    progress=(--progress quiet)
   else
     bind_launcher_package
   fi

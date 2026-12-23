@@ -29,7 +29,8 @@ from .contract import TurnResult, TurnStatus
 from .process import DEFAULT_TIMEOUT_S, run_cli_turn
 
 STOP_TIMEOUT_S = 30.0
-# Unterordner des Git-Verzeichnisses für Dateien eines Aufrufs.
+# Unterordner des Git-Verzeichnisses (oder von ``empty_workdir``) für
+# Dateien eines Aufrufs.
 CALL_FILES = "ki-dev-calls"
 # Setzt der Prozess für den Launcher selbst; nicht in den Container.
 LAUNCHER_VARIABLES = ("KI_DEV_AGENT_IMAGE", "KI_DEV_AGENT_PACKAGE")
@@ -74,6 +75,8 @@ class ContainerProcess:
     Aufruf erlaubt das Entfernen, wenn der Docker-Client stirbt, der
     Container aber weiterliefe. ``mounts`` nennt Mount-Dateien des
     Launchers (``--mount NAME``); ihre Pfade kennt ki-dev nicht.
+    ``empty_workdir`` ersetzt ``cwd`` durch einen leeren Ordner, und
+    der Launcher bindet dann nichts weiter aus dem Lauf ein.
     """
 
     version_probe_timeout_s: ClassVar[float] = 60.0
@@ -84,6 +87,7 @@ class ContainerProcess:
     mounts: tuple[str, ...] = ()
     beads_source: Path | None = None
     worktree_readonly: bool = False
+    empty_workdir: Path | None = None
     _visibility: dict[Path, TurnResult | None] = field(
         default_factory=dict, init=False, compare=False, repr=False
     )
@@ -102,7 +106,7 @@ class ContainerProcess:
     ) -> TurnResult:
         if cwd is None:
             raise ValueError("Lauf im Container braucht ein workdir")
-        cwd = cwd.resolve()
+        cwd = (self.empty_workdir or cwd).resolve()
         start = time.monotonic()
         problem = self._check_start(cwd, timeout_s, start, env or {})
         if problem is not None:
@@ -250,10 +254,15 @@ class ContainerProcess:
 
         Das System-Temp des Hosts bindet der Launcher nicht ein. Das
         Git-Verzeichnis des Worktrees dagegen immer, unter demselben
-        Pfad, und nichts darin erscheint im Diff.
+        Pfad, und nichts darin erscheint im Diff; mit ``empty_workdir``
+        gilt dessen Unterordner.
         """
         if cwd is None:
             raise ValueError("Lauf im Container braucht ein workdir")
+        if self.empty_workdir is not None:
+            parent = self.empty_workdir / CALL_FILES
+            parent.mkdir(exist_ok=True)
+            return parent
         output = run_command(
             [
                 *HOST_GIT,
@@ -285,6 +294,11 @@ class ContainerProcess:
             if variable not in LAUNCHER_VARIABLES
             for argument in ("--env", variable)
         ]
+        if self.empty_workdir is not None:
+            return [
+                str(self.launcher), "--empty-workdir", str(cwd),
+                "--name", name, *forwarded, "run", *argv,
+            ]
         return [
             str(self.launcher),
             "--workdir",

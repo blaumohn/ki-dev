@@ -59,6 +59,7 @@ from ki_dev.runner.protocol import (
     QuotaHalt,
     TurnFailed,
 )
+from ki_dev.runner.role_worktree import empty_process, worktree_access
 from ki_dev.runner.worktree_base import WorktreeBase
 from ki_dev.usage import UsageStatus
 from ki_dev.usage_accounting import UsageAttribution, UsagePurpose
@@ -277,10 +278,11 @@ class Dispatch:
     def _process(self, handoff: Handoff) -> ContainerProcess | None:
         if self.process is None:
             return None
-        process = replace(
-            self.process,
-            worktree_readonly=self._access(handoff) == Access.READ,
-        )
+        if worktree_access(self.flow, handoff.state) == "none":
+            return empty_process(self.process, self.store.run_dir,
+                                 str(handoff.operation))
+        readonly = self._access(handoff) == Access.READ
+        process = replace(self.process, worktree_readonly=readonly)
         if self.beads is not None:
             process = self.beads.process(
                 process, self.flow, handoff.state
@@ -291,9 +293,10 @@ class Dispatch:
         role = role_of(self.flow, handoff.state)
         if role is None:
             return self.access
-        if self.access == Access.READ:
+        declared = self.flow.roles[role]["worktree"]
+        if self.access == Access.READ or declared == "none":
             return Access.READ
-        worktree = Access(self.flow.roles[role]["worktree"])
+        worktree = Access(declared)
         if self.access == Access.HOST and worktree == Access.WRITE:
             return Access.HOST
         return worktree
