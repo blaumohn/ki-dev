@@ -100,7 +100,7 @@ def test_long_feedback_respects_handoff_limit(
     check = turn.check_base_length
 
     def record_check(text, limit, fields):
-        checked.append((text, limit))
+        checked.append((text, limit.chars))
         check(text, limit, fields)
 
     monkeypatch.setattr(turn, "check_base_length", record_check)

@@ -12,6 +12,7 @@ from ki_dev.flow.origins import Origin, origin_names, origin_text
 from ki_dev.handoff.package import PackageOps
 from ki_dev.handoff.renewal import renewed_text
 from ki_dev.handoff.turn import hand_over, require_valid
+from ki_dev.handoff_limit import BaseLimit
 from ki_dev.ops.checks.preflight_config import (
     CONFIG_FILE,
     CONFIG_TABLE,
@@ -61,7 +62,7 @@ class Rendering:
     ops: PackageOps
     guidelines: Guidelines
     resolve_sources: ResolveSources = field(kw_only=True)
-    limit: int | None = None
+    limit: BaseLimit | None = None
     subject: TurnInput | None = None
     criteria_checks: Sequence[CommandSpec] | None = None
     missing_recheck: bool = False

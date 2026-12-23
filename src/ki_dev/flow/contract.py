@@ -201,6 +201,9 @@ class Flow:
         default_factory=dict
     )
     bindings: Mapping[str, Binding] = field(default_factory=dict)
+    base_max_chars: int | None = None
+    """Basisgrenze der Übergaben aus ``[handoff]``; ``None``: die
+    Grenze des Repos."""
     pattern_ops: str | None = None
     """Ops-Modul der Musterkataloge, wenn der Ablauf ein eigenes
     ``ops`` nennt; Grundlage des Standard-Paketvertrags."""

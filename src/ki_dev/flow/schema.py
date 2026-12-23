@@ -4,6 +4,7 @@ from jsonschema import Draft202012Validator
 
 from ki_dev.flow.binding import BINDINGS_SCHEMA, EVENT, NAME
 from ki_dev.flow.contract import HISTORY, FlowError, Verdict
+from ki_dev.flow.handoff_table import HANDOFF_SCHEMA
 from ki_dev.flow.roles import ROLES_SCHEMA
 
 _LOCAL = r"\./(?!.*\.\.)[A-Za-z0-9_][A-Za-z0-9_./-]*"
@@ -102,6 +103,7 @@ _SCHEMA = {
         "templates": _ID,
         "ops": {"type": "string", "pattern": _OPS},
         "op": BINDINGS_SCHEMA,
+        "handoff": HANDOFF_SCHEMA,
         "start": _ID,
         "final": {
             "type": "array",

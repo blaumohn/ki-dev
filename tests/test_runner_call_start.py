@@ -4,7 +4,11 @@ import json
 from dataclasses import replace
 
 from ki_dev.adapter.mock import MockAnswers
-from ki_dev.handoff_limit import check_base_length
+from ki_dev.handoff_limit import (
+    REPO_ORIGIN,
+    BaseLimit,
+    check_base_length,
+)
 from ki_dev.run_store import RunStore
 from ki_dev.runner.call_ledger import CallLedger
 from tests.executor_specs import LOCAL
@@ -19,7 +23,7 @@ def test_long_handoff_stops_without_a_gap_and_resumes(tmp_path):
     content = ["123456"]
 
     def render(_handoff):
-        check_base_length(content[0], 5, ())
+        check_base_length(content[0], BaseLimit(5, REPO_ORIGIN), ())
         return content[0]
 
     run.turns = replace(run.turns, render=render)

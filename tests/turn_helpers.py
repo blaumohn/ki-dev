@@ -24,6 +24,7 @@ from ki_dev.handoff.options import (
 from ki_dev.handoff.package import load_package_ops
 from ki_dev.handoff.projection import Output, Request, step_output
 from ki_dev.handoff.turn import hand_over, require_valid
+from ki_dev.handoff_limit import REPO_ORIGIN, BaseLimit
 from ki_dev.ops.checks.preflight import PreflightReport
 from ki_dev.ops.checks.preflight_config import CommandSpec
 from ki_dev.ops.context.bead_input import BeadInput, validate_bead_input
@@ -145,7 +146,7 @@ def render_handoff(
             turn,
             context=tuple(n for n in turn.context if n != "guidelines"),
         )
-    return hand_over(flow.flow, turn, subject, base_max_chars)
+    return hand_over(flow.flow, turn, subject, _repo(base_max_chars))
 
 
 def _detail_limit(flow: Flow, state: str) -> int | None:
@@ -253,7 +254,7 @@ def render_repair_turn(
         feedback_limit=limit,
     )
     turn = turn_after(flow, source, "checks_failed")
-    return hand_over(flow.flow, turn, subject, base_max_chars)
+    return hand_over(flow.flow, turn, subject, _repo(base_max_chars))
 
 
 def project_turn(
@@ -286,3 +287,10 @@ def write_done(
     return project_turn(
         flow_name(phase), phase, ((phase, "{}"),), preflight=preflight,
     )
+
+
+def _repo(base_max_chars: int | None) -> BaseLimit | None:
+    """Grenze des Repos für ``hand_over`` (``None``: ungeprüft)."""
+    if base_max_chars is None:
+        return None
+    return BaseLimit(base_max_chars, REPO_ORIGIN)

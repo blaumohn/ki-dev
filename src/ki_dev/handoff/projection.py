@@ -38,7 +38,7 @@ from ki_dev.handoff.rendering import (
     role_answered,
 )
 from ki_dev.handoff.turn import require_valid
-from ki_dev.handoff_limit_config import load_base_max_chars
+from ki_dev.handoff_limit_config import resolve_base_limit
 from ki_dev.ops.checks.options import PreflightOptionError
 from ki_dev.ops.checks.preflight import PreflightConfigError
 from ki_dev.ops.checks.source import resolve_preflight
@@ -118,7 +118,9 @@ def step_output(
     """Übergabe in ``request.position`` (ohne Antwort dort) oder die
     nächste nach ihrer Antwort. Die Basisgrenze wird vor jedem
     Beads-Zugriff gelesen."""
-    limit = load_base_max_chars(Path.cwd())
+    limit = resolve_base_limit(
+        flow.name, flow.base_max_chars, Path.cwd()
+    )
     issue = read_issue(request.bead_id, Path.cwd())
     require_valid(issue, flow, request.position)
     call = Call(

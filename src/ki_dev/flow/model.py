@@ -34,6 +34,7 @@ from ki_dev.flow.contract import (
     Vocabulary,
 )
 from ki_dev.flow.feedback import load_phase_feedback
+from ki_dev.flow.handoff_table import flow_base_max_chars
 from ki_dev.flow.origins import inputs_of
 from ki_dev.flow.pattern import expand
 from ki_dev.flow.pattern_inputs import PatternError
@@ -118,7 +119,10 @@ def parse_flow(raw: object, root: Traversable = SHIPPED) -> Flow:
         return _parse_statechart(raw, root)
     raw, pattern_ops = _merge_catalogs(raw, root)
     _check_schema(raw, _PATTERN_VALIDATOR)
-    feedback = load_phase_feedback(cast(dict, raw), Path.cwd())
+    base_max_chars = flow_base_max_chars(cast(dict, raw))
+    feedback = load_phase_feedback(
+        cast(dict, raw), Path.cwd(), base_max_chars
+    )
     where = f"{cast(dict, raw).get('name')}.toml"
     try:
         table = expand(cast(dict, raw), where)
@@ -129,6 +133,7 @@ def parse_flow(raw: object, root: Traversable = SHIPPED) -> Flow:
         phases=tuple(phase["id"] for phase in raw.get("phase", ())),
         phase_feedback=feedback,
         pattern_ops=pattern_ops,
+        base_max_chars=base_max_chars,
     )
 
 
@@ -250,16 +255,18 @@ def _catalog(name: str, root: Traversable) -> Traversable:
 def _parse_statechart(raw: dict, root: Traversable) -> Flow:
     """FSM-Kern laden (Schema der Bibliothek), Fachschicht prüfen und
     die flache Sicht daraus ableiten."""
+    base_max_chars = flow_base_max_chars(raw)
     _check_schema(raw, _CHART_VALIDATOR)
     where = f"{raw['name']}.toml"
     try:
         table = table_of(raw, HISTORY)
     except StatechartError as exc:
         raise FlowError(f"{where}: statechart: {exc}") from exc
-    return _flow(
+    flow = _flow(
         table, where, root,
         (raw["statechart"], edges_of(raw["statechart"], HISTORY)),
     )
+    return replace(flow, base_max_chars=base_max_chars)
 
 
 def _flow(

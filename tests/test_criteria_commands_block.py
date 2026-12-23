@@ -13,6 +13,7 @@ from ki_dev.handoff.boundary import handoff_checks
 from ki_dev.handoff.options import NO_PREFLIGHT_OPTIONS
 from ki_dev.handoff.package import load_package_ops
 from ki_dev.handoff.rendering import Rendering, turn_checks
+from ki_dev.handoff_limit import REPO_ORIGIN, BaseLimit
 from ki_dev.ops.checks.preflight_config import (
     CommandSpec,
     PreflightConfigError,
@@ -277,7 +278,8 @@ def test_real_review_handoff_with_real_project_table(tmp_path):
     )
     issue = _issue(UNCOVERED)
 
-    text = _rendering(issue, checks=checks, limit=5000).text(
+    limit = BaseLimit(5000, REPO_ORIGIN)
+    text = _rendering(issue, checks=checks, limit=limit).text(
         REVIEW, {}, [], guards=NO_GUARDS, relay=True,
         subagents_locked=False, transcripts=TRANSCRIPTS,
     )

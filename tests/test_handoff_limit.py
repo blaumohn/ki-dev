@@ -7,6 +7,8 @@ import pytest
 from ki_dev.handoff_limit import (
     DEFAULT_BASE_MAX_CHARS,
     MAX_DIAGNOSIS_CHARS,
+    REPO_ORIGIN,
+    BaseLimit,
     HandoffBaseTooLongError,
     check_base_length,
 )
@@ -26,6 +28,7 @@ from tests.turn_helpers import (
 )
 
 SECRET = "GEHEIMER-ROHWERT"
+REPO_LIMIT = BaseLimit(5000, REPO_ORIGIN)
 
 def _issue(title="Titel", parents=(), refs=("a.md#L1",)) -> BeadInput:
     return BeadInput(
@@ -55,30 +58,31 @@ def _padded_title(state, size: int) -> str:
 
 @pytest.mark.parametrize("size", [4999, 5000])
 def test_length_up_to_the_limit_is_allowed(size):
-    check_base_length("ä\n" * (size // 2) + "x" * (size % 2), 5000, [])
+    text = "ä\n" * (size // 2) + "x" * (size % 2)
+    check_base_length(text, REPO_LIMIT, [])
 
 
 def test_length_above_the_limit_is_rejected():
     with pytest.raises(HandoffBaseTooLongError) as error:
-        check_base_length("x" * 5001, 5000, [("title", 3)])
+        check_base_length("x" * 5001, REPO_LIMIT, [("title", 3)])
     assert (error.value.actual, error.value.limit) == (5001, 5000)
 
 
 def test_unicode_characters_not_bytes_are_counted():
     # 5000 Zeichen, aber 10000 Bytes.
-    check_base_length("ä" * 5000, 5000, [])
+    check_base_length("ä" * 5000, REPO_LIMIT, [])
     with pytest.raises(HandoffBaseTooLongError):
-        check_base_length("😀" * 5001, 5000, [])
+        check_base_length("😀" * 5001, REPO_LIMIT, [])
 
 
 def test_newlines_and_spaces_count():
     with pytest.raises(HandoffBaseTooLongError):
-        check_base_length("\n" * 2500 + " " * 2501, 5000, [])
+        check_base_length("\n" * 2500 + " " * 2501, REPO_LIMIT, [])
 
 
 def test_diagnosis_names_actual_limit_and_shares_without_values():
     fields = [("title", 12), ("parent_context[0]", 600)]
-    error = HandoffBaseTooLongError(5321, 5000, fields)
+    error = HandoffBaseTooLongError(5321, 5000, fields, REPO_ORIGIN)
     text = str(error)
     assert "5321" in text and "5000" in text
     assert "base_max_chars" in text
@@ -88,7 +92,7 @@ def test_diagnosis_names_actual_limit_and_shares_without_values():
 
 def test_diagnosis_stays_within_1000_chars_with_many_fields():
     fields = [(f"source_refs[{i}]", 100 + i) for i in range(500)]
-    error = HandoffBaseTooLongError(99999, 5000, fields)
+    error = HandoffBaseTooLongError(99999, 5000, fields, REPO_ORIGIN)
     note = " ".join(["Notiz"] * 10)
     for text in (str(error), error.diagnosis(note)):
         assert len(text) <= MAX_DIAGNOSIS_CHARS
@@ -97,7 +101,7 @@ def test_diagnosis_stays_within_1000_chars_with_many_fields():
 
 
 def test_diagnosis_without_fields_is_still_valid():
-    text = str(HandoffBaseTooLongError(5, 4, []))
+    text = str(HandoffBaseTooLongError(5, 4, [], REPO_ORIGIN))
     assert "5 Zeichen" in text and "Anteile" not in text
 
 

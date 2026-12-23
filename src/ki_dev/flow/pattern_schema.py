@@ -149,6 +149,7 @@ _CHART_SCHEMA = {
                 "name",
                 "ops",
                 "op",
+                "handoff",
                 "finding_class",
                 "write_event",
                 "priority",

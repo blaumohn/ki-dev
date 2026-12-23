@@ -37,6 +37,7 @@ REJECTED_INPUT = (
 """Beim Rendern einer Übergabe abgelehnt: Der Lauf hält an, Exit 2.
 
 Dazu gehören beide Größengrenzen: die der Basis
-(``tool.ki-dev.handoff.base_max_chars``) und die des Leitlinienblocks
+(``NAME.toml: handoff.base_max_chars`` des Ablaufs, ohne sie
+``tool.ki-dev.handoff.base_max_chars``) und die des Leitlinienblocks
 (``[guidelines] max_chars``).
 """

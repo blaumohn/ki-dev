@@ -12,7 +12,7 @@ from ki_dev.flow.model import Flow, FlowError, Operation, Turn
 from ki_dev.flow.package import import_ops
 from ki_dev.handoff.package import PackageOps, load_package_ops
 from ki_dev.handoff.package_functions import module_location
-from ki_dev.handoff_limit import check_base_length
+from ki_dev.handoff_limit import BaseLimit, check_base_length
 from ki_dev.ops.checks.preflight_config import CONFIG_TABLE, CommandSpec
 from ki_dev.ops.context.bead_input import (
     BeadInput,
@@ -140,7 +140,7 @@ def hand_over(
     flow: Flow,
     turn: Turn | None,
     subject: TurnInput,
-    base_max_chars: int | None = None,
+    base_limit: BaseLimit | None = None,
 ) -> str:
     """Übergabe aus ihrer Deklaration; die Grenze gilt nur für die
     Basis (``None``: ungeprüft), nie für Bericht, Vorlaufbefund der
@@ -150,10 +150,10 @@ def hand_over(
             f"{flow.name}.toml: der Halt bestimmt keine Übergabe"
         )
     rendered = render_turn(flow, turn, subject, flow_plug(flow))
-    if base_max_chars is not None:
+    if base_limit is not None:
         check_base_length(
             rendered.text(OUTSIDE_BASE),
-            base_max_chars,
+            base_limit,
             base_fields(subject, turn.context),
         )
     return rendered.text()

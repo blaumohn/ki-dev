@@ -19,6 +19,7 @@ from ki_dev.flow_ops.review.answers import ReviewOps
 from ki_dev.handoff import assemble
 from ki_dev.handoff.package import AnswerError, Call
 from ki_dev.handoff.turn import hand_over
+from ki_dev.handoff_limit import REPO_ORIGIN, BaseLimit
 from ki_dev.ops.context.bead_input import BeadInput
 from ki_dev.ops.context.blocks import FIELDS, state_turn
 from ki_dev.ops.context.turn_input import MissingTurnData, TurnInput
@@ -161,7 +162,9 @@ def test_detail_at_the_limit_fits_every_followup(materialize, index):
         update | {"decision_text": "Entscheidung"},
         path,
     )
-    rendered = hand_over(materialize, turn, subject, BASE)
+    rendered = hand_over(
+        materialize, turn, subject, BaseLimit(BASE, REPO_ORIGIN)
+    )
     assert detail in rendered
 
 

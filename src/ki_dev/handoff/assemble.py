@@ -25,7 +25,7 @@ from ki_dev.handoff.package import Call, PackageOps
 from ki_dev.handoff.projection import Package
 from ki_dev.handoff.rendering import Rendering
 from ki_dev.handoff.start_inputs import check_inputs
-from ki_dev.handoff_limit_config import load_base_max_chars
+from ki_dev.handoff_limit_config import resolve_base_limit
 from ki_dev.ops.checks import PREFLIGHT
 from ki_dev.ops.checks.options import apply_preflight_options
 from ki_dev.ops.checks.preflight import PreflightConfigError
@@ -94,7 +94,7 @@ def assemble_runner(
     rendering = Rendering(
         partial(read_issue, issue.id, Path.cwd()), flow, ops,
         guideline_choice(flow, issue),
-        load_base_max_chars(Path.cwd()),
+        resolve_base_limit(flow.name, flow.base_max_chars, Path.cwd()),
         criteria_checks=gate.criteria_checks,
         missing_recheck=gate.missing_recheck, check_source=gate.source,
         checks=handoff_checks(flow, resolve_checks, preflight),

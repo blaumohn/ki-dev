@@ -5,7 +5,8 @@ und prüft den Vertrag deklarativ (``Draft202012Validator``, auch für
 Dictionaries im Speicher). Eigener Leser statt ``read_toml`` aus
 ``ki_dev.ops.checks.preflight``: dessen Fehlervertrag unterscheidet
 Lese- und Inhaltsfehler nicht, hier ist ein Lesefehler Exit 1, ein
-Inhaltsfehler Exit 2.
+Inhaltsfehler Exit 2. Eine Grenze im Ablauf (``[handoff]``) geht der
+des Repos vor (:func:`resolve_base_limit`).
 """
 
 from __future__ import annotations
@@ -22,6 +23,8 @@ from ki_dev.handoff_limit import (
     CONFIG_KEY,
     CONFIG_TABLE,
     DEFAULT_BASE_MAX_CHARS,
+    REPO_ORIGIN,
+    BaseLimit,
 )
 
 CONFIG_FILE = Path("pyproject.toml")
@@ -53,6 +56,18 @@ def _nested_schema(keys: tuple[str, ...]) -> dict:
 
 
 _CONFIG_SCHEMA = _nested_schema(_KEY_PATH)
+
+
+def resolve_base_limit(
+    flow_name: str, flow_limit: int | None, project_root: Path
+) -> BaseLimit:
+    """Grenze des Ablaufs (``[handoff] base_max_chars``), ohne sie die
+    des Repos wie bisher; ``pyproject.toml`` wird dann nicht gelesen."""
+    if flow_limit is not None:
+        return BaseLimit(
+            flow_limit, f"{flow_name}.toml: handoff.{CONFIG_KEY}"
+        )
+    return BaseLimit(load_base_max_chars(project_root), REPO_ORIGIN)
 
 
 def load_base_max_chars(project_root: Path) -> int:

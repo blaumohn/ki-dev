@@ -12,10 +12,21 @@ eigene, optionale Grenze (``[guidelines] max_chars``).
 from __future__ import annotations
 
 from collections.abc import Sequence
+from typing import NamedTuple
 
 CONFIG_TABLE = "tool.ki-dev.handoff"
 CONFIG_KEY = "base_max_chars"
 DEFAULT_BASE_MAX_CHARS = 5000
+REPO_ORIGIN = f"{CONFIG_TABLE}.{CONFIG_KEY}"
+"""Herkunft der Grenze aus ``pyproject.toml`` oder dem Vorgabewert."""
+
+
+class BaseLimit(NamedTuple):
+    """Basisgrenze und ihre Herkunft für die Diagnose: ``NAME.toml:
+    handoff.base_max_chars`` (Ablauf) oder :data:`REPO_ORIGIN`."""
+
+    chars: int
+    origin: str
 
 MAX_DIAGNOSIS_CHARS = 1000
 
@@ -25,7 +36,8 @@ class HandoffBaseTooLongError(ValueError):
 
     ``fields`` sind die veränderlichen Anteile (Feldname, Zeichenzahl)
     ohne Rohtexte. Der übrige feste Text wird, sofern bestimmbar,
-    als eigener Anteil in der Diagnose aufgeführt.
+    als eigener Anteil in der Diagnose aufgeführt. ``origin`` nennt,
+    woher die Grenze stammt (:class:`BaseLimit`).
     """
 
     def __init__(
@@ -33,10 +45,12 @@ class HandoffBaseTooLongError(ValueError):
         actual: int,
         limit: int,
         fields: Sequence[tuple[str, int]],
+        origin: str,
     ) -> None:
         self.actual = actual
         self.limit = limit
         self.fields = tuple(fields)
+        self.origin = origin
         super().__init__(self.diagnosis())
 
     def diagnosis(self, note: str = "") -> str:
@@ -44,7 +58,7 @@ class HandoffBaseTooLongError(ValueError):
         kurzer fester Zusatz des Aufrufers."""
         head = (
             f"Basisübergabe zu lang: {self.actual} Zeichen, Grenze "
-            f"{self.limit} ({CONFIG_TABLE}.{CONFIG_KEY}); keine "
+            f"{self.limit} ({self.origin}); keine "
             "Übergabe, keine Kürzung."
         )
         tail = f" {note}" if note else ""
@@ -89,12 +103,14 @@ def check_guideline_length(
 
 
 def check_base_length(
-    text: str, limit: int, fields: Sequence[tuple[str, int]]
+    text: str, limit: BaseLimit, fields: Sequence[tuple[str, int]]
 ) -> None:
     """Gleich der Grenze ist zulässig, größer nicht."""
     actual = len(text)
-    if actual > limit:
-        raise HandoffBaseTooLongError(actual, limit, fields)
+    if actual > limit.chars:
+        raise HandoffBaseTooLongError(
+            actual, limit.chars, fields, limit.origin
+        )
 
 
 def _share_text(
