@@ -200,7 +200,9 @@ Options:
       --workdir-readonly      Worktree und Git schreibgeschützt (nur run)
       --empty-workdir DIR     nur dieses vorhandene Verzeichnis schreibbar
                               am selben Pfad einbinden und dort starten;
-                              ohne Worktree, Mounts und Beads (nur run)
+                              ohne Worktree, Mounts und Beads (nur run);
+                              frisches Home, ohne Transkripte, in den
+                              Anmeldeordnern nur Anmeldedateien
       --beads-source DIR      Beads-Daten schreibbar am Repo-Pfad einbinden;
                               ohne Angabe kein Beads-Zugriff im Worktree-Modus
       --name NAME             Containername, für stop NAME
@@ -472,7 +474,11 @@ run_agent() {
   if [[ $mode == test ]]; then
     compose_files+=(-f "$repo_dir/compose.fresh.yaml")
   fi
-  add_transcripts_mount
+  if [[ -n "$empty_workdir" ]]; then
+    unset KI_DEV_AGENT_TRANSCRIPTS
+  else
+    add_transcripts_mount
+  fi
   local guard=() progress=()
   if [[ -n "$workdir" ]]; then
     add_workdir_args
@@ -480,7 +486,7 @@ run_agent() {
     progress=(--progress quiet)
     guard=(sh -c "$WORKDIR_GUARD" agent-container)
   elif [[ -n "$empty_workdir" ]]; then
-    add_empty_workdir_args
+    add_empty_workdir_args "$auth_root"
     progress=(--progress quiet)
   else
     bind_launcher_package
@@ -522,14 +528,7 @@ add_dependency_volumes() {
 }
 
 remove_stale_overlays() {
-  local overlay_dir="$1" overlay pid
-  mkdir -p "$overlay_dir"
-  for overlay in "$overlay_dir"/deps-*.json; do
-    if [[ ! -f "$overlay" ]]; then continue; fi
-    pid="${overlay##*/deps-}"
-    pid="${pid%.json}"
-    if ! kill -0 "$pid" 2>/dev/null; then rm -f -- "$overlay"; fi
-  done
+  remove_stale_pid_files "$1" deps
 }
 
 require_cli_logins() {

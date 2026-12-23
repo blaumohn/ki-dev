@@ -52,6 +52,47 @@ add_empty_workdir_args() {
   bind_launcher_package
   bind_rw "$empty_workdir"
   run_args+=(-w "$empty_workdir")
+  add_blind_home "$1"
+}
+
+# Blindes Home (ki_dev.agent_blind_home): Home und venv als anonyme
+# Volumes des Aufrufs, in den Anmeldeordnern AUTH_ROOT/.claude, .codex
+# und .gemini nur Anmelde- und Konfigurationsdateien, als
+# /run/claude-host.json eine Kopie ohne Projektverlauf. Scheitert ein
+# Schritt, startet kein Container ohne Maskierung.
+add_blind_home() {
+  local auth_root="$1" overlay_dir="$cache_dir/compose"
+  local overlay="$overlay_dir/blind-$$.json"
+  local state="$overlay_dir/claude-state-$$.json"
+  remove_stale_pid_files "$overlay_dir" blind
+  remove_stale_pid_files "$overlay_dir" claude-state
+  host_python -m ki_dev.agent_blind_home overlay "$auth_root" > "$overlay" || exit $?
+  if [[ $mode != test ]]; then
+    compose_files+=(-f "$repo_dir/compose.fresh.yaml")
+  fi
+  compose_files+=(-f "$overlay")
+  # export_compose_env setzt KI_DEV_CLAUDE_STATE nur bei vorhandener
+  # Hostdatei.
+  if [[ -n "${KI_DEV_CLAUDE_STATE:-}" ]]; then
+    (
+      umask 077
+      host_python -m ki_dev.agent_blind_home claude-state "$KI_DEV_CLAUDE_STATE" > "$state"
+    ) || exit $?
+    export KI_DEV_CLAUDE_STATE="$state"
+  fi
+}
+
+# Dateien PREFIX-PID.json beendeter Aufrufe; die PID übergibt exec an
+# docker compose.
+remove_stale_pid_files() {
+  local dir="$1" prefix="$2" file pid
+  mkdir -p "$dir"
+  for file in "$dir/$prefix"-*.json; do
+    if [[ ! -f "$file" ]]; then continue; fi
+    pid="${file##*/"$prefix"-}"
+    pid="${pid%.json}"
+    if ! kill -0 "$pid" 2>/dev/null; then rm -f -- "$file"; fi
+  done
 }
 
 # Paket ki_dev für den Container: das aus KI_DEV_AGENT_PACKAGE (ein Lauf
