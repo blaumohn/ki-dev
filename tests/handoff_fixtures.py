@@ -63,7 +63,7 @@ def _git(repo: Path, *args: str) -> None:
 def _preflight_project(
     tmp_path: Path, *, checks: str, corrections: str = "[]"
 ) -> Path:
-    _git(tmp_path, "init", "-q")
+    _git(tmp_path, "init", "-q", "-b", "main")
     _git(tmp_path, "config", "user.name", "test")
     _git(tmp_path, "config", "user.email", "test@example.invalid")
     (tmp_path / "README.md").write_text("x\n")

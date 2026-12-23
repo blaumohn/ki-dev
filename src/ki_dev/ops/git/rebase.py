@@ -6,17 +6,14 @@ from __future__ import annotations
 import os
 from pathlib import Path
 
-from plumbum import ProcessExecutionError, ProcessTimedOut, local
-
-from ki_dev.deltas import HOST_GIT
 from ki_dev.ops.git.support import (
     FinalizationFailure,
     _git,
+    _is_ancestor,
     _require_clean,
+    _run_git,
     _text,
 )
-
-_GIT_TIMEOUT_S = 60
 
 REBASED = "rebased"
 REBASED_OVERLAP = "rebased_overlap"
@@ -90,30 +87,6 @@ def _merged_tree(repo: Path, ours: str, theirs: str) -> str | None:
     return out.splitlines()[0].strip()
 
 
-def _run_git(
-    repo: Path, args: tuple[str, ...]
-) -> tuple[int, str, str]:
-    """Git mit erwarteten Exitcodes 0 und 1; alles andere ist ein
-    sichtbarer Fehler."""
-    git = local[HOST_GIT[0]][list(HOST_GIT[1:])]
-    try:
-        return git["-C", str(repo), *args].run(
-            retcode=(0, 1), timeout=_GIT_TIMEOUT_S,
-        )
-    except ProcessTimedOut as exc:
-        raise FinalizationFailure(
-            f"git {args[0]}: Zeitgrenze {_GIT_TIMEOUT_S} s"
-        ) from exc
-    except ProcessExecutionError as exc:
-        raise FinalizationFailure(
-            f"git {args[0]}: Exit {exc.retcode}"
-        ) from exc
-    except OSError as exc:
-        raise FinalizationFailure(
-            f"git {args[0]} nicht startbar: {exc.strerror}"
-        ) from exc
-
-
 def _commit(
     repo: Path, frozen: dict[str, object], tree: str, parent: str
 ) -> str:
@@ -154,15 +127,6 @@ def _require_reviewed_head(
         "gepruefter Arbeitszweig ist nach PASS gedriftet: "
         f"{head} != {_text(frozen, 'reviewed_commit')}"
     )
-
-
-def _is_ancestor(repo: Path, older: str, newer: str) -> bool:
-    """Exit 1 ist der Befund „kein Vorfahre“; jeder andere Fehler
-    bleibt ein Fehler der Finalisierung."""
-    code, _, _ = _run_git(
-        repo, ("merge-base", "--is-ancestor", older, newer),
-    )
-    return code == 0
 
 
 def _git_base(run_base: dict[str, object]) -> str:

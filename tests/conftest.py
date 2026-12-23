@@ -57,8 +57,9 @@ def scaffold_flows_only(monkeypatch):
 
 @pytest.fixture(autouse=True)
 def setup_check_off(request, monkeypatch):
-    """Einrichtungsprüfung des Starts nur mit Marker ``real_setup``:
-    Viele Tests ersetzen den gelesenen Vorgang und haben kein bd."""
+    """Einrichtungsprüfung und Laufbasis-Prüfung des Starts nur mit
+    Marker ``real_setup``: Viele Tests ersetzen den gelesenen Vorgang,
+    haben kein bd und ihr Repo steht nicht auf target_ref."""
     if request.node.get_closest_marker("real_setup"):
         return
     for name in (
@@ -66,6 +67,10 @@ def setup_check_off(request, monkeypatch):
         "runner.cli.check_base", "handoff.assemble.check_inputs",
     ):
         monkeypatch.setattr(f"ki_dev.{name}", lambda *_, **__: None)
+    monkeypatch.setattr(
+        "ki_dev.runner.cli.finalization_base",
+        lambda _source, _ref, head: head,
+    )
 
 
 @pytest.fixture

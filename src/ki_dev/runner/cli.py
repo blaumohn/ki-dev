@@ -45,6 +45,7 @@ from ki_dev.ops.context.beads_scope import read_set
 from ki_dev.ops.context.blocks import next_step_lines
 from ki_dev.ops.git.finalizer import RepositoryFinalizer
 from ki_dev.ops.git.identity import git_identity
+from ki_dev.ops.git.run_base import finalization_base
 from ki_dev.ops.git.support import FinalizationFailure
 from ki_dev.run_paths import default_runs_dir
 from ki_dev.run_store import RunStore
@@ -259,6 +260,7 @@ def start_run(
         check_setup(flow, Path.cwd(), bool(profile.tests))
         issue = read_issue(bead_id, Path.cwd())
         check_lengths(flow, bead_id, Path.cwd())
+        run_base = _run_base(flow, profile, Path.cwd())
         runner, rendering = _runner(
             flow, apply(profile, overrides), store, issue,
             ops=ops, image=image, rejected=rejected,
@@ -276,11 +278,7 @@ def start_run(
             "profile": saved_profile,
             "adapter_overrides": overrides,
             "bead_id": issue.id or bead_id,
-            "run_base": (
-                asdict(capture_media_refs(Path.cwd()))
-                if beads_store_exists(Path.cwd())
-                else capture_git_ref(Path.cwd()).value
-            ),
+            "run_base": run_base,
             "task": {
                 "run_id": store.run_id, "workdir": str(Path.cwd()),
                 "access_profile": profile.access_profile,
@@ -297,6 +295,20 @@ def start_run(
             data, limits=limits(profile), manifest_extra=manifest,
         )
     return status_document(store)
+
+
+def _run_base(flow: Flow, profile: Profile, workdir: Path) -> object:
+    """Laufbasis; mit git.freeze der Vorfahre auf target_ref."""
+    head = capture_git_ref(workdir).value
+    if "git.freeze" in {b.do for b in flow.bindings.values()}:
+        head = finalization_base(
+            workdir, profile.finalization["target_ref"], head
+        )
+    if not beads_store_exists(workdir):
+        return head
+    refs = asdict(capture_media_refs(workdir))
+    refs["git"]["value"] = head
+    return refs
 
 
 def _registered_runs_dir(runs_dir: Path | None, manifest: dict) -> Path:

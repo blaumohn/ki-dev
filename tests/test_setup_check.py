@@ -70,7 +70,7 @@ def _store(work, *, limits=FIELDS, design="Design", switch=True):
     Den Schalter erst danach setzen: So entsteht auch ein alter, schon
     zu langer Vorgang."""
     if not (work / ".git").exists():
-        _git(work, "init", "-q")
+        _git(work, "init", "-q", "-b", "main")
     _bd(work, "init", "--quiet", "--prefix", "t", "--skip-agents",
         "--skip-hooks", "--stealth", "--non-interactive")
     for field in limits:

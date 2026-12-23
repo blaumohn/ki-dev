@@ -16,6 +16,7 @@ from ki_dev.ops.git.beads_check import (
 from ki_dev.ops.git.identity import check_identity, git_identity
 from ki_dev.ops.git.rebase import rebase_reviewed
 from ki_dev.ops.git.support import (
+    REVIEW_CHECKPOINT_MESSAGE,
     FinalizationFailure,
     _git,
     _require_clean,
@@ -77,7 +78,7 @@ class RepositoryFinalizer:
 
     def prepare_review(self, source: Path) -> dict[str, object]:
         return asdict(checkpoint_step_result(
-            source, message="ki-dev: Review-Arbeitsstand"
+            source, message=REVIEW_CHECKPOINT_MESSAGE
         ))
 
     def __post_init__(self) -> None:
