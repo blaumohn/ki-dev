@@ -339,3 +339,58 @@ def test_review_invalid_configuration_blocks_before_preflight(
         write_done("implement")
     assert not marker.exists()
     assert bd.calls == []
+
+
+
+# --- Anteil Prüfbefehle ---------------------------------------------
+
+SECRET_COMMAND = "GEHEIMERBEFEHL"
+
+
+def _check_diagnosis(project: Path, length: int, state="implement"):
+    """Diagnose mit einem Prüfbefehl, dessen argv-Argument ``length``
+    Zeichen hat."""
+    argument = SECRET_COMMAND + "x" * (length - len(SECRET_COMMAND))
+    argv = json.dumps(["echo", argument])
+    _config(
+        project,
+        f"{TABLE}base_max_chars = 1\n"
+        "[tool.ki-dev.handoff.preflight]\ncorrections = []\n"
+        "[[tool.ki-dev.handoff.preflight.checks]]\n"
+        f'name = "lang"\ntimeout_s = 10\nargv = {argv}\n',
+    )
+    with pytest.raises(HandoffBaseTooLongError) as caught:
+        _handoff(state)
+    return str(caught.value)
+
+
+def _shares(diagnosis: str) -> tuple[int, dict[str, int], list[str]]:
+    """Gesamtzahl, Anteile und ihre Reihenfolge in der Diagnose."""
+    total = int(re.search(r"(\d+) Zeichen, Grenze", diagnosis)[1])
+    listed = re.search(r"Anteile \(Zeichen\): (.*)\.$", diagnosis)[1]
+    assert "weitere" not in listed
+    pairs = [item.rsplit(" ", 1) for item in listed.split(", ")]
+    shares = {name: int(size) for name, size in pairs}
+    return total, shares, [name for name, _ in pairs]
+
+
+def test_check_commands_are_a_share_of_their_own(bd, project):
+    diagnosis = _check_diagnosis(project, 3000)
+    total, shares, order = _shares(diagnosis)
+    assert shares["Prüfbefehle"] >= 3000
+    assert order.index("Prüfbefehle") < order.index("fester Text")
+    assert sum(shares.values()) == total
+    assert SECRET_COMMAND not in diagnosis
+
+
+def test_check_share_grows_exactly_with_the_argument(bd, project):
+    _, before, _ = _shares(_check_diagnosis(project, 3000))
+    _, after, _ = _shares(_check_diagnosis(project, 3037))
+    assert after["Prüfbefehle"] == before["Prüfbefehle"] + 37
+    assert after["fester Text"] == before["fester Text"]
+
+
+def test_handoff_without_checks_block_has_no_check_share(bd, project):
+    diagnosis = _check_diagnosis(project, 3000, state="map")
+    assert "Anteile (Zeichen)" in diagnosis
+    assert "Prüfbefehle" not in diagnosis

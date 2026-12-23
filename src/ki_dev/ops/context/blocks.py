@@ -373,7 +373,8 @@ def base_fields(
     turn: TurnInput, context: Sequence[str]
 ) -> list[tuple[str, int]]:
     """Zeichenanteile der veränderlichen Basisteile, ohne Rohwerte;
-    welche Teile vorkommen, sagt der Kontext der Übergabe."""
+    welche Teile vorkommen, sagt der Kontext der Übergabe. Der
+    Baustein checks zählt als Anteil „Prüfbefehle“."""
     issue = turn.issue
     fields = [
         ("id", len(one_line(issue.id))),
@@ -387,6 +388,9 @@ def base_fields(
     if "criteria" in context:
         size = len(criterion_line(issue))
         fields.append(("acceptance_criteria", size))
+    if "checks" in context and turn.checks is not None:
+        size = sum(len(line) + 1 for line in check_lines(turn.checks))
+        fields.append(("Prüfbefehle", size))
     if turn.reading_hint is not None:
         fields.append(("Lesehinweis", len(turn.reading_hint)))
     return fields
