@@ -54,7 +54,11 @@ def test_live_collection_skips_without_explicit_opt_in(opt_in):
         "test_next_state_reads_the_cache_of_the_session SKIPPED"
         in result.stdout
     )
-    assert "27 skipped" in result.stdout
+    assert (
+        "test_claude_session_stays_on_host_and_resumes SKIPPED"
+        in result.stdout
+    )
+    assert "28 skipped" in result.stdout
     assert "warning" not in result.stdout.lower()
     assert "echte Agenten brauchen KI_DEV_LIVE=1" in result.stdout
 

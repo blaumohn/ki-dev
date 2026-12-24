@@ -128,6 +128,7 @@ find_launcher_package() {
 # Mount order does not matter: Docker sorts mounts by target depth.
 add_workdir_args() {
   compose_files+=(-f "$repo_dir/compose.workdir.yaml")
+  if [[ $session_mounts == true ]]; then add_session_mounts "$1"; fi
   run_args+=(-w "$workdir")
   # Das ki_dev des Launchers geht einer älteren Kopie im venv vor; ein
   # eigenes src/ki_dev des Arbeitsordners (ki-dev selbst) behält Vorrang.
@@ -164,6 +165,23 @@ add_workdir_args() {
     # Im Hauptcheckout verdeckt das Worktree-Mount sonst die Daten nicht.
     run_args+=(--tmpfs "$target_repo/.beads:ro")
   fi
+}
+
+# Roh-Sitzungen des Hosts (ki_dev.agent_session_mounts): AUTH_ROOT/
+# .claude/projects und .codex/sessions nur lesend, schreibbar nur der
+# Projektordner dieses Arbeitsordners. Docker legt im nur lesenden Bind
+# keinen Mountpunkt an, daher entstehen die schreibbaren Ordner vorher.
+# Scheitert ein Schritt, startet kein Container.
+add_session_mounts() {
+  local auth_root="$1" overlay_dir="$cache_dir/compose" sources source
+  local overlay="$overlay_dir/sessions-$$.json"
+  remove_stale_pid_files "$overlay_dir" sessions
+  host_python -m ki_dev.agent_session_mounts "$auth_root" "$workdir" > "$overlay" || exit $?
+  sources="$(host_python -m ki_dev.agent_session_mounts --writable-sources "$auth_root" "$workdir")" || exit $?
+  while IFS= read -r source; do
+    if [[ -n "$source" ]]; then mkdir -p -- "$source" || exit $?; fi
+  done <<< "$sources"
+  compose_files+=(-f "$overlay")
 }
 
 bind_rw() {

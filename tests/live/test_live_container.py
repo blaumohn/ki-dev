@@ -8,11 +8,28 @@ import json
 import shutil
 import subprocess
 import sys
+from pathlib import Path
 
 import pytest
 
+from ki_dev.adapter.executors import (
+    Access,
+    ClaudeCliAdapter,
+    ContainerProcess,
+    Effort,
+    TurnRequest,
+)
+from ki_dev.adapter.executors.contract import TurnBudget
+from ki_dev.agent_image_sources import image_tag
+from ki_dev.agent_session_mounts import claude_project_name
 from tests.live.feature_support import FeatureRun
-from tests.live.support import container_workspace
+from tests.live.support import (
+    MODELS,
+    ROOT,
+    container_workspace,
+    require_claude_access,
+)
+from tests.live.test_live_subagents import _use_only
 
 pytestmark = [pytest.mark.live, pytest.mark.docker]
 
@@ -141,3 +158,49 @@ def test_quota_reserve_before_call(container_run):
     assert not list((run.store.run_dir / "calls").glob("*-start.json"))
     assert not any(e["event"] == "process_error"
                    for e in run.store.load_events())
+
+
+def test_claude_session_stays_on_host_and_resumes(
+    tmp_path, live_env, monkeypatch,
+):
+    """Eigene Claude-Sitzung im --workdir-Container: am Hostpfad des
+    kodierten Arbeitsordners angelegt, Resume schreibt dort weiter."""
+    _use_only(live_env, monkeypatch)
+    require_claude_access(live_env)
+    work = tmp_path / "arbeit"
+    work.mkdir()
+    subprocess.run(["git", "init", "-q", "-b", "main", str(work)],
+                   env=live_env, check=True, timeout=60)
+    work = work.resolve()
+    auth = Path(
+        live_env.get("KI_DEV_AGENT_AUTH_HOME") or live_env["HOME"]
+    )
+    project = auth / ".claude/projects" / claude_project_name(str(work))
+    adapter = ClaudeCliAdapter(
+        environ=live_env, quota_dir=tmp_path / "quota"
+    )
+    process = ContainerProcess(
+        ROOT / "scripts/agent-container", image_tag(),
+    )
+
+    def ask(session_id, message):
+        turn = adapter.send_turn(TurnRequest(
+            session_id=session_id, message=message,
+            model=MODELS["claude"], effort=Effort.LOW, workdir=work,
+            budget=TurnBudget(max_turns=2, max_budget_usd=0.2),
+            access=Access.READ, process=process,
+        ))
+        assert turn.ok, turn.error
+        return turn
+
+    first = ask(None, "Antworte nur mit: eins")
+    transcript = project / f"{first.session_id}.jsonl"
+    started = transcript.read_bytes()
+    assert started
+    ask(first.session_id, "Antworte nur mit: zwei")
+    resumed = transcript.read_bytes()
+    assert resumed.startswith(started)
+    assert len(resumed) > len(started)
+    assert [path.name for path in project.glob("*.jsonl")] == [
+        transcript.name,
+    ]

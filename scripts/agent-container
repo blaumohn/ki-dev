@@ -31,6 +31,8 @@ main() {
   workdir=""
   workdir_readonly=false
   empty_workdir=""
+  # Nur run --workdir bindet die Roh-Sitzungen nur lesend (add_session_mounts).
+  session_mounts=false
   beads_source=""
   container_name=""
   mode=dev
@@ -138,6 +140,7 @@ main() {
     run)
       shift
       if [[ $# == 0 ]]; then usage_error "run requires a command"; fi
+      session_mounts=true
       run_agent "$@"
       ;;
     *) usage_error "unknown command '$1'" ;;
@@ -481,7 +484,7 @@ run_agent() {
   fi
   local guard=() progress=()
   if [[ -n "$workdir" ]]; then
-    add_workdir_args
+    add_workdir_args "$auth_root"
     # Check output is evidence for the review; Compose noise is not.
     progress=(--progress quiet)
     guard=(sh -c "$WORKDIR_GUARD" agent-container)

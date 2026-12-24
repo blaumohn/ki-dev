@@ -28,7 +28,12 @@ def write_document(sandbox, name, *targets, source=None):
 
 
 def started_overlay(sandbox):
-    [overlay] = overlay_files(sandbox, sandbox.logged("args"))
+    """Workspace-Überlagerung; --workdir bringt eine eigene für die
+    Roh-Sitzungen mit (ki_dev.agent_session_mounts)."""
+    [overlay] = [
+        path for path in overlay_files(sandbox, sandbox.logged("args"))
+        if Path(path).name.startswith("deps-")
+    ]
     return json.loads(Path(overlay).read_text())["services"]["agent"]
 
 

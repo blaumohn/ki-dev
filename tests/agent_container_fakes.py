@@ -15,6 +15,7 @@ SANDBOX_MODULES = (
     "agent_workspace.py", "xdg_paths.py", "tool_versions.py",
     "config_sources.py", "tool-versions.json", "runtime_version.py",
     "build_lock.py", "agent_image_sources.py", "agent_blind_home.py",
+    "agent_session_mounts.py",
     # Laufschutz beim Aufräumen (ki_dev.runner.held_images)
     "run_store.py", "run_folders.py", "flow/__init__.py",
     "flow/binding.py", "runner/__init__.py", "runner/limits.py",
