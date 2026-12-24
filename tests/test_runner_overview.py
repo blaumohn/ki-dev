@@ -40,6 +40,8 @@ def _build(tmp_path, monkeypatch, repo, scenario) -> RunStore:
     base = tmp_path / "build" / repo
     base.mkdir(parents=True)
     with monkeypatch.context() as patch:
+        # Der Start trägt base/runs ein; der Ordner zieht gleich um.
+        patch.setenv("XDG_DATA_HOME", str(base / "data"))
         project = project_fixture.__wrapped__(base, patch)
         scenario(base, project, patch)
     target = tmp_path / "root" / repo

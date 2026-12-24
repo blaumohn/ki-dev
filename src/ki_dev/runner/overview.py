@@ -1,19 +1,20 @@
 """Übersicht über die Läufe aller Repos, nur lesend.
 
 Die Wurzel enthält je Repo einen Ordner und darin je Lauf einen Ordner
-mit Datensatz. Die Uhr kommt als Parameter ``now``.
+mit Datensatz; weitere Laufordner (RUN direkt) kommen als
+``extra_folders``. Die Uhr kommt als Parameter ``now``.
 """
 
 from __future__ import annotations
 
 import json
 import os
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from datetime import datetime, timedelta
 from pathlib import Path
 
 from ki_dev.flow.binding import BindingError
-from ki_dev.run_folders import run_stores
+from ki_dev.run_folders import folder_stores, run_stores
 from ki_dev.run_store import RunStore, RunStoreError
 from ki_dev.runner.events import EVENTS_FILE
 from ki_dev.runner.run_row import UnknownStatus, event_time, run_row
@@ -23,6 +24,8 @@ _DAY = timedelta(days=1)
 _STALE_FIELDS = (
     "repo", "run_id", "flow", "bead_id", "status", "halted_since",
 )
+_MISSING_FOLDER = "Laufordner aus runs-dirs fehlt"
+_UNREADABLE_FOLDER = "Laufordner aus runs-dirs nicht lesbar"
 
 
 def _own_text(error: Exception, _run_dir: Path) -> str:
@@ -72,27 +75,63 @@ _UNREADABLE = tuple(kind for kind, _ in _MESSAGES)
 
 def run_overview(
     root: Path, *, now: datetime, days: int, activity: str | None,
-    stale_days: int,
+    stale_days: int, extra_folders: Sequence[Path] = (),
 ) -> dict:
     """``runs`` im Zeitraum, offene Halte (``stale_halts``) ohne
     Zeitraum und Stand-Filter, ``unreadable`` und ``totals`` über
-    ``runs``."""
-    rows, unreadable = _read_runs(root, now, days)
+    ``runs``. Läufe aus ``extra_folders`` tragen als ``repo`` den Pfad
+    ihres Ordners; ein Lauf erscheint nur einmal."""
+    stores, unusable = _all_stores(root, extra_folders)
+    rows, unreadable = _read_runs(stores, now, days)
     shown = _selected(rows, now, days, activity)
     return {
         "runs": shown,
         "stale_halts": _stale_halts(rows, now, stale_days),
-        "unreadable": unreadable,
+        "unreadable": [*unreadable, *unusable],
         "totals": _totals(shown),
     }
 
 
+def _all_stores(
+    root: Path, extra_folders: Sequence[Path],
+) -> tuple[list[tuple[str, RunStore]], list[dict]]:
+    """Ablagen unter ``root``, danach die der weiteren Laufordner ohne
+    schon gelesene Läufe; dazu die fehlenden und nicht lesbaren
+    Ordner als unlesbar."""
+    stores = list(run_stores(root))
+    seen = {store.run_dir.resolve() for _, store in stores}
+    unusable = []
+    for folder in extra_folders:
+        listed, problem = _listed_stores(folder)
+        if problem is not None:
+            unusable.append({
+                "repo": str(folder), "run_id": "", "message": problem,
+            })
+        for store in listed:
+            if (run_dir := store.run_dir.resolve()) not in seen:
+                seen.add(run_dir)
+                stores.append((str(folder), store))
+    return stores, unusable
+
+
+def _listed_stores(folder: Path) -> tuple[list[RunStore], str | None]:
+    """Ablagen eines Ordners aus der Liste; fehlt er, ist er kein
+    Ordner oder lässt er sich nicht lesen, keine Ablagen und die
+    Meldung dazu."""
+    if not folder.is_dir():
+        return [], _MISSING_FOLDER
+    try:
+        return list(folder_stores(folder)), None
+    except OSError:
+        return [], _UNREADABLE_FOLDER
+
+
 def _read_runs(
-    root: Path, now: datetime, days: int,
+    stores: list[tuple[str, RunStore]], now: datetime, days: int,
 ) -> tuple[list[dict], list[dict]]:
     """Zeilen aller lesbaren Läufe und die unlesbaren im Zeitraum."""
     rows, unreadable = [], []
-    for repo, store in run_stores(root):
+    for repo, store in stores:
         try:
             if not store.record_path.is_file():
                 continue

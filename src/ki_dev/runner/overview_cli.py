@@ -4,6 +4,8 @@
 from __future__ import annotations
 
 import json
+import os
+from collections.abc import Mapping
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Annotated
@@ -12,6 +14,8 @@ import typer
 
 from ki_dev.runner.overview import run_overview
 from ki_dev.runner.run_row import ACTIVITY
+from ki_dev.runs_dirs import RUNS_DIRS, RunsDirsError, read_runs_dirs
+from ki_dev.runtime_version import RuntimeVersionError, data_dir
 from ki_dev.xdg_paths import runs_root
 
 _ACTIVITIES = tuple(dict.fromkeys(ACTIVITY.values()))
@@ -59,7 +63,9 @@ def runs(
     activity (Stand), state, reason, halts (Anzahl Halte),
     halted_since, first und last (erstes und letztes Ereignis), calls,
     cost_usd und cost_complete (false bei Verbrauchslücken). Der
-    Zeitraum (--days) richtet sich nach last; neueste zuerst.
+    Zeitraum (--days) richtet sich nach last; neueste zuerst. Auch die
+    Laufordner aus DATA/runs-dirs werden gelesen; repo ist dort der
+    Pfad des Ordners.
 
     stale_halts: Halte, die mindestens --stale-days offen sind, mit
     open_days; unabhängig von --days und --activity.
@@ -77,13 +83,28 @@ def runs(
     if problem := _problem(root, days, activity, stale_days):
         typer.echo(problem, err=True)
         raise typer.Exit(2)
+    folders, list_problems = _listed_folders(os.environ)
     document = run_overview(
         root, now=datetime.now(UTC), days=days, activity=activity,
-        stale_days=stale_days,
+        stale_days=stale_days, extra_folders=folders,
     )
+    document["unreadable"].extend(list_problems)
     typer.echo(json.dumps(document, ensure_ascii=False, indent=2))
     if document["unreadable"]:
         raise typer.Exit(1)
+
+
+def _listed_folders(
+    environ: Mapping[str, str],
+) -> tuple[list[Path], list[dict]]:
+    """Laufordner aus DATA/runs-dirs (keine, wenn die Liste fehlt) und
+    der Eintrag für ``unreadable``, falls sie nicht lesbar ist."""
+    try:
+        folders = read_runs_dirs(data_dir(environ))
+    except (RunsDirsError, RuntimeVersionError) as exc:
+        problem = {"repo": RUNS_DIRS, "run_id": "", "message": str(exc)}
+        return [], [problem]
+    return ([] if folders is None else folders), []
 
 
 def _problem(

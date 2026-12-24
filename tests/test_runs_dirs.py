@@ -1,7 +1,10 @@
-"""Liste der Laufordner: Leser, Eintrag und gleichzeitige Einträge."""
+"""Liste der Laufordner: Leser, Eintrag, gleichzeitige Einträge und
+die Läufe ihrer Ordner in ``ki-dev runs``."""
 
+import shutil
 import subprocess
 import sys
+from datetime import timedelta
 from pathlib import Path
 
 import pytest
@@ -14,6 +17,14 @@ from ki_dev.runs_dirs import (
     read_runs_dirs,
     register,
     register_start,
+)
+from tests.test_runner_overview import (
+    _build,
+    _document,
+    _finished,
+    _halted_twice,
+    _last,
+    _overview,
 )
 
 
@@ -202,3 +213,107 @@ def test_concurrent_processes_write_one_line(tmp_path):
             process.kill()
     assert codes == [0, 0, 0, 0]
     assert (_data(tmp_path) / RUNS_DIRS).read_text() == f"{runs}\n"
+
+
+def _listed_run(tmp_path, monkeypatch, data_home, *more):
+    """Lauf repo-a unter der Wurzel, gehaltener Lauf in einem Ordner
+    außerhalb, der mit ``more`` in der Liste unter ``data_home``
+    steht; liefert Ordner und Zeitpunkt zehn Tage nach dem Halt."""
+    _build(tmp_path, monkeypatch, "repo-a", _finished)
+    held = _build(tmp_path, monkeypatch, "repo-b", _halted_twice)
+    late = _last(held) + timedelta(days=10)
+    extra = shutil.move(held.run_dir.parent, tmp_path / "extra")
+    _data(data_home).mkdir()
+    (_data(data_home) / RUNS_DIRS).write_text(
+        "".join(f"{line}\n" for line in (extra, *more))
+    )
+    return extra, late
+
+
+def test_runs_lists_listed_folder_once_with_totals(
+    tmp_path, monkeypatch, data_home,
+):
+    extra, _ = _listed_run(
+        tmp_path, monkeypatch, data_home, tmp_path / "root/repo-a",
+        tmp_path / "root/../root/repo-a",
+    )
+    document = _document(tmp_path)
+    runs = document["runs"]
+    assert [row["repo"] for row in runs] == [str(extra), "repo-a"]
+    assert runs[0]["activity"] == "halted"
+    assert document["totals"]["runs"] == 2
+    for key in ("calls", "cost_usd"):
+        assert document["totals"][key] == sum(row[key] for row in runs)
+
+
+def test_listed_runs_follow_period_activity_and_stale_halts(
+    tmp_path, monkeypatch, data_home,
+):
+    extra, late = _listed_run(tmp_path, monkeypatch, data_home)
+    old = _overview(tmp_path, late, extra_folders=[extra])
+    assert old["runs"] == []
+    assert [row["repo"] for row in old["stale_halts"]] == [str(extra)]
+    expected = {"halted": [str(extra)], "finished": ["repo-a"]}
+    for activity, shown in expected.items():
+        document = _overview(
+            tmp_path, late, days=30, activity=activity,
+            extra_folders=[extra],
+        )
+        assert [row["repo"] for row in document["runs"]] == shown
+
+
+def test_missing_listed_folder_is_unreadable(
+    tmp_path, monkeypatch, data_home,
+):
+    gone = tmp_path / "fehlt"
+    extra, _ = _listed_run(tmp_path, monkeypatch, data_home, gone)
+    document = _document(tmp_path, exit_code=1)
+    assert [row["repo"] for row in document["runs"]] == [
+        str(extra), "repo-a",
+    ]
+    assert document["unreadable"] == [{
+        "repo": str(gone), "run_id": "",
+        "message": "Laufordner aus runs-dirs fehlt",
+    }]
+
+
+def test_unreadable_listed_folder_is_unreadable_and_rest_shown(
+    tmp_path, monkeypatch, data_home,
+):
+    locked = tmp_path / "gesperrt"
+    locked.mkdir()
+    extra, _ = _listed_run(tmp_path, monkeypatch, data_home, locked)
+    iterdir = Path.iterdir
+
+    def refuse_locked(path):
+        # Auch unter root abgewiesen, anders als ein Ordner ohne Rechte.
+        if path == locked:
+            raise PermissionError(13, "Permission denied", str(path))
+        return iterdir(path)
+
+    monkeypatch.setattr(Path, "iterdir", refuse_locked)
+    document = _document(tmp_path, exit_code=1)
+    assert [row["repo"] for row in document["runs"]] == [
+        str(extra), "repo-a",
+    ]
+    assert document["unreadable"] == [{
+        "repo": str(locked), "run_id": "",
+        "message": "Laufordner aus runs-dirs nicht lesbar",
+    }]
+
+
+@pytest.mark.parametrize(("broken", "message"), [
+    ("relative_line", ":2: kein absoluter Pfad"),
+    ("relative_data_home", "XDG_DATA_HOME muss ein absoluter Pfad"),
+])
+def test_unusable_list_is_unreadable_and_root_runs_shown(
+    tmp_path, monkeypatch, data_home, broken, message,
+):
+    _listed_run(tmp_path, monkeypatch, data_home, "relativ")
+    if broken == "relative_data_home":
+        monkeypatch.setenv("XDG_DATA_HOME", "relativ")
+    document = _document(tmp_path, exit_code=1)
+    assert [row["repo"] for row in document["runs"]] == ["repo-a"]
+    entry, = document["unreadable"]
+    assert (entry["repo"], entry["run_id"]) == ("runs-dirs", "")
+    assert message in entry["message"]
