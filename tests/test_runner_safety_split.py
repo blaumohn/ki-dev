@@ -29,4 +29,7 @@ def test_cost_limit_keeps_safety_stop_message(tmp_path):
             limits=SafetyLimits(max_claude_cost_usd=0.1),
         )
 
-    assert str(stopped.value) == "Claude-Kostengrenze erreicht: 0.2 USD"
+    assert str(stopped.value) == (
+        "Claude-Kostengrenze erreicht: 0.2 USD "
+        "(Profil: limits.run.max_claude_cost_usd = 0.1)"
+    )

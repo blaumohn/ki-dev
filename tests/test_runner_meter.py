@@ -232,7 +232,7 @@ def test_nonfinite_measurement_keeps_the_other_reasons():
     }
     reasons = limit_reasons(measurement, limits)
     assert any("cost_usd" in reason for reason in reasons)
-    assert "Aufrufgrenze erreicht: 6" in reasons
+    assert "Aufrufgrenze erreicht: 6 (Profil: limits.run." in reasons[0]
 
 
 def test_meter_without_role_is_not_measured(tmp_path):

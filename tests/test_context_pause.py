@@ -126,7 +126,10 @@ def test_third_overflow_stops_and_higher_limit_continues(tmp_path):
         result = pause_runner(tmp_path, roles).resume()
 
     assert result["status"] == "stopped"
-    assert "Pausen verbraucht: 2 von 2" in result["reason"]
+    assert (
+        "Pausen verbraucht: 2 von 2 "
+        "(Profil: limits.role.worker.max_context_pauses = 2)"
+    ) in result["reason"]
     assert worker.requests == [None, None, None]
 
     result = pause_runner(tmp_path, roles).resume(prepare=raise_limit)
@@ -147,7 +150,10 @@ def test_paused_fresh_operation_starts_a_new_session(tmp_path):
 def test_zero_pauses_stop_at_the_first_overflow(tmp_path):
     roles, _, result = _overflowing(tmp_path, pauses=0)
     assert result["status"] == "stopped"
-    assert "Pausen verbraucht: 0 von 0" in result["reason"]
+    assert (
+        "Pausen verbraucht: 0 von 0 "
+        "(Profil: limits.role.worker.max_context_pauses = 0)"
+    ) in result["reason"]
     assert roles["worker"].requests == [None]
 
 

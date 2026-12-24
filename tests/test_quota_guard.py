@@ -333,8 +333,8 @@ def test_unmeasured_halt_stops_before_the_call(tmp_path):
     result = run.start({}, limits={"run": {"unmeasured_quota": "halt"}})
     assert_guard_stop(
         run, result,
-        "Kontingent ungemessen für worker: kein frischer Messwert; "
-        "unmeasured_quota = halt",
+        "Kontingent ungemessen für worker: kein frischer Messwert "
+        "(Profil: limits.run.unmeasured_quota = halt)",
     )
     assert worker.prompts == []
 

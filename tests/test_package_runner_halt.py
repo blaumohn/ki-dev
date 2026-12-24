@@ -169,7 +169,8 @@ def test_context_stop_writes_halt_note(tmp_path):
         "context_paused",
         reason=(
             "Kontextgrenze erreicht für test: gemessen 85000 "
-            ">= Grenze 80000"
+            ">= Grenze 80000 "
+            "(Profil: limits.role.test.max_context_tokens = 80000)"
         ),
         pending="op-00000001",
         command="resume context",

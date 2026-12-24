@@ -208,7 +208,8 @@ UNMEASURED = {
 LOW_AGAIN = {
     **LOW, "measured_at": RESETS + 60, "quota_resets_at": RESETS + 660,
 }
-RESERVE = "Kontingentreserve unterschritten für worker: 5 % < 10 %"
+RESERVE = ("Kontingentreserve unterschritten für worker: 5 % < 10 % "
+           "(Profil: limits.run.min_remaining_percent = 10)")
 
 
 class _Waiting:
@@ -269,8 +270,7 @@ def test_run_waits_past_the_reset_measures_again_and_calls(
         if row["target"] == "quota_waiting"
     ]
     assert halt["reason"] == (
-        "Kontingentreserve unterschritten für worker: 5 % < 10 %; "
-        "warte bis 1970-01-12 13:57:40 (UTC)"
+        f"{RESERVE}; warte bis 1970-01-12 13:57:40 (UTC)"
     )
     rows = waiting.run.store.load_events()
     assert check_conformance(waiting.run.flow, rows, RUN_DOC) == []
@@ -287,7 +287,7 @@ def test_unmeasured_after_wait_halts(tmp_path, monkeypatch):
     waiting = _Waiting(tmp_path, monkeypatch)
     result = waiting.start(LOW, UNMEASURED, unmeasured_quota="halt")
     assert result["status"] == "stopped"
-    assert "unmeasured_quota = halt" in result["reason"]
+    assert "limits.run.unmeasured_quota = halt" in result["reason"]
     assert waiting.clock.sleeps == [660]
     assert waiting.rows("operation", "start") == []
 
@@ -297,7 +297,8 @@ def test_unmeasured_after_wait_halts(tmp_path, monkeypatch):
     [
         ({}, {"quota_wait_max_s": 0}, RESERVE),
         ({"quota_resets_at": None}, {}, RESERVE),
-        ({"calls": 6}, {}, f"{RESERVE}; Aufrufgrenze erreicht: 6"),
+        ({"calls": 6}, {}, f"{RESERVE}; Aufrufgrenze erreicht: 6 "
+         "(Profil: limits.run.max_agent_calls = 6)"),
     ],
 )
 def test_run_halts_without_waiting(
@@ -317,8 +318,8 @@ def test_too_long_wait_halts_and_names_it(tmp_path, monkeypatch):
     result = waiting.start(LOW, quota_wait_max_s=659)
     assert result["status"] == "stopped"
     assert result["reason"] == (
-        "Kontingentreserve unterschritten für worker: 5 % < 10 %; "
-        "Wartezeit 660 s überschreitet quota_wait_max_s (gewartet 0 s)"
+        f"{RESERVE}; Wartezeit 660 s überschreitet quota_wait_max_s "
+        "(gewartet 0 s) (Profil: limits.run.quota_wait_max_s = 659)"
     )
     assert waiting.clock.sleeps == []
 

@@ -11,6 +11,9 @@ Modell liest sie (``RunModel.limits``); verglichen wird in Wächtern.
 :data:`AGENT_CALLS_PER_PHASE` je Phase.
 ``max_context_tokens`` gilt je Sitzung: Gemessen wird die Sitzung, die
 den nächsten Aufruf bearbeitet.
+Der Grund einer erreichten Grenze endet mit ihrem Profilschlüssel;
+gebildet wird er dort, wo die Grenze gelesen wird
+(:func:`ki_dev.runner.limit_keys.profile_limit`).
 """
 
 from __future__ import annotations
@@ -19,6 +22,7 @@ import math
 from collections.abc import Iterable, Mapping
 
 from ki_dev.flow.binding import BindingError, validate
+from ki_dev.runner.limit_keys import RUN, profile_limit
 
 RUN_DEFAULTS = {
     "max_steps": 1000,
@@ -217,13 +221,20 @@ fehlend) ist nicht gemessen: der Executor deklariert die Messung
 nicht."""
 
 
+def role_limits(limits: Mapping, role: str) -> tuple[Mapping, str]:
+    """Grenzen der Rolle und ihr Profilpfad; eine Rolle ohne eigene
+    Grenzen (nicht im Ablauf) hat die Standardwerte, ihr Pfad bleibt
+    ``limits.role.ROLLE``."""
+    own = limits["role"].get(role, ROLE_DEFAULTS)
+    return own, f"limits.role.{role}"
+
+
 def limit_reasons(measurement: Mapping, limits: Mapping) -> list[str]:
     """Alle erreichten Grenzen, keine Kurzschlussauswertung; leer,
     wenn die Messung unter allen Grenzen liegt. Rein."""
     run = limits["run"]
     role = measurement["role"]
-    # Rolle ohne eigene Grenzen (nicht im Ablauf): Standardwerte
-    own = limits["role"].get(role, ROLE_DEFAULTS)
+    own, own_path = role_limits(limits, role)
     delta = measurement.get("quota_delta")
     calls = measurement.get("calls")
     tokens = measurement.get("tokens")
@@ -231,27 +242,40 @@ def limit_reasons(measurement: Mapping, limits: Mapping) -> list[str]:
     context = context_reason(measurement, limits)
     reasons = [] if context is None else [context]
     unmeasured = quota_unmeasured(measurement, run)
-    if unmeasured and run["unmeasured_quota"] == "halt":
-        reasons.append(
-            f"Kontingent ungemessen für {role}: kein frischer "
-            "Messwert; unmeasured_quota = halt"
-        )
+    if unmeasured:
+        mode, key = profile_limit(run, RUN, "unmeasured_quota")
+        if mode == "halt":
+            reasons.append(
+                f"Kontingent ungemessen für {role}: kein frischer "
+                f"Messwert{key}"
+            )
     reserve = reserve_reason(measurement, limits)
     if reserve is not None:
         reasons.append(reserve)
-    allowed = own["max_usage_delta_percentage_points"]
+    allowed, key = profile_limit(
+        own, own_path, "max_usage_delta_percentage_points"
+    )
     if delta is not None and delta >= allowed:
         reasons.append(
             f"Aufgaben-Delta-Budget erreicht für {role}: beobachteter "
             f"kontoweiter Verbrauch seit Rollenbaseline im aktuellen "
-            f"Fenster {delta:g} Prozentpunkte >= Budget {allowed:g}"
+            f"Fenster {delta:g} Prozentpunkte >= Budget "
+            f"{allowed:g}{key}"
         )
-    if calls is not None and calls >= run["max_agent_calls"]:
-        reasons.append(f"Aufrufgrenze erreicht: {calls}")
-    if tokens is not None and tokens >= run["max_fresh_tokens"]:
-        reasons.append(f"Token-Grenze erreicht: {tokens}")
-    if cost is not None and cost >= run["max_claude_cost_usd"]:
-        reasons.append(f"Claude-Kostengrenze erreicht: {cost:g} USD")
+    if calls is not None:
+        allowed, key = profile_limit(run, RUN, "max_agent_calls")
+        if calls >= allowed:
+            reasons.append(f"Aufrufgrenze erreicht: {calls}{key}")
+    if tokens is not None:
+        allowed, key = profile_limit(run, RUN, "max_fresh_tokens")
+        if tokens >= allowed:
+            reasons.append(f"Token-Grenze erreicht: {tokens}{key}")
+    if cost is not None:
+        allowed, key = profile_limit(run, RUN, "max_claude_cost_usd")
+        if cost >= allowed:
+            reasons.append(
+                f"Claude-Kostengrenze erreicht: {cost:g} USD{key}"
+            )
     reasons.extend(
         f"Messwert {name} ist nicht endlich; kein Aufruf ohne Nachweis"
         for name in ("quota_left", "quota_delta", "cost_usd")
@@ -266,13 +290,16 @@ def context_reason(
 ) -> str | None:
     """Grund der erreichten Kontextgrenze, sonst ``None``. Rein."""
     role = measurement["role"]
-    own = limits["role"].get(role, ROLE_DEFAULTS)
     context = measurement.get("context")
-    if context is None or context < own["max_context_tokens"]:
+    if context is None:
+        return None
+    own, own_path = role_limits(limits, role)
+    allowed, key = profile_limit(own, own_path, "max_context_tokens")
+    if context < allowed:
         return None
     return (
         f"Kontextgrenze erreicht für {role}: gemessen {context} "
-        f">= Grenze {own['max_context_tokens']}"
+        f">= Grenze {allowed}{key}"
     )
 
 
@@ -283,15 +310,14 @@ def reserve_reason(
     ein ungemessener Aufruf unterschreitet sie nicht. Rein."""
     run = limits["run"]
     left = measurement.get("quota_left")
-    if (
-        quota_unmeasured(measurement, run)
-        or left is None
-        or not left < run["min_remaining_percent"]
-    ):
+    if quota_unmeasured(measurement, run) or left is None:
+        return None
+    reserve, key = profile_limit(run, RUN, "min_remaining_percent")
+    if not left < reserve:
         return None
     return (
         f"Kontingentreserve unterschritten für {measurement['role']}: "
-        f"{left:g} % < {run['min_remaining_percent']:g} %"
+        f"{left:g} % < {reserve:g} %{key}"
     )
 
 

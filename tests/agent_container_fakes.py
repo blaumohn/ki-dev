@@ -19,7 +19,8 @@ SANDBOX_MODULES = (
     # Laufschutz beim Aufräumen (ki_dev.runner.held_images)
     "run_store.py", "run_folders.py", "flow/__init__.py",
     "flow/binding.py", "runner/__init__.py", "runner/limits.py",
-    "runner/record_contract.py", "runner/held_images.py",
+    "runner/limit_keys.py", "runner/record_contract.py",
+    "runner/held_images.py",
 )
 """Teile von ``src/ki_dev``, die das Skript in der Sandbox nutzt."""
 

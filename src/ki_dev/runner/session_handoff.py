@@ -11,6 +11,7 @@ from ki_dev.flow.binding import BindingError, validate
 from ki_dev.flow.contract import Flow
 from ki_dev.flow.roles import addressed_to_human
 from ki_dev.run_store import RunStore
+from ki_dev.runner.limit_keys import names_profile_limit
 
 _ESCALATION_ANSWER = {
     "type": "object",
@@ -166,14 +167,18 @@ _UNCHANGED = {"uncertain": " --abandon-interrupted"}
 
 def next_command(
     flow: str, run_id: str, status: str, *, unchanged: bool = False,
-    retry: bool = False,
+    retry: bool = False, profile: str | None = None,
 ) -> str:
     """Befehl, der einen Lauf in diesem Halt fortsetzt; einzige
     Abbildung von Halt auf Befehl. ``unchanged``: Befehl für einen
     abgebrochenen Aufruf ohne Änderung. ``retry``: belegter Ausfall
     vor dem Turn, Neuversuch ohne Antwort; ohne Beleg entscheidet
-    auch in ``start_failed`` der Mensch."""
-    command = shlex.join(["ki-dev", "-f", flow, "resume", run_id])
+    auch in ``start_failed`` der Mensch. ``profile``: Fortsetzen
+    mit diesem (geänderten) Profil."""
+    words = ["ki-dev", "-f", flow, "resume", run_id]
+    if profile is not None:
+        words += ["--profile", profile]
+    command = shlex.join(words)
     if retry and status in {"paused_interactive", "start_failed"}:
         return command
     suffix = _UNCHANGED[status] if unchanged else {
@@ -241,7 +246,9 @@ def build_handoff(
     data: Mapping[str, object],
     retry: bool = False,
 ) -> dict[str, object]:
-    """Fortsetzung und Haltgrund, ohne Rollen oder Transkripte."""
+    """Fortsetzung und Haltgrund, ohne Rollen oder Transkripte. Hält
+    ein gestoppter Lauf an einer Profilgrenze, nennt ``next_profile``
+    das Fortsetzen mit geändertem Profil."""
     handoff = {
         "run_id": store.run_id,
         "flow": flow,
@@ -255,8 +262,20 @@ def build_handoff(
         handoff["next_unchanged"] = next_command(
             flow, store.run_id, status, unchanged=True
         )
+    if status == "stopped" and names_profile_limit(reason):
+        handoff["next_profile"] = next_command(
+            flow, store.run_id, status, profile=_profile_path(data),
+        )
     if data.get("escalation_detail"):
         handoff["escalation_detail"] = data["escalation_detail"]
     if data.get("bead_id"):
         handoff["bead_id"] = data["bead_id"]
     return handoff
+
+
+def _profile_path(data: Mapping[str, object]) -> str:
+    """Profilpfad des Laufs; ``PFAD`` nur für einen Lauf ohne
+    Profil in den Daten (Start ohne ``ki-dev start``)."""
+    if "profile" not in data:
+        return "PFAD"
+    return str(data["profile"]["path"])

@@ -271,7 +271,10 @@ def test_all_rounds_of_a_claude_call_reach_the_totals(
             },
             "role": {},
         },
-    ) == ["Token-Grenze erreicht: 434129"]
+    ) == [
+        "Token-Grenze erreicht: 434129 "
+        f"(Profil: limits.run.max_fresh_tokens = {limit})"
+    ]
 
 
 def test_a_lost_result_event_is_a_gap_in_the_totals(

@@ -227,7 +227,10 @@ def test_cache_reads_do_not_count_against_the_token_limit(
     assert len(worker.prompts) == 1
     if limit == 60:
         assert result["status"] == "stopped"
-        assert result["reason"] == "Token-Grenze erreicht: 60"
+        assert result["reason"] == (
+            "Token-Grenze erreicht: 60 "
+            "(Profil: limits.run.max_fresh_tokens = 60)"
+        )
         assert review.prompts == []
     else:
         assert result["status"] == "finished"

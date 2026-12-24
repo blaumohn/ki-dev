@@ -56,7 +56,7 @@ def status_document(store: RunStore) -> dict:
         reason = note.get("reason")
     schema = note.get("output_schema", {})
     event = schema.get("properties", {}).get("event", {})
-    for name in ("next", "next_unchanged"):
+    for name in ("next", "next_unchanged", "next_profile"):
         if name in note:
             hints[name] = note[name]
     if "enum" in event:

@@ -8,15 +8,16 @@ from collections.abc import Mapping
 from datetime import UTC, datetime
 from importlib.resources import files
 
+from ki_dev.runner.limit_keys import RUN, profile_limit
 from ki_dev.runner.limits import (
     EMPTY_FLOW_SCHEMA,
     QUOTA_WAIT_MARGIN_S,
-    ROLE_DEFAULTS,
     context_reason,
     limit_reasons,
     quota_wait_s,
     reserve_reason,
     reset_wait_s,
+    role_limits,
 )
 
 Operation = dict[str, object]
@@ -153,8 +154,7 @@ class RunModel:
         return self.context_pauses.get(role, {}).get("count", 0)
 
     def _pauses_allowed(self, role: str) -> int:
-        # Rolle ohne eigene Grenzen (nicht im Ablauf): Standardwerte
-        own = self.limits["role"].get(role, ROLE_DEFAULTS)
+        own, _ = role_limits(self.limits, role)
         return own["max_context_pauses"]
 
     def quota_wait_due(self, measurement: Mapping) -> bool:
@@ -193,13 +193,14 @@ class RunModel:
     def note_stop(self, measurement: Mapping) -> None:
         """Alle erreichten Grenzen als Grund des Schutzhalts ablegen."""
         reasons = limit_reasons(measurement, self.limits)
-        used = self._pauses_used(measurement["role"])
-        allowed = self._pauses_allowed(measurement["role"])
+        role = measurement["role"]
+        used = self._pauses_used(role)
+        own, where = role_limits(self.limits, role)
+        allowed, key = profile_limit(own, where, "max_context_pauses")
         context = context_reason(measurement, self.limits)
         if context is not None and used >= allowed:
             reasons.append(
-                f"Pausen verbraucht: {used} von {allowed} "
-                "(max_context_pauses)"
+                f"Pausen verbraucht: {used} von {allowed}{key}"
             )
         exceeded = self._quota_wait_exceeded(measurement)
         if exceeded is not None:
@@ -211,7 +212,9 @@ class RunModel:
         Wartezeit passt nicht mehr in ``quota_wait_max_s``."""
         if reserve_reason(measurement, self.limits) is None:
             return None
-        allowed = self.limits["run"]["quota_wait_max_s"]
+        allowed, key = profile_limit(
+            self.limits["run"], RUN, "quota_wait_max_s"
+        )
         wait = reset_wait_s(measurement)
         if (
             allowed == 0
@@ -221,7 +224,7 @@ class RunModel:
             return None
         return (
             f"Wartezeit {wait} s überschreitet quota_wait_max_s "
-            f"(gewartet {self.quota_waited_s} s)"
+            f"(gewartet {self.quota_waited_s} s){key}"
         )
 
     def hold_operation(self, operation: Operation) -> None:

@@ -2,6 +2,7 @@
 Profilwert gilt für den ganzen Lauf."""
 
 import json
+import shlex
 
 import pytest
 from typer.testing import CliRunner
@@ -115,20 +116,30 @@ def _store(tmp_path) -> RunStore:
 def test_profile_value_stops_before_the_fifth_call(
     tmp_path, project, monkeypatch,
 ):
-    _, document = _start(
+    path, document = _start(
         tmp_path, project, monkeypatch, [FIX, PASS],
         "[limits]\nmax_agent_calls = 4\n",
     )
 
     assert document["status"] == "stopped"
-    assert document["reason"] == "Aufrufgrenze erreicht: 4"
+    assert document["reason"] == (
+        "Aufrufgrenze erreicht: 4 "
+        "(Profil: limits.run.max_agent_calls = 4)"
+    )
+    assert document["next_profile"] == shlex.join([
+        "ki-dev", "-f", "materialize", "resume", "planung",
+        "--profile", str(path.resolve()),
+    ])
     assert document["usage"]["calls"] == 4
     assert _saved_calls(_store(tmp_path)) == 4
 
 
 @pytest.mark.parametrize(
     ("calls", "reasons"),
-    [(3, []), (4, ["Aufrufgrenze erreicht: 4"])],
+    [(3, []), (4, [
+        "Aufrufgrenze erreicht: 4 "
+        "(Profil: limits.run.max_agent_calls = 4)"
+    ])],
 )
 def test_limit_reasons_halt_at_the_profile_value(calls, reasons):
     limits = {"run": {"max_agent_calls": 4}, "role": {}}

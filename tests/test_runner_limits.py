@@ -339,7 +339,10 @@ def test_all_reasons_are_joined(tmp_path):
     )
     assert run.model.halt_reason == (
         "Kontextgrenze erreicht für review: gemessen 85000 >= Grenze "
-        "80000; Kontingentreserve unterschritten für review: 8 % < 10 %"
+        "80000 (Profil: limits.role.review.max_context_tokens = "
+        "80000); "
+        "Kontingentreserve unterschritten für review: 8 % < 10 % "
+        "(Profil: limits.run.min_remaining_percent = 10)"
     )
 
 
