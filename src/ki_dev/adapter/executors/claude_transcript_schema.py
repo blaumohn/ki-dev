@@ -106,6 +106,27 @@ TASK_NOTIFICATION = Draft202012Validator(
     }
 )
 
+# Geplanter Weckruf (/loop, ab Claude-CLI 2.1.357): Der Text stammt
+# vom Zeitplan, nicht aus einer Eingabe. turnOrigin "scheduled" allein
+# belegt nichts; erst scheduledTaskId und das Fehlen von origin und
+# promptSource kennzeichnen die Zeile.
+SCHEDULED_PROMPT = Draft202012Validator(
+    {
+        "required": ["turnOrigin", "scheduledTaskId"],
+        "properties": {
+            "turnOrigin": {"const": "scheduled"},
+            "scheduledTaskId": _STRING,
+            "message": {"properties": {"content": {"type": "string"}}},
+        },
+        "not": {
+            "anyOf": [
+                {"required": ["origin"]},
+                {"required": ["promptSource"]},
+            ]
+        },
+    }
+)
+
 # Zusammenfassung nach einer Kontextverdichtung: Claude schreibt sie als
 # user-Zeile mit beiden Kennzeichen. Ab Claude-CLI 2.1.331 beschreibt
 # turnOrigin den Zug der Verdichtung und belegt keine menschliche

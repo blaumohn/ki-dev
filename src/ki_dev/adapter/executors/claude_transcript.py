@@ -8,9 +8,11 @@ Eingaben, waehrend einer Antwort getippte Eingaben (Anhang
 werden nur bei belegter Herkunft (``origin.kind``, ``turnOrigin``,
 ``promptSource`` und String-Inhalt) ausgelassen und gezaehlt,
 Slash-Befehlszeilen nur ohne jede Herkunftsangabe; ein XML-Tag allein
-belegt nichts, menschliche Zitate bleiben. Zeitstempel sind optional;
-``sessionId`` muss der angeforderten Sitzung entsprechen. Wiederholte
-Rollen und offene Eingaben
+belegt nichts, menschliche Zitate bleiben. Geplante Weckrufe (/loop)
+werden nur mit ``turnOrigin`` scheduled, ``scheduledTaskId`` und ohne
+``origin`` und ``promptSource`` ausgelassen und gezaehlt. Zeitstempel
+sind optional; ``sessionId`` muss der angeforderten Sitzung
+entsprechen. Wiederholte Rollen und offene Eingaben
 sind gueltig und werden gezaehlt. Unbekannte Herkunft, ungueltiges JSON
 und leere Transkripte sind Fehler. Claude kennt keine Quellordinals;
 ``ordinal`` bleibt ``None``. Keine Rekonstruktion von Resume-/Fork-

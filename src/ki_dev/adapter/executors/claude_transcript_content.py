@@ -8,6 +8,7 @@ from .claude_transcript_schema import (
     ASSISTANT_TEXT_PHASES,
     BASH_COMMAND,
     COMPACT_SUMMARY,
+    SCHEDULED_PROMPT,
     TASK_NOTIFICATION,
     line_error,
 )
@@ -116,6 +117,8 @@ def _classify_user(
 
 
 def _excluded_user_record(entry: dict, content: object) -> str | None:
+    if SCHEDULED_PROMPT.is_valid(entry):
+        return "scheduled_prompts_excluded"
     if _is_local_command(entry, content) or BASH_COMMAND.is_valid(
         entry
     ):
