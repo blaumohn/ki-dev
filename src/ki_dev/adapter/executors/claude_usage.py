@@ -62,12 +62,15 @@ class ClaudeStream:
     ist die einzige ``result``-Zeile unlesbar, gilt der Strom als ohne
     ``result``-Ereignis.
     ``open_round``: Nach dem letzten lesbaren ``result``-Ereignis
-    begann eine weitere Runde, die ohne eigenes ``result`` endete."""
+    begann eine weitere Runde, die ohne eigenes ``result`` endete.
+    ``tool_uses`` sind die ``tool_use``-Blöcke der ``assistant``-
+    Ereignisse als ``(Werkzeug, Eingabe)`` in Stromfolge."""
 
     result_line: str
     quota: tuple[float, int] | None
     results: tuple[dict, ...]
     open_round: bool
+    tool_uses: tuple[tuple[str, dict], ...] = ()
 
 
 def claude_stream(stdout: str) -> ClaudeStream:
@@ -85,6 +88,7 @@ def claude_stream(stdout: str) -> ClaudeStream:
     results = []
     last_event = None
     open_round = False
+    tool_uses = []
     for line in stdout.splitlines():
         try:
             event = json.loads(line)
@@ -92,6 +96,7 @@ def claude_stream(stdout: str) -> ClaudeStream:
             continue
         if not isinstance(event, dict):
             continue
+        tool_uses.extend(_tool_uses(event))
         if event.get("type") == "result":
             result_line = line
             results.append(event)
@@ -101,7 +106,31 @@ def claude_stream(stdout: str) -> ClaudeStream:
         elif results and _starts_round(event):
             open_round = True
     quota = None if last_event is None else five_hour_window(last_event)
-    return ClaudeStream(result_line, quota, tuple(results), open_round)
+    return ClaudeStream(
+        result_line, quota, tuple(results), open_round, tuple(tool_uses)
+    )
+
+
+def _tool_uses(event: dict) -> list[tuple[str, dict]]:
+    """Werkzeugaufrufe eines ``assistant``-Ereignisses. Einen Block
+    ohne Namen oder ohne Eingabe als Objekt führt die CLI nicht aus;
+    er nennt kein Lesen und fehlt deshalb."""
+    if event.get("type") != "assistant":
+        return []
+    message = event.get("message")
+    content = (
+        message.get("content") if isinstance(message, dict) else None
+    )
+    if not isinstance(content, list):
+        return []
+    return [
+        (block["name"], block["input"])
+        for block in content
+        if isinstance(block, dict)
+        and block.get("type") == "tool_use"
+        and isinstance(block.get("name"), str)
+        and isinstance(block.get("input"), dict)
+    ]
 
 
 def _starts_round(event: dict) -> bool:

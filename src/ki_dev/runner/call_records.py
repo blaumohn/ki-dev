@@ -72,6 +72,18 @@ _RESULT = {
     "type": "object",
     "properties": {
         "session_cost_usd": _AMOUNT,
+        # Hinweis aus dem Werkzeugprotokoll, fehlt ohne Befund.
+        "raw_sessions_read": {
+            "type": "object",
+            "required": ["count", "paths"],
+            "additionalProperties": False,
+            "properties": {
+                "count": {"type": "integer", "minimum": 1},
+                "paths": {
+                    "type": "array", "minItems": 1, "items": _NAME,
+                },
+            },
+        },
         "upper_bound": {
             "type": "object",
             "required": ["cost_usd"],

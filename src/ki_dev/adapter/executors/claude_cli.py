@@ -51,6 +51,7 @@ from .quota_contract import (
     QuotaMeasurement,
     QuotaStatus,
 )
+from .raw_session_reads import raw_session_reads
 
 # Gemeinsamer Versionsstand fuer Build und Laufzeit.
 CLI_VERSION = load_tool_versions()["CLAUDE_VERSION"]
@@ -223,10 +224,19 @@ class ClaudeCliAdapter(CliAdapter):
             stream,
             session_id=session_id,
             cli_version=cli_version,
+            # Die eigene Sitzung ist auch ohne result-Zeile bekannt.
+            raw_sessions_read=raw_session_reads(
+                stream.tool_uses,
+                request.session_id or request.new_session_id,
+                str(Path.home()),
+            ),
         )
         if session_id is None and turn.ok:
             return missing_result(
-                result, "Claude-Sitzungs-ID fehlt im result-Ereignis"
+                replace(
+                    result, raw_sessions_read=turn.raw_sessions_read
+                ),
+                "Claude-Sitzungs-ID fehlt im result-Ereignis",
             )
         turn = replace(turn, session_id=session_id)
         source = key_source(result.stdout)

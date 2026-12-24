@@ -27,6 +27,7 @@ def claude_result(
     *,
     session_id: str | None = None,
     cli_version: str | None = None,
+    raw_sessions_read: tuple[str, ...] = (),
 ) -> TurnResult:
     """Budgetabbrueche trotz Exitcode 0 erkennen. Verweigerte
     Werkzeuge entwerten keine gueltige Antwort; sie stehen als Hinweis
@@ -38,8 +39,14 @@ def claude_result(
     kommen aus seiner ``result``-Zeile, der Verbrauch aus allen
     ``result``-Ereignissen. Eine offene Runde (``stream.open_round``)
     ist immer ein Abbruch; der Verbrauch der fertigen Runden bleibt als
-    Teilwert erhalten."""
-    result = replace(result, stdout=stream.result_line)
+    Teilwert erhalten. ``raw_sessions_read`` (aus
+    :func:`raw_session_reads`) steht als Hinweis in jedem Ergebnis,
+    auch ohne lesbare ``result``-Zeile."""
+    result = replace(
+        result,
+        stdout=stream.result_line,
+        raw_sessions_read=raw_sessions_read,
+    )
     if not result.stdout.strip():
         return missing_result(result)
     try:

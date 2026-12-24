@@ -265,6 +265,10 @@ class TurnResult:
     ``denied_tools`` nennt Werkzeuge, deren Aufruf die CLI verweigert
     hat (Namen, ohne Dubletten). Es ist ein Hinweis, kein Fehler, und
     aendert ``status`` nicht; ohne Angabe der CLI bleibt es ``()``.
+    ``raw_sessions_read`` nennt die Roh-Sitzungen des Hosts, die der
+    Turn laut Werkzeugprotokoll las (Pfade, nie Inhalte); ebenso ein
+    Hinweis, der ``status`` nicht aendert. Turns ohne Budget
+    (Textausgabe) haben kein Werkzeugprotokoll und bleiben bei ``()``.
     """
 
     status: TurnStatus
@@ -285,6 +289,7 @@ class TurnResult:
     # sobald die CLI sie genannt hat (sonst ``None``).
     session_id: str | None = None
     denied_tools: tuple[str, ...] = ()
+    raw_sessions_read: tuple[str, ...] = ()
     # Ausgang vor dem Turn (Probe gescheitert, Version abgelehnt,
     # Frist von der Probe aufgebraucht): kein Turn hat begonnen.
     pre_turn_failure: bool = False

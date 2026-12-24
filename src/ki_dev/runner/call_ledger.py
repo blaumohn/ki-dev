@@ -10,6 +10,7 @@ from ki_dev.adapter.executors.contract import TurnResult, TurnStatus
 from ki_dev.flow.binding import validate
 from ki_dev.run_store import RunStore, RunStoreError
 from ki_dev.runner import call_usage
+from ki_dev.runner.call_hints import hint_fields, hint_log
 from ki_dev.runner.call_records import (
     load_call_result,
     load_result,
@@ -224,7 +225,6 @@ class CallLedger:
             # Ein ungültiger Beleg wird unverändert gespeichert:
             # ``totals()`` macht daraus eine Lücke und hält an.
             usage = result.usage or {}
-            denied = ", ".join(result.denied_tools)
             _log.info(
                 "Aufruf %s: %s, %.0f s, Runden %s, %s USD%s%s",
                 call_id.split("-")[1],
@@ -235,7 +235,7 @@ class CallLedger:
                 f", {(error or result.error)[:200]}"
                 if error or result.error
                 else "",
-                f", verweigerte Werkzeuge: {denied}" if denied else "",
+                hint_log(result),
             )
         return {
             "status": result.status.value if result else "local",
@@ -254,10 +254,7 @@ class CallLedger:
                 and self._is_claude(call_id) else {}
             ),
             "error": error or (result.error if result else None),
-            **(
-                {"denied_tools": list(result.denied_tools)}
-                if result and result.denied_tools else {}
-            ),
+            **hint_fields(result),
         }
 
     def record_usage(
