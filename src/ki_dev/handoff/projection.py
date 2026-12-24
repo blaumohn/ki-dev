@@ -18,6 +18,7 @@ from ki_dev.adapter.contract import AnswerPending, TurnPrompt
 from ki_dev.adapter.registry import executor_specs
 from ki_dev.flow.binding import BindingError, ParamValue
 from ki_dev.flow.model import Flow, Transition
+from ki_dev.flow.roles import role_of
 from ki_dev.flow.run_data import apply_turn_update, with_turn_update
 from ki_dev.fsm import TransitionNotAllowed
 from ki_dev.handoff.boundary import handoff_checks
@@ -46,7 +47,6 @@ from ki_dev.ops.context.beads_reader import read_issue
 from ki_dev.ops.context.source_refs import source_resolver
 from ki_dev.run_store import RunStore
 from ki_dev.runner.bound import BoundOperations
-from ki_dev.runner.call_schema import role_of
 from ki_dev.runner.dispatch import Dispatch
 from ki_dev.runner.handoff import Handoff
 from ki_dev.runner.package import PackageRunner

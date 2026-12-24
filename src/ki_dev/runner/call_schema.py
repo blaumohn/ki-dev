@@ -14,6 +14,7 @@ from copy import deepcopy
 
 from ki_dev.flow.binding import EVENT
 from ki_dev.flow.model import Flow
+from ki_dev.flow.roles import role_of
 from ki_dev.runner.schema_join import joinable, joined
 
 
@@ -39,15 +40,6 @@ def call_schema(
         schema for schema in group if _compatible([own, schema])
     ]
     return _merged(partners) if len(partners) > 1 else own
-
-
-def role_of(flow: Flow, state: str) -> str | None:
-    """Rolle der Übergabe in ``state`` (``None``: keine Rolle, etwa
-    eine Entscheidung des Menschen)."""
-    for operation in flow.state(state).operations:
-        if operation.turn is not None:
-            return operation.role
-    return None
 
 
 def starts_fresh(flow: Flow, state: str) -> bool:

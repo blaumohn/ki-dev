@@ -10,8 +10,8 @@ from pathlib import PurePath
 from ki_dev.adapter.contract import TurnExecutor
 from ki_dev.adapter.manual import ManualRelay
 from ki_dev.flow.model import Flow
+from ki_dev.flow.roles import role_of
 from ki_dev.run_store import RunStoreError
-from ki_dev.runner.call_schema import role_of
 from ki_dev.xdg_paths import CONTAINER_TRANSCRIPTS, transcripts_dir
 
 

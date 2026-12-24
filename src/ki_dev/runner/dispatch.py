@@ -33,15 +33,12 @@ from ki_dev.adapter.executors.contract import (
     TurnStatus,
 )
 from ki_dev.flow.model import Flow
+from ki_dev.flow.roles import role_of
 from ki_dev.run_store import RunStore, RunStoreError
 from ki_dev.runner.beads import BeadsMount
 from ki_dev.runner.beads_base import BeadsBase
 from ki_dev.runner.call_ledger import CallLedger
-from ki_dev.runner.call_schema import (
-    call_schema,
-    role_of,
-    starts_fresh,
-)
+from ki_dev.runner.call_schema import call_schema, starts_fresh
 from ki_dev.runner.call_sessions import (
     CallSessions,
     note_answer,

@@ -142,6 +142,7 @@ def test_any_flow_uses_the_shared_blocks_without_step():
             "templates": "review",
             "start": "schreiben",
             "final": ["fertig"],
+            "roles": {"worker": {"beads": "none", "worktree": "write"}},
             "vocabulary": {
                 "kinds": ["write", "final"],
                 "events": ["done"],
@@ -156,6 +157,7 @@ def test_any_flow_uses_the_shared_blocks_without_step():
                         {
                             "do": "turn",
                             "template": "role-implement",
+                            "role": "worker",
                             "context": [
                                 {"use": "parent_sections"},
                                 {"use": "criteria"},

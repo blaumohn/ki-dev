@@ -9,6 +9,7 @@ from collections.abc import Mapping
 from ki_dev.flow.answer_choice import answer_effect, choose_answer
 from ki_dev.flow.binding import BindingError, validate
 from ki_dev.flow.contract import Flow
+from ki_dev.flow.roles import addressed_to_human
 from ki_dev.run_store import RunStore
 
 _ESCALATION_ANSWER = {
@@ -62,8 +63,7 @@ def answers_in_halt(flow, state: str, status: str) -> bool:
         return True
     if status != "paused_interactive":
         return False
-    turns = [op for op in flow.state(state).operations if op.turn]
-    return bool(turns) and all(op.role is None for op in turns)
+    return addressed_to_human(flow, state)
 
 
 def escalation_answer_schema(

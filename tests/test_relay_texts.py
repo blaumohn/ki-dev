@@ -17,6 +17,7 @@ import pytest
 from ki_dev.adapter.manual import Console, Inbox, ManualRelay
 from ki_dev.adapter.registry import executor_specs
 from ki_dev.flow.model import Flow, Turn, load_flow
+from ki_dev.flow.roles import role_of
 from ki_dev.flow.templates import text
 from ki_dev.handoff.turn import hand_over
 from ki_dev.ops.context.bead_input import BeadInput
@@ -24,7 +25,6 @@ from ki_dev.ops.context.guidelines import GuidelineSection
 from ki_dev.ops.context.turn_input import TurnInput
 from ki_dev.review_decision import ReviewVerdict
 from ki_dev.run_store import RunStoreError
-from ki_dev.runner.call_schema import role_of
 from ki_dev.runner.recipient import relayed
 from tests.source_helpers import TRANSCRIPTS, verbatim_sources
 from tests.turn_helpers import TEST_CHECKS

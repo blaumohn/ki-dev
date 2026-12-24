@@ -12,6 +12,7 @@ from collections.abc import Iterable
 from dataclasses import dataclass
 
 from ki_dev.flow.contract import FINAL_KIND, WAIT_KIND, Flow, State
+from ki_dev.flow.roles import role_of
 from ki_dev.flow.validation import targets
 
 REVIEW = "review"
@@ -39,7 +40,7 @@ def reviews_without_consequence(
     Zustände; Rollen mit ``without_consequence`` entfallen."""
     findings = []
     for state in flow.states.values():
-        role = _role(state)
+        role = role_of(flow, state.id)
         if role is None or not _must_have_consequence(flow, role):
             continue
         evaluators = _evaluators(flow, state)
@@ -73,7 +74,7 @@ def human_questions(flow: Flow) -> tuple[HumanQuestion, ...]:
     folgen können; Zustände ohne solchen Halt entfallen."""
     questions = []
     for state in flow.states.values():
-        role = _role(state)
+        role = role_of(flow, state.id)
         if role is None:
             continue
         landing = _landing(flow, _successors(flow, state.id))
@@ -153,7 +154,7 @@ def _has_consequence(flow: Flow, evaluator: str, reviewer: str) -> bool:
 
 
 def _is_effect(flow: Flow, state: State) -> bool:
-    role = _role(state)
+    role = role_of(flow, state.id)
     return _is_human(flow, state) or (
         role is not None and flow.roles[role].get("purpose") != REVIEW
     )
@@ -189,7 +190,7 @@ def _successors(flow: Flow, state: str) -> set[str]:
 
 def _is_stop(flow: Flow, state: State) -> bool:
     return (
-        _role(state) is not None
+        role_of(flow, state.id) is not None
         or _is_human(flow, state)
         or state.kind == FINAL_KIND
     )
@@ -200,11 +201,4 @@ def _is_human(flow: Flow, state: State) -> bool:
     return state.kind == WAIT_KIND or any(
         operation.role is None and operation.do not in flow.bindings
         for operation in state.operations
-    )
-
-
-def _role(state: State) -> str | None:
-    return next(
-        (op.role for op in state.operations if op.role is not None),
-        None,
     )

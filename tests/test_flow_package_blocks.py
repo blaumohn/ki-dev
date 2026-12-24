@@ -234,3 +234,118 @@ def test_plug_that_is_no_plug_is_a_load_error(package):
         bind_flow(flow)
     assert "citations.toml" in str(error.value)
     assert str(ops) in str(error.value)
+
+
+
+# --- Versuchszeile je Empfänger (ki-dev-ablauf-xnko) ------------------
+
+
+@pytest.fixture
+def implement_project(tmp_path, monkeypatch):
+    from tests.test_runner_cli_package import project
+
+    return project.__wrapped__(tmp_path, monkeypatch)
+
+
+@pytest.fixture
+def materialize_project(tmp_path, monkeypatch):
+    from tests.test_materialize_rejection import project
+
+    return project.__wrapped__(tmp_path, monkeypatch)
+
+
+def _human_halt_text(run_dir):
+    """Der Halt-Text an den Menschen unter ``inbox/``."""
+    (path,) = (run_dir / "inbox").glob("*-human-*.input.md")
+    return path.read_text(encoding="utf-8")
+
+
+def _turns(run_dir, role):
+    return [
+        path.read_text(encoding="utf-8")
+        for path in sorted((run_dir / "handoffs" / "turns").glob(
+            f"*-{role}.md"
+        ))
+    ]
+
+
+def test_implement_decision_tells_the_human_no_attempt(
+    tmp_path, implement_project, monkeypatch,
+):
+    from tests.test_review_findings import _core
+    from tests.test_runner_cli_package import profile
+    from tests.test_runner_cli_resume import start, store
+    from tests.test_runner_history_human import _agents, _continue
+
+    _agents(monkeypatch, [{}, {}], [
+        _core(event="decision", detail="AC2 widerspricht dem Test"),
+        _core(),
+    ])
+    path = profile(tmp_path, implement_project)
+    assert start(tmp_path, path)["state"] == "implement.decision"
+    run_dir = store(tmp_path).run_dir
+    halt = _human_halt_text(run_dir)
+    assert "Empfänger: Mensch" in halt
+    assert "attempt" not in halt
+    assert "Versuch:" not in halt
+    for role in ("worker", "review"):
+        [prompt] = _turns(run_dir, role)
+        assert "Versuch: r7:" in prompt
+    answer = {"event": "correct", "decision_text": "AC2 gilt"}
+    result = _continue(tmp_path, "--answer", json.dumps(answer))
+    assert result["status"] == "finished"
+
+
+def test_materialize_blocked_tells_the_human_no_attempt(
+    tmp_path, materialize_project,
+):
+    from tests.test_materialize_rejection import _start
+
+    answer = {"event": "blocked", "feedback": "bd: zu lang, teilen"}
+    result = _start(tmp_path, materialize_project, [answer])
+    assert json.loads(result.stdout)["state"] == "materialize.blocked"
+    run_dir = tmp_path / "runs" / "planung"
+    halt = _human_halt_text(run_dir)
+    assert "| bd: zu lang, teilen" in halt
+    assert "attempt" not in halt
+    [write] = _turns(run_dir, "worker")
+    assert "Versuch: planung:" in write
+
+
+@pytest.mark.parametrize(("flow_name", "state", "shown"), [
+    ("implement", "implement", True),
+    ("implement", "implement.review", True),
+    ("implement", "implement.decision", False),
+    ("materialize", "materialize.blocked", False),
+])
+def test_relayed_role_keeps_attempt_line_human_does_not(
+    flow_name, state, shown,
+):
+    """Ein Bote (``relay``) überbringt die Übergabe an eine Rolle; die
+    Versuchszeile bleibt. Nur ein Zustand ohne Rolle geht an den
+    Menschen."""
+    from ki_dev.flow.model import load_flow
+    from ki_dev.ops.context.blocks import BLOCKS
+
+    subject = TurnInput(
+        ISSUE, load_flow(flow_name), state, relay=True,
+        subagents_locked=False, attempt="r:1",
+    )
+    lines = BLOCKS["attempt"](subject)
+    assert bool(lines) is shown
+    assert all(line.startswith("Versuch: r:1 ") for line in lines)
+
+
+def test_only_a_turn_without_role_is_addressed_to_the_human(package):
+    """Gemeinsame Regel (``ki_dev.flow.roles``): ein Zustand ohne
+    Übergabe geht an niemanden, eine Übergabe mit Rolle an die Rolle."""
+    from ki_dev.flow.model import load_flow
+    from ki_dev.flow.roles import addressed_to_human, role_of
+
+    flow = load_flow_file(package / "citations.toml")
+    assert not addressed_to_human(flow, "collect")
+    assert role_of(flow, "collect") is None
+    assert not addressed_to_human(flow, "read")
+    assert role_of(flow, "read") == "reader"
+    implement = load_flow("implement")
+    assert addressed_to_human(implement, "implement.decision")

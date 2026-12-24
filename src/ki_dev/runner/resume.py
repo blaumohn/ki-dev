@@ -21,12 +21,12 @@ from rich.text import Text
 
 from ki_dev.adapter.registry import executor_specs
 from ki_dev.config_sources import ConfigSource
+from ki_dev.flow.roles import role_of
 from ki_dev.run_store import RunStore, RunStoreError
 from ki_dev.runner.abandon import abandon_interrupted
 from ki_dev.runner.adapter_option import apply
 from ki_dev.runner.adapter_option import resolve as resolve_adapter
 from ki_dev.runner.beads_base import beads_drift, data_base
-from ki_dev.runner.call_schema import role_of
 from ki_dev.runner.container import agent_image
 from ki_dev.runner.halt_questions import ANSWERS, check_answers
 from ki_dev.runner.history import status_document

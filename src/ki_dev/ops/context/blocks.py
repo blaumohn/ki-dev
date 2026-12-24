@@ -21,6 +21,7 @@ from typing import cast
 
 from ki_dev.flow.answer_choice import answer_effect, choose_answer
 from ki_dev.flow.model import Flow, FlowError, Transition, Turn
+from ki_dev.flow.roles import addressed_to_human
 from ki_dev.flow.templates import render, text
 from ki_dev.ops.checks.options import ARGS_OPTION, SKIP_OPTION
 from ki_dev.ops.checks.preflight import (
@@ -235,9 +236,12 @@ def next_step_lines(
 
 
 def _attempt(turn: TurnInput) -> list[str]:
-    """Kennung des Versuchs, für den diese Übergabe ausgegeben wird;
-    eine Antwort trägt sie zurück. Leer, wenn nichts wartet."""
+    """Kennung des Versuchs, die die Antwort einer Rolle zurückträgt.
+    Leer, wenn nichts wartet oder die Übergabe an den Menschen geht
+    (sein Antwortschema kennt kein ``attempt``)."""
     if turn.attempt is None:
+        return []
+    if addressed_to_human(turn.flow, turn.state):
         return []
     return [render(TEXTS, "attempt-line", attempt=turn.attempt)]
 
