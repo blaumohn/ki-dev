@@ -87,6 +87,7 @@ def checkout(shared_tmp, request):
         "compose.yaml",
         "compose.fresh.yaml",
         "compose.transcripts.yaml",
+        "pyproject.toml",
     ):
         shutil.copy(ROOT / name, repo)
     shutil.copytree(ROOT / "scripts", repo / "scripts")
@@ -94,6 +95,9 @@ def checkout(shared_tmp, request):
     shutil.copytree(
         ROOT / "docker/agent-settings", repo / "docker/agent-settings"
     )
+    # Der Image-Tag wird wie im Checkout aus dem Build-Kontext
+    # abgeleitet.
+    shutil.copytree(ROOT / "docker/agent", repo / "docker/agent")
     python = repo / ".venv/bin/python"
     python.parent.mkdir(parents=True)
     python.write_text(f'#!/bin/sh\nexec "{sys.executable}" "$@"\n')
