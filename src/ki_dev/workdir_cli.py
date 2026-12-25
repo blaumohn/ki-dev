@@ -14,6 +14,8 @@ from jsonschema import Draft202012Validator
 from plumbum import CommandNotFound, local
 from plumbum.commands.processes import ProcessTimedOut, run_proc
 
+from ki_dev import workdir_profile
+from ki_dev.adapter.executors.contract import Access
 from ki_dev.beads_journal.git import GitError, run_git
 from ki_dev.handoff_limit import CONFIG_KEY, CONFIG_TABLE
 from ki_dev.handoff_limit_config import CONFIG_FILE
@@ -80,6 +82,19 @@ def init(
         int | None,
         typer.Option(min=1, help="Grenze der Basisübergabe."),
     ] = None,
+    profile_from: Annotated[
+        Path | None, typer.Option(help="Anwenderprofil (TOML).")
+    ] = None,
+    profile_out: Annotated[
+        Path | None, typer.Option(help="Neues Profil für den Start.")
+    ] = None,
+    access_profile: Annotated[
+        Access | None,
+        typer.Option(help="Zugriff im neuen Profil (sonst write)."),
+    ] = None,
+    as_json: Annotated[
+        bool, typer.Option("--json", help="Ausgabe als JSON-Objekt.")
+    ] = False,
 ) -> None:
     """Git-Repo, Spiegelvorgang und Eingaben für einen Lauf anlegen."""
     try:
@@ -92,6 +107,10 @@ def init(
             raise WorkdirError("--bead-title braucht einen Titel")
         described = bool(bead_description.strip())
         description = bead_description if described else bead_title
+        profile = workdir_profile.prepare(
+            profile_from, profile_out, access_profile, target,
+            bead_title,
+        )
         bead = _initialize(
             target,
             bead_title,
@@ -99,12 +118,28 @@ def init(
             prefix,
             files,
             handoff_max_chars,
+            profile,
         )
-    except (WorkdirError, GitError, OSError) as exc:
+    except (
+        WorkdirError, workdir_profile.ProfileError, GitError, OSError
+    ) as exc:
         typer.echo(f"{directory}: {exc}", err=True)
         raise typer.Exit(1) from exc
+    _report(bead, target, profile.path if profile else None, as_json)
+
+
+def _report(
+    bead: str, target: Path, profile: Path | None, as_json: bool
+) -> None:
+    if as_json:
+        out = str(profile) if profile else None
+        result = {"bead": bead, "path": str(target), "profile": out}
+        typer.echo(json.dumps(result))
+        return
     typer.echo(f"Vorgang: {bead}")
     typer.echo(f"Pfad: {target}")
+    if profile:
+        typer.echo(f"Profil: {profile}")
 
 
 def _require_empty_target(target: Path) -> None:
@@ -134,6 +169,7 @@ def _initialize(
     prefix: str | None,
     files: list[Path],
     limit: int | None,
+    profile: workdir_profile.NewProfile | None,
 ) -> str:
     author = _configured_author()
     target.parent.mkdir(parents=True, exist_ok=True)
@@ -150,10 +186,11 @@ def _initialize(
         )
         bead = _create_bead(repo, title, description)
         _copy_inputs(repo, files)
-        if existing:
-            _publish_in_existing_directory(repo, target)
-        else:
-            repo.rename(target)
+        with workdir_profile.created(profile):
+            if existing:
+                _publish_in_existing_directory(repo, target)
+            else:
+                repo.rename(target)
     return bead
 
 
@@ -204,7 +241,10 @@ def _configured_author() -> tuple[str, str]:
 def _init_git(
     repo: Path, author: tuple[str, str], limit: int | None
 ) -> str:
-    _git(repo, "init", "--quiet", "--template=")
+    _git(
+        repo, "init", "--quiet", "--template=",
+        f"--initial-branch={workdir_profile.BRANCH}",
+    )
     _git(repo, "config", "--local", "user.name", author[0])
     _git(repo, "config", "--local", "user.email", author[1])
     if limit is not None:
