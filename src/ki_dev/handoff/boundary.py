@@ -161,7 +161,7 @@ def _check_levels(
 ) -> None:
     problems = level_problems(documents, issue.guideline_levels)
     if problems:
-        raise BeadInputInvalidError(problems)
+        raise BeadInputInvalidError(problems, issue.id)
 
 def guideline_documents() -> tuple[GuidelineDocument, ...]:
     """Quellen laden. Fehlend/unlesbar: Exit 1; kein UTF-8, ungültiges

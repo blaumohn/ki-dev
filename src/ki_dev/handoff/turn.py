@@ -125,7 +125,9 @@ def require_valid(
     if uncovered or missing_recheck:
         problems = (*problems, _remedy(missing_recheck, source))
     if problems:
-        raise BeadInputInvalidError(problems)
+        raise BeadInputInvalidError(
+            problems, issue.id, flow.model_tiers
+        )
 
 
 def _remedy(missing_recheck: bool, source: CheckSource | None) -> str:

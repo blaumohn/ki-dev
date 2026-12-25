@@ -86,7 +86,10 @@ def test_empty_description_exits_2_before_run(
     _issue(monkeypatch, replace(ISSUE, description=""))
     result = _start(tmp_path, profile(tmp_path, project))
     assert result.exit_code == 2, result.output
-    assert "description" in result.output
+    assert (
+        "Vorgang x-1: description fehlt oder ist leer. "
+        "Abhilfe: bd update x-1 --description=TEXT"
+    ) in result.output
     assert not calls
 
 

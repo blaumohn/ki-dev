@@ -8,6 +8,8 @@ bei den Aufrufern.
 
 from __future__ import annotations
 
+import json
+import re
 from collections.abc import Collection, Iterable, Mapping
 from dataclasses import dataclass
 from functools import cache
@@ -52,11 +54,65 @@ class BeadInput:
 
 
 class BeadInputInvalidError(ValueError):
-    """Bead erfüllt die formalen Pflichtfelder des Schritts nicht."""
+    """Bead erfüllt die formalen Pflichtfelder des Schritts nicht.
 
-    def __init__(self, problems: tuple[str, ...]) -> None:
-        super().__init__("; ".join(problems))
+    ``problems`` sind die Feldpfade und Befunde. Mit ``bead_id`` nennt
+    der Text den Vorgang und je Feldpfad den bd-Befehl zur Abhilfe;
+    ``model_tiers`` sind die zulässigen Modellstufen des Ablaufs für
+    das Beispiel. Die Abhilfe nennt nie Feldwerte des Vorgangs."""
+
+    def __init__(
+        self,
+        problems: tuple[str, ...],
+        bead_id: object = None,
+        model_tiers: Collection[str] = (),
+    ) -> None:
+        super().__init__(_message(problems, bead_id, model_tiers))
         self.problems = problems
+
+
+def _message(
+    problems: tuple[str, ...],
+    bead_id: object,
+    model_tiers: Collection[str],
+) -> str:
+    """Ohne brauchbare ID (auch sie ist ein geprüfter Rohwert) gibt es
+    keinen bd-Befehl; dann bleiben die Befunde allein."""
+    if not isinstance(bead_id, str) or not bead_id.strip():
+        return "; ".join(problems)
+    texts = (
+        _with_remedy(problem, bead_id, model_tiers)
+        for problem in problems
+    )
+    return f"Vorgang {bead_id}: " + "; ".join(texts)
+
+
+def _with_remedy(
+    problem: str, bead_id: str, model_tiers: Collection[str]
+) -> str:
+    """Reiner Feldpfad mit Abhilfe; andere Befunde unverändert."""
+    if option := _BEAD_OPTIONS.get(problem):
+        return (
+            f"{problem} fehlt oder ist leer. "
+            f"Abhilfe: bd update {bead_id} {option}=TEXT"
+        )
+    match = _HANDOFF_PATH.fullmatch(problem)
+    if match is None or match[1] not in _HANDOFF_EXAMPLES:
+        return problem
+    example = _handoff_example(match[1], model_tiers)
+    return (
+        f"{problem} fehlt oder ist ungültig. "
+        f"Abhilfe: bd update {bead_id} --metadata '{example}' "
+        "(Beispiel; ersetzt handoff ganz, vorhandene Einträge "
+        "darin mitgeben)"
+    )
+
+
+def _handoff_example(key: str, model_tiers: Collection[str]) -> str:
+    value = _HANDOFF_EXAMPLES[key]
+    if key == "model_tier" and model_tiers:
+        value = next(iter(model_tiers))
+    return json.dumps({"handoff": {key: value}}, ensure_ascii=False)
 
 
 # Gemeinsame Schema-Bausteine (Technikleitlinie: Draft202012Validator,
@@ -89,6 +145,20 @@ _HANDOFF_SCHEMAS = {
 REQUIRABLE = frozenset({*_BEAD_SCHEMAS, *_HANDOFF_SCHEMAS})
 """Bead-Felder, die ein Ablauf je Übergabe verlangen kann
 (``require`` am Zustand)."""
+
+# Abhilfe je Feld: Option von ``bd update`` für Felder im Bead,
+# gültiger Beispielwert für Schlüssel unter ``metadata.handoff``.
+_BEAD_OPTIONS = {
+    "title": "--title",
+    "description": "--description",
+    "design": "--design",
+    "acceptance_criteria": "--acceptance",
+}
+_HANDOFF_EXAMPLES = {
+    "source_refs": ["docs/DATEI.md#L1-L20"],
+    "model_tier": "mittel",
+}
+_HANDOFF_PATH = re.compile(r"metadata\.handoff\.(\w+)(?:\[\d+\])?")
 
 
 @cache
@@ -248,5 +318,5 @@ def criteria_with_refs(issue: BeadInput) -> list[tuple[str, str]]:
     try:
         criteria = split_acceptance_criteria(text)
     except ReviewContractError as exc:
-        raise BeadInputInvalidError((str(exc),)) from exc
+        raise BeadInputInvalidError((str(exc),), issue.id) from exc
     return list(zip(criterion_refs(criteria), criteria, strict=True))

@@ -17,7 +17,7 @@ def read_set(issue: BeadInput) -> list[str]:
         {"source_refs"} if issue.source_refs is not None else set()
     )
     if problems := validate_bead_input(issue, require=require):
-        raise BeadInputInvalidError(problems)
+        raise BeadInputInvalidError(problems, issue.id)
     ids = {issue.id, *issue.parent_ids}
     for ref in issue.source_refs or ():
         if bead_id := bead_ref_id(ref, issue.id):

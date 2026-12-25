@@ -90,7 +90,7 @@ def test_each_missing_command_is_named(tmp_path, project, monkeypatch):
     document = json.loads(_start(tmp_path, project).stdout)
     assert not calls
     findings = document["reason"].removeprefix(
-        "BeadInputInvalidError: "
+        "BeadInputInvalidError: Vorgang x-1: "
     ).split("; ")
     assert findings == [
         "Kriterium 1: `sh -n a.sh` ohne [[tests]]-Eintrag",
@@ -101,7 +101,7 @@ def test_each_missing_command_is_named(tmp_path, project, monkeypatch):
 
 def _findings(document):
     return document["reason"].removeprefix(
-        "BeadInputInvalidError: "
+        "BeadInputInvalidError: Vorgang x-1: "
     ).split("; ")
 
 
