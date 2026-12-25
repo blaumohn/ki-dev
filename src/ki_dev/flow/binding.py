@@ -9,7 +9,7 @@ import re
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 
-from jsonschema import Draft202012Validator
+from ki_dev.strict_schema import StrictValidator
 
 NAME = {"type": "string", "pattern": r"^[A-Za-z_][A-Za-z_0-9]*$"}
 EVENT = "event"
@@ -84,7 +84,7 @@ def validate(
     *, property_paths: bool = False,
 ) -> None:
     errors = sorted(
-        Draft202012Validator(schema).iter_errors(value),
+        StrictValidator(schema).iter_errors(value),
         key=lambda e: list(map(str, e.absolute_path)),
     )
     if errors:

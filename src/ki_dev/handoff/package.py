@@ -17,7 +17,6 @@ from pathlib import Path
 from types import ModuleType
 from typing import Protocol
 
-from jsonschema import Draft202012Validator
 from jsonschema.exceptions import SchemaError
 
 from ki_dev.flow.binding import (
@@ -55,6 +54,7 @@ from ki_dev.runner.halt_questions import (
 from ki_dev.runner.handoff import Handoff
 from ki_dev.runner.limits import EMPTY_FLOW_SCHEMA
 from ki_dev.runner.protocol import RunModel
+from ki_dev.strict_schema import StrictValidator
 
 
 class AnswerError(ValueError):
@@ -186,7 +186,7 @@ def _check_output_schemas(flow: Flow, ops: PackageOps) -> None:
                 f"{flow.name}.toml: {state.id}: Antwortschema fehlt"
             )
         try:
-            Draft202012Validator.check_schema(schema)
+            StrictValidator.check_schema(schema)
         except SchemaError as exc:
             raise FlowError(
                 f"{flow.name}.toml: {state.id}: "
@@ -271,7 +271,7 @@ def _read_event(
             validate(answer, schema, where, property_paths=True)
         except BindingError as exc:
             raise AnswerError(str(exc)) from exc
-    elif not Draft202012Validator(schema).is_valid(answer):
+    elif not StrictValidator(schema).is_valid(answer):
         raise AnswerError(f"{where}: verletzt das Antwortschema")
     event = answer.pop(EVENT)
     return answer, event

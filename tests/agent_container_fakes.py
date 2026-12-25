@@ -18,7 +18,8 @@ SANDBOX_MODULES = (
     "agent_session_mounts.py",
     # Laufschutz beim Aufräumen (ki_dev.runner.held_images)
     "run_store.py", "run_folders.py", "flow/__init__.py",
-    "flow/binding.py", "runner/__init__.py", "runner/limits.py",
+    "flow/binding.py", "strict_schema.py",
+    "runner/__init__.py", "runner/limits.py",
     "runner/limit_keys.py", "runner/record_contract.py",
     "runner/held_images.py",
 )

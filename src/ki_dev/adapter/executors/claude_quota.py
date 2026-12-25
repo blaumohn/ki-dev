@@ -15,7 +15,7 @@ import re
 from datetime import UTC, datetime
 from pathlib import Path
 
-from jsonschema import Draft202012Validator, validators
+from ki_dev.strict_schema import StrictValidator
 
 from .quota_contract import (
     QuotaMeasurement,
@@ -35,15 +35,7 @@ QUOTA_SCHEMA = {
         "measured_at": {"type": "integer", "minimum": 0},
     },
 }
-# Ganzzahlig heißt hier ``int``: ``4e9`` als Gleitkommazahl wäre in
-# Draft 2020-12 ``integer``, verletzt aber den Messvertrag
-# (``QuotaMeasurement``).
-_QUOTA = validators.extend(
-    Draft202012Validator,
-    type_checker=Draft202012Validator.TYPE_CHECKER.redefine(
-        "integer", lambda _checker, value: type(value) is int
-    ),
-)(QUOTA_SCHEMA)
+_QUOTA = StrictValidator(QUOTA_SCHEMA)
 # Platzhalter für ``NaN``/``Infinity``: keine Zahl, das Schema lehnt
 # ihn am Feldpfad ab.
 _NON_FINITE = object()

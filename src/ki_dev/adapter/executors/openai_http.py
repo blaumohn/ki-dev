@@ -20,8 +20,7 @@ from collections.abc import Callable, Mapping
 from urllib.error import HTTPError, URLError
 from urllib.request import Request, urlopen
 
-from jsonschema import Draft202012Validator, validators
-
+from ki_dev.strict_schema import StrictValidator
 from ki_dev.usage import (
     CounterScope,
     TokenCounts,
@@ -239,13 +238,7 @@ _REPLY = {
         },
     },
 }
-# Zähler sind Ganzzahlen im Sinne von Python (``1.0`` zählt nicht).
-_REPLY_VALIDATOR = validators.extend(
-    Draft202012Validator,
-    type_checker=Draft202012Validator.TYPE_CHECKER.redefine(
-        "integer", lambda _checker, value: type(value) is int
-    ),
-)(_REPLY)
+_REPLY_VALIDATOR = StrictValidator(_REPLY)
 
 
 def _reply_problem(reply: object) -> str:

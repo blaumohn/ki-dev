@@ -163,11 +163,16 @@ def test_state_without_declaration_leaves_answers_to_the_package():
     check_answers(plain, {}, "eigenes Feld")
 
 
-def test_integral_float_counts_as_number():
-    check_answers(
-        STATE, {"points": QUESTIONS},
-        [{"number": 1.0, "suggestion": 2.0}],
-    )
+@pytest.mark.parametrize("field", ["number", "suggestion"])
+def test_integral_float_is_no_reference(field):
+    answer = {"number": 1, "suggestion": 2}
+    check_answers(STATE, {"points": QUESTIONS}, [answer])
+    where = rf"answers\.0\.{field}: type"
+    with pytest.raises(BindingError, match=where):
+        check_answers(
+            STATE, {"points": QUESTIONS},
+            [{**answer, field: float(answer[field])}],
+        )
 
 
 def test_decision_state_of_the_review_pattern_keeps_its_contract(

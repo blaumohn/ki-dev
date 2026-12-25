@@ -122,8 +122,7 @@ def _check_references(
     einen vorhandenen Vorschlag oder erlaubten freien Text."""
     seen = set()
     for index, answer in enumerate(answers):
-        # JSON Schema lässt als ganze Zahl auch 1.0 zu.
-        number = int(answer["number"])
+        number = answer["number"]
         if number > len(questions):
             raise ValueError(f"{where}.{index}.number: Frage unbekannt")
         if number in seen:
