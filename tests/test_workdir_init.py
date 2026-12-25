@@ -2,17 +2,21 @@
 
 import json
 import os
+import shutil
 import subprocess
 import sys
 import tomllib
 from textwrap import dedent
 
 import pytest
+import yaml
 from plumbum import local
 from typer.testing import CliRunner
 
 from ki_dev import workdir_cli
 from ki_dev.cli import app
+from ki_dev.flow.model import load_flow
+from ki_dev.handoff.setup_check import check_setup
 
 runner = CliRunner()
 
@@ -40,6 +44,9 @@ def bd(tmp_path, monkeypatch, git_identity):
         command, *args = sys.argv[1:]
         store = Path(os.environ["BEADS_DIR"])
         assert store == Path.cwd() / ".beads"
+        if os.environ.get("BD_STUB_FAILS") == command:
+            print("vertraulicher Inhalt", file=sys.stderr)
+            sys.exit(8)
         if command == "init":
             assert "--non-interactive" in args
             prefix, = (x.split("=", 1)[1] for x in args
@@ -63,18 +70,22 @@ def bd(tmp_path, monkeypatch, git_identity):
                 subprocess.check_call(
                     ["git", "commit", "-qm", "bd init"]
                 )
+        elif command == "config":
+            action, _, key, value = args
+            assert action == "set"
+            with (store / "config.yaml").open("a") as config:
+                config.write(f"{key}: {value}\\n")
         elif command == "create":
             if os.environ.get("BD_STUB_HANGS"):
                 time.sleep(30)
-            if os.environ.get("BD_STUB_FAILS"):
-                print("vertraulicher Inhalt", file=sys.stderr)
-                sys.exit(8)
             assert "--json" in args
             status = args[args.index("--status") + 1]
             title, = (x.split("=", 1)[1] for x in args
                       if x.startswith("--title="))
+            text, = (x.split("=", 1)[1] for x in args
+                     if x.startswith("--description="))
             bead = dict(id=(store / "prefix").read_text() + "-abc",
-                        title=title, status=status)
+                        title=title, description=text, status=status)
             with (store / "issue.json").open("x") as saved:
                 json.dump(bead, saved)
             output = json.dumps(bead, ensure_ascii=False)
@@ -150,6 +161,7 @@ def test_builds_repository_with_open_bead_and_untracked_copies(
     assert json.loads((target / ".beads/issue.json").read_text()) == {
         "id": "datenlauf-abc",
         "title": "Namen prüfen",
+        "description": "Namen prüfen",
         "status": "open",
     }
     untracked = git(
@@ -233,18 +245,21 @@ def test_missing_input_leaves_target_uncreated(tmp_path):
     assert not target.exists()
 
 
+@pytest.mark.parametrize(
+    ("command", "label"),
+    [("create", "bd create"), ("config", "bd config set")],
+)
 def test_bd_failure_keeps_target_empty_and_hides_process_output(
-    tmp_path, bd,
+    tmp_path, bd, command, label,
 ):
     target = tmp_path / "datenlauf"
     target.mkdir()
     args = ["workdir", "init", str(target), "--bead-title", "Probe"]
-    with local.env(BD_STUB_FAILS="1"):
+    with local.env(BD_STUB_FAILS=command):
         result = runner.invoke(app, args)
 
     assert result.exit_code != 0
-    assert "bd create" in result.stderr
-    assert "Exitstatus 8" in result.stderr
+    assert f"{label}: Exitstatus 8" in result.stderr
     assert "vertraulicher Inhalt" not in result.output
     assert not list(target.iterdir())
 
@@ -316,3 +331,48 @@ def test_initializes_current_empty_directory(tmp_path, monkeypatch, bd):
     assert result.exit_code == 0, result.output
     assert target.stat().st_ino == inode
     assert git(target, "rev-list", "--count", "HEAD") == "2"
+
+
+@pytest.mark.skipif(shutil.which("bd") is None, reason="bd fehlt")
+@pytest.mark.parametrize(
+    ("options", "description"),
+    [
+        ([], "-Titel"),
+        (["--bead-description="], "-Titel"),
+        (["--bead-description=- eins\n\nzwei\n"], "- eins\n\nzwei\n"),
+    ],
+    ids=["ohne", "leer", "gesetzt"],
+)
+def test_real_bd_folder_passes_setup_check(
+    tmp_path, monkeypatch, git_identity, options, description,
+):
+    target = tmp_path / "datenlauf"
+    env = {
+        "HOME": str(tmp_path), "XDG_CONFIG_HOME": str(tmp_path / "xdg"),
+        "BEADS_DIR": "", "BEADS_DB": "", "BD_DB": "",
+        "GIT_CONFIG_GLOBAL": str(git_identity),
+    }
+    for name, value in env.items():
+        monkeypatch.setenv(name, value)
+    args = ["workdir", "init", str(target), "--bead-title=-Titel"]
+    # Plumbum führt seine eigene Umgebung neben ``os.environ``.
+    with local.env(**env):
+        result = runner.invoke(app, [*args, *options])
+        assert result.exit_code == 0, result.output
+        for flow in ("investigate", "implement", "materialize"):
+            check_setup(load_flow(flow), target, has_tests=True)
+        issue, = json.loads(local["bd"].run(
+            ["list", "--json"], cwd=target, timeout=60,
+        )[1])
+
+    assert issue["title"] == "-Titel"
+    assert issue["description"] == description
+    guidelines = git(target, "show", "HEAD^:.ki-dev/config.toml")
+    assert tomllib.loads(guidelines) == {"guidelines": {"sources": []}}
+    committed = git(target, "show", "HEAD:.beads/config.yaml")
+    beads = yaml.safe_load(committed)
+    assert beads["lint"]["max-chars"] == dict.fromkeys(
+        ("description", "design", "acceptance_criteria", "notes"), 4000,
+    )
+    assert beads["validation"]["max-chars"] == "error"
+    assert not git(target, "status", "--short", "--untracked-files=no")

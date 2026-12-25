@@ -17,7 +17,19 @@ from plumbum.commands.processes import ProcessTimedOut, run_proc
 from ki_dev.beads_journal.git import GitError, run_git
 from ki_dev.handoff_limit import CONFIG_KEY, CONFIG_TABLE
 from ki_dev.handoff_limit_config import CONFIG_FILE
+from ki_dev.ops.context.bead_limits import (
+    LIMIT_PREFIX,
+    LIMITED_FIELDS,
+    REJECT_SWITCH,
+    REJECT_VALUE,
+)
 from ki_dev.ops.context.beads_reader import BD_PROGRAM
+from ki_dev.ops.context.guideline_config import (
+    CONFIG_FILE as GUIDELINE_FILE,
+)
+from ki_dev.ops.context.guideline_config import (
+    EXAMPLE as NO_GUIDELINES,
+)
 
 app = typer.Typer(help="Arbeitsordner für Paketabläufe verwalten.")
 
@@ -29,6 +41,7 @@ _GIT_CONFIG = {
 _AGENT_FILES = ("AGENTS.md", "CLAUDE.md")
 _AGENT_DIRS = (".agents", ".claude", ".codex", ".cursor")
 _BD_TIMEOUT = 60
+_FIELD_MAX_CHARS = 4000
 _CREATED_BEAD = Draft202012Validator(
     {
         "type": "object",
@@ -51,6 +64,10 @@ def init(
     bead_title: Annotated[
         str, typer.Option(help="Titel des Vorgangs.")
     ],
+    bead_description: Annotated[
+        str,
+        typer.Option(help="Beschreibung des Vorgangs (sonst Titel)."),
+    ] = "",
     prefix: Annotated[
         str | None,
         typer.Option(help="Beads-Präfix (sonst Ordnername)."),
@@ -73,9 +90,12 @@ def init(
         _check_inputs(files)
         if not bead_title.strip():
             raise WorkdirError("--bead-title braucht einen Titel")
+        described = bool(bead_description.strip())
+        description = bead_description if described else bead_title
         bead = _initialize(
             target,
             bead_title,
+            description,
             prefix,
             files,
             handoff_max_chars,
@@ -110,6 +130,7 @@ def _check_inputs(files: list[Path]) -> None:
 def _initialize(
     target: Path,
     title: str,
+    description: str,
     prefix: str | None,
     files: list[Path],
     limit: int | None,
@@ -127,7 +148,7 @@ def _initialize(
         _init_beads(
             repo, target.name if prefix is None else prefix, basis
         )
-        bead = _create_bead(repo, title)
+        bead = _create_bead(repo, title, description)
         _copy_inputs(repo, files)
         if existing:
             _publish_in_existing_directory(repo, target)
@@ -192,7 +213,11 @@ def _init_git(
             encoding="utf-8",
         )
         _git(repo, "add", "--force", "--", str(CONFIG_FILE))
-    _git(repo, "commit", "--quiet", "--allow-empty", "-m", "Basis")
+    guidelines = repo / GUIDELINE_FILE
+    guidelines.parent.mkdir()
+    guidelines.write_text(f"{NO_GUIDELINES}\n", encoding="utf-8")
+    _git(repo, "add", "--force", "--", str(GUIDELINE_FILE))
+    _git(repo, "commit", "--quiet", "-m", "Basis")
     return _git(repo, "rev-parse", "HEAD")
 
 
@@ -209,6 +234,7 @@ def _init_beads(repo: Path, prefix: str, basis: str) -> None:
         raise WorkdirError(
             "bd init hat keinen lokalen Speicher angelegt"
         )
+    _set_field_limits(repo)
     for name in _AGENT_FILES:
         (repo / name).unlink(missing_ok=True)
     for name in _AGENT_DIRS:
@@ -239,9 +265,26 @@ def _init_beads(repo: Path, prefix: str, basis: str) -> None:
         _git(repo, *commit)
 
 
-def _create_bead(repo: Path, title: str) -> str:
+def _set_field_limits(repo: Path) -> None:
+    for field in LIMITED_FIELDS:
+        _bd(
+            repo,
+            "config set",
+            f"{LIMIT_PREFIX}{field}",
+            str(_FIELD_MAX_CHARS),
+        )
+    _bd(repo, "config set", REJECT_SWITCH, REJECT_VALUE)
+
+
+def _create_bead(repo: Path, title: str, description: str) -> str:
     raw = _bd(
-        repo, "create", "--json", "--status", "open", f"--title={title}"
+        repo,
+        "create",
+        "--json",
+        "--status",
+        "open",
+        f"--title={title}",
+        f"--description={description}",
     )
     try:
         bead = json.loads(raw)
@@ -287,9 +330,9 @@ def _bd(repo: Path, command: str, *args: str) -> str:
 def _run_bd(repo: Path, command: str, *args: str) -> str:
     label = f"bd {command}"
     try:
-        process = local[BD_PROGRAM][command, "--sandbox", *args].popen(
-            cwd=repo,
-        )
+        process = local[BD_PROGRAM][
+            *command.split(), "--sandbox", *args
+        ].popen(cwd=repo)
     except CommandNotFound:
         raise WorkdirError(
             f"{label}: bd wurde nicht gefunden"
