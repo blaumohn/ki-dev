@@ -29,6 +29,8 @@ from ki_dev.flow.binding import (
 from ki_dev.flow.contract import State
 from ki_dev.flow.model import Flow, FlowError, Transition
 from ki_dev.flow.package import import_ops
+from ki_dev.flow.roles import role_of
+from ki_dev.flow.schema_patterns import check_patterns
 from ki_dev.handoff.options import (
     NO_PREFLIGHT_OPTIONS,
     PreflightRequest,
@@ -180,18 +182,16 @@ def _check_output_schemas(flow: Flow, ops: PackageOps) -> None:
             for op in state.operations
         ):
             continue
+        where = f"{flow.name}.toml: {state.id}: Antwortschema"
         schema = schemas.get(state.id)
         if not isinstance(schema, Mapping) or not schema:
-            raise FlowError(
-                f"{flow.name}.toml: {state.id}: Antwortschema fehlt"
-            )
+            raise FlowError(f"{where} fehlt")
         try:
             StrictValidator.check_schema(schema)
         except SchemaError as exc:
-            raise FlowError(
-                f"{flow.name}.toml: {state.id}: "
-                "Antwortschema ungültig"
-            ) from exc
+            raise FlowError(f"{where} ungültig") from exc
+        if role_of(flow, state.id) is not None:
+            check_patterns(schema, where)
     _check_question_schemas(flow, schemas)
     check_answer_field(flow, schemas)
 
